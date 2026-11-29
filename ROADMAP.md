@@ -1,0 +1,24 @@
+# Nächste Testpakete für Nemo Chat
+
+## Eingabe und Hinweise · v9.6
+
+Im Plus-Menü stehen Symbole neben Datei, Websuche und Bild. Während einer Chatantwort lässt sich ein Texthinweis ergänzen. Er geht mit dem nächsten Modellaufruf in die Bearbeitung ein. Ist die laufende Textantwort bereits fertig, setzt Nemo sie bei Bedarf mit dem Hinweis fort. Stopp ist eine eigene Schaltfläche. Bei einer direkt gestarteten Bilderzeugung bleibt das Eingabefeld für den nächsten Entwurf verfügbar.
+
+## Wiederkehrende Aufgaben
+
+| Testpaket | Was sich ausprobieren lassen soll |
+|---|---|
+| Aufgabe einrichten | Auftrag in eigenen Worten beschreiben. Die KI erfasst Aufgabe, Wiederholung und Uhrzeit. Die Uhrzeit lässt sich auch direkt auswählen und korrigieren. Bei „abends“ fragt Nemo nach einer genauen Uhrzeit. Vor dem Speichern sind Auftrag, Uhrzeit und Zeitzone sichtbar. |
+| Aufgabe ausführen | Den Auftrag auch bei geschlossenem Tab zum gespeicherten Zeitpunkt ausführen. Beispiele sind ein tägliches Nachrichtenbriefing, eine Tageszusammenfassung und eine Suche nach anstehenden Veranstaltungen. Das Ergebnis ist in Nemo abrufbar. |
+| Benachrichtigungen | Browser-Benachrichtigungen für fertige Ergebnisse einschalten und nach einem Klick das zugehörige Ergebnis öffnen. |
+
+## Weitere offene Wünsche
+
+| Bereich | Umfang |
+|---|---|
+| Dateivorschau und Seitenleisten | Schließbare, in der Breite verstellbare Vorschau rechts und Chatliste links. Zunächst PDF, Bilder, Audio und Video testen, danach Tabellen, Word-Dokumente und Präsentationen. |
+| Projekte | Projekteinträge in der Chatliste, gemeinsamer Kontext und eine Übersicht mit generierten Bildern und Dateien. Eigene Fotos, Dateien und Fakten ohne Antwort hinzufügen. Weiterarbeit für ein Projekt planen. |
+| Hintergrundaufgaben und Subagenten | Umfangreiche Aufgaben in getrennte Arbeitsschritte aufteilen, im Hintergrund bearbeiten und die Teilergebnisse zusammenführen. |
+| Automatische Werkzeugwahl | Vorhandene Websuche und Bilderzeugung auch in den bisher eingeschränkten Kombinationen mit Denkmodus und Bildanhängen prüfen. |
+| Externe Integrationen | Für gewünschte ChatGPT- und Claude-Erweiterungen einzeln prüfen, welche Schnittstelle und Anmeldung Nemo nutzen kann. |
+| Eigene Rechner und Browser | Einen eigenen Rechner über SSH für beauftragte Befehle anbinden. Browserbedienung mit Maus und Tastatur anhand von Karten und Vergleichsportalen testen. |
