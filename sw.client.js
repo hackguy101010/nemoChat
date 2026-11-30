@@ -31,9 +31,16 @@ self.addEventListener('notificationclick',event => {
   const url = resultUrl(event.notification.data);
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({type:'window',includeUncontrolled:true});
-    const sameResult = windows.find(client=>client.url === url);
-    if (sameResult) {
-      try { await sameResult.focus(); return; } catch { /* The tab may have closed. */ }
+    const pages = windows.filter(client => {
+      const current = new URL(client.url);
+      return current.origin === self.location.origin && ['/','/index.html','/aufgaben','/aufgaben/'].includes(current.pathname);
+    });
+    const priority = client => client.url === url ? 0 : new URL(client.url).pathname.startsWith('/aufgaben') ? 1 : 2;
+    for (const client of pages.sort((a,b) => priority(a)-priority(b))) {
+      try {
+        const tab = client.url === url ? client : await client.navigate(url);
+        if (tab) { await tab.focus(); return; }
+      } catch { /* The selected tab may already have closed. */ }
     }
     await self.clients.openWindow(url);
   })());

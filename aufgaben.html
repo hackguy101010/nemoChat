@@ -7,6 +7,9 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon-192.png">
 <title>Geplante Aufgaben · Nemo Chat</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css" integrity="sha384-WwGtaC6ywCHxA5cstpj/3+xIZvTez8dq2IcBQaXRkenHZ7FVVq1ZROtURwfbtTlG" crossorigin="anonymous">
+<script defer src="/assets/task-markdown.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js" integrity="sha384-a1WQdjRj162i159OYq041X6I4K8NenkrI09LlPmiHg0YOb7CR+wJOraXwK9abpnE" crossorigin="anonymous"></script>
 <style>
 :root{color-scheme:light dark;--bg:#f3f5f8;--panel:#fff;--ink:#151a22;--muted:#556477;--line:#dce1e9;--accent:#0b6e78;--on:#fff;--error:#a62a20}
 @media(prefers-color-scheme:dark){:root{--bg:#0e1217;--panel:#151b23;--ink:#e7eaf0;--muted:#a5b0bf;--line:#303a46;--accent:#4dc1c9;--on:#06222a;--error:#ffa499}}
@@ -25,7 +28,15 @@ ol{list-style:none;margin:0;padding:0}li+li{border-top:1px solid var(--line)}.pl
 .plan-row{display:flex;align-items:center;gap:12px}.plan-row .plan{min-width:0;flex:1}.plan-row>button:last-child{flex:none}
 .activation{display:flex;align-items:center;gap:8px;margin:18px 0 4px;font-weight:600}.activation input{accent-color:var(--accent)}
 #history-task,.answer,.run-task,.sources{overflow-wrap:anywhere}.run{padding:12px 0}.run summary{cursor:pointer;font-weight:600}
-.answer{white-space:pre-wrap}.sources{list-style:decimal;padding-left:28px}.sources li{border:0}.sources a{color:var(--accent)}#history-title{margin:0}
+.answer{white-space:pre-wrap;margin:12px 0}.answer.formatted{white-space:normal;min-width:0}
+.answer :is(h1,h2,h3,h4,h5,h6){line-height:1.25;margin:1em 0 .4em}.answer h1{font-size:1.4em}.answer h2{font-size:1.25em}
+.answer p{margin:.65em 0}.answer :is(ul,ol){margin:.5em 0;padding-inline-start:1.6em}.answer ol{list-style:decimal}.answer li+li{border:0}
+.answer a{color:var(--accent)}.answer img{max-width:100%;height:auto}.answer blockquote{margin:.7em 0;padding-inline-start:1em;border-inline-start:3px solid var(--line)}
+.answer pre,.answer :not(pre)>code{background:var(--bg);border-radius:5px}.answer :not(pre)>code{padding:.1em .3em}
+.answer pre{white-space:pre;overflow-x:auto;padding:.75em}.answer .table-scroll,.answer .katex-display{overflow-x:auto;overflow-y:hidden}
+.answer table{border-collapse:collapse}.answer :is(th,td){padding:.35em .6em;border:1px solid var(--line)}
+.answer .katex-display{padding:.2em 0;margin:.6em 0}.answer .eq-number{display:block;text-align:end;color:var(--muted)}
+.sources{list-style:decimal;padding-left:28px}.sources li{border:0}.sources a{color:var(--accent)}#history-title{margin:0}
 @media(max-width:420px){.pair{grid-template-columns:1fr;gap:0}.actions button{flex-grow:1}}
 </style>
 </head>
@@ -184,6 +195,36 @@ function planDetails(plan){
   return 'Aktiv · '+schedule+(plan.nextAt?' · Nächster Termin '+runTime(plan.nextAt,plan.zone):'');
 }
 const states={queued:'Wartet',running:'Wird ausgeführt',done:'Fertig',error:'Fehlgeschlagen',cancelled:'Abgesagt'};
+let resultMarkdown;
+function formatAnswer(body){
+  if(!resultMarkdown||!body.matches('[data-result]')||body.classList.contains('formatted'))return;
+  try{
+    body.innerHTML=resultMarkdown.render(body.textContent);
+    body.classList.add('formatted');
+  }catch{ /* Keep the original answer readable if a renderer cannot process it. */ }
+}
+document.addEventListener('DOMContentLoaded',()=>{
+  if(!window.markdownit)return;
+  const md=window.markdownit({html:false,linkify:true});
+  md.renderer.rules.table_open=()=>'<div class="table-scroll"><table>';
+  md.renderer.rules.table_close=()=>'</table></div>\n';
+  if(typeof texmath==='function'){
+    md.use(texmath,{delimiters:['dollars','brackets'],engine:window.katex||{}});
+    const math=(token,displayMode)=>{
+      const source=token.content;
+      if(window.katex){
+        try{return window.katex.renderToString(source,{displayMode,throwOnError:false,trust:false,maxSize:20});}
+        catch{ /* Keep the TeX notation for an unsupported expression. */ }
+      }
+      return md.utils.escapeHtml(displayMode?'\\['+source+'\\]':'\\('+source+'\\)');
+    };
+    md.renderer.rules.math_inline=(tokens,i)=>math(tokens[i],false);
+    md.renderer.rules.math_inline_double=md.renderer.rules.math_block=(tokens,i)=>math(tokens[i],true);
+    md.renderer.rules.math_block_eqno=(tokens,i)=>math(tokens[i],true)+'<span class="eq-number">('+md.utils.escapeHtml(tokens[i].info)+')</span>';
+  }
+  resultMarkdown=md;
+  for(const body of $('runs').querySelectorAll('details[open] [data-result]'))formatAnswer(body);
+});
 function renderRun(run,open){
   const li=document.createElement('li'),details=document.createElement('details'),summary=document.createElement('summary');
   details.className='run';details.open=open;details.dataset.id=String(run.id);
@@ -192,10 +233,16 @@ function renderRun(run,open){
   if(run.task!==historyPlan.task){
     const original=document.createElement('p');original.className='run-task';original.textContent=run.task;details.append(original);
   }
-  const body=document.createElement('p');body.className='answer';
-  body.textContent=run.state==='queued'&&run.error?'Neuer Versuch geplant. '+run.error:
-    run.result||run.error||({queued:'Nemo hat den Auftrag vorgemerkt.',running:'Nemo bearbeitet den Auftrag.',
-    cancelled:'Der Zeitplan wurde vor der Ausführung geändert oder pausiert.'}[run.state]||'');
+  const body=document.createElement('div');body.className='answer';
+  if(run.state==='done'&&typeof run.result==='string'){
+    body.dataset.result='';body.textContent=run.result;
+    if(open)formatAnswer(body);
+    details.addEventListener('toggle',()=>{if(details.open)formatAnswer(body)});
+  }else{
+    body.textContent=run.state==='queued'&&run.error?'Neuer Versuch geplant. '+run.error:
+      run.error||({queued:'Nemo hat den Auftrag vorgemerkt.',running:'Nemo bearbeitet den Auftrag.',
+      cancelled:'Der Zeitplan wurde vor der Ausführung geändert oder pausiert.'}[run.state]||'');
+  }
   details.append(body);
   if(run.sources.length){
     const list=document.createElement('ol');list.className='sources';list.setAttribute('aria-label','Webquellen');

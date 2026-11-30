@@ -1,4 +1,4 @@
 { "name": "nemo-chat", "private": true, "version": "0.1.0",
   "scripts": { "dev": "wrangler dev", "deploy": "wrangler deploy" },
-  "dependencies": { "@block65/webcrypto-web-push": "2.0.0" },
+  "dependencies": { "@block65/webcrypto-web-push": "2.0.0", "markdown-it": "15.0.3", "markdown-it-texmath": "1.0.0" },
   "devDependencies": { "wrangler": "^4" } }
