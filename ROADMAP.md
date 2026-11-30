@@ -13,7 +13,7 @@ Im Nachrichtenfeld zeigt ein Stift die normale Eingabe an. Bei einem Anhang oder
 | Testpaket | Was sich ausprobieren lassen soll |
 |---|---|
 | Zeitplan als Entwurf speichern · v9.7 | Auftrag in eigenen Worten beschreiben. Die KI erfasst Aufgabe, Wiederholung und Uhrzeit. Die Uhrzeit lässt sich auch direkt auswählen und korrigieren. Bei „abends“ fragt Nemo nach einer genauen Uhrzeit. Vor dem Speichern sind Auftrag, Uhrzeit und Zeitzone sichtbar. |
-| Aufgabe ausführen | Den Auftrag auch bei geschlossenem Tab zum gespeicherten Zeitpunkt ausführen. Beispiele sind ein tägliches Nachrichtenbriefing, eine Tageszusammenfassung und eine Suche nach anstehenden Veranstaltungen. Das Ergebnis ist in Nemo abrufbar. |
+| Automatische Ausführung · v9.8 | Im Zeitplan „Automatisch ausführen“ einschalten und speichern. Die Übersicht zeigt den nächsten Termin in der gewählten Zeitzone. Nemo bearbeitet den Auftrag serverseitig und kann dafür das Web durchsuchen. Unter „Ergebnisse“ stehen Antworten, Webquellen und der Ausführungsstatus. Zum Pausieren die Option ausschalten und speichern. |
 | Benachrichtigungen | Browser-Benachrichtigungen für fertige Ergebnisse einschalten und nach einem Klick das zugehörige Ergebnis öffnen. |
 
 ## Weitere offene Wünsche

@@ -21,16 +21,26 @@ fieldset{padding:0;border:0;margin:0;min-width:0}.days{display:flex;gap:8px;flex
 .pair{display:grid;grid-template-columns:minmax(100px,1fr) minmax(150px,2fr);gap:15px}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}.danger{color:var(--error);margin-left:auto}
 .quiet,.status,.details{color:var(--muted);font-size:14px}.status{margin:12px 0 0}.status:empty{display:none}.status.error{color:var(--error)}
 ol{list-style:none;margin:0;padding:0}li+li{border-top:1px solid var(--line)}.plan{width:100%;border:0;text-align:left;display:grid;gap:3px;padding:14px 4px;overflow-wrap:anywhere}.plan strong{white-space:pre-wrap}.plan:hover{color:var(--accent)}
+.plan-row{display:flex;align-items:center;gap:12px}.plan-row .plan{min-width:0;flex:1}.plan-row>button:last-child{flex:none}
+.activation{display:flex;align-items:center;gap:8px;margin:18px 0 4px;font-weight:600}.activation input{accent-color:var(--accent)}
+#history-task,.answer,.run-task,.sources{overflow-wrap:anywhere}.run{padding:12px 0}.run summary{cursor:pointer;font-weight:600}
+.answer{white-space:pre-wrap}.sources{list-style:decimal;padding-left:28px}.sources li{border:0}.sources a{color:var(--accent)}#history-title{margin:0}
 @media(max-width:420px){.pair{grid-template-columns:1fr;gap:0}.actions button{flex-grow:1}}
 </style>
 </head>
 <body><main>
 <nav><a href="/">‹ Nemo Chat</a></nav>
 <header><h1>Geplante Aufgaben</h1><button type="button" id="new-plan" class="primary">Neue Aufgabe</button></header>
-<p class="quiet">Hier speicherst du Zeitpläne als Entwürfe. Die automatische Ausführung folgt im nächsten Schritt.</p>
+<p class="quiet">Aktive Aufgaben laufen auch bei geschlossenem Tab. Unter „Ergebnisse“ findest du die Antworten zu jedem Zeitplan.</p>
 <section id="overview" aria-labelledby="list-title">
 <div class="row"><h2 id="list-title">Gespeicherte Zeitpläne</h2><button type="button" id="refresh">Aktualisieren</button></div>
 <p class="quiet" id="empty" hidden>Du hast noch keinen Zeitplan gespeichert.</p><ol id="plans"></ol>
+</section>
+<section id="history" hidden aria-labelledby="history-title">
+<div class="row"><h2 id="history-title" tabindex="-1">Ergebnisse</h2><button type="button" id="back">Zur Übersicht</button></div>
+<p id="history-task"></p><div class="row"><span id="history-schedule" class="details"></span><button type="button" id="reload-runs">Aktualisieren</button></div>
+<p id="history-empty" class="quiet" hidden>Bisher gibt es keine Ausführung für diesen Zeitplan.</p>
+<ol id="runs"></ol><button type="button" id="older" hidden>Ältere Ergebnisse laden</button>
 </section>
 <section id="editor" hidden>
 <form id="description-form">
@@ -46,6 +56,7 @@ ol{list-style:none;margin:0;padding:0}li+li{border-top:1px solid var(--line)}.pl
 <fieldset><legend>Wiederholen am</legend><div id="days" class="days"></div></fieldset>
 <div class="pair"><div><label class="field" for="time">Uhrzeit</label><input id="time" type="time" step="60" required></div>
 <div><label class="field" for="zone">Zeitzone</label><input id="zone" list="zones" placeholder="Europe/Berlin" required maxlength="100"><datalist id="zones"></datalist></div></div>
+<label class="activation"><input type="checkbox" id="enabled"> Automatisch ausführen</label>
 <div id="summary" class="status"></div>
 <div class="actions"><button type="submit" id="save" class="primary">Zeitplan speichern</button><button type="button" data-cancel>Abbrechen</button><button id="remove" type="button" class="danger" hidden>Löschen</button></div>
 </form>
@@ -99,6 +110,73 @@ const zones=typeof Intl.supportedValuesOf==='function'?Intl.supportedValuesOf('t
 for(const name of new Set([browserZone,'UTC','Europe/Berlin',...zones])){
   const option=document.createElement('option');option.value=name;$('zones').append(option);
 }
+let historyPlan=null, historyVersion=0, olderBefore=null;
+function runTime(at,zone){
+  return new Intl.DateTimeFormat('de-DE',{timeZone:zone,dateStyle:'medium',timeStyle:'short'}).format(at);
+}
+function planDetails(plan){
+  const schedule=scheduleLabel(plan.days,plan.time,plan.zone);
+  if(!plan.enabled)return 'Inaktiv · '+schedule;
+  return 'Aktiv · '+schedule+(plan.nextAt?' · Nächster Termin '+runTime(plan.nextAt,plan.zone):'');
+}
+const states={queued:'Wartet',running:'Wird ausgeführt',done:'Fertig',error:'Fehlgeschlagen',cancelled:'Abgesagt'};
+function renderRun(run,open){
+  const li=document.createElement('li'),details=document.createElement('details'),summary=document.createElement('summary');
+  details.className='run';details.open=open;details.dataset.id=String(run.id);
+  summary.textContent=runTime(run.scheduledAt,run.zone)+' · '+run.zone+' · '+(states[run.state]||run.state);
+  details.append(summary);
+  if(run.task!==historyPlan.task){
+    const original=document.createElement('p');original.className='run-task';original.textContent=run.task;details.append(original);
+  }
+  const body=document.createElement('p');body.className='answer';
+  body.textContent=run.state==='queued'&&run.error?'Neuer Versuch geplant. '+run.error:
+    run.result||run.error||({queued:'Nemo hat den Auftrag vorgemerkt.',running:'Nemo bearbeitet den Auftrag.',
+    cancelled:'Der Zeitplan wurde vor der Ausführung geändert oder pausiert.'}[run.state]||'');
+  details.append(body);
+  if(run.sources.length){
+    const list=document.createElement('ol');list.className='sources';list.setAttribute('aria-label','Webquellen');
+    for(const source of run.sources){
+      if(!/^https?:\/\//i.test(source.url))continue;
+      const item=document.createElement('li'),a=document.createElement('a');
+      a.href=source.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=source.title||source.url;
+      item.append(a);list.append(item);
+    }
+    details.append(list);
+  }
+  li.append(details);return li;
+}
+async function loadRuns(append=false){
+  if(!historyPlan)return;
+  const version=++historyVersion;
+  $('reload-runs').disabled=true;$('older').disabled=true;status('Ergebnisse werden geladen …');
+  try{
+    const params=new URLSearchParams({runs:historyPlan.id});
+    if(append&&olderBefore)params.set('before',olderBefore);
+    const {runs,before}=await request('/api/task-plans?'+params);
+    if(version!==historyVersion)return;
+    const hadRows=$('runs').childElementCount>0;
+    const open=new Set([...$('runs').querySelectorAll('details[open]')].map(el=>el.dataset.id));
+    if(!append)$('runs').replaceChildren();
+    for(const [index,run] of runs.entries()){
+      $('runs').append(renderRun(run,(!hadRows&&!append&&index===0)||open.has(String(run.id))));
+    }
+    olderBefore=before;$('older').hidden=!before;$('history-empty').hidden=!!$('runs').childElementCount;status();
+  }catch(e){if(version===historyVersion)status(e.message,true)}
+  finally{if(version===historyVersion){$('reload-runs').disabled=false;$('older').disabled=false}}
+}
+function openHistory(plan){
+  historyPlan=plan;olderBefore=null;++loadVersion;
+  $('overview').hidden=true;$('new-plan').hidden=true;$('history').hidden=false;
+  $('history-task').textContent=plan.task;$('history-schedule').textContent=scheduleLabel(plan.days,plan.time,plan.zone);
+  $('runs').replaceChildren();$('history-empty').hidden=true;$('older').hidden=true;$('history-title').focus();loadRuns();
+}
+$('back').onclick=()=>{
+  const id=historyPlan.id;historyPlan=null;++historyVersion;$('history').hidden=true;$('overview').hidden=false;$('new-plan').hidden=false;
+  refresh().then(()=>{if(!draft&&!historyPlan)document.getElementById('results-'+id)?.focus()});
+};
+$('reload-runs').onclick=()=>loadRuns();
+$('older').onclick=()=>loadRuns(true);
+
 function preview(){$('summary').textContent=scheduleLabel(selectedDays(),$('time').value,$('zone').value.trim())}
 $('review-form').oninput=preview;
 function openEditor(plan=null){
@@ -118,7 +196,7 @@ function review(values,note=''){
   $('description-form').hidden=true;$('review-form').hidden=false;
   $('task').value=values.task||'';$('time').value=values.time||'';$('zone').value=values.zone||browserZone;
   for(const box of $('days').querySelectorAll('input'))box.checked=values.days.includes(Number(box.value));
-  $('remove').hidden=!draft.revision;
+  $('remove').hidden=!draft.revision;$('enabled').checked=values.enabled===true;
   preview();status(note);
   if(!values.task||values.time)$('task').focus();else $('time').focus();
 }
@@ -134,8 +212,11 @@ async function refresh(message=''){
       const li=document.createElement('li'),button=document.createElement('button');
       button.type='button';button.className='plan';button.onclick=()=>openEditor(plan);
       const task=document.createElement('strong'),details=document.createElement('span');
-      task.textContent=plan.task;details.className='details';details.textContent=scheduleLabel(plan.days,plan.time,plan.zone);
-      button.append(task,details);li.append(button);fragment.append(li);
+      task.textContent=plan.task;details.className='details';details.textContent=planDetails(plan);
+      button.append(task,details);button.setAttribute('aria-label','Zeitplan bearbeiten: '+plan.task);
+      const results=document.createElement('button');results.type='button';results.textContent='Ergebnisse';results.id='results-'+plan.id;
+      results.setAttribute('aria-label','Ergebnisse zu '+plan.task);results.onclick=()=>openHistory(plan);
+      li.className='plan-row';li.append(button,results);fragment.append(li);
     }
     $('plans').replaceChildren(fragment);$('empty').hidden=plans.length!==0;
     if(!draft)status(message);
@@ -221,12 +302,12 @@ async function saveOrRemove(remove){
   if(writing||!draft)return;
   const data={id:draft.id,revision:draft.revision};
   if(remove){
-    if(!confirm('Diesen Zeitplan löschen?'))return;
+    if(!confirm('Diesen Zeitplan und seine gespeicherten Ergebnisse löschen?'))return;
   }else{
     const days=selectedDays(),zone=knownZone($('zone').value);
     if(!days.length){status('Wähle mindestens einen Wochentag.',true);$('days').querySelector('input').focus();return}
     if(!zone){status('Gib eine gültige Zeitzone an, zum Beispiel Europe/Berlin.',true);$('zone').focus();return}
-    Object.assign(data,{task:$('task').value.trim(),days,time:$('time').value,zone});
+    Object.assign(data,{task:$('task').value.trim(),days,time:$('time').value,zone,enabled:$('enabled').checked});
     if(!data.task){status('Gib einen Auftrag ein.',true);$('task').focus();return}
   }
   writing=true;
@@ -235,7 +316,7 @@ async function saveOrRemove(remove){
   status(remove?'Zeitplan wird gelöscht …':'Zeitplan wird gespeichert …');
   try{
     await request('/api/task-plans',remove?'DELETE':'PUT',data);
-    closeEditor();await refresh(remove?'Zeitplan gelöscht.':'Zeitplan gespeichert.');
+    closeEditor();await refresh(remove?'Zeitplan gelöscht.':data.enabled?'Zeitplan gespeichert und aktiv.':'Zeitplan gespeichert und inaktiv.');
   }catch(e){status(e.message,true)}
   finally{writing=false;for(const input of inputs)input.disabled=false}
 }
