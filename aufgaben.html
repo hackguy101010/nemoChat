@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b6e78">
+<link rel="icon" href="/icon-192.png">
+<title>Geplante Aufgaben · Nemo Chat</title>
+<style>
+:root{color-scheme:light dark;--bg:#f3f5f8;--panel:#fff;--ink:#151a22;--muted:#556477;--line:#dce1e9;--accent:#0b6e78;--on:#fff;--error:#a62a20}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1217;--panel:#151b23;--ink:#e7eaf0;--muted:#a5b0bf;--line:#303a46;--accent:#4dc1c9;--on:#06222a;--error:#ffa499}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Segoe UI",sans-serif}
+main{max-width:760px;margin:auto;padding:24px 18px 48px}header,.row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+nav a{font-size:14px;color:var(--accent)}h1{font-size:clamp(24px,5vw,34px);line-height:1.1;margin:.65em 0}h2{font-size:21px;margin:0 0 12px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,4vw,26px);margin-top:16px}
+button,input,textarea{font:inherit;color:inherit}button{padding:8px 13px;cursor:pointer;border:1px solid var(--line);border-radius:8px;background:var(--panel)}button.primary{background:var(--accent);color:var(--on);border-color:var(--accent)}
+button:disabled{opacity:.55;cursor:wait}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+label.field,legend{display:block;font-weight:600;margin:14px 0 5px}
+textarea,input:not([type=checkbox]){width:100%;border-radius:8px;border:1px solid var(--line);padding:10px;background:var(--bg)}textarea{resize:vertical}
+fieldset{padding:0;border:0;margin:0;min-width:0}.days{display:flex;gap:8px;flex-wrap:wrap}.days label{display:flex;align-items:center;gap:6px;padding:6px 9px;border:1px solid var(--line);border-radius:7px}.days input{accent-color:var(--accent)}
+.pair{display:grid;grid-template-columns:minmax(100px,1fr) minmax(150px,2fr);gap:15px}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}.danger{color:var(--error);margin-left:auto}
+.quiet,.status,.details{color:var(--muted);font-size:14px}.status{margin:12px 0 0}.status:empty{display:none}.status.error{color:var(--error)}
+ol{list-style:none;margin:0;padding:0}li+li{border-top:1px solid var(--line)}.plan{width:100%;border:0;text-align:left;display:grid;gap:3px;padding:14px 4px;overflow-wrap:anywhere}.plan strong{white-space:pre-wrap}.plan:hover{color:var(--accent)}
+@media(max-width:420px){.pair{grid-template-columns:1fr;gap:0}.actions button{flex-grow:1}}
+</style>
+</head>
+<body><main>
+<nav><a href="/">‹ Nemo Chat</a></nav>
+<header><h1>Geplante Aufgaben</h1><button type="button" id="new-plan" class="primary">Neue Aufgabe</button></header>
+<p class="quiet">Hier speicherst du Zeitpläne als Entwürfe. Die automatische Ausführung folgt im nächsten Schritt.</p>
+<section id="overview" aria-labelledby="list-title">
+<div class="row"><h2 id="list-title">Gespeicherte Zeitpläne</h2><button type="button" id="refresh">Aktualisieren</button></div>
+<p class="quiet" id="empty" hidden>Du hast noch keinen Zeitplan gespeichert.</p><ol id="plans"></ol>
+</section>
+<section id="editor" hidden>
+<form id="description-form">
+<h2>Aufgabe beschreiben</h2>
+<label class="field" for="description">Was soll Nemo regelmäßig tun?</label>
+<textarea id="description" rows="3" maxlength="2400" placeholder="Jeden Morgen um 8 Uhr die nächsten KI-Veranstaltungen in Dresden zusammenstellen"></textarea>
+<div class="actions"><button class="primary" id="interpret" type="submit">Mit KI erfassen</button><button id="manual" type="button">Manuell einrichten</button><button type="button" data-cancel>Abbrechen</button></div>
+</form>
+<form id="review-form" hidden>
+<h2>Zeitplan bearbeiten</h2>
+<label class="field" for="task">Auftrag für Nemo</label>
+<textarea id="task" rows="3" maxlength="2400" required></textarea>
+<fieldset><legend>Wiederholen am</legend><div id="days" class="days"></div></fieldset>
+<div class="pair"><div><label class="field" for="time">Uhrzeit</label><input id="time" type="time" step="60" required></div>
+<div><label class="field" for="zone">Zeitzone</label><input id="zone" list="zones" placeholder="Europe/Berlin" required maxlength="100"><datalist id="zones"></datalist></div></div>
+<div id="summary" class="status"></div>
+<div class="actions"><button type="submit" id="save" class="primary">Zeitplan speichern</button><button type="button" data-cancel>Abbrechen</button><button id="remove" type="button" class="danger" hidden>Löschen</button></div>
+</form>
+</section>
+<p id="status" class="status" role="status" aria-live="polite"></p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const week=[1,2,3,4,5,6,7], dayNames=['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'];
+const browserZone=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';
+let draft=null,recognition=null,writing=false,loadVersion=0;
+
+function status(text='',error=false){
+  $('status').textContent=text;
+  $('status').classList.toggle('error',error);
+}
+function config(){
+  try{return JSON.parse(localStorage.getItem('nc.cfg'))||{}}catch{return {}}
+}
+async function request(path,method='GET',body,signal){
+  const pw=config().pw;
+  if(!pw)throw new Error('Öffne im Chat die Einstellungen und speichere zuerst dein App-Passwort.');
+  const r=await fetch(path,{method,signal,cache:'no-store',
+    headers:{authorization:'Bearer '+pw,...(body?{'content-type':'application/json'}:{})},
+    body:body?JSON.stringify(body):undefined});
+  const data=await r.json().catch(()=>({}));
+  if(!r.ok){
+    const message=r.status===401?'Prüfe dein App-Passwort in den Chat-Einstellungen.':data.error?.message||data.error||'Anfrage fehlgeschlagen.';
+    throw Object.assign(new Error(String(message)),{status:r.status});
+  }
+  return data;
+}
+function dayLabel(days){
+  if(days.length===7)return 'Täglich';
+  if(days.join(',')==='1,2,3,4,5')return 'Montag bis Freitag';
+  return days.map(d=>dayNames[d-1].slice(0,2)).join(', ');
+}
+function scheduleLabel(days,time,zone){
+  if(!days.length||!time||!zone)return '';
+  return dayLabel(days)+' · '+time+' Uhr · '+zone;
+}
+function selectedDays(){
+  return [...$('days').querySelectorAll('input:checked')].map(el=>Number(el.value));
+}
+for(const day of week){
+  const label=document.createElement('label'),box=document.createElement('input');
+  box.type='checkbox';box.value=String(day);box.setAttribute('aria-label',dayNames[day-1]);
+  label.append(box,dayNames[day-1].slice(0,2));$('days').append(label);
+}
+const zones=typeof Intl.supportedValuesOf==='function'?Intl.supportedValuesOf('timeZone'):[];
+for(const name of new Set([browserZone,'UTC','Europe/Berlin',...zones])){
+  const option=document.createElement('option');option.value=name;$('zones').append(option);
+}
+function preview(){$('summary').textContent=scheduleLabel(selectedDays(),$('time').value,$('zone').value.trim())}
+$('review-form').oninput=preview;
+function openEditor(plan=null){
+  draft=plan?{...plan}:{id:crypto.randomUUID(),revision:0};
+  $('overview').hidden=true;$('new-plan').hidden=true;$('editor').hidden=false;
+  $('description-form').hidden=!!plan;$('review-form').hidden=!plan;
+  $('description').readOnly=false;$('description').value='';status();
+  if(plan)review(plan);else $('description').focus();
+}
+function closeEditor(){
+  recognition?.abort();recognition=null;draft=null;
+  $('interpret').disabled=false;$('manual').disabled=false;
+  $('editor').hidden=true;$('overview').hidden=false;$('new-plan').hidden=false;
+  $('new-plan').focus();
+}
+function review(values,note=''){
+  $('description-form').hidden=true;$('review-form').hidden=false;
+  $('task').value=values.task||'';$('time').value=values.time||'';$('zone').value=values.zone||browserZone;
+  for(const box of $('days').querySelectorAll('input'))box.checked=values.days.includes(Number(box.value));
+  $('remove').hidden=!draft.revision;
+  preview();status(note);
+  if(!values.task||values.time)$('task').focus();else $('time').focus();
+}
+async function refresh(message=''){
+  const version=++loadVersion;
+  $('refresh').disabled=true;
+  if(!draft)status('Zeitpläne werden geladen …');
+  try{
+    const {plans}=await request('/api/task-plans');
+    if(version!==loadVersion)return;
+    const fragment=document.createDocumentFragment();
+    for(const plan of plans){
+      const li=document.createElement('li'),button=document.createElement('button');
+      button.type='button';button.className='plan';button.onclick=()=>openEditor(plan);
+      const task=document.createElement('strong'),details=document.createElement('span');
+      task.textContent=plan.task;details.className='details';details.textContent=scheduleLabel(plan.days,plan.time,plan.zone);
+      button.append(task,details);li.append(button);fragment.append(li);
+    }
+    $('plans').replaceChildren(fragment);$('empty').hidden=plans.length!==0;
+    if(!draft)status(message);
+  }catch(e){if(!draft&&version===loadVersion)status([message,e.message].filter(Boolean).join(' '),true)}
+  finally{if(version===loadVersion)$('refresh').disabled=false}
+}
+$('new-plan').onclick=()=>openEditor();
+$('refresh').onclick=()=>refresh();
+for(const b of document.querySelectorAll('[data-cancel]'))b.onclick=()=>{if(!writing){closeEditor();refresh()}};
+$('manual').onclick=()=>review({task:$('description').value.trim(),days:week,time:'',zone:browserZone});
+
+const instructions='Extrahiere aus der Nutzereingabe eine wiederkehrende Aufgabe. Führe den Auftrag nicht aus. Gib nur ein JSON-Objekt mit task, days, time, timeEvidence und zone zurück. task ist der vollständige Arbeitsauftrag auf Deutsch ohne den Ausführungszeitplan. Behalte inhaltliche Einschränkungen wie Ort, Zeitraum, Ausgabeformat und Themen. days ist eine Liste mit Montag=1 bis Sonntag=7. Bei täglich/jeden Morgen/jeden Abend alle sieben Tage. Bei fehlender, mehrdeutiger oder nicht als wöchentliche Wiederholung darstellbarer Frequenz days=null. time ist nur für eine eindeutig genannte genaue Ausführungszeit HH:MM im 24-Stunden-Format. timeEvidence zitiert den wörtlichen Zeitbeleg aus der Eingabe samt Uhr/um und Tageszeit. Ohne genaue Zeit, bei Zeitfenstern oder mehreren gewünschten Ausführungszeiten time=null und timeEvidence=null. Niemals aus einem Tagesabschnitt wie morgens oder abends eine Uhrzeit erfinden. Uhrzeiten, die nur zum Inhalt des Auftrags gehören, sind keine Ausführungszeiten. zone ist eine IANA-Zeitzone nur bei ausdrücklich gewünschter Zeitbasis, sonst null. Ein Rechercheort allein gibt keine Zeitzone vor.';
+async function interpret(source,signal){
+  const body={model:config().model||undefined,messages:[{role:'system',content:instructions},{role:'user',content:source}],
+    stream:false,temperature:0,max_tokens:650,chat_template_kwargs:{enable_thinking:false}};
+  let data;
+  try{data=await request('/api/chat','POST',body,signal)}
+  catch(error){
+    if(![400,422].includes(error.status))throw error;
+    delete body.chat_template_kwargs;data=await request('/api/chat','POST',body,signal);
+  }
+  const answer=data.choices?.[0]?.message?.content||'';
+  const cleaned=answer.split('</think>').at(-1).trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'');
+  const parsed=JSON.parse(cleaned);
+  if(!parsed||typeof parsed.task!=='string'||!parsed.task.trim())throw new Error('Der Auftrag konnte nicht erkannt werden.');
+  return parsed;
+}
+function explicitTime(parsed,source){
+  const time=parsed.time;
+  if(typeof time!=='string'||!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)||typeof parsed.timeEvidence!=='string')return '';
+  const normalize=s=>s.toLocaleLowerCase('de').trim().replace(/\s+/g,' ');
+  const quote=normalize(parsed.timeEvidence);
+  if(!quote||!normalize(source).includes(quote))return '';
+  const withClock=quote.match(/\b([01]?\d|2[0-3])(?:[:.]([0-5]\d)\b|\s*uhr\b(?:\s+([0-5]\d)\b)?|\s*(?:am|pm)\b)/);
+  const hourOnly=quote.match(/\b(?:um|morgens|abends|früh)\s+([01]?\d|2[0-3])\b/);
+  const numeric=withClock||hourOnly;
+  if(numeric){
+    const [hour,minute]=time.split(':').map(Number),given=Number(numeric[1]);
+    if(minute!==Number(numeric[2]||numeric[3]||0))return '';
+    const normalized=normalize(source),offset=normalized.indexOf(quote);
+    const before=normalized.slice(0,offset).match(/\b(?:(?:am|jeden)\s+(?:abend|nachmittag|morgen)|abends|nachmittags|morgens|vormittags|nachts)\s*(?:um\s*)?$/)?.[0]||'';
+    const after=normalized.slice(offset+quote.length).match(/^\s*(?:(?:am|jeden)\s+(?:abend|nachmittag|morgen)|abends|nachmittags|morgens|vormittags|nachts|pm\b|am\b)/)?.[0]||'';
+    const evidence=[before,quote,after].join(' ');
+    let expected=given;
+    if(given<=12&&/\b(?:abend|abends|nachmittag|nachmittags|pm)\b/.test(evidence))expected=(given%12)+12;
+    if(given===12&&/\b(?:mitternacht|nachts)\b/.test(evidence))expected=0;
+    if(given===12&&/\b12(?::00)?\s*am\b/.test(evidence))expected=0;
+    return hour===expected?time:'';
+  }
+  const word='(?:ein(?:s)?|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf|dreizehn|vierzehn|fünfzehn|sechzehn|siebzehn|achtzehn|neunzehn|zwanzig|einundzwanzig|zweiundzwanzig|dreiundzwanzig)';
+  const named=new RegExp('(?:\\b(?:um|halb|vor|nach)\\s+'+word+'\\b|\\b'+word+'\\s+uhr\\b|\\bmitternacht\\b)','i');
+  return named.test(quote)?time:'';
+}
+function knownZone(zone){
+  if(typeof zone!=='string'||!zone.trim())return '';
+  try{return new Intl.DateTimeFormat('de',{timeZone:zone.trim()}).resolvedOptions().timeZone}catch{return ''}
+}
+$('description-form').onsubmit=async e=>{
+  e.preventDefault();if(recognition)return;
+  const source=$('description').value.trim();
+  if(!source){$('description').focus();status('Beschreibe zuerst deine Aufgabe.',true);return}
+  const token=new AbortController();recognition=token;
+  const timer=setTimeout(()=>token.abort(),45000);
+  $('interpret').disabled=true;$('manual').disabled=true;$('description').readOnly=true;status('Nemo erfasst den Zeitplan …');
+  try{
+    const parsed=await interpret(source,token.signal);
+    if(recognition!==token)return;
+    const validDays=Array.isArray(parsed.days)&&parsed.days.length>0&&parsed.days.every(d=>week.includes(d));
+    const days=validDays?week.filter(d=>parsed.days.includes(d)):[];
+    const time=explicitTime(parsed,source),questions=[];
+    if(!time)questions.push('Um wie viel Uhr genau soll Nemo die Aufgabe ausführen?');
+    if(!days.length)questions.push('An welchen Wochentagen soll sie sich wiederholen?');
+    review({task:parsed.task.trim(),time,days,zone:knownZone(parsed.zone)||browserZone},questions.join(' '));
+  }catch(e){
+    if(recognition!==token)return;
+    review({task:source,time:'',days:[],zone:browserZone},'Die KI-Erfassung ist gerade nicht verfügbar. Du kannst den Zeitplan manuell ausfüllen.');
+  }finally{
+    clearTimeout(timer);
+    if(recognition===token){recognition=null;$('interpret').disabled=false;$('manual').disabled=false;$('description').readOnly=false}
+  }
+};
+async function saveOrRemove(remove){
+  if(writing||!draft)return;
+  const data={id:draft.id,revision:draft.revision};
+  if(remove){
+    if(!confirm('Diesen Zeitplan löschen?'))return;
+  }else{
+    const days=selectedDays(),zone=knownZone($('zone').value);
+    if(!days.length){status('Wähle mindestens einen Wochentag.',true);$('days').querySelector('input').focus();return}
+    if(!zone){status('Gib eine gültige Zeitzone an, zum Beispiel Europe/Berlin.',true);$('zone').focus();return}
+    Object.assign(data,{task:$('task').value.trim(),days,time:$('time').value,zone});
+    if(!data.task){status('Gib einen Auftrag ein.',true);$('task').focus();return}
+  }
+  writing=true;
+  const inputs=[...$('review-form').querySelectorAll('button,input,textarea')];
+  for(const input of inputs)input.disabled=true;
+  status(remove?'Zeitplan wird gelöscht …':'Zeitplan wird gespeichert …');
+  try{
+    await request('/api/task-plans',remove?'DELETE':'PUT',data);
+    closeEditor();await refresh(remove?'Zeitplan gelöscht.':'Zeitplan gespeichert.');
+  }catch(e){status(e.message,true)}
+  finally{writing=false;for(const input of inputs)input.disabled=false}
+}
+$('review-form').onsubmit=e=>{e.preventDefault();saveOrRemove(false)};
+$('remove').onclick=()=>saveOrRemove(true);
+refresh();
+</script>
+</body></html>

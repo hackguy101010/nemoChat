@@ -4,11 +4,15 @@
 
 Im Plus-Menü stehen Symbole neben Datei, Websuche und Bild. Während einer Chatantwort lässt sich ein Texthinweis ergänzen. Er geht mit dem nächsten Modellaufruf in die Bearbeitung ein. Ist die laufende Textantwort bereits fertig, setzt Nemo sie bei Bedarf mit dem Hinweis fort. Stopp ist eine eigene Schaltfläche. Bei einer direkt gestarteten Bilderzeugung bleibt das Eingabefeld für den nächsten Entwurf verfügbar.
 
+## Eingabefeld und Werkzeugwahl · v9.7
+
+Im Nachrichtenfeld zeigt ein Stift die normale Eingabe an. Bei einem Anhang oder einer manuellen Werkzeugwahl erscheint das passende Symbol. Manuelle Websuche und Bildgenerierung gelten jeweils für die gesendete Nachricht. Der nächste Entwurf beginnt wieder mit normaler Werkzeugwahl. Nemo kann im Chat weiterhin selbst Werkzeuge aufrufen.
+
 ## Wiederkehrende Aufgaben
 
 | Testpaket | Was sich ausprobieren lassen soll |
 |---|---|
-| Aufgabe einrichten | Auftrag in eigenen Worten beschreiben. Die KI erfasst Aufgabe, Wiederholung und Uhrzeit. Die Uhrzeit lässt sich auch direkt auswählen und korrigieren. Bei „abends“ fragt Nemo nach einer genauen Uhrzeit. Vor dem Speichern sind Auftrag, Uhrzeit und Zeitzone sichtbar. |
+| Zeitplan als Entwurf speichern · v9.7 | Auftrag in eigenen Worten beschreiben. Die KI erfasst Aufgabe, Wiederholung und Uhrzeit. Die Uhrzeit lässt sich auch direkt auswählen und korrigieren. Bei „abends“ fragt Nemo nach einer genauen Uhrzeit. Vor dem Speichern sind Auftrag, Uhrzeit und Zeitzone sichtbar. |
 | Aufgabe ausführen | Den Auftrag auch bei geschlossenem Tab zum gespeicherten Zeitpunkt ausführen. Beispiele sind ein tägliches Nachrichtenbriefing, eine Tageszusammenfassung und eine Suche nach anstehenden Veranstaltungen. Das Ergebnis ist in Nemo abrufbar. |
 | Benachrichtigungen | Browser-Benachrichtigungen für fertige Ergebnisse einschalten und nach einem Klick das zugehörige Ergebnis öffnen. |
 
