@@ -2,6 +2,7 @@
   "name": "nemo-chat",
   "main": "worker.js",
   "compatibility_date": "2026-11-01",
+  "rules": [{ "type": "Text", "globs": ["**/sw.client.js"], "fallthrough": true }],
   "triggers": { "crons": ["* * * * *"] },
   "observability": { "enabled": true },
   "d1_databases": [{ "binding": "DB" }]

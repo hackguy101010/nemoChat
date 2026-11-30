@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b6e78">
+<link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon-192.png">
 <title>Geplante Aufgaben · Nemo Chat</title>
 <style>
@@ -32,6 +33,10 @@ ol{list-style:none;margin:0;padding:0}li+li{border-top:1px solid var(--line)}.pl
 <nav><a href="/">‹ Nemo Chat</a></nav>
 <header><h1>Geplante Aufgaben</h1><button type="button" id="new-plan" class="primary">Neue Aufgabe</button></header>
 <p class="quiet">Aktive Aufgaben laufen auch bei geschlossenem Tab. Unter „Ergebnisse“ findest du die Antworten zu jedem Zeitplan.</p>
+<section aria-labelledby="push-title" id="push-panel">
+<div class="row"><h2 id="push-title">Benachrichtigungen</h2><button id="push-toggle" type="button" disabled>Einschalten</button></div>
+<p class="status" id="push-status" role="status">Geräteeinstellung wird geladen …</p>
+</section>
 <section id="overview" aria-labelledby="list-title">
 <div class="row"><h2 id="list-title">Gespeicherte Zeitpläne</h2><button type="button" id="refresh">Aktualisieren</button></div>
 <p class="quiet" id="empty" hidden>Du hast noch keinen Zeitplan gespeichert.</p><ol id="plans"></ol>
@@ -89,6 +94,62 @@ async function request(path,method='GET',body,signal){
   }
   return data;
 }
+function setupPushControls(){
+  const button=$('push-toggle'),label=$('push-status');
+  const denied=()=>Notification.permission==='denied';
+  const blocked='Im Browser blockiert. Du kannst Mitteilungen in den Website-Einstellungen erlauben.';
+  let registration, subscription, publicKey, action='retry', busy=false;
+  function show(next,text,caption){
+    action=next;label.textContent=text;button.textContent=caption;
+    button.disabled=next==='blocked';button.hidden=next==='unavailable';
+  }
+  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){
+    const appleMobile=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+    show('unavailable',appleMobile?'Füge Nemo zum Home-Bildschirm hinzu und öffne die App von dort, um Mitteilungen einzuschalten.':
+      'Dieser Browser bietet für Nemo keine Push-Benachrichtigungen an.','');return;
+  }
+  async function inspect(){
+    await navigator.serviceWorker.register('/sw.js');
+    registration=await navigator.serviceWorker.ready;
+    subscription=await registration.pushManager.getSubscription();
+    const settings=await request('/api/task-push','POST',{endpoint:subscription?.endpoint||null});
+    publicKey=Uint8Array.from(atob(settings.publicKey.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
+    const key=subscription?.options?.applicationServerKey;
+    if(key&&(key.byteLength!==publicKey.length||!new Uint8Array(key).every((v,i)=>v===publicKey[i]))){
+      show('replace','Die Geräteanmeldung muss erneuert werden.','Anmeldung erneuern');return;
+    }
+    if(settings.active){show('disable',denied()?blocked:'Auf diesem Gerät für fertige Aufgaben eingeschaltet.','Ausschalten');return;}
+    if(denied()){show('blocked',blocked,'Blockiert');return;}
+    show('enable','Auf diesem Gerät ausgeschaltet.','Einschalten');
+  }
+  async function update(change){
+    if(busy)return;
+    busy=true;button.disabled=true;
+    try{
+      if(change && action==='enable'){
+        // Keep subscribe inside the click gesture; registration and key are already available.
+        subscription=subscription||await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:publicKey});
+        const data=subscription.toJSON();
+        data.publicKey=btoa(String.fromCharCode(...publicKey)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+        await request('/api/task-push','PUT',data);
+      }else if(change && (action==='disable'||action==='replace') && subscription){
+        await request('/api/task-push','DELETE',{endpoint:subscription.endpoint});
+        await subscription.unsubscribe();
+      }
+      await inspect();
+    }catch(error){
+      if(denied()){show('blocked',blocked,'Blockiert');}
+      else{
+        const reason=error.name==='NotAllowedError'?'Die Benachrichtigungsfreigabe wurde nicht erteilt.':error.message;
+        show('retry',reason,'Erneut prüfen');
+      }
+    }finally{busy=false;}
+  }
+  button.onclick=()=>update(true);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)update(false)});
+  update(false);
+}
+
 function dayLabel(days){
   if(days.length===7)return 'Täglich';
   if(days.join(',')==='1,2,3,4,5')return 'Montag bis Freitag';
@@ -110,7 +171,10 @@ const zones=typeof Intl.supportedValuesOf==='function'?Intl.supportedValuesOf('t
 for(const name of new Set([browserZone,'UTC','Europe/Berlin',...zones])){
   const option=document.createElement('option');option.value=name;$('zones').append(option);
 }
-let historyPlan=null, historyVersion=0, olderBefore=null;
+let historyPlan=null, historyVersion=0, olderBefore=null, linkedRun=null;
+const linkParams=new URLSearchParams(location.search);
+let requestedPlan=linkParams.get('plan');
+const requestedRun=Number(linkParams.get('run'));
 function runTime(at,zone){
   return new Intl.DateTimeFormat('de-DE',{timeZone:zone,dateStyle:'medium',timeStyle:'short'}).format(at);
 }
@@ -152,6 +216,7 @@ async function loadRuns(append=false){
   try{
     const params=new URLSearchParams({runs:historyPlan.id});
     if(append&&olderBefore)params.set('before',olderBefore);
+    else if(linkedRun)params.set('before',String(linkedRun+1));
     const {runs,before}=await request('/api/task-plans?'+params);
     if(version!==historyVersion)return;
     const hadRows=$('runs').childElementCount>0;
@@ -161,17 +226,24 @@ async function loadRuns(append=false){
       $('runs').append(renderRun(run,(!hadRows&&!append&&index===0)||open.has(String(run.id))));
     }
     olderBefore=before;$('older').hidden=!before;$('history-empty').hidden=!!$('runs').childElementCount;status();
+    if(!append && linkedRun){
+      const target=$('runs').querySelector('[data-id="'+linkedRun+'"]');
+      if(target){target.open=true;target.querySelector('summary').focus();}
+      else status('Dieses Ergebnis ist nicht mehr verfügbar.',true);
+    }
   }catch(e){if(version===historyVersion)status(e.message,true)}
   finally{if(version===historyVersion){$('reload-runs').disabled=false;$('older').disabled=false}}
 }
-function openHistory(plan){
+function openHistory(plan,run=null){
+  linkedRun=run;$('push-panel').hidden=true;
   historyPlan=plan;olderBefore=null;++loadVersion;
   $('overview').hidden=true;$('new-plan').hidden=true;$('history').hidden=false;
   $('history-task').textContent=plan.task;$('history-schedule').textContent=scheduleLabel(plan.days,plan.time,plan.zone);
   $('runs').replaceChildren();$('history-empty').hidden=true;$('older').hidden=true;$('history-title').focus();loadRuns();
 }
 $('back').onclick=()=>{
-  const id=historyPlan.id;historyPlan=null;++historyVersion;$('history').hidden=true;$('overview').hidden=false;$('new-plan').hidden=false;
+  const id=historyPlan.id;historyPlan=null;linkedRun=null;requestedPlan=null;
+  history.replaceState(null,'','/aufgaben');$('push-panel').hidden=false;++historyVersion;$('history').hidden=true;$('overview').hidden=false;$('new-plan').hidden=false;
   refresh().then(()=>{if(!draft&&!historyPlan)document.getElementById('results-'+id)?.focus()});
 };
 $('reload-runs').onclick=()=>loadRuns();
@@ -180,6 +252,7 @@ $('older').onclick=()=>loadRuns(true);
 function preview(){$('summary').textContent=scheduleLabel(selectedDays(),$('time').value,$('zone').value.trim())}
 $('review-form').oninput=preview;
 function openEditor(plan=null){
+  requestedPlan=null;$('push-panel').hidden=true;
   draft=plan?{...plan}:{id:crypto.randomUUID(),revision:0};
   $('overview').hidden=true;$('new-plan').hidden=true;$('editor').hidden=false;
   $('description-form').hidden=!!plan;$('review-form').hidden=!plan;
@@ -187,6 +260,7 @@ function openEditor(plan=null){
   if(plan)review(plan);else $('description').focus();
 }
 function closeEditor(){
+  $('push-panel').hidden=false;
   recognition?.abort();recognition=null;draft=null;
   $('interpret').disabled=false;$('manual').disabled=false;
   $('editor').hidden=true;$('overview').hidden=false;$('new-plan').hidden=false;
@@ -220,6 +294,11 @@ async function refresh(message=''){
     }
     $('plans').replaceChildren(fragment);$('empty').hidden=plans.length!==0;
     if(!draft)status(message);
+    if(requestedPlan && !draft){
+      const plan=plans.find(p=>p.id===requestedPlan);requestedPlan=null;
+      if(plan && Number.isSafeInteger(requestedRun) && requestedRun>0 && requestedRun<Number.MAX_SAFE_INTEGER)openHistory(plan,requestedRun);
+      else status('Der verlinkte Zeitplan oder sein Ergebnis ist nicht mehr verfügbar.',true);
+    }
   }catch(e){if(!draft&&version===loadVersion)status([message,e.message].filter(Boolean).join(' '),true)}
   finally{if(version===loadVersion)$('refresh').disabled=false}
 }
@@ -323,5 +402,6 @@ async function saveOrRemove(remove){
 $('review-form').onsubmit=e=>{e.preventDefault();saveOrRemove(false)};
 $('remove').onclick=()=>saveOrRemove(true);
 refresh();
+setupPushControls();
 </script>
 </body></html>
