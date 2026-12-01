@@ -16,11 +16,15 @@ Im Nachrichtenfeld zeigt ein Stift die normale Eingabe an. Bei einem Anhang oder
 | Automatische Ausführung · v9.8 | Im Zeitplan „Automatisch ausführen“ einschalten und speichern. Die Übersicht zeigt den nächsten Termin in der gewählten Zeitzone. Nemo bearbeitet den Auftrag serverseitig und kann dafür das Web durchsuchen. Unter „Ergebnisse“ stehen Antworten, Webquellen und der Ausführungsstatus. Zum Pausieren die Option ausschalten und speichern. |
 | Browser-Benachrichtigungen · v9.9 | Unter „Geplante Aufgaben“ Benachrichtigungen für dieses Gerät einschalten. Eine fertige Aufgabe löst auch bei geschlossenem Tab eine Mitteilung aus. Antippen öffnet die zugehörige Antwort. Das Gerät lässt sich dort wieder abmelden. |
 
+## Dateivorschau und Chatliste · v9.10
+
+Anhang vor dem Senden oder in der Nachricht anklicken. PDFs lassen sich durchblättern, Bilder vergrößern und Audio- und Videodateien abspielen. Die Schaltfläche „Vorschau“ öffnet unterstützte Python-Ausgabedateien, „Seitenvorschau“ öffnet eine HTML-Vorschau rechts. Auf dem Desktop lassen sich die Trennlinien ziehen oder mit den Pfeiltasten verschieben. Das Menü links blendet die Chatliste ein und aus. Auf kleinen Bildschirmen erhält die Vorschau den ganzen Bildschirm.
+
 ## Weitere offene Wünsche
 
 | Bereich | Umfang |
 |---|---|
-| Dateivorschau und Seitenleisten | Schließbare, in der Breite verstellbare Vorschau rechts und Chatliste links. Zunächst PDF, Bilder, Audio und Video testen, danach Tabellen, Word-Dokumente und Präsentationen. |
+| Office-Vorschauen | Als Nächstes Tabellen, Word-Dokumente und Präsentationen im Vorschaufeld öffnen. |
 | Projekte | Projekteinträge in der Chatliste, gemeinsamer Kontext und eine Übersicht mit generierten Bildern und Dateien. Eigene Fotos, Dateien und Fakten ohne Antwort hinzufügen. Weiterarbeit für ein Projekt planen. |
 | Hintergrundaufgaben und Subagenten | Umfangreiche Aufgaben in getrennte Arbeitsschritte aufteilen, im Hintergrund bearbeiten und die Teilergebnisse zusammenführen. |
 | Automatische Werkzeugwahl | Vorhandene Websuche und Bilderzeugung auch in den bisher eingeschränkten Kombinationen mit Denkmodus und Bildanhängen prüfen. |
