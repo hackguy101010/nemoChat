@@ -131,6 +131,7 @@ main{container-type:inline-size}
 #preview-content img,#preview-content video,#preview-content canvas{display:block;max-width:100%;margin:auto}
 #preview-content audio,#preview-content canvas{width:100%}#preview-content video{max-height:100%}
 #preview-content iframe{width:100%;height:100%;border:0;background:white}
+#preview-content:has(>.office-frame){padding:0;overflow:hidden}#preview-content .office-frame{display:block}
 #preview-content pre{white-space:pre-wrap;overflow-wrap:anywhere}
 .pdf-controls{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:10px}.pdf-controls span{font-size:14px}
 .file-action{font-size:13px;color:var(--accent);margin:4px 6px 4px 0;padding:3px 8px}
@@ -141,7 +142,7 @@ main{container-type:inline-size}
 </head>
 <body>
 <div id="app">
-<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v9.10</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
+<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v9.11</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
 <main>
 <div id="top"><button id="menu" type="button" aria-label="Chatliste" aria-controls="side">☰</button><h2 id="ttl">Neuer Chat</h2>
@@ -165,7 +166,7 @@ main{container-type:inline-size}
   <button type="button" class="ib" id="mic" aria-pressed="false" title="Spracheingabe" aria-label="Spracheingabe">🎤</button>
   <button id="sd" class="p">Senden</button>
 </form>
-<input id="fi" type="file" multiple hidden accept="image/*,audio/*,video/*,.pdf,.mp3,.wav,.m4a,.flac,.ogg,.mp4,.webm,.mov,.txt,.md,.csv,.tsv,.json,.log,.xml,.html,.css,.js,.ts,.py,.java,.c,.cpp,.cs,.go,.rs,.sql,.yml,.yaml,.ini,.xlsx,.xls,.zip,.parquet,.npy,.sqlite,.db,text/*">
+<input id="fi" type="file" multiple hidden accept="image/*,audio/*,video/*,.pdf,.mp3,.wav,.m4a,.flac,.ogg,.mp4,.webm,.mov,.txt,.md,.csv,.tsv,.json,.log,.xml,.html,.css,.js,.ts,.py,.java,.c,.cpp,.cs,.go,.rs,.sql,.yml,.yaml,.ini,.xlsx,.xls,.docx,.doc,.pptx,.ppt,.zip,.parquet,.npy,.sqlite,.db,text/*">
 </main>
 <div id="right-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Dateivorschau" aria-controls="file-preview" tabindex="0" hidden></div>
 <aside id="file-preview" aria-labelledby="preview-name" hidden>
@@ -952,7 +953,7 @@ async function attachFiles(files,fromClipboard=false){
           if(kind==='application/pdf'){
             try{value=await pdfText(await f.arrayBuffer())}catch{}
             if(!value?.trim())value='[PDF-Anhang ohne auslesbaren Text: '+name+']';
-          }else if(/^(audio|video)\//.test(kind)||BIN.test(name)){
+          }else if(/^(audio|video)\//.test(kind)||officeMimes.has(kind)||BIN.test(name)){
             value='[Binärdatei, '+Math.ceil(f.size/1024)+' KB: nur für Python-Code lesbar]';
           }else{
             value=(await f.text()).trim();
@@ -1022,7 +1023,7 @@ async function shrink(f){
     const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);x.drawImage(b,0,0,cv.width,cv.height);
     const u=cv.toDataURL('image/jpeg',q);if(u.length<190000)return u}
   throw new Error('Bild ist zu groß')}
-const BIN=/\.(xlsx|xls|zip|parquet|npy|sqlite|db)$/i;
+const BIN=/\.(zip|parquet|npy|sqlite|db)$/i;
 const PV=new Set(),isH=(l,c)=>/^(html?|svg)$/i.test(l)||(!l&&/^\s*<(!doctype html|html)/i.test(c));
 const pvHtml=c=>'<div class="pvb"><button data-v="pane">Seitenvorschau</button><button data-v="fs">Vollbild</button><button data-v="x">Schließen</button></div><iframe allowfullscreen sandbox="allow-scripts allow-forms allow-modals allow-popups" referrerpolicy="no-referrer" srcdoc="'+esc(c)+'"></iframe>';
 function togglePv(b){
@@ -1036,17 +1037,25 @@ function pvAct(b){
   const on=pv.classList.toggle('full');b.textContent=on?'Vollbild beenden':'Vollbild';
   if(on){if(pv.requestFullscreen)pv.requestFullscreen().catch(()=>{})}else if(document.fullscreenElement)document.exitFullscreen()}
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)document.querySelectorAll('.pv.full').forEach(p=>{p.classList.remove('full');const f=p.querySelector('[data-v=fs]');if(f)f.textContent='Vollbild'})});
-const MIME={mp3:'audio/mpeg',wav:'audio/wav',m4a:'audio/mp4',aac:'audio/aac',oga:'audio/ogg',ogg:'audio/ogg',opus:'audio/ogg',flac:'audio/flac',mp4:'video/mp4',m4v:'video/mp4',webm:'video/webm',ogv:'video/ogg',mov:'video/quicktime',avi:'video/x-msvideo',bmp:'image/bmp',avif:'image/avif',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',svg:'image/svg+xml',pdf:'application/pdf',csv:'text/csv',txt:'text/plain',json:'application/json',md:'text/markdown',html:'text/html',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',zip:'application/zip',htm:'text/html',py:'text/x-python'};
+const officeTypes={
+  xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',xls:'application/vnd.ms-excel',
+  docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',doc:'application/msword',
+  pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation',ppt:'application/vnd.ms-powerpoint'
+};
+const officeMimes=new Set(Object.values(officeTypes));
+const MIME={...officeTypes,mp3:'audio/mpeg',wav:'audio/wav',m4a:'audio/mp4',aac:'audio/aac',oga:'audio/ogg',ogg:'audio/ogg',opus:'audio/ogg',flac:'audio/flac',mp4:'video/mp4',m4v:'video/mp4',webm:'video/webm',ogv:'video/ogg',mov:'video/quicktime',avi:'video/x-msvideo',bmp:'image/bmp',avif:'image/avif',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',svg:'image/svg+xml',pdf:'application/pdf',csv:'text/csv',txt:'text/plain',json:'application/json',md:'text/markdown',html:'text/html',zip:'application/zip',htm:'text/html',py:'text/x-python'};
 function mime(name){
   const ext=String(name).split('.').pop().toLowerCase();
   return Object.hasOwn(MIME,ext)?MIME[ext]:'application/octet-stream';
 }
 function previewType(name,type=''){
   const byName=mime(String(name||''));
-  const declared=String(type||'').split(';')[0].toLowerCase();
+  const declared=String(type||'').split(';')[0].trim().toLowerCase();
+  if(officeMimes.has(byName))return byName;
+  if(officeMimes.has(declared))return declared;
   return /^(image|audio|video)\//.test(declared)||declared==='application/pdf'?declared:byName;
 }
-function previewable(type){return ['application/pdf','text/html','text/x-python'].includes(type)||/^(image|audio|video)\//.test(type)}
+function previewable(type){return officeMimes.has(type)||['application/pdf','text/html','text/x-python'].includes(type)||/^(image|audio|video)\//.test(type)}
 function docKind(doc){return previewType(doc.name,doc.localFile?.type||doc.type||(okImg(doc.img)?'image/jpeg':''))}
 function openDoc(doc,trigger){
   if(!doc)return;
@@ -1055,6 +1064,7 @@ function openDoc(doc,trigger){
 function closePreview(restoreFocus=true){
   if(!preview)return;
   const previous=preview;preview=null;
+  previous.stopOffice?.();
   $('#preview-content').replaceChildren();
   if(previous.task)previous.task.destroy().catch(()=>{});
   if(previous.ownedURL)URL.revokeObjectURL(previous.ownedURL);
@@ -1098,6 +1108,7 @@ function showPreview(file,trigger){
     }
     return;
   }
+  if(officeMimes.has(file.type)){showOffice(state,file,url);return;}
   if(file.type==='application/pdf'){showPdf(state,url);return}
   const tag=file.type.startsWith('audio/')?'audio':file.type.startsWith('video/')?'video':'img';
   const media=document.createElement(tag);
@@ -1105,6 +1116,37 @@ function showPreview(file,trigger){
   else {media.controls=true;media.preload='metadata';if(tag==='video')media.playsInline=true;}
   media.addEventListener('error',()=>{if(preview===state)body.textContent='Dieser Browser kann die Datei nicht anzeigen. Du kannst sie herunterladen.'},{once:true});
   media.src=url;body.append(media);
+}
+async function showOffice(state,file,url){
+  const body=$('#preview-content');
+  body.textContent='Office-Vorschau wird geladen …';
+  const frame=document.createElement('iframe');
+  frame.title='Vorschau: '+file.name;frame.className='office-frame';
+  frame.setAttribute('sandbox','allow-scripts');frame.referrerPolicy='no-referrer';
+  const controller=new AbortController();
+  let port,timer;
+  state.stopOffice=()=>{clearTimeout(timer);controller.abort();port?.close();};
+  function failed(){
+    if(preview!==state)return;
+    state.stopOffice();body.textContent='Die Office-Vorschau konnte nicht geladen werden. Du kannst die Originaldatei herunterladen.';
+  }
+  try{
+    let blob=file.blob;
+    if(!(blob instanceof Blob)){
+      const response=await fetch(url,{signal:controller.signal});
+      if(!response.ok)throw new Error('Datei nicht verfügbar.');
+      blob=await response.blob();
+    }
+    if(preview!==state)return;
+    window.addEventListener('message',event=>{
+      if(event.source!==frame.contentWindow||event.origin!=='null'||event.data!=='nemo-office-ready'||!event.ports[0]||port)return;
+      clearTimeout(timer);
+      port=event.ports[0];port.onmessage=({data})=>{if(data==='close'&&preview===state)closePreview()};
+      port.postMessage({file:blob,name:file.name});
+    },{signal:controller.signal});
+    frame.addEventListener('error',failed,{once:true,signal:controller.signal});
+    timer=setTimeout(failed,45000);frame.src='/office-preview/';body.replaceChildren(frame);
+  }catch{failed()}
 }
 async function showPdf(state,url){
   const body=$('#preview-content');

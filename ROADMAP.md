@@ -20,11 +20,14 @@ Im Nachrichtenfeld zeigt ein Stift die normale Eingabe an. Bei einem Anhang oder
 
 Anhang vor dem Senden oder in der Nachricht anklicken. PDFs lassen sich durchblättern, Bilder vergrößern und Audio- und Videodateien abspielen. Die Schaltfläche „Vorschau“ öffnet unterstützte Python-Ausgabedateien, „Seitenvorschau“ öffnet eine HTML-Vorschau rechts. Auf dem Desktop lassen sich die Trennlinien ziehen oder mit den Pfeiltasten verschieben. Das Menü links blendet die Chatliste ein und aus. Auf kleinen Bildschirmen erhält die Vorschau den ganzen Bildschirm.
 
+## Office-Vorschau · v9.11
+
+Excel-Arbeitsblätter wechseln, Word-Dokumente lesen und PowerPoint-Folien durchblättern. Die Dateivorschau öffnet lokale Anhänge und von Python erstellte Dateien im Chat. Sie unterstützt XLSX, DOCX und PPTX sowie die älteren Office-Formate XLS, DOC und PPT. Der Browser lädt die Anzeige erst beim Öffnen einer Office-Datei.
+
 ## Weitere offene Wünsche
 
 | Bereich | Umfang |
 |---|---|
-| Office-Vorschauen | Als Nächstes Tabellen, Word-Dokumente und Präsentationen im Vorschaufeld öffnen. |
 | Projekte | Projekteinträge in der Chatliste, gemeinsamer Kontext und eine Übersicht mit generierten Bildern und Dateien. Eigene Fotos, Dateien und Fakten ohne Antwort hinzufügen. Weiterarbeit für ein Projekt planen. |
 | Hintergrundaufgaben und Subagenten | Umfangreiche Aufgaben in getrennte Arbeitsschritte aufteilen, im Hintergrund bearbeiten und die Teilergebnisse zusammenführen. |
 | Automatische Werkzeugwahl | Vorhandene Websuche und Bilderzeugung auch in den bisher eingeschränkten Kombinationen mit Denkmodus und Bildanhängen prüfen. |

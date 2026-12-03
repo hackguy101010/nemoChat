@@ -1,0 +1,4 @@
+/office-preview/*
+  Referrer-Policy: no-referrer
+  X-Content-Type-Options: nosniff
+  Content-Security-Policy: frame-ancestors 'self'; sandbox allow-scripts
