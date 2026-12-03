@@ -55,7 +55,10 @@ export default {
       try {
         up = await postChat(env, body, req.signal);
       } catch (e) { return J({ error: 'NVIDIA nicht erreichbar: ' + e.message }, 502); }
-      return new Response(up.body, { status: up.status, headers: { 'content-type': up.headers.get('content-type') || 'application/json', 'cache-control': 'no-store' } });
+      const headers = new Headers({ 'content-type': up.headers.get('content-type') || 'application/json', 'cache-control': 'no-store' });
+      const retryAfter = up.headers.get('retry-after');
+      if (retryAfter !== null) headers.set('retry-after', retryAfter);
+      return new Response(up.body, { status: up.status, headers });
     }
     if (pathname === '/api/search' && req.method === 'POST') {
       if (!env.TAVILY_API_KEY) return J({ error: 'TAVILY_API_KEY ist in Cloudflare nicht gesetzt.' }, 500);

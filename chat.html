@@ -163,7 +163,7 @@ main{container-type:inline-size}
 </head>
 <body>
 <div id="app">
-<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v9.14</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
+<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v9.14.1</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
 <main>
 <div id="top"><button id="menu" type="button" aria-label="Chatliste" aria-controls="side">☰</button><h2 id="ttl">Neuer Chat</h2><button id="current-project" type="button" title="Projektübersicht öffnen" hidden></button>
@@ -618,6 +618,33 @@ function modelHistory(messages){
   }
   return result;
 }
+function retryAfterMs(headers){
+  const value=headers.get('retry-after')?.trim();
+  if(!value)return 0;
+  if(/^\d+$/.test(value))return Number(value)*1000;
+  const when=Date.parse(value);
+  return Number.isFinite(when)?Math.max(0,when-Date.now()):0;
+}
+function waitForModelRetry(ms,signal){
+  return new Promise((resolve,reject)=>{
+    signal.throwIfAborted();
+    const timer=setTimeout(()=>{
+      signal.removeEventListener('abort',stop);
+      resolve();
+    },ms);
+    function stop(){clearTimeout(timer);reject(signal.reason)}
+    signal.addEventListener('abort',stop,{once:true});
+  });
+}
+async function modelErrorText(response){
+  const raw=await response.text();
+  let detail=raw;
+  try{
+    const j=JSON.parse(raw);
+    detail=j.error?.message??j.error??j.detail??j.message??raw;
+  }catch{/* Manche Endpunkte senden Klartext. */}
+  return (typeof detail==='string'?detail:JSON.stringify(detail)).slice(0,300);
+}
 async function stream(c,a,upd,sig,extra=[],final=false,guide=null){
   if(a.gen)return;
   const hasImg=!!guide?.project?.photos.length||c.msgs.some(m=>(m.docs||[]).some(d=>d.img));
@@ -634,7 +661,9 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null){
   beginRound(a,hasImg,extra,final);upd();
   if(useTools)msgs.unshift({role:'system',content:toolHint()});
   for(const message of extra)appendModelMessage(msgs,message);
-  const post=(kw,tl)=>{
+  const retryDelays=[5000,15000],label=modelNames.get(mdl||ULTRA)||mdl;
+  let retries=0;
+  const post=async(kw,tl)=>{
     const params={model:mdl||undefined,messages:msgs,stream:true,max_tokens:16000,temperature:cfg.temp};
     if(kimi){
       params.temperature=Math.min(1,cfg.temp);
@@ -644,12 +673,32 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null){
       if(kw)params.chat_template_kwargs=kw===2?{...k,enable_thinking:true,force_nonempty_content:true}:k;
     }
     if(tl){params.tools=toolList();if(!kimi)params.tool_choice='auto'}
-    return fetch('/api/chat',{method:'POST',signal:sig,headers:{'content-type':'application/json',authorization:'Bearer '+cfg.pw},body:JSON.stringify(params)});
+    const request={method:'POST',signal:sig,headers:{'content-type':'application/json',authorization:'Bearer '+cfg.pw},body:JSON.stringify(params)};
+    for(;;){
+      const response=await fetch('/api/chat',request);
+      if(response.status!==503)return response;
+      const after=retryAfterMs(response.headers);
+      if(retries>=retryDelays.length||after>60000){
+        const detail=await modelErrorText(response);
+        const reason=/max_wait_ms|queue.{0,80}(timeout|limit|full)/i.test(detail)
+          ?'Das Wartelimit für '+label+' wurde erreicht.'
+          :label+' ist gerade nicht verfügbar.'+(detail?' '+detail:'');
+        const next=after>60000?'Der Anbieter bittet um eine längere Pause. ':'';
+        throw Object.assign(new Error(reason+' '+next+'Versuche es später über „Neu generieren“ erneut.'),{status:503});
+      }
+      const delay=Math.max(retryDelays[retries],after);
+      retries++;
+      await response.body?.cancel();
+      const attempt='Wiederholung '+retries+' von '+retryDelays.length;
+      ph(a,'Wartet auf '+label+' …',attempt+' in '+Math.ceil(delay/1000)+' s');upd();
+      await waitForModelRetry(delay,sig);
+      ph(a,'Fragt '+label+' erneut an …',attempt);upd();
+    }
   };
   let tl=useTools,r=await post(kwOff[mdl]?0:(tl?2:1),tl);
   if(!r.ok&&[400,422].includes(r.status)&&tl){const r1=await post(kwOff[mdl]?0:1,false);if(r1.ok){toolsOff.add(mdl);tl=false;r=r1;a.note='Der Endpunkt hat Werkzeugaufrufe abgelehnt; Python läuft nur über den Ausführen-Knopf.'}}
   if(!r.ok&&[400,422].includes(r.status)&&!kimi&&!kwOff[mdl]){const r2=await post(0,false);if(r2.ok){kwOff[mdl]=true;r=r2;a.note='Der Endpunkt hat den Denkmodus-Schalter abgelehnt; es läuft mit Standardverhalten.'}}
-  if(!r.ok){let t=await r.text();try{const j=JSON.parse(t);t=j.error?.message||j.error||j.detail||j.message||t}catch{}throw Object.assign(new Error(String(t).slice(0,300)),{status:r.status})}
+  if(!r.ok)throw Object.assign(new Error(await modelErrorText(r)),{status:r.status});
   a.model=mdl||ULTRA;
   const rd=r.body.getReader(),dec=new TextDecoder();let buf='';const calls=[],activity=new OutputActivity();let text='',roundReasoning='';
   const result=()=>({calls:calls.filter(Boolean),text,...(kimi&&roundReasoning?{reasoning_content:roundReasoning}:{})});
