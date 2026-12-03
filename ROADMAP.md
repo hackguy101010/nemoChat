@@ -34,6 +34,10 @@ Excel-Arbeitsblätter wechseln, Word-Dokumente lesen und PowerPoint-Folien durch
 
 „Aus den Projektchats“ sammelt die Anhänge, generierten Bilder, HTML-/SVG-Codeblöcke und Python-Ausgaben der zugehörigen Chats. Neue Python-Ausgaben werden im Chat auf dem Gerät gespeichert. Fehlt bei älteren oder synchronisierten Ausgaben das Original, zeigt die Übersicht den verfügbaren Namen oder Textauszug.
 
+## Modellauswahl im Chat · v9.14
+
+Oben im Chat lässt sich zwischen Nemotron 3 Ultra, Nemotron 3.5 Super VL, Kimi K3.1 Pro und einer eigenen NVIDIA-Modell-ID wechseln. Die Auswahl wird auf diesem Gerät gespeichert und gilt ab der nächsten Antwort. Mit Kimi laufen Text- und Bildfragen über `moonshotai/kimi-k3.1-pro`. Für Kimi stehen die Denkstufen Niedrig, Mittel und Hoch zur Verfügung.
+
 ## Weitere offene Wünsche
 
 | Bereich | Umfang |

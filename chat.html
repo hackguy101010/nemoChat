@@ -156,14 +156,18 @@ main{container-type:inline-size}
 .gallery-open{display:flex;align-items:center;gap:10px;text-align:left;min-width:0;flex:1;background:transparent;border-color:transparent}
 .gallery-open img{width:54px;height:48px;object-fit:contain;flex:none;border-radius:4px;background:var(--bg)}
 .gallery-open span{min-width:0;overflow-wrap:anywhere}.gallery-open strong,.gallery-open small{display:block}.gallery-open small{color:var(--mute)}
+.model-picker{display:flex;align-items:center;gap:6px;color:var(--mute);font-size:13px;min-width:0}
+#chat-model{max-width:min(43vw,245px);min-width:0;font:inherit;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px}
+@media(max-width:600px){.model-picker span{display:none}#top{gap:6px}#current-project{max-width:22%}}
 </style>
 </head>
 <body>
 <div id="app">
-<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v9.13</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
+<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v9.14</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
 <main>
 <div id="top"><button id="menu" type="button" aria-label="Chatliste" aria-controls="side">☰</button><h2 id="ttl">Neuer Chat</h2><button id="current-project" type="button" title="Projektübersicht öffnen" hidden></button>
+<label class="model-picker"><span>Modell</span><select id="chat-model" aria-label="Chatmodell"></select></label>
 </div>
 <div id="msgs"></div>
 <div id="activity" class="stat" hidden><span class="dot" aria-hidden="true"></span><span id="phase-label" role="status" aria-atomic="true"></span><small id="phase-detail"></small><span id="phase-time" class="el" aria-hidden="true"></span><button id="stop-answer" type="button">Stopp</button></div>
@@ -264,6 +268,8 @@ main{container-type:inline-size}
 const $=s=>document.querySelector(s),L=localStorage;
 const ld=(k,d)=>{try{return JSON.parse(L.getItem(k))??d}catch{return d}};
 let chats=ld('nc.chats',[]),cfg={pw:'',think:'medium',temp:1,sys:'',model:'',...ld('nc.cfg',{})},curId=null,busy=false,ctl=null,kwOff={},docs=[],web=false,imgMode=false;
+const ULTRA='nvidia/nemotron-3-ultra-550b-a55b',VLM='nvidia/nemotron-3.5-super-vl-120b-a12b',KIMI='moonshotai/kimi-k3.1-pro';
+const modelNames=new Map([[ULTRA,'Nemotron 3 Ultra'],[VLM,'Nemotron 3.5 Super VL'],[KIMI,'Kimi K3.1 Pro']]);
 let activeReply=null,activeConversation=null,activeGuidance=null;
 const displayedChat=()=>activeConversation?.id===curId?activeConversation:cur();
 const cur=()=>chats.find(c=>c.id===curId);
@@ -340,12 +346,12 @@ function view(m,i,last,live){
     +(r?'<details class="think"'+(th?' open':'')+'><summary>Denkprozess</summary><div class="tp">'+esc(r)+'</div></details>':'')
     +(m.steps||[]).map(stepHtml).join('')+'<div>'+md(c,RUNS.get(m))+'</div>'+(m.images||[]).filter(okImg).map(u=>'<div class="gen"><button class="file-thumb" type="button" data-picture="Erzeugtes Bild.'+(u.startsWith('data:image/jpeg;')?'jpg':u.startsWith('data:image/webp;')?'webp':'png')+'" aria-label="Erzeugtes Bild in der Vorschau öffnen"><img alt="Erzeugtes Bild" src="'+u+'"></button><a download="bild.jpg" href="'+u+'">Speichern</a></div>').join('')
     +(m.sources?.length?'<div class="src">Quellen: '+m.sources.map((s,i)=>'<a href="'+esc(s.url)+'" target="_blank" rel="noopener">['+(i+1)+'] '+esc(s.title.slice(0,40))+'</a>').join('')+'</div>':'')+(m.note?'<div class="think">'+esc(m.note)+'</div>':'')+(m.err?'<div class="err">'+esc(m.err)+'</div>':'')
-    +(live?'':'<div class="act"><button data-a="cp">Kopieren</button><button data-a="tts">Vorlesen</button>'+branchButton+(last?'<button data-a="rg"'+disabled+'>Neu generieren</button>':'')+(m.dur?'<span class="meta">'+m.dur+' s</span>':'')+'</div>')+'</div>';
+    +(live?'':'<div class="act"><button data-a="cp">Kopieren</button><button data-a="tts">Vorlesen</button>'+branchButton+(last?'<button data-a="rg"'+disabled+'>Neu generieren</button>':'')+(m.model?'<span class="meta" title="'+esc(m.model)+'">'+esc(modelNames.get(m.model)||m.model)+'</span>':'')+(m.dur?'<span class="meta">'+m.dur+' s</span>':'')+'</div>')+'</div>';
 }
 function draw(){
   if(preview&&preview.owner!==curId)closePreview(false);
   const c=displayedChat(),e=$('#msgs');
-  e.innerHTML=c&&c.msgs.length?c.msgs.map((m,i)=>view(m,i,i===c.msgs.length-1,m===activeReply)).join(''):'<div id="empty"><h3>Womit kann ich helfen?</h3>Nemotron 3 Ultra denkt vor dem Antworten nach. Den Denkaufwand stellst du neben dem Nachrichtenfeld ein.</div>';
+  e.innerHTML=c&&c.msgs.length?c.msgs.map((m,i)=>view(m,i,i===c.msgs.length-1,m===activeReply)).join(''):'<div id="empty"><h3>Womit kann ich helfen?</h3>Den Denkaufwand stellst du neben dem Nachrichtenfeld ein.</div>';
   e.scrollTop=e.scrollHeight;
   setBtn();showActivity();
 }
@@ -489,10 +495,11 @@ async function topicTitle(c){
   ];
   const timeout=new AbortController(),timer=setTimeout(()=>timeout.abort(),30000);
   try{
-    const body={model:cfg.model||undefined,messages,stream:false,temperature:0.2,max_tokens:160,chat_template_kwargs:{enable_thinking:false}};
+    const body={model:cfg.model||undefined,messages,stream:false,temperature:0.2,
+      ...(cfg.model===KIMI?{max_tokens:768,reasoning_effort:'low'}:{max_tokens:160,chat_template_kwargs:{enable_thinking:false}})};
     const request=()=>fetch('/api/chat',{method:'POST',signal:timeout.signal,headers:{'content-type':'application/json',authorization:'Bearer '+cfg.pw},body:JSON.stringify(body)});
     let r=await request();
-    if(r.status===400||r.status===422){delete body.chat_template_kwargs;r=await request()}
+    if(body.chat_template_kwargs&&[400,422].includes(r.status)){delete body.chat_template_kwargs;r=await request()}
     if(!r.ok)throw new Error('Der Titeldienst ist gerade nicht verfügbar.');
     const message=(await r.json()).choices?.[0]?.message;
     const title=split({content:typeof message?.content==='string'?message.content:''}).c.trim()
@@ -613,7 +620,12 @@ function modelHistory(messages){
 }
 async function stream(c,a,upd,sig,extra=[],final=false,guide=null){
   if(a.gen)return;
-  const hasImg=!!guide?.project?.photos.length||c.msgs.some(m=>(m.docs||[]).some(d=>d.img)),mdl=hasImg?(cfg.vlm||VLM):(cfg.model||''),k={enable_thinking:cfg.think!=='off'};if(cfg.think==='medium'&&!hasImg)k.medium_effort=true;const useTools=cfg.tools!==false&&cfg.think!=='off'&&!hasImg&&!toolsOff&&!final;
+  const hasImg=!!guide?.project?.photos.length||c.msgs.some(m=>(m.docs||[]).some(d=>d.img));
+  const selected=guide?.model??cfg.model,think=guide?.think??cfg.think;
+  const mdl=hasImg&&selected!==KIMI&&selected!==VLM?(cfg.vlm||VLM):(selected||'');
+  const kimi=mdl===KIMI,k={enable_thinking:think!=='off'};
+  if(think==='medium'&&!hasImg)k.medium_effort=true;
+  const useTools=cfg.tools!==false&&(kimi||(think!=='off'&&!hasImg))&&!toolsOff.has(mdl)&&!final;
   const history=c.msgs.slice(0,-1);
   if(guide)history[history.length-1]={...guide.message,remarks:guide.message.remarks?.slice(0,guide.initial)};
   const msgs=modelHistory(history);
@@ -622,18 +634,31 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null){
   beginRound(a,hasImg,extra,final);upd();
   if(useTools)msgs.unshift({role:'system',content:toolHint()});
   for(const message of extra)appendModelMessage(msgs,message);
-  const post=(kw,tl)=>fetch('/api/chat',{method:'POST',signal:sig,headers:{'content-type':'application/json',authorization:'Bearer '+cfg.pw},body:JSON.stringify({model:mdl||undefined,messages:msgs,stream:true,max_tokens:16000,temperature:cfg.temp,top_p:.95,...(kw?{chat_template_kwargs:kw===2?{...k,enable_thinking:true,force_nonempty_content:true}:k}:{}),...(tl?{tools:toolList(),tool_choice:'auto'}:{})})});
+  const post=(kw,tl)=>{
+    const params={model:mdl||undefined,messages:msgs,stream:true,max_tokens:16000,temperature:cfg.temp};
+    if(kimi){
+      params.temperature=Math.min(1,cfg.temp);
+      params.reasoning_effort=think==='off'?'low':think==='full'?'high':'medium';
+    }else{
+      params.top_p=.95;
+      if(kw)params.chat_template_kwargs=kw===2?{...k,enable_thinking:true,force_nonempty_content:true}:k;
+    }
+    if(tl){params.tools=toolList();if(!kimi)params.tool_choice='auto'}
+    return fetch('/api/chat',{method:'POST',signal:sig,headers:{'content-type':'application/json',authorization:'Bearer '+cfg.pw},body:JSON.stringify(params)});
+  };
   let tl=useTools,r=await post(kwOff[mdl]?0:(tl?2:1),tl);
-  if(!r.ok&&[400,422].includes(r.status)&&tl){const r1=await post(kwOff[mdl]?0:1,false);if(r1.ok){toolsOff=true;tl=false;r=r1;a.note='Der Endpunkt hat Werkzeugaufrufe abgelehnt; Python läuft nur über den Ausführen-Knopf.'}}
-  if(!r.ok&&[400,422].includes(r.status)&&!kwOff[mdl]){const r2=await post(0,false);if(r2.ok){kwOff[mdl]=true;r=r2;a.note='Der Endpunkt hat den Denkmodus-Schalter abgelehnt; es läuft mit Standardverhalten.'}}
+  if(!r.ok&&[400,422].includes(r.status)&&tl){const r1=await post(kwOff[mdl]?0:1,false);if(r1.ok){toolsOff.add(mdl);tl=false;r=r1;a.note='Der Endpunkt hat Werkzeugaufrufe abgelehnt; Python läuft nur über den Ausführen-Knopf.'}}
+  if(!r.ok&&[400,422].includes(r.status)&&!kimi&&!kwOff[mdl]){const r2=await post(0,false);if(r2.ok){kwOff[mdl]=true;r=r2;a.note='Der Endpunkt hat den Denkmodus-Schalter abgelehnt; es läuft mit Standardverhalten.'}}
   if(!r.ok){let t=await r.text();try{const j=JSON.parse(t);t=j.error?.message||j.error||j.detail||j.message||t}catch{}throw Object.assign(new Error(String(t).slice(0,300)),{status:r.status})}
-  const rd=r.body.getReader(),dec=new TextDecoder();let buf='';const calls=[],activity=new OutputActivity();let text='';
+  a.model=mdl||ULTRA;
+  const rd=r.body.getReader(),dec=new TextDecoder();let buf='';const calls=[],activity=new OutputActivity();let text='',roundReasoning='';
+  const result=()=>({calls:calls.filter(Boolean),text,...(kimi&&roundReasoning?{reasoning_content:roundReasoning}:{})});
   for(;;){const{done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;
     while((i=buf.indexOf('\n'))>=0){const ln=buf.slice(0,i).trim();buf=buf.slice(i+1);
-      if(!ln.startsWith('data:'))continue;const d=ln.slice(5).trim();if(d==='[DONE]')return{calls:calls.filter(Boolean),text};
+      if(!ln.startsWith('data:'))continue;const d=ln.slice(5).trim();if(d==='[DONE]')return result();
       let j;try{j=JSON.parse(d)}catch{continue}
       const dl=j.choices?.[0]?.delta||{},rs=dl.reasoning_content??dl.reasoning;
-      if(rs)a.reasoning=(a.reasoning||'')+rs;
+      if(rs){a.reasoning=(a.reasoning||'')+rs;if(kimi)roundReasoning+=rs}
       if(dl.content){a.content+=dl.content;text+=dl.content}
       let tool;
       for(const delta of dl.tool_calls||[]){
@@ -649,7 +674,7 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null){
       else if(rs)ph(a,'Denkt nach …',fmtN(a.reasoning.length));
       upd()}}
 
-  return{calls:calls.filter(Boolean),text}
+  return result()
 }
 function hint(e){
   if(e.status===401){openCfg('Passwort fehlt oder ist falsch.');return'Passwort falsch.'}
@@ -724,7 +749,7 @@ async function generateReply(source,mode,replacement=null){
   const messageIndex=c.msgs.length-1;
   if(replacement)c.msgs[messageIndex]={...c.msgs[messageIndex],remarks:[...(c.msgs[messageIndex].remarks||[])]};
   const message=c.msgs[messageIndex],start=message.remarks?.length||0;
-  const guide=mode==='image'?null:{message,start,initial:start,sent:start};
+  const guide=mode==='image'?null:{message,start,initial:start,sent:start,model:cfg.model||'',think:cfg.think};
   const a={role:'assistant',content:''},t0=Date.now();ph(a,'Startet …');c.msgs.push(a);
   if(!replacement)touchChat(source,true);
   activeConversation=c;activeGuidance=guide;
@@ -1075,11 +1100,33 @@ for(const id of ['left','right']){
 }
 panelLayout();
 
+function refreshModelPicker(){
+  const picker=$('#chat-model'),selected=cfg.model||'',custom=cfg.customModel;
+  const presets=new Map(Array.from(modelNames,([id,label])=>[id===ULTRA?'':id,label]));
+  for(const id of [custom,selected])if(id&&id!==ULTRA&&!presets.has(id))presets.set(id,id);
+  picker.replaceChildren(...Array.from(presets,([id,label])=>new Option(label,id)),new Option('Eigene Modell-ID …',':edit:'));
+  picker.value=selected===ULTRA?'':selected;
+  picker.title='Chatmodell: '+(selected||ULTRA)+([VLM,KIMI].includes(selected)?'':' · Bei Bildanhängen: '+(cfg.vlm||VLM));
+  $('#th option[value="off"]').textContent=selected===KIMI?'Niedrig':'Aus';
+  $('#th option[value="full"]').textContent=selected===KIMI?'Hoch':'Voll';
+}
+function selectChatModel(id){
+  if(cfg.model&&![ULTRA,VLM,KIMI].includes(cfg.model))cfg.customModel=cfg.model;
+  cfg.model=id;
+  if(id&&![ULTRA,VLM,KIMI].includes(id))cfg.customModel=id;
+  refreshModelPicker();save();
+}
+$('#chat-model').onchange=e=>{
+  const id=e.target.value;
+  if(id===':edit:'){refreshModelPicker();openCfg();$('#md').focus();$('#md').select();return}
+  selectChatModel(id);
+};
+refreshModelPicker();
 $('#th').value=cfg.think;$('#th').onchange=e=>{cfg.think=e.target.value;save()};
 function openCfg(msg){$('#pw').value=cfg.pw;$('#md').value=cfg.model;$('#tp').value=cfg.temp;$('#tv').textContent=cfg.temp;$('#sy').value=cfg.sys;$('#tl').checked=cfg.tools!==false;$('#st').textContent=msg||'';if(!$('#dg').open)$('#dg').showModal()}
 $('#cfgb').onclick=()=>openCfg();$('#cx').onclick=()=>$('#dg').close();
 $('#tp').oninput=e=>$('#tv').textContent=e.target.value;
-$('#sv').onclick=()=>{cfg={...cfg,pw:$('#pw').value,model:$('#md').value.trim(),temp:+$('#tp').value,sys:$('#sy').value,tools:$('#tl').checked};save();setTimeout(loadCap,100);$('#dg').close()};
+$('#sv').onclick=()=>{cfg={...cfg,pw:$('#pw').value,temp:+$('#tp').value,sys:$('#sy').value,tools:$('#tl').checked};selectChatModel($('#md').value.trim());setTimeout(loadCap,100);$('#dg').close()};
 $('#ts').onclick=async()=>{const s=$('#st');s.textContent='Teste …';
   try{const r=await fetch('/api/ping',{headers:{authorization:'Bearer '+$('#pw').value}}),j=await r.json();
     s.textContent=!r.ok?(j.error||'Fehler '+r.status):j.nvidiaKey?'Verbindung ok, NVIDIA-Key ist gesetzt.'+(j.sync?' Sync aktiv.':' Sync noch nicht eingerichtet.'):'Passwort ok, aber NVIDIA_API_KEY fehlt in Cloudflare.'}
@@ -1239,7 +1286,7 @@ function speak(t,b){
   const v=speechSynthesis.getVoices().find(v=>/^de/i.test(v.lang));
   ch.forEach((x,i)=>{const u=new SpeechSynthesisUtterance(x);u.lang='de-DE';if(v)u.voice=v;if(i===ch.length-1)u.onend=u.onerror=()=>{b.textContent='Vorlesen'};speechSynthesis.speak(u)});
   if(ch.length)b.textContent='Stopp'}
-const VLM='nvidia/nemotron-3.5-super-vl-120b-a12b',okImg=u=>typeof u==='string'&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(u);
+const okImg=u=>typeof u==='string'&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(u);
 $('#im').onclick=()=>{selectTool(imgMode?'chat':'image');showTools(false);$('#t').focus()};
 async function shrink(f){
   const b=await createImageBitmap(f);
@@ -1455,7 +1502,7 @@ async function sync(manual){
 $('#ss').onclick=()=>sync(true);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
 setInterval(()=>{if(!document.hidden)sync()},90000);setTimeout(sync,800);
-let toolsOff=false;const MEM={},MAXR=12;
+const toolsOff=new Set(),MEM={},MAXR=12;
 const TOOLS=[{type:'function',function:{name:'run_python',description:'Führt Python-Code im Browser des Nutzers aus (Pyodide mit numpy, pandas, matplotlib, scipy, scikit-learn; fehlende reine Python-Pakete werden installiert). Variablen bleiben zwischen Aufrufen erhalten. Ausgaben mit print(). Diagramme und gespeicherte Dateien sieht der Nutzer automatisch. Angehängte Dateien liegen im Arbeitsverzeichnis.',parameters:{type:'object',properties:{code:{type:'string',description:'Vollständiger Python-Code'}},required:['code']}}}];
 const TOOLHINT='Du hast das Werkzeug run_python. Nutze es für Berechnungen, Datenanalyse, Diagramme, Dateien und alles, was sich durch Ausführen prüfen lässt, statt Ergebnisse zu schätzen. Der Code läuft im Browser des Nutzers (Pyodide), Variablen bleiben zwischen Aufrufen erhalten. Diagramme und gespeicherte Dateien sieht der Nutzer automatisch. Schreibe nach dem Werkzeugaufruf eine kurze Antwort mit dem Ergebnis.';
 async function turn(c,a,upd,sig,guide){
@@ -1491,7 +1538,7 @@ async function turn(c,a,upd,sig,guide){
       if(r?.text)extra.push({role:'assistant',content:r.text});
       continue;
     }
-    extra.push({role:'assistant',content:r.text||'',tool_calls:calls});
+    extra.push({role:'assistant',content:r.text||'',tool_calls:calls,...(r.reasoning_content?{reasoning_content:r.reasoning_content}:{})});
     for(const t of calls){
       if(sig.aborted)throw new DOMException('Abgebrochen','AbortError');
       const key=t.function.name+'|'+t.function.arguments;
