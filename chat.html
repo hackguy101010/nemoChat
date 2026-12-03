@@ -167,7 +167,7 @@ main{container-type:inline-size}
 </head>
 <body>
 <div id="app">
-<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v9.14.3</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
+<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v9.14.4</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
 <main>
 <div id="top"><button id="menu" type="button" aria-label="Chatliste" aria-controls="side">☰</button><h2 id="ttl">Neuer Chat</h2><button id="current-project" type="button" title="Projektübersicht öffnen" hidden></button>
@@ -265,9 +265,12 @@ main{container-type:inline-size}
 <h3 style="margin:0">Einstellungen</h3>
 <label for="pw">Passwort der App</label><input id="pw" type="password" autocomplete="current-password">
 <label for="md">Modell-ID (leer = Nemotron 3 Ultra)</label><input id="md" placeholder="nvidia/nemotron-3-ultra-550b-a55b">
-<label for="kimi-wait">Kimi-Wartelimit in Sekunden</label>
-<input id="kimi-wait" type="number" min="1" max="3600" step="1" required aria-describedby="kimi-wait-help">
-<small id="kimi-wait-help">Standard: 15 Sekunden. Gilt pro Modellaufruf bis zum ersten Denk-, Text- oder Werkzeugsignal. Innerhalb dieser Zeit kann Nemo abgewiesene Anfragen erneut senden.</small>
+<label for="chat-wait">Wartelimit für alle Chatmodelle (Sekunden)</label>
+<input id="chat-wait" type="number" min="1" max="3600" step="1" required aria-describedby="chat-wait-help">
+<small id="chat-wait-help">Standard: 10 Sekunden bis zum ersten Denk-, Text- oder Werkzeugsignal pro Modellaufruf.</small>
+<label for="model-wait" id="model-wait-label">Eigenes Wartelimit für dieses Modell (Sekunden)</label>
+<input id="model-wait" type="number" min="1" max="3600" step="1" aria-describedby="model-wait-help">
+<small id="model-wait-help">Leer lassen, um das gemeinsame Wartelimit zu verwenden.</small>
 <label for="tp">Temperatur: <span id="tv"></span></label><input id="tp" type="range" min="0" max="1.5" step="0.05">
 <label for="sy">Eigene Anweisungen</label><textarea id="sy" rows="3" placeholder="z. B. Antworte kurz und auf Deutsch."></textarea>
 <label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input id="tl" type="checkbox" style="width:auto"> Modell darf Werkzeuge selbst nutzen (Python, Websuche, Bilder)</label>
@@ -280,6 +283,14 @@ const ld=(k,d)=>{try{return JSON.parse(L.getItem(k))??d}catch{return d}};
 let chats=ld('nc.chats',[]),cfg={pw:'',think:'medium',temp:1,sys:'',model:'',...ld('nc.cfg',{})},curId=null,busy=false,ctl=null,kwOff={},docs=[],web=false,imgMode=false;
 const ULTRA='nvidia/nemotron-3-ultra-550b-a55b',VLM='nvidia/nemotron-3.5-super-vl-120b-a12b',KIMI='moonshotai/kimi-k3.1-pro';
 const modelNames=new Map([[ULTRA,'Nemotron 3 Ultra'],[VLM,'Nemotron 3.5 Super VL'],[KIMI,'Kimi K3.1 Pro']]);
+function validWait(value){return Number.isInteger(value)&&value>=1&&value<=3600}
+if(!cfg.modelWaits&&validWait(cfg.kimiWait)&&cfg.kimiWait!==15)cfg.modelWaits={[KIMI]:cfg.kimiWait};
+delete cfg.kimiWait;
+function defaultWait(settings){return validWait(settings.waitSeconds)?settings.waitSeconds:10}
+function modelWait(id,settings){
+  const value=settings.modelWaits?.[id];
+  return validWait(value)?value:defaultWait(settings);
+}
 let activeReply=null,activeConversation=null,activeGuidance=null;
 const displayedChat=()=>activeConversation?.id===curId?activeConversation:cur();
 const cur=()=>chats.find(c=>c.id===curId);
@@ -674,9 +685,10 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null){
   beginRound(a,hasImg,extra,final);upd();
   if(useTools)msgs.unshift({role:'system',content:toolHint()});
   for(const message of extra)appendModelMessage(msgs,message);
-  const seconds=guide?.kimiWait??kimiWait();
+  const id=mdl||ULTRA,label=modelNames.get(id)||id;
+  const seconds=modelWait(id,guide?.waitSettings??cfg);
   async function receive(signal,started,deadline){
-    const retryDelays=[5000,15000],label=modelNames.get(mdl||ULTRA)||mdl;
+    const retryDelays=[5000,15000];
     let retries=0;
     const post=async(kw,tl)=>{
       const params={model:mdl||undefined,messages:msgs,stream:true,max_tokens:16000,temperature:cfg.temp};
@@ -691,20 +703,19 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null){
       const request={method:'POST',signal,headers:{'content-type':'application/json',authorization:'Bearer '+cfg.pw},body:JSON.stringify(params)};
       for(;;){
         const response=await fetch('/api/chat',request);
-        if(response.status!==503&&!(kimi&&[408,504].includes(response.status)))return response;
+        if(![408,503,504].includes(response.status))return response;
         const after=retryAfterMs(response.headers);
         const delay=Math.max(retryDelays[Math.min(retries,retryDelays.length-1)],after);
-        if(kimi?Date.now()+delay>=deadline:retries>=retryDelays.length||after>60000){
+        if(Date.now()+delay>=deadline){
           const detail=await modelErrorText(response);
           const reason=/max_wait_ms|queue.{0,80}(timeout|limit|full)/i.test(detail)
             ?'Das Wartelimit für '+label+' wurde erreicht.'
             :label+' ist gerade nicht verfügbar.'+(detail?' '+detail:'');
-          const next=kimi?'Für eine Wiederholung reicht die verbleibende Wartezeit nicht. Du kannst das Kimi-Wartelimit in den Einstellungen erhöhen. ':after>60000?'Der Anbieter bittet um eine längere Pause. ':'';
-          throw Object.assign(new Error(reason+' '+next+'Versuche es später über „Neu generieren“ erneut.'),{status:response.status});
+          throw Object.assign(new Error(reason+' Für eine Wiederholung reicht die verbleibende Wartezeit nicht. Du kannst das Wartelimit in den Einstellungen erhöhen und „Neu generieren“ wählen.'),{status:response.status});
         }
         retries++;
         await response.body?.cancel();
-        const attempt='Wiederholung '+retries+(kimi?' · Wartelimit '+seconds+' s':' von '+retryDelays.length);
+        const attempt='Wiederholung '+retries+' · Wartelimit '+seconds+' s';
         ph(a,'Wartet auf '+label+' …',attempt+' in '+Math.ceil(delay/1000)+' s');upd();
         await waitForModelRetry(delay,signal);
         ph(a,'Fragt '+label+' erneut an …',attempt);upd();
@@ -741,9 +752,8 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null){
 
     return result()
   }
-  if(!kimi)return receive(sig,()=>{},Infinity);
   const controller=new AbortController(),deadline=Date.now()+seconds*1000;
-  const timeout=new Error('Kimi hat innerhalb von '+seconds+' Sekunden keine Antwort begonnen. Du kannst das Kimi-Wartelimit in den Einstellungen erhöhen und „Neu generieren“ wählen.');
+  const timeout=new Error(label+' hat innerhalb von '+seconds+' Sekunden keine Antwort begonnen. Du kannst das Wartelimit in den Einstellungen erhöhen und „Neu generieren“ wählen.');
   const stop=()=>controller.abort(sig.reason);
   sig.throwIfAborted();sig.addEventListener('abort',stop,{once:true});
   const timer=setTimeout(()=>controller.abort(timeout),seconds*1000);
@@ -824,7 +834,7 @@ async function generateReply(source,mode,replacement=null){
   const messageIndex=c.msgs.length-1;
   if(replacement)c.msgs[messageIndex]={...c.msgs[messageIndex],remarks:[...(c.msgs[messageIndex].remarks||[])]};
   const message=c.msgs[messageIndex],start=message.remarks?.length||0;
-  const guide=mode==='image'?null:{message,start,initial:start,sent:start,model:cfg.model||'',think:cfg.think,kimiWait:kimiWait()};
+  const guide=mode==='image'?null:{message,start,initial:start,sent:start,model:cfg.model||'',think:cfg.think,waitSettings:{waitSeconds:cfg.waitSeconds,modelWaits:cfg.modelWaits}};
   const a={role:'assistant',content:''},t0=Date.now();ph(a,'Startet …');c.msgs.push(a);
   if(!replacement)touchChat(source,true);
   activeConversation=c;activeGuidance=guide;
@@ -1199,11 +1209,22 @@ $('#chat-model').onchange=e=>{
 };
 refreshModelPicker();
 $('#th').value=cfg.think;$('#th').onchange=e=>{cfg.think=e.target.value;save()};
-function kimiWait(){return Number.isInteger(cfg.kimiWait)&&cfg.kimiWait>=1&&cfg.kimiWait<=3600?cfg.kimiWait:15}
-function openCfg(msg){$('#kimi-wait').value=kimiWait();$('#pw').value=cfg.pw;$('#md').value=cfg.model;$('#tp').value=cfg.temp;$('#tv').textContent=cfg.temp;$('#sy').value=cfg.sys;$('#tl').checked=cfg.tools!==false;$('#st').textContent=msg||'';if(!$('#dg').open)$('#dg').showModal()}
+function showModelWait(){
+  const id=$('#md').value.trim()||ULTRA;
+  const value=cfg.modelWaits?.[id];
+  $('#model-wait-label').textContent='Eigenes Wartelimit für '+(modelNames.get(id)||id)+' (Sekunden)';
+  $('#model-wait').value=validWait(value)?value:'';
+}
+$('#md').oninput=showModelWait;
+function openCfg(msg){$('#chat-wait').value=defaultWait(cfg);$('#pw').value=cfg.pw;$('#md').value=cfg.model;showModelWait();$('#tp').value=cfg.temp;$('#tv').textContent=cfg.temp;$('#sy').value=cfg.sys;$('#tl').checked=cfg.tools!==false;$('#st').textContent=msg||'';if(!$('#dg').open)$('#dg').showModal()}
 $('#cfgb').onclick=()=>openCfg();$('#cx').onclick=()=>$('#dg').close();
 $('#tp').oninput=e=>$('#tv').textContent=e.target.value;
-$('#sv').onclick=()=>{const wait=$('#kimi-wait');if(!wait.reportValidity())return;cfg={...cfg,kimiWait:wait.valueAsNumber,pw:$('#pw').value,temp:+$('#tp').value,sys:$('#sy').value,tools:$('#tl').checked};selectChatModel($('#md').value.trim());setTimeout(loadCap,100);$('#dg').close()};
+$('#sv').onclick=()=>{
+  const wait=$('#chat-wait'),override=$('#model-wait'),id=$('#md').value.trim()||ULTRA;
+  if(!wait.reportValidity()||!override.reportValidity())return;
+  const modelWaits={...cfg.modelWaits,[id]:override.valueAsNumber};
+  if(override.value==='')delete modelWaits[id];
+  cfg={...cfg,modelWaits,waitSeconds:wait.valueAsNumber,pw:$('#pw').value,temp:+$('#tp').value,sys:$('#sy').value,tools:$('#tl').checked};selectChatModel($('#md').value.trim());setTimeout(loadCap,100);$('#dg').close()};
 $('#ts').onclick=async()=>{const s=$('#st');s.textContent='Teste …';
   try{const r=await fetch('/api/ping',{headers:{authorization:'Bearer '+$('#pw').value}}),j=await r.json();
     s.textContent=!r.ok?(j.error||'Fehler '+r.status):j.nvidiaKey?'Verbindung ok, NVIDIA-Key ist gesetzt.'+(j.sync?' Sync aktiv.':' Sync noch nicht eingerichtet.'):'Passwort ok, aber NVIDIA_API_KEY fehlt in Cloudflare.'}
