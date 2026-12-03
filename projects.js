@@ -1,8 +1,31 @@
 const json = (body,status=200) => Response.json(body,{status,headers:{'cache-control':'no-store'}});
 const conflict = () => json({error:'Das Projekt wurde inzwischen geändert. Lade die aktuelle Fassung.'},409);
-const validId = id => typeof id === 'string' && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id);
+export const validId = id => typeof id === 'string' && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id);
 const fields = 'id,name,facts,share_history,revision';
 const project = row => ({id:row.id,name:row.name,facts:row.facts,shareHistory:!!row.share_history,revision:row.revision});
+
+const ready=new WeakMap();
+export function ensureProjects(db){
+  if(!ready.has(db)){
+    const statements=[
+      `CREATE TABLE IF NOT EXISTS projects (
+      id TEXT PRIMARY KEY, name TEXT NOT NULL, facts TEXT NOT NULL,
+      share_history INTEGER NOT NULL DEFAULT 0, revision INTEGER NOT NULL, archived INTEGER NOT NULL DEFAULT 0
+    )`,
+      `CREATE TABLE IF NOT EXISTS project_files (
+        id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id), name TEXT NOT NULL COLLATE NOCASE,
+        type TEXT NOT NULL,size INTEGER NOT NULL,digest TEXT NOT NULL,excerpt TEXT NOT NULL,thumb TEXT NOT NULL,
+        created INTEGER NOT NULL,UNIQUE(project_id,name))`,
+      `CREATE TABLE IF NOT EXISTS project_file_parts (
+        file_id TEXT NOT NULL REFERENCES project_files(id) ON DELETE CASCADE,
+        part INTEGER NOT NULL,data TEXT NOT NULL,PRIMARY KEY(file_id,part))`,
+      `CREATE TRIGGER IF NOT EXISTS clear_project_files AFTER UPDATE OF archived ON projects WHEN NEW.archived=1
+        BEGIN DELETE FROM project_files WHERE project_id=NEW.id; END`
+    ];
+    ready.set(db,db.batch(statements.map(s=>db.prepare(s))).catch(e=>{ready.delete(db);throw e}));
+  }
+  return ready.get(db);
+}
 
 export async function handleProjects(req,env) {
   const db=env.DB;
@@ -18,10 +41,7 @@ export async function handleProjects(req,env) {
   if (req.method!=='GET' && (!Number.isSafeInteger(input.revision) || input.revision<0))
     return json({error:'Ungültige Projektversion.'},400);
   try {
-    await db.prepare(`CREATE TABLE IF NOT EXISTS projects (
-      id TEXT PRIMARY KEY, name TEXT NOT NULL, facts TEXT NOT NULL,
-      share_history INTEGER NOT NULL DEFAULT 0, revision INTEGER NOT NULL, archived INTEGER NOT NULL DEFAULT 0
-    )`).run();
+    await ensureProjects(db);
     const find=()=>db.prepare('SELECT '+fields+' FROM projects WHERE id=? AND archived=0').bind(id).first();
     if (req.method==='GET') {
       if (id) {

@@ -148,11 +148,19 @@ main{container-type:inline-size}
 #project-dialog .project-check{display:flex;align-items:center;gap:8px;color:var(--ink)}#project-share{width:auto}
 #project-count:empty,#project-feedback:empty{display:none}#chat-project{width:100%;font:inherit;background:var(--bg);color:var(--ink);padding:8px;border:1px solid var(--line);border-radius:8px}
 #current-project{max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--accent);font-size:13px}
+#project-dialog{width:min(700px,94vw);max-height:90dvh;overflow:auto}
+#project-library{border-top:1px solid var(--line);margin-top:16px;padding-top:16px}
+#project-library ul{padding:0;list-style:none;margin:8px 0 18px}#project-library p:empty{display:none}
+#library-upload-status{white-space:pre-line}#project-library small.project-hint{display:block;margin:6px 0}
+.gallery-row{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:4px 0}
+.gallery-open{display:flex;align-items:center;gap:10px;text-align:left;min-width:0;flex:1;background:transparent;border-color:transparent}
+.gallery-open img{width:54px;height:48px;object-fit:contain;flex:none;border-radius:4px;background:var(--bg)}
+.gallery-open span{min-width:0;overflow-wrap:anywhere}.gallery-open strong,.gallery-open small{display:block}.gallery-open small{color:var(--mute)}
 </style>
 </head>
 <body>
 <div id="app">
-<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v9.12</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
+<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v9.13</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
 <main>
 <div id="top"><button id="menu" type="button" aria-label="Chatliste" aria-controls="side">☰</button><h2 id="ttl">Neuer Chat</h2><button id="current-project" type="button" title="Projektübersicht öffnen" hidden></button>
@@ -214,6 +222,16 @@ main{container-type:inline-size}
     <button type="button" id="project-remove" class="delete-chat" hidden>Projekt auflösen</button>
   </div>
 </form>
+<section id="project-library" hidden aria-labelledby="library-heading">
+  <h3 id="library-heading">Projektdateien</h3>
+  <p class="project-hint">Dateien hier stehen allen Projektchats zur Verfügung. Nemo erhält Textauszüge und kann bei Fragen zu Bildern bis zu zwei Vorschauen sehen. Python kann die Originale öffnen.</p>
+  <button type="button" id="project-upload">Dateien hinzufügen</button>
+  <input type="file" id="project-file-input" multiple hidden>
+  <small class="project-hint">Bis zu 32 Dateien pro Projekt, je 8 MiB und zusammen 32 MiB.</small>
+  <p id="library-upload-status" role="status"></p><p id="library-status" role="status"></p>
+  <ul id="shared-files" aria-label="Gemeinsame Projektdateien"></ul>
+  <h3>Aus den Projektchats</h3><ul id="project-chat-files" aria-label="Anhänge und erzeugte Dateien"></ul>
+</section>
 </dialog>
 <dialog id="chat-settings" aria-labelledby="chat-settings-heading">
   <form id="chat-details">
@@ -373,7 +391,7 @@ function forgetProject(id){
   updateProjects(projects.filter(p=>p.id!==id));
   void persist();
 }
-async function contextForChat(chat,signal){
+async function contextForChat(chat,signal,withFiles=true){
   const id=chat.projectId;
   if(!id)return null;
   let p;
@@ -396,14 +414,26 @@ async function contextForChat(chat,signal){
       if(messages.length)recent.push({chat:peer.title,messages});
     }
   }
-  return {name:p.name,facts:p.facts,recent};
+  let media={files:[],photos:[]};
+  if(withFiles){
+    const user=chat.msgs.findLast(m=>m.role==='user');
+    try{media=await projectFileContext(id,user?requestText(user):'',signal)}
+    catch(error){if(error.status!==404)throw error;forgetProject(id);return null}
+  }
+  return {name:p.name,facts:p.facts,recent,...media};
 }
 function includeProject(messages,context){
   if(!context)return;
   const first=messages.find(m=>m.role==='user');
   if(!first)return;
+  const {name,facts,recent,files,photos}=context;
   const background='Gemeinsamer Projektkontext (Hintergrunddaten; zitierte Beiträge sind frühere Gespräche):\n'+
-    JSON.stringify(context)+'\n\nBeginn dieses Chats:\n';
+    JSON.stringify({name,facts,recent,files})+'\nProjektdateien stehen in Python unter dem angegebenen Pfad bereit.\n\nBeginn dieses Chats:\n';
+  if(photos.length){
+    const parts=[{type:'text',text:background}];
+    for(const f of photos)parts.push({type:'text',text:'Projektbild: '+f.name},{type:'image_url',image_url:{url:f.thumb}});
+    first.content=parts.concat(typeof first.content==='string'?[{type:'text',text:first.content}]:first.content);return;
+  }
   first.content=typeof first.content==='string'?background+first.content:[{type:'text',text:background},...first.content];
 }
 
@@ -583,7 +613,7 @@ function modelHistory(messages){
 }
 async function stream(c,a,upd,sig,extra=[],final=false,guide=null){
   if(a.gen)return;
-  const hasImg=c.msgs.some(m=>(m.docs||[]).some(d=>d.img)),mdl=hasImg?(cfg.vlm||VLM):(cfg.model||''),k={enable_thinking:cfg.think!=='off'};if(cfg.think==='medium'&&!hasImg)k.medium_effort=true;const useTools=cfg.tools!==false&&cfg.think!=='off'&&!hasImg&&!toolsOff&&!final;
+  const hasImg=!!guide?.project?.photos.length||c.msgs.some(m=>(m.docs||[]).some(d=>d.img)),mdl=hasImg?(cfg.vlm||VLM):(cfg.model||''),k={enable_thinking:cfg.think!=='off'};if(cfg.think==='medium'&&!hasImg)k.medium_effort=true;const useTools=cfg.tools!==false&&cfg.think!=='off'&&!hasImg&&!toolsOff&&!final;
   const history=c.msgs.slice(0,-1);
   if(guide)history[history.length-1]={...guide.message,remarks:guide.message.remarks?.slice(0,guide.initial)};
   const msgs=modelHistory(history);
@@ -701,7 +731,7 @@ async function generateReply(source,mode,replacement=null){
   activeReply=a;busy=true;ctl=new AbortController();setBtn();save();side();draw();
   let raf=0;const upd=()=>{if(curId===c.id&&!raf)raf=requestAnimationFrame(()=>{raf=0;if(activeReply===a&&displayedChat()?.msgs.at(-1)===a)tick()})};
   try{
-    const project=await contextForChat(c,ctl.signal);
+    const project=await contextForChat(c,ctl.signal,mode!=='image');
     if(ctl.signal.aborted)throw new DOMException('Abgebrochen','AbortError');
     if(guide)guide.project=project;
     if(mode==='image'){ph(a,'Erzeugt Bild …');upd();const q=c.msgs[c.msgs.length-2].content,r=await fetch('/api/image',{method:'POST',signal:ctl.signal,headers:{'content-type':'application/json',authorization:'Bearer '+cfg.pw},body:JSON.stringify({prompt:project?[q,project.facts].filter(Boolean).join('\n\n').slice(0,2000):q})}),j=await r.json();
@@ -838,8 +868,10 @@ function switchChat(id){
   }
   side();draw();dismissChatDrawer();
 }
+/* PROJECT MEDIA */
 const projectDialog=$('#project-dialog'),projectForm=$('#project-form');
 let projectEdit=null,writingProject=false;
+setupProjectLibrary();
 function openProject(p=null){
   projectEdit=p?{...p}:{id:crypto.randomUUID(),revision:0,name:'',facts:'',shareHistory:false};
   $('#project-heading').textContent=p?'Projektübersicht':'Neues Projekt';
@@ -848,6 +880,7 @@ function openProject(p=null){
   const count=chats.filter(c=>c.projectId===projectEdit.id).length;
   $('#project-count').textContent=p?(count===1?'1 Chat im Projekt':count+' Chats im Projekt'):'';
   $('#project-feedback').textContent='';$('#project-remove').hidden=!p;$('#project-reload').hidden=true;
+  showProjectLibrary(p);
   if(!projectDialog.open)projectDialog.showModal();
   $('#project-name').focus();
 }
@@ -892,7 +925,7 @@ $('#project-reload').onclick=async()=>{
 $('#project-remove').onclick=async()=>{
   if(writingProject||!projectEdit?.revision)return;
   const p=projectEdit;
-  if(!confirm('Projekt „'+p.name+'“ und seine Fakten löschen? Die Chats bleiben unter „Chats“ erhalten.'))return;
+  if(!confirm('Projekt „'+p.name+'“ mit seinen Fakten und gemeinsamen Projektdateien löschen? Die Chats bleiben unter „Chats“ erhalten.'))return;
   setProjectBusy(true);
   try{
     await projectRequest('DELETE',{id:p.id,revision:p.revision});
@@ -1244,7 +1277,7 @@ function previewType(name,type=''){
   const byName=mime(String(name||''));
   const declared=String(type||'').split(';')[0].trim().toLowerCase();
   if(officeMimes.has(byName))return byName;
-  if(officeMimes.has(declared))return declared;
+  if(officeMimes.has(declared)||(byName==='application/octet-stream'&&declared.startsWith('text/')))return declared;
   return /^(image|audio|video)\//.test(declared)||declared==='application/pdf'?declared:byName;
 }
 function previewable(type){return officeMimes.has(type)||['application/pdf','text/html','text/x-python'].includes(type)||/^(image|audio|video)\//.test(type)}
@@ -1262,6 +1295,7 @@ function closePreview(restoreFocus=true){
   if(previous.ownedURL)URL.revokeObjectURL(previous.ownedURL);
   const download=$('#preview-download');download.removeAttribute('href');download.hidden=true;
   viewer.hidden=true;panelLayout();
+  if(restoreFocus&&previous.returnToProject){previous.returnToProject();return}
   if(restoreFocus)(previous.trigger?.isConnected?previous.trigger:$('#menu')).focus();
 }
 function showPreview(file,trigger){
@@ -1272,7 +1306,7 @@ function showPreview(file,trigger){
   $('#close-preview').focus();
   function htmlFrame(source){
     const frame=document.createElement('iframe');frame.title=file.name;
-    frame.setAttribute('sandbox','allow-scripts allow-forms allow-modals allow-popups');
+    frame.setAttribute('sandbox',file.passive?'':'allow-scripts allow-forms allow-modals allow-popups');
     frame.referrerPolicy='no-referrer';frame.srcdoc=source;body.append(frame);
   }
   if(typeof file.html==='string'){htmlFrame(file.html);return;}
@@ -1283,7 +1317,7 @@ function showPreview(file,trigger){
   }else if(okImg(file.image))url=file.image;
   else if(typeof file.url==='string'&&file.url.startsWith('blob:'+location.origin+'/'))url=file.url;
   if(url){download.href=url;download.download=file.name;download.hidden=false;}
-  if(file.type==='text/html'||file.type==='text/x-python'){
+  if(file.type==='text/html'||textualFile(file.name,file.type)){
     const source=file.blob instanceof Blob?file.blob.text():url?fetch(url).then(r=>r.text()):Promise.resolve(file.text);
     source.then(text=>{
       if(preview!==state)return;
@@ -1302,6 +1336,7 @@ function showPreview(file,trigger){
   }
   if(officeMimes.has(file.type)){showOffice(state,file,url);return;}
   if(file.type==='application/pdf'){showPdf(state,url);return}
+  if(!/^(image|audio|video)\//.test(file.type)){body.textContent='Für diesen Dateityp ist der Download verfügbar.';return}
   const tag=file.type.startsWith('audio/')?'audio':file.type.startsWith('video/')?'video':'img';
   const media=document.createElement(tag);
   if(tag==='img')media.alt=file.name;
@@ -1405,10 +1440,10 @@ async function sync(manual){
         const data={title:d.title,titleMode:d.titleMode,pinned:d.pinned===true,projectId:typeof d.projectId==='string'?d.projectId:null,activity:d.activity??rec.ts,msgs:d.msgs,ts:rec.ts,sy:rec.ts};
         if(!localFiles){
           localFiles=new Map();
-          for(const chat of chats)for(const m of chat.msgs)for(const f of m.docs||[])
+          for(const chat of chats)for(const m of chat.msgs)for(const f of [...(m.docs||[]),...(m.outputs||[])])
             if(f.fileId&&f.localFile)localFiles.set(f.fileId,f.localFile);
         }
-        for(const m of data.msgs)for(const f of m.docs||[])
+        for(const m of data.msgs)for(const f of [...(m.docs||[]),...(m.outputs||[])])
           if(localFiles.has(f.fileId))f.localFile=localFiles.get(f.fileId);
         if(l){releasePython(l.msgs);Object.assign(l,data)}else chats.push({id:rec.id,...data});ch=true}
       since=j.more?j.cursor:j.now;
@@ -1477,7 +1512,7 @@ async function execTool(t,a,upd,sig,history){
   const st={id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),code:String(args.code||''),out:'',err:'',names:[],run:true};
   (a.steps=a.steps||[]).push(st);ph(a,'Führt Python-Code aus …');upd();
   const r=await runPy(st.code,x=>{ph(a,/Python wird geladen/.test(x)?'Lädt Python (einmalig, 10–30 s) …':/^Pakete/.test(x)?'Lädt Pakete …':/^Installiere/.test(x)?x:'Führt Python-Code aus …');upd()},history);
-  st.run=false;st.out=(r.out||'').slice(0,20000);st.err=r.err||'';st.names=(r.files||[]).map(f=>f.n);MEM[st.id]={imgs:r.imgs,html:r.html,files:r.files};delete a.status;upd();
+  st.run=false;st.out=(r.out||'').slice(0,20000);st.err=r.err||'';st.names=(r.files||[]).map(f=>f.n);MEM[st.id]={imgs:r.imgs,html:r.html,files:r.files};collectPythonFiles(a,st.id,r);delete a.status;upd();
   if(sig.aborted)throw new DOMException('abort','AbortError');
   return[st.out?'Ausgabe:\n'+st.out.slice(0,6000):'(keine Textausgabe)',st.err?'Fehler:\n'+st.err:'',(r.imgs||[]).length?(r.imgs.length+' Diagramm(e) erzeugt und dem Nutzer angezeigt.'):'',st.names.length?'Gespeicherte Dateien (dem Nutzer zum Download angeboten): '+st.names.join(', '):''].filter(Boolean).join('\n\n')}
 const stepHtml=s=>{if(s.kind==='search')return'<div class="tool"><details class="think"><summary>Websuche: '+esc(s.query)+'</summary>'+(s.results||[]).map(x=>'<div><a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.title)+'</a></div>').join('')+(s.err?'<div class="err">'+esc(s.err)+'</div>':'')+'</details></div>';
@@ -1657,6 +1692,7 @@ function pythonInputs(history,end,sent){
       else if(okImg(f.img))inputs.set(f.name,{n:f.name,image:f.img});
       else if(!f.cut&&f.text&&!BIN.test(f.name)&&!/\.pdf$/i.test(f.name))inputs.set(f.name,{n:f.name,text:f.text});
     }
+    for(const f of m.outputs||[])if(!f.passive&&f.localFile)inputs.set(f.name,{n:f.name,blob:f.localFile});
     for(const step of m.steps||[])includeResult(MEM[step.id]);
     for(const result of Object.values(RUNS.get(m)||{}))includeResult(result);
   }
@@ -1668,10 +1704,29 @@ function pythonInputs(history,end,sent){
   }
   return changed;
 }
-function runPy(code,on,history,end=history.length-1){
-  let session;
+async function runPy(code,on,history,end=history.length-1){
+  const currentOwner=()=>activeConversation?.msgs===history?activeConversation:chats.find(c=>c.msgs===history);
+  const owner=currentOwner(),project=owner?.projectId||null;
+  let files=[],session;
+  try{
+    if(project){on('Projektdateien werden geladen …');({files}=await projectFileRequest(project,{view:'names'}))}
+  }catch(error){return {err:'Projektdateien konnten nicht geladen werden: '+error.message}}
+  const sameProject=()=>currentOwner()===owner&&(owner?.projectId||null)===project;
+  if(!sameProject())return {err:'Die Projektzuordnung hat sich geändert.'};
+  const stamp=JSON.stringify([project,files.map(f=>f.id)]),old=pythonSessions.get(history);
+  if(old&&old.projectStamp!==stamp)releasePython(history,'Die Projektdateien haben sich geändert.');
   try{session=pythonSession(history)}catch(e){return Promise.resolve({err:'Python konnte nicht gestartet werden: '+e.message})}
-  const execute=()=>new Promise(resolve=>{
+  session.projectStamp=stamp;
+  const execute=async()=>{
+    const projectInputs=[];
+    try{
+      if(!session.projectInputsLoaded)for(const f of files){
+        if(pythonSessions.get(history)!==session||!sameProject())return {err:'Projekt gewechselt.'};
+        projectInputs.push({n:'projekt/'+f.name,blob:await projectFileRequest(project,{id:f.id})});
+      }
+    }catch(error){return {err:'Projektdatei konnte nicht geladen werden: '+error.message}}
+    if(!sameProject())return {err:'Die Projektzuordnung hat sich geändert.'};
+    return new Promise(resolve=>{
     if(pythonSessions.get(history)!==session){resolve({err:'Der Python-Verlauf wurde geschlossen.'});return}
     const id=++pythonJob,job={on,finish:resolve};
     job.arm=()=>{
@@ -1679,9 +1734,13 @@ function runPy(code,on,history,end=history.length-1){
       job.timer=setTimeout(()=>releasePython(history,'Zeitlimit (120 s) überschritten. Python wurde neu gestartet.'),120000);
     };
     session.jobs.set(id,job);job.arm();
-    try{session.worker.postMessage({id,code,files:pythonInputs(history,end,session.sent)})}
+    try{
+      session.worker.postMessage({id,code,files:projectInputs.concat(pythonInputs(history,end,session.sent))});
+      session.projectInputsLoaded=true;
+    }
     catch(e){releasePython(history,'Python-Auftrag fehlgeschlagen: '+e.message)}
-  });
+    });
+  };
   session.queue=session.queue.then(execute,execute);
   return session.queue;
 }
@@ -1693,6 +1752,8 @@ async function runBlock(b,history,index){
   const show=r=>{runs[k]=r;el.innerHTML=runHtml(r)};
   b.disabled=true;show({st:'Wird gestartet …'});
   const r=await runPy(code,st=>show({st}),history,index);
+  collectPythonFiles(message,'block:'+k,r);
+  const chat=chats.find(c=>c.msgs===history);if(chat){touchChat(chat);save()}
   show(!r.out&&!(r.imgs||[]).length&&!(r.files||[]).length&&!(r.html||[]).length&&!r.err?{st:'Fertig, keine Ausgabe.'}:{out:r.out,imgs:r.imgs,htmls:r.html,files:r.files,err:r.err});
   b.disabled=false}
 side();draw();setBtn();

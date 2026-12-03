@@ -28,11 +28,17 @@ Excel-Arbeitsblätter wechseln, Word-Dokumente lesen und PowerPoint-Folien durch
 
 „Neues Projekt“ legt einen Projekteintrag mit Namen und gemeinsamen Fakten an. Über das Plus am Projektnamen beginnt ein Projektchat. Bestehende Chats lassen sich unter „Chat verwalten“ zuordnen oder herausnehmen. Verzweigungen übernehmen die Projektzuordnung. Die Projektübersicht öffnet sich über den Namen in der Chatliste oder im Chatkopf. Optional kann Nemo kurze Auszüge aus den drei zuletzt aktiven anderen Projektchats als Hintergrund für Antworten verwenden.
 
+## Projektdateien und Galerie · v9.13
+
+„Dateien hinzufügen“ in der Projektübersicht speichert Fotos und Dateien für alle Projektchats. Nemo erhält Dateinamen und Textauszüge. Bei Fragen zu Bildern oder Nennung des Dateinamens kann es bis zu zwei Vorschaubilder verwenden. Python liest die Originale unter `projekt/Dateiname`. Je Projekt stehen 32 MiB für bis zu 32 Dateien mit höchstens 8 MiB pro Datei zur Verfügung.
+
+„Aus den Projektchats“ sammelt die Anhänge, generierten Bilder, HTML-/SVG-Codeblöcke und Python-Ausgaben der zugehörigen Chats. Neue Python-Ausgaben werden im Chat auf dem Gerät gespeichert. Fehlt bei älteren oder synchronisierten Ausgaben das Original, zeigt die Übersicht den verfügbaren Namen oder Textauszug.
+
 ## Weitere offene Wünsche
 
 | Bereich | Umfang |
 |---|---|
-| Projekte | Die Projektübersicht um erzeugte Bilder und Dateien erweitern. Eigene Fotos und Dateien als Kontext hinzufügen. Weiterarbeit für ein Projekt planen. |
+| Projekte | Selbstständige Weiterarbeit für ein Projekt planen. |
 | Hintergrundaufgaben und Subagenten | Umfangreiche Aufgaben in getrennte Arbeitsschritte aufteilen, im Hintergrund bearbeiten und die Teilergebnisse zusammenführen. |
 | Automatische Werkzeugwahl | Vorhandene Websuche und Bilderzeugung auch in den bisher eingeschränkten Kombinationen mit Denkmodus und Bildanhängen prüfen. |
 | Externe Integrationen | Für gewünschte ChatGPT- und Claude-Erweiterungen einzeln prüfen, welche Schnittstelle und Anmeldung Nemo nutzen kann. |
