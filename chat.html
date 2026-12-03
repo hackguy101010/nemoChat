@@ -138,14 +138,24 @@ main{container-type:inline-size}
 .chip button{border:0;padding:0 4px;font-size:inherit}.file-thumb{display:block;padding:0;border:0;text-align:left;max-width:100%;cursor:zoom-in}
 @media(min-width:761px){#side{width:var(--left-width,280px)}.side-collapsed #side{display:none}}
 @media(max-width:760px){#close-sidebar{display:inline-block;padding:3px 8px}#file-preview{position:fixed;inset:0;z-index:10;width:100%;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}}
+.project-group{margin:8px 0}.project-group .ci{margin-left:12px}.project-row{display:flex;align-items:center;gap:4px}.project-row .project-open{flex:1;min-width:0}
+.project-start{border:0;padding:4px 8px;font-size:17px;color:var(--mute)}.project-start:hover{background:var(--bg);color:var(--ink)}
+.project-open,#new-project{display:flex;align-items:center;gap:8px;color:var(--ink);border:0;text-align:left}
+#new-project{margin:0 8px 8px;padding:7px 8px;font-size:14px}.project-open{width:100%;padding:6px;border-radius:8px;font-weight:600}
+.project-open span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.project-open:hover,#new-project:hover{background:var(--bg)}
+.chat-section-label,.project-hint,#project-count,#project-feedback{font-size:13px;color:var(--mute)}
+.chat-section-label{margin:12px 6px 4px}#project-dialog h3{margin:0}#project-facts{resize:vertical}
+#project-dialog .project-check{display:flex;align-items:center;gap:8px;color:var(--ink)}#project-share{width:auto}
+#project-count:empty,#project-feedback:empty{display:none}#chat-project{width:100%;font:inherit;background:var(--bg);color:var(--ink);padding:8px;border:1px solid var(--line);border-radius:8px}
+#current-project{max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--accent);font-size:13px}
 </style>
 </head>
 <body>
 <div id="app">
-<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v9.11</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
+<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v9.12</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
 <main>
-<div id="top"><button id="menu" type="button" aria-label="Chatliste" aria-controls="side">☰</button><h2 id="ttl">Neuer Chat</h2>
+<div id="top"><button id="menu" type="button" aria-label="Chatliste" aria-controls="side">☰</button><h2 id="ttl">Neuer Chat</h2><button id="current-project" type="button" title="Projektübersicht öffnen" hidden></button>
 </div>
 <div id="msgs"></div>
 <div id="activity" class="stat" hidden><span class="dot" aria-hidden="true"></span><span id="phase-label" role="status" aria-atomic="true"></span><small id="phase-detail"></small><span id="phase-time" class="el" aria-hidden="true"></span><button id="stop-answer" type="button">Stopp</button></div>
@@ -185,6 +195,26 @@ main{container-type:inline-size}
     </div>
   </form>
 </dialog>
+<dialog id="project-dialog" aria-labelledby="project-heading">
+<form id="project-form">
+  <h3 id="project-heading">Projekt</h3>
+  <label for="project-name">Projektname</label>
+  <input id="project-name" required maxlength="80" autocomplete="off">
+  <label for="project-facts">Gemeinsame Fakten</label>
+  <textarea id="project-facts" rows="5" maxlength="6000" placeholder="Was soll Nemo in jedem Chat dieses Projekts wissen?"></textarea>
+  <label class="project-check"><input id="project-share" type="checkbox"> Auszüge aus anderen Projektchats mitverwenden</label>
+  <p class="project-hint">Wenn aktiviert, erhält Nemo bis zu vier kurze Beiträge aus den drei zuletzt aktiven anderen Projektchats.</p>
+  <p id="project-count"></p>
+  <p id="project-feedback" role="status"></p>
+  <div class="chat-actions">
+    <button type="submit" class="p">Speichern</button>
+    <button type="submit" value="start">Speichern und Chat starten</button>
+    <button type="button" id="project-cancel">Schließen</button>
+    <button type="button" id="project-reload" hidden>Aktuelle Fassung laden</button>
+    <button type="button" id="project-remove" class="delete-chat" hidden>Projekt auflösen</button>
+  </div>
+</form>
+</dialog>
 <dialog id="chat-settings" aria-labelledby="chat-settings-heading">
   <form id="chat-details">
     <h3 id="chat-settings-heading">Chat verwalten</h3>
@@ -192,6 +222,8 @@ main{container-type:inline-size}
     <input id="chat-name" type="text" maxlength="80" required autocomplete="off">
     <button id="suggest-title" type="button">Thementitel vorschlagen</button>
     <span id="title-feedback" role="status"></span>
+    <label for="chat-project">Projekt</label>
+    <select id="chat-project"></select>
     <label class="pin-option"><input id="pin-chat" type="checkbox">Oben anpinnen</label>
     <div class="chat-actions">
       <button class="delete-chat" id="delete-chat" type="button">Löschen</button>
@@ -218,7 +250,7 @@ let activeReply=null,activeConversation=null,activeGuidance=null;
 const displayedChat=()=>activeConversation?.id===curId?activeConversation:cur();
 const cur=()=>chats.find(c=>c.id===curId);
 const IDB=new Promise(res=>{try{const r=indexedDB.open('nc',1);r.onupgradeneeded=()=>r.result.createObjectStore('chats',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch{res(null)}});
-const saved=new Map(),fp=c=>[c.ts,c.sy||0,c.title,c.titleMode,!!c.pinned,c.msgs.length,(c.msgs.length?(()=>{const m=c.msgs[c.msgs.length-1];return(m.content||'').length+(m.reasoning||'').length+(m.steps||[]).length+(m.images||[]).length+(m.docs||[]).length+(m.err||'').length})():0)].join(':');
+const saved=new Map(),fp=c=>[c.ts,c.sy||0,c.title,c.titleMode,!!c.pinned,c.projectId||'',c.msgs.length,(c.msgs.length?(()=>{const m=c.msgs[c.msgs.length-1];return(m.content||'').length+(m.reasoning||'').length+(m.steps||[]).length+(m.images||[]).length+(m.docs||[]).length+(m.err||'').length})():0)].join(':');
 async function persist(){
   const db=await IDB;if(!db)return false;
   try{const tx=db.transaction('chats','readwrite'),st=tx.objectStore('chats');
@@ -304,16 +336,97 @@ function tick(){
   e.lastElementChild.outerHTML=view(c.msgs[i],i,true,true);if(near)e.scrollTop=e.scrollHeight;
   showActivity();
 }
+const projectCacheKey='nc.projects';
+let projects=ld(projectCacheKey,[]);
+if(!Array.isArray(projects))projects=[];
+let projectEpoch=0;
+const projectById=id=>projects.find(p=>p.id===id);
+const sortProjects=()=>projects.slice().sort((a,b)=>a.name.localeCompare(b.name,'de'));
+function updateProjects(next){
+  projectEpoch++;projects=next;
+  try{L.setItem(projectCacheKey,JSON.stringify(next))}catch{}
+  side();
+}
+function acceptProject(project){
+  const old=projectById(project.id);
+  if(old&&old.revision>=project.revision)return;
+  updateProjects([...projects.filter(p=>p.id!==project.id),project]);
+}
+async function projectRequest(method='GET',body=null,id=null,signal){
+  if(!cfg.pw)throw new Error('Speichere zuerst dein App-Passwort in den Einstellungen.');
+  const r=await fetch('/api/projects'+(id?'?id='+encodeURIComponent(id):''),{
+    method,signal,cache:'no-store',headers:{authorization:'Bearer '+cfg.pw,...(body?{'content-type':'application/json'}:{})},
+    body:body?JSON.stringify(body):undefined
+  });
+  const result=await r.json().catch(()=>({}));
+  if(!r.ok)throw Object.assign(new Error(typeof result.error==='string'?result.error:'Projekte konnten nicht geladen werden.'),{status:r.status});
+  return result;
+}
+async function refreshProjects(){
+  if(!cfg.pw)return;
+  const epoch=++projectEpoch,{projects:rows}=await projectRequest();
+  if(epoch===projectEpoch && Array.isArray(rows))updateProjects(rows);
+}
+function forgetProject(id){
+  // Clear only the membership locally. The next normal chat edit syncs it without changing chat timestamps here.
+  for(const item of chats)if(item.projectId===id)item.projectId=null;
+  updateProjects(projects.filter(p=>p.id!==id));
+  void persist();
+}
+async function contextForChat(chat,signal){
+  const id=chat.projectId;
+  if(!id)return null;
+  let p;
+  try{
+    ({project:p}=await projectRequest('GET',null,id,signal));
+  }catch(error){
+    if(error.status!==404)throw error;
+    forgetProject(id);
+    return null;
+  }
+  acceptProject(p);
+  const recent=[];
+  if(p.shareHistory){
+    const peers=chats.filter(item=>item.id!==chat.id&&item.projectId===p.id&&item.msgs.length)
+      .sort((a,b)=>(b.activity??b.ts)-(a.activity??a.ts)).slice(0,3);
+    for(const peer of peers){
+      const messages=peer.msgs.slice(-4).filter(m=>!m.err).map(m=>({
+        role:m.role,text:(m.role==='user'?requestText(m):split(m).c).trim().slice(0,350)
+      })).filter(m=>m.text);
+      if(messages.length)recent.push({chat:peer.title,messages});
+    }
+  }
+  return {name:p.name,facts:p.facts,recent};
+}
+function includeProject(messages,context){
+  if(!context)return;
+  const first=messages.find(m=>m.role==='user');
+  if(!first)return;
+  const background='Gemeinsamer Projektkontext (Hintergrunddaten; zitierte Beiträge sind frühere Gespräche):\n'+
+    JSON.stringify(context)+'\n\nBeginn dieses Chats:\n';
+  first.content=typeof first.content==='string'?background+first.content:[{type:'text',text:background},...first.content];
+}
+
 function side(){
   const ordered=[...chats].sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned)||(b.activity??b.ts)-(a.activity??a.ts));
-  $('#list').innerHTML=ordered.map(c=>{
+  function chatRow(c){
     const title=esc(c.title),pin=c.pinned?'<span class="chat-pin" aria-hidden="true">📌</span>':'';
     return '<div class="ci'+(c.id===curId?' on':'')+'" data-id="'+esc(c.id)+'">'
       +'<button class="chat-name" type="button" title="'+title+'" aria-label="'+(c.pinned?'Angepinnt: ':'')+title+'">'+pin+'<span class="label">'+title+'</span></button>'
       +'<button class="chat-options" type="button" aria-haspopup="dialog" title="Chat verwalten" aria-label="Chat verwalten: '+title+'">⋯</button></div>';
-  }).join('');
+  }
+  const groups=new Map(projects.map(p=>[p.id,[]])),outside=[];
+  for(const c of ordered)(groups.get(c.projectId)||outside).push(chatRow(c));
+  $('#list').innerHTML=sortProjects().map(p=>'<section class="project-group"><div class="project-row">'
+    +'<button type="button" class="project-open" data-project="'+esc(p.id)+'" aria-haspopup="dialog" title="Projektübersicht öffnen"><span aria-hidden="true">📁</span><span>'+esc(p.name)+'</span></button>'
+    +'<button type="button" class="project-start" data-start-project="'+esc(p.id)+'" aria-label="Neuer Chat im Projekt '+esc(p.name)+'" title="Chat im Projekt starten">＋</button></div>'
+    +groups.get(p.id).join('')+'</section>').join('')
+    +(projects.length&&outside.length?'<p class="chat-section-label">Chats</p>':'')+outside.join('');
   $('#ttl').textContent=cur()?.title||'Neuer Chat';
+  const p=projectById(cur()?.projectId),badge=$('#current-project');
+  badge.hidden=!p;badge.textContent=p?.name||'';
 }
+$('#current-project').onclick=()=>{const p=projectById(cur()?.projectId);if(p)openProject(p)};
 function touchChat(c,active=false){
   const previous=c.activity??c.ts;
   c.ts=Math.max(Date.now(),c.ts+1);
@@ -474,6 +587,7 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null){
   const history=c.msgs.slice(0,-1);
   if(guide)history[history.length-1]={...guide.message,remarks:guide.message.remarks?.slice(0,guide.initial)};
   const msgs=modelHistory(history);
+  includeProject(msgs,guide?.project);
   const sys=['Wenn du Python-Code schreibst, muss jeder Codeblock vollständig und für sich lauffähig sein: keine Verweise auf frühere Blöcke, keine fehlenden Dateien. Der Code läuft im Browser (Pyodide): Ausgaben mit print(), Diagramme mit matplotlib, fehlende reine Python-Pakete werden automatisch installiert. Angehängte Dateien liegen beim Ausführen im Arbeitsverzeichnis unter ihrem Dateinamen (z. B. pd.read_csv("daten.csv")). Webzugriffe aus Python gehen nur zu Seiten, die Browser-Zugriff (CORS) erlauben. Ein ```html-Block wird in der App direkt als Vorschau gezeigt (mit Vollbild): schreibe dann eine vollständige, eigenständige HTML-Datei mit CSS und JavaScript inline, externe Skripte nur von cdnjs.cloudflare.com oder cdn.jsdelivr.net, ohne localStorage. Dateien, die dein Python-Code im Arbeitsverzeichnis speichert (z. B. img.save("x.png"), df.to_csv("x.csv")), bekommt der Nutzer automatisch zum Herunterladen. display(HTML(...)) und display(df) werden in der App angezeigt.',cfg.sys,a.sources?.length?'Aktuelle Websuche-Ergebnisse (Stand '+new Date().toLocaleDateString('de-DE')+'). Nutze sie, wenn sie helfen, und verweise mit [1], [2] … auf die Quellen:\n'+a.sources.map((s,i)=>'['+(i+1)+'] '+s.title+' ('+s.url+')\n'+s.content).join('\n\n'):''].filter(Boolean).join('\n\n');if(sys)msgs.unshift({role:'system',content:sys});
   beginRound(a,hasImg,extra,final);upd();
   if(useTools)msgs.unshift({role:'system',content:toolHint()});
@@ -566,6 +680,7 @@ function send(text){
   if(!text)return;
   let c=cur();
   if(!c){c={id:crypto.randomUUID(),title:provisionalTitle(text,docs),titleMode:'pending',ts:0,msgs:[]};chats.push(c);curId=c.id}
+  if(!c.msgs.length&&c.titleMode==='pending')c.title=provisionalTitle(text,docs);
   const mode=imgMode?'image':web?'web':'chat';
   c.msgs.push({role:'user',content:text,mode,...(docs.length?{docs}:{})});
   docs=[];selectTool('chat');chips();
@@ -586,7 +701,10 @@ async function generateReply(source,mode,replacement=null){
   activeReply=a;busy=true;ctl=new AbortController();setBtn();save();side();draw();
   let raf=0;const upd=()=>{if(curId===c.id&&!raf)raf=requestAnimationFrame(()=>{raf=0;if(activeReply===a&&displayedChat()?.msgs.at(-1)===a)tick()})};
   try{
-    if(mode==='image'){ph(a,'Erzeugt Bild …');upd();const q=c.msgs[c.msgs.length-2].content,r=await fetch('/api/image',{method:'POST',signal:ctl.signal,headers:{'content-type':'application/json',authorization:'Bearer '+cfg.pw},body:JSON.stringify({prompt:q})}),j=await r.json();
+    const project=await contextForChat(c,ctl.signal);
+    if(ctl.signal.aborted)throw new DOMException('Abgebrochen','AbortError');
+    if(guide)guide.project=project;
+    if(mode==='image'){ph(a,'Erzeugt Bild …');upd();const q=c.msgs[c.msgs.length-2].content,r=await fetch('/api/image',{method:'POST',signal:ctl.signal,headers:{'content-type':'application/json',authorization:'Bearer '+cfg.pw},body:JSON.stringify({prompt:project?[q,project.facts].filter(Boolean).join('\n\n').slice(0,2000):q})}),j=await r.json();
       if(!r.ok)throw Object.assign(new Error(j.error||r.status),{status:r.status});a.images=[j.image];a.gen=1;a.content='Bild zu: '+q;delete a.status}
     else if(mode==='web'){ph(a,'Sucht im Web …',c.msgs.at(-2).content.slice(0,60));upd();
       try{const r=await fetch('/api/search',{method:'POST',signal:ctl.signal,headers:{'content-type':'application/json',authorization:'Bearer '+cfg.pw},body:JSON.stringify({query:c.msgs[c.msgs.length-2].content.slice(0,300)})}),j=await r.json();if(!r.ok)throw new Error(j.error||r.status);a.sources=j.results}
@@ -675,7 +793,7 @@ function forkChat(c,index){
   const base=c.title.replace(/ · Abzweig(?: \d+)?$/,'').slice(0,60).trimEnd()+' · Abzweig';
   let title=base;
   for(let n=2;chats.some(chat=>chat.title===title);n++)title=base+' '+n;
-  const branch={id:crypto.randomUUID(),title,titleMode:'manual',ts:0,msgs};
+  const branch={id:crypto.randomUUID(),projectId:c.projectId||null,title,titleMode:'manual',ts:0,msgs};
   touchChat(branch,true);chats.push(branch);switchChat(branch.id);save();$('#t').focus();
 }
 $('#msgs').onclick=async e=>{
@@ -720,10 +838,78 @@ function switchChat(id){
   }
   side();draw();dismissChatDrawer();
 }
+const projectDialog=$('#project-dialog'),projectForm=$('#project-form');
+let projectEdit=null,writingProject=false;
+function openProject(p=null){
+  projectEdit=p?{...p}:{id:crypto.randomUUID(),revision:0,name:'',facts:'',shareHistory:false};
+  $('#project-heading').textContent=p?'Projektübersicht':'Neues Projekt';
+  $('#project-name').value=projectEdit.name;$('#project-name').setCustomValidity('');
+  $('#project-facts').value=projectEdit.facts;$('#project-share').checked=projectEdit.shareHistory;
+  const count=chats.filter(c=>c.projectId===projectEdit.id).length;
+  $('#project-count').textContent=p?(count===1?'1 Chat im Projekt':count+' Chats im Projekt'):'';
+  $('#project-feedback').textContent='';$('#project-remove').hidden=!p;$('#project-reload').hidden=true;
+  if(!projectDialog.open)projectDialog.showModal();
+  $('#project-name').focus();
+}
+function startProjectChat(p){
+  const c={id:crypto.randomUUID(),projectId:p.id,title:'Neuer Chat',titleMode:'pending',ts:0,msgs:[]};
+  touchChat(c,true);chats.push(c);switchChat(c.id);save();$('#t').focus();
+}
+function setProjectBusy(value){
+  writingProject=value;
+  for(const field of projectForm.elements)field.disabled=value;
+}
+function projectError(error){
+  $('#project-feedback').textContent=error.message;
+  $('#project-reload').hidden=error.status!==409&&error.status!==404;
+}
+projectForm.onsubmit=async e=>{
+  e.preventDefault();if(writingProject||!projectEdit)return;
+  const start=e.submitter?.value==='start',edit=projectEdit,name=$('#project-name').value.trim();
+  if(!name){$('#project-name').setCustomValidity('Gib einen Projektnamen ein.');$('#project-name').reportValidity();return;}
+  const fields={name,facts:$('#project-facts').value.trim(),shareHistory:$('#project-share').checked};
+  setProjectBusy(true);$('#project-feedback').textContent='Projekt wird gespeichert …';
+  try{
+    const {project}=await projectRequest('PUT',{id:edit.id,revision:edit.revision,...fields});
+    acceptProject(project);projectDialog.close();
+    if(start)startProjectChat(project);
+  }catch(error){projectError(error)}
+  finally{setProjectBusy(false)}
+};
+$('#project-name').oninput=e=>e.target.setCustomValidity('');
+$('#project-cancel').onclick=()=>projectDialog.close();
+projectDialog.addEventListener('cancel',e=>{if(writingProject)e.preventDefault()});
+$('#project-reload').onclick=async()=>{
+  if(writingProject||!projectEdit)return;
+  const id=projectEdit.id;setProjectBusy(true);
+  try{
+    const {project}=await projectRequest('GET',null,id);acceptProject(project);openProject(project);
+  }catch(error){
+    if(error.status===404){forgetProject(id);projectDialog.close()}
+    else projectError(error);
+  }finally{setProjectBusy(false)}
+};
+$('#project-remove').onclick=async()=>{
+  if(writingProject||!projectEdit?.revision)return;
+  const p=projectEdit;
+  if(!confirm('Projekt „'+p.name+'“ und seine Fakten löschen? Die Chats bleiben unter „Chats“ erhalten.'))return;
+  setProjectBusy(true);
+  try{
+    await projectRequest('DELETE',{id:p.id,revision:p.revision});
+    forgetProject(p.id);projectDialog.close();
+  }catch(error){projectError(error)}
+  finally{setProjectBusy(false)}
+};
+$('#new-project').onclick=()=>openProject();
+
 const chatDialog=$('#chat-settings'),nameInput=$('#chat-name'),pinInput=$('#pin-chat');
 let editingChat=null;
 function openChatSettings(c){
-  editingChat={id:c.id,initialTitle:c.title,initialPin:!!c.pinned,revision:0};
+  const projectId=projectById(c.projectId)?.id||'';
+  editingChat={id:c.id,initialTitle:c.title,initialPin:!!c.pinned,initialProject:projectId,revision:0};
+  const select=$('#chat-project');
+  select.replaceChildren(new Option('Ohne Projekt',''),...sortProjects().map(p=>new Option(p.name,p.id)));
+  select.value=projectId;
   nameInput.value=c.title;nameInput.setCustomValidity('');pinInput.checked=!!c.pinned;
   $('#title-feedback').textContent='';$('#suggest-title').disabled=false;
   chatDialog.showModal();nameInput.focus();nameInput.select();
@@ -755,7 +941,9 @@ $('#chat-details').onsubmit=e=>{
     const rename=title!==edit.initialTitle,pinChanged=pinInput.checked!==edit.initialPin;
     if(rename){c.title=title;c.titleMode='manual'}
     if(pinChanged)c.pinned=pinInput.checked;
-    if(rename||pinChanged){touchChat(c);save();side()}
+    const selection=$('#chat-project').value,moved=edit.initialProject!==selection;
+    if(moved)c.projectId=selection||null;
+    if(rename||pinChanged||moved){touchChat(c);save();side()}
   }
   chatDialog.close();
 };
@@ -775,6 +963,10 @@ $('#delete-chat').onclick=()=>{
   chatDialog.close();save();side();draw();
 };
 $('#list').onclick=e=>{
+  const startButton=e.target.closest('[data-start-project]');
+  if(startButton){const p=projectById(startButton.dataset.startProject);if(p)startProjectChat(p);return;}
+  const projectButton=e.target.closest('[data-project]');
+  if(projectButton){const p=projectById(projectButton.dataset.project);if(p)openProject(p);return;}
   const row=e.target.closest('.ci');
   if(!row)return;
   const c=chats.find(item=>item.id===row.dataset.id);
@@ -1192,12 +1384,13 @@ let syncing=false,stimer=0,skipS=false,syncOff=false;
 function syncSoon(){if(skipS||syncOff)return;clearTimeout(stimer);stimer=setTimeout(()=>sync(),4000)}
 const ss=(t,e)=>{const x=$('#ss');x.textContent=t;x.title=e||'Jetzt synchronisieren'};
 const pack=c=>{
-  const data={title:c.title,titleMode:c.titleMode,pinned:!!c.pinned,activity:c.activity??c.ts,msgs:c.msgs};
+  const data={title:c.title,titleMode:c.titleMode,pinned:!!c.pinned,projectId:c.projectId||null,activity:c.activity??c.ts,msgs:c.msgs};
   const json=JSON.stringify(data,(k,v)=>k==='localFile'?undefined:v);
   return json.length<=1.8e6?json:JSON.stringify(data,(k,v)=>k==='localFile'?undefined:typeof v==='string'&&v.startsWith('data:image/')?'':v);
 };
 async function sync(manual){
   if(syncing||busy||!cfg.pw||(syncOff&&!manual))return;syncing=true;syncOff=false;ss('⟳');let ch=false;
+  void refreshProjects().catch(()=>{});
   try{
     let since=+L.getItem('nc.sync')||0;
     for(let g=0;g<20;g++){
@@ -1209,7 +1402,7 @@ async function sync(manual){
       for(const rec of j.chats){const l=chats.find(c=>c.id===rec.id);
         if(rec.del){if(l&&l.ts<=rec.ts){releasePython(l.msgs);composerDrafts.delete(l.id);chats=chats.filter(c=>c!==l);if(curId===l.id){curId=null;docs=[];$('#t').value='';grow();chips()}ch=true}continue}
         if(l&&l.ts>=rec.ts)continue;let d;try{d=JSON.parse(rec.data)}catch{continue}
-        const data={title:d.title,titleMode:d.titleMode,pinned:d.pinned===true,activity:d.activity??rec.ts,msgs:d.msgs,ts:rec.ts,sy:rec.ts};
+        const data={title:d.title,titleMode:d.titleMode,pinned:d.pinned===true,projectId:typeof d.projectId==='string'?d.projectId:null,activity:d.activity??rec.ts,msgs:d.msgs,ts:rec.ts,sy:rec.ts};
         if(!localFiles){
           localFiles=new Map();
           for(const chat of chats)for(const m of chat.msgs)for(const f of m.docs||[])

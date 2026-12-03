@@ -4,6 +4,7 @@ import serviceWorker from './sw.client.js';
 import { handleTaskPush, sendTaskNotifications } from './task-push.js';
 import markdownBrowser from './node_modules/markdown-it/dist/browser/markdown-it.umd.min.js';
 import mathPlugin from './node_modules/markdown-it-texmath/texmath.js';
+import { handleProjects } from './projects.js';
 import chatPage from './chat.html';
 import plannerPage from './aufgaben.html';
 import { handleTaskPlans } from './task-plans.js';
@@ -38,6 +39,7 @@ export default {
     if (pathname === '/aufgaben' || pathname === '/aufgaben/') return new Response(plannerPage, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' } });
     if (!pathname.startsWith('/api/')) return asset(pathname);
     if (!(await authed(req, env))) return J({ error: 'Passwort fehlt oder ist falsch.' }, 401);
+    if (pathname === '/api/projects') return handleProjects(req,env);
     if (pathname === '/api/task-push') return handleTaskPush(req,env);
     if (pathname === '/api/task-plans') return handleTaskPlans(req, env);
     if (pathname === '/api/ping') return J({ ok: true, nvidiaKey: !!env.NVIDIA_API_KEY, tavilyKey: !!env.TAVILY_API_KEY, sync: !!env.DB, model: MODEL });

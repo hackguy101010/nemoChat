@@ -24,11 +24,15 @@ Anhang vor dem Senden oder in der Nachricht anklicken. PDFs lassen sich durchbl�
 
 Excel-Arbeitsblätter wechseln, Word-Dokumente lesen und PowerPoint-Folien durchblättern. Die Dateivorschau öffnet lokale Anhänge und von Python erstellte Dateien im Chat. Sie unterstützt XLSX, DOCX und PPTX sowie die älteren Office-Formate XLS, DOC und PPT. Der Browser lädt die Anzeige erst beim Öffnen einer Office-Datei.
 
+## Projekte und gemeinsamer Kontext · v9.12
+
+„Neues Projekt“ legt einen Projekteintrag mit Namen und gemeinsamen Fakten an. Über das Plus am Projektnamen beginnt ein Projektchat. Bestehende Chats lassen sich unter „Chat verwalten“ zuordnen oder herausnehmen. Verzweigungen übernehmen die Projektzuordnung. Die Projektübersicht öffnet sich über den Namen in der Chatliste oder im Chatkopf. Optional kann Nemo kurze Auszüge aus den drei zuletzt aktiven anderen Projektchats als Hintergrund für Antworten verwenden.
+
 ## Weitere offene Wünsche
 
 | Bereich | Umfang |
 |---|---|
-| Projekte | Projekteinträge in der Chatliste, gemeinsamer Kontext und eine Übersicht mit generierten Bildern und Dateien. Eigene Fotos, Dateien und Fakten ohne Antwort hinzufügen. Weiterarbeit für ein Projekt planen. |
+| Projekte | Die Projektübersicht um erzeugte Bilder und Dateien erweitern. Eigene Fotos und Dateien als Kontext hinzufügen. Weiterarbeit für ein Projekt planen. |
 | Hintergrundaufgaben und Subagenten | Umfangreiche Aufgaben in getrennte Arbeitsschritte aufteilen, im Hintergrund bearbeiten und die Teilergebnisse zusammenführen. |
 | Automatische Werkzeugwahl | Vorhandene Websuche und Bilderzeugung auch in den bisher eingeschränkten Kombinationen mit Denkmodus und Bildanhängen prüfen. |
 | Externe Integrationen | Für gewünschte ChatGPT- und Claude-Erweiterungen einzeln prüfen, welche Schnittstelle und Anmeldung Nemo nutzen kann. |
