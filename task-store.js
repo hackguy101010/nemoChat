@@ -1,16 +1,20 @@
+import { ensureProjects } from './projects.js';
+
 const ready = new WeakMap();
 
 async function prepareSchema(db) {
+  await ensureProjects(db);
   await db.prepare(`CREATE TABLE IF NOT EXISTS task_plans (
     id TEXT PRIMARY KEY, task TEXT NOT NULL, days_mask INTEGER NOT NULL, local_time TEXT NOT NULL,
     time_zone TEXT NOT NULL, revision INTEGER NOT NULL, updated_at INTEGER NOT NULL,
-    enabled INTEGER NOT NULL DEFAULT 0, next_at INTEGER
+    enabled INTEGER NOT NULL DEFAULT 0, next_at INTEGER, project_id TEXT REFERENCES projects(id)
   )`).run();
   const columns = () => db.prepare('PRAGMA table_info(task_plans)').all();
-  const hasNext = info => info.results.some(column => column.name === 'next_at');
-  if (!hasNext(await columns())) {
-    try { await db.prepare('ALTER TABLE task_plans ADD COLUMN next_at INTEGER').run(); }
-    catch (error) { if (!hasNext(await columns())) throw error; }
+  const info=await columns();
+  for(const [name,type] of [['next_at','INTEGER'],['project_id','TEXT REFERENCES projects(id)']]){
+    if(info.results.some(column=>column.name===name))continue;
+    try{await db.prepare('ALTER TABLE task_plans ADD COLUMN '+name+' '+type).run()}
+    catch(error){if(!(await columns()).results.some(column=>column.name===name))throw error}
   }
   const ddl = [
     'CREATE INDEX IF NOT EXISTS task_plans_due ON task_plans(next_at) WHERE enabled=1',
@@ -20,6 +24,12 @@ async function prepareSchema(db) {
       state TEXT NOT NULL, available_at INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,
       token TEXT, result TEXT, sources TEXT, error TEXT, finished_at INTEGER, UNIQUE(plan_id, scheduled_at)
     )`,
+    'CREATE INDEX IF NOT EXISTS task_plans_project ON task_plans(project_id)',
+    `CREATE TRIGGER IF NOT EXISTS stop_project_plans AFTER UPDATE OF archived ON projects WHEN NEW.archived=1 BEGIN
+       UPDATE task_plans SET enabled=0,next_at=NULL,revision=revision+1 WHERE project_id=NEW.id;
+       UPDATE task_runs SET state='cancelled',token=NULL,error=NULL,finished_at=unixepoch()*1000
+         WHERE plan_id IN (SELECT id FROM task_plans WHERE project_id=NEW.id) AND state IN ('queued','running');
+     END`,
     'CREATE INDEX IF NOT EXISTS task_runs_history ON task_runs(plan_id,id DESC)',
     "CREATE INDEX IF NOT EXISTS task_runs_ready ON task_runs(available_at,id) WHERE state IN ('queued','running')",
     `CREATE TABLE IF NOT EXISTS push_identity (

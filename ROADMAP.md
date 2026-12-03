@@ -42,11 +42,16 @@ Oben im Chat lässt sich zwischen Nemotron 3 Ultra, Nemotron 3.5 Super VL, Kimi 
 
 Unter dem Chatkopf lassen sich Projektdateien direkt öffnen. Beim Antworten liest Nemo passende PDFs aus den gespeicherten Originalen. Textauszüge enthalten Seitenangaben. Für lange Dokumente wertet Nemo ohne Seitenangabe eine Auswahl von Seiten aus. Eine Frage wie „Was steht auf Seite 25?“ berücksichtigt die genannte Seite direkt. Bei Scans können bis zu zwei Seitenbilder mitgegeben werden. Sind mehrere PDFs im Projekt, lässt sich die Datei mit ihrem Namen oder durch Öffnen ihrer Vorschau auswählen.
 
+## Geplante Weiterarbeit im Projekt · v9.15
+
+In der Projektübersicht führt „Aufgabe planen“ zum Zeitplaner für dieses Projekt. Nach Auswahl von Wochentagen und Uhrzeit startet „Automatisch ausführen“ die regelmäßige Bearbeitung. Ein Klick auf einen gespeicherten Auftrag in der Projektübersicht öffnet seine Ergebnisse. „Zeitpläne verwalten“ erlaubt Bearbeiten, Pausieren und Löschen.
+
+Jeder Lauf nutzt die aktuellen Projektfakten, Dateinamen und vorhandenen Textauszüge. Bei aktivierter Chatfreigabe kommen kurze Beiträge aus synchronisierten Projektchats hinzu. Das letzte erfolgreiche Ergebnis desselben Auftrags kann in den nächsten Lauf einfließen. Die Projektchats erhalten Auszüge aus den drei jüngsten erfolgreichen Projektläufen. Beim Auflösen eines Projekts werden seine Zeitpläne pausiert. Frühere Ergebnisse bleiben in der allgemeinen Aufgabenübersicht verfügbar.
+
 ## Weitere offene Wünsche
 
 | Bereich | Umfang |
 |---|---|
-| Projekte | Selbstständige Weiterarbeit für ein Projekt planen. |
 | Hintergrundaufgaben und Subagenten | Umfangreiche Aufgaben in getrennte Arbeitsschritte aufteilen, im Hintergrund bearbeiten und die Teilergebnisse zusammenführen. |
 | Automatische Werkzeugwahl | Vorhandene Websuche und Bilderzeugung auch in den bisher eingeschränkten Kombinationen mit Denkmodus und Bildanhängen prüfen. |
 | Externe Integrationen | Für gewünschte ChatGPT- und Claude-Erweiterungen einzeln prüfen, welche Schnittstelle und Anmeldung Nemo nutzen kann. |

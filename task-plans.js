@@ -1,13 +1,14 @@
+import { validId } from './projects.js';
 import { nextOccurrence } from './task-clock.js';
 import { ensureTaskStore } from './task-store.js';
 
 const json = (value, status = 200) => Response.json(value, {status, headers: {'cache-control':'no-store'}});
-const columns = 'id, task, days_mask, local_time, time_zone, revision, enabled, next_at';
+const columns = 'id, task, days_mask, local_time, time_zone, revision, enabled, next_at, project_id';
 const conflict = () => json({error:'Der Zeitplan wurde inzwischen geändert. Öffne die aktuelle Fassung erneut.'}, 409);
 const weekdays = [1, 2, 3, 4, 5, 6, 7];
 
 function readPlan(row) {
-  return {id:row.id, task:row.task, days:weekdays.filter(d => row.days_mask & (1 << (d - 1))),
+  return {id:row.id, projectId:row.project_id, projectName:row.project_name, task:row.task, days:weekdays.filter(d => row.days_mask & (1 << (d - 1))),
     time:row.local_time, zone:row.time_zone, revision:row.revision, enabled:!!row.enabled, nextAt:row.next_at};
 }
 
@@ -58,8 +59,20 @@ export async function handleTaskPlans(req, env) {
     if (req.method === 'GET') {
       const params = new URL(req.url).searchParams;
       if (params.has('runs')) return await history(db, params);
-      const rows = await db.prepare('SELECT ' + columns + ' FROM task_plans ORDER BY updated_at DESC, id').all();
-      return json({plans:rows.results.map(readPlan)});
+      const projectId=params.get('project');
+      if(projectId!==null&&!validId(projectId))return json({error:'Ungültige Projekt-ID.'},400);
+      const project=projectId?await db.prepare('SELECT id,name FROM projects WHERE id=? AND archived=0').bind(projectId).first():null;
+      if(projectId&&!project)return json({error:'Dieses Projekt wurde aufgelöst.'},404);
+      if(project&&params.get('view')==='results'){
+        const {results}=await db.prepare(`SELECT r.task,r.scheduled_at AS scheduledAt,substr(r.result,1,1600) AS excerpt
+          FROM task_runs r JOIN task_plans p ON p.id=r.plan_id
+          WHERE p.project_id=? AND r.state='done' ORDER BY r.scheduled_at DESC,r.id DESC LIMIT 3`).bind(project.id).all();
+        return json({results});
+      }
+      const list=db.prepare('SELECT '+columns+', (SELECT CASE WHEN archived=1 THEN \'Aufgelöstes Projekt\' ELSE name END FROM projects WHERE id=task_plans.project_id) AS project_name FROM task_plans '+
+        (projectId?'WHERE project_id=? ':'')+'ORDER BY updated_at DESC,id');
+      const rows=await (projectId?list.bind(projectId):list).all();
+      return json({project,plans:rows.results.map(readPlan)});
     }
     const find = () => db.prepare('SELECT ' + columns + ' FROM task_plans WHERE id=?').bind(input.id).first();
     if (req.method === 'DELETE') {
@@ -67,22 +80,26 @@ export async function handleTaskPlans(req, env) {
       if (!removed.meta.changes && await find()) return conflict();
       return json({ok:true});
     }
+    const projectId=input.projectId??null;
+    if(projectId!==null&&!validId(projectId))return json({error:'Ungültige Projekt-ID.'},400);
+    if(projectId&&!await db.prepare('SELECT id FROM projects WHERE id=? AND archived=0').bind(projectId).first())
+      return json({error:'Dieses Projekt wurde aufgelöst.'},410);
     const fields = [plan.task, plan.mask, plan.time, plan.zone];
     const now = Date.now();
     const enabled = input.enabled === undefined ? null : Number(input.enabled);
     const next = enabled === 0 ? null : nextOccurrence(plan.mask,plan.time,plan.zone,now);
     let row;
     if (input.revision === 0) {
-      row = await db.prepare('INSERT INTO task_plans (id,task,days_mask,local_time,time_zone,revision,updated_at,enabled,next_at) VALUES (?,?,?,?,?,1,?,?,?) ON CONFLICT(id) DO NOTHING RETURNING ' + columns)
-        .bind(input.id,...fields,now,enabled ?? 0,enabled ? next : null).first();
+      row = await db.prepare('INSERT INTO task_plans (id,task,days_mask,local_time,time_zone,revision,updated_at,enabled,next_at,project_id) SELECT ?,?,?,?,?,1,?,?,?,? WHERE ? IS NULL OR EXISTS (SELECT 1 FROM projects WHERE id=? AND archived=0) ON CONFLICT(id) DO NOTHING RETURNING ' + columns)
+        .bind(input.id,...fields,now,enabled ?? 0,enabled ? next : null,projectId,projectId,projectId).first();
     } else {
-      row = await db.prepare('UPDATE task_plans SET task=?,days_mask=?,local_time=?,time_zone=?,revision=revision+1,updated_at=?,enabled=COALESCE(?,enabled),next_at=CASE WHEN COALESCE(?,enabled)=1 THEN ? ELSE NULL END WHERE id=? AND revision=? RETURNING ' + columns)
-        .bind(...fields,now,enabled,enabled,next,input.id,input.revision).first();
+      row = await db.prepare('UPDATE task_plans SET task=?,days_mask=?,local_time=?,time_zone=?,revision=revision+1,updated_at=?,enabled=COALESCE(?,enabled),next_at=CASE WHEN COALESCE(?,enabled)=1 THEN ? ELSE NULL END WHERE id=? AND revision=? AND (project_id IS NULL OR EXISTS (SELECT 1 FROM projects WHERE id=task_plans.project_id AND archived=0)) AND (? IS NULL OR project_id=?) RETURNING ' + columns)
+        .bind(...fields,now,enabled,enabled,next,input.id,input.revision,projectId,projectId).first();
     }
     if (!row) {
       // Recover a save whose successful response did not reach the browser.
       row = await find();
-      if (!row || row.task!==plan.task || row.days_mask!==plan.mask || row.local_time!==plan.time || row.time_zone!==plan.zone || (enabled!==null && row.enabled!==enabled)) return conflict();
+      if (!row || ((input.revision===0||projectId)&&row.project_id!==projectId) || row.task!==plan.task || row.days_mask!==plan.mask || row.local_time!==plan.time || row.time_zone!==plan.zone || (enabled!==null && row.enabled!==enabled)) return conflict();
     }
     return json({plan:readPlan(row)});
   } catch {return json({error:'Die Zeitplan-Datenbank ist gerade nicht erreichbar.'},503)}

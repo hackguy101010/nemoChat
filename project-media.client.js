@@ -301,7 +301,38 @@ async function loadProjectLibrary(project){
     renderGallery(shared,entries,project,'Hier kannst du Dateien für alle Projektchats ablegen.');status.textContent='';
   }catch(error){if(generation===galleryGeneration)status.textContent=error.message}
 }
+async function projectPlans(project,view,signal){
+  const q=new URLSearchParams({project});if(view)q.set('view',view);
+  const response=await fetch('/api/task-plans?'+q,{signal,cache:'no-store',headers:{authorization:'Bearer '+cfg.pw}});
+  if(!response.ok){const data=await response.json().catch(()=>({}));throw new Error(data.error||'Projektaufgaben konnten nicht geladen werden.')}
+  return response.json();
+}
+async function showProjectPlans(project){
+  const section=$('#project-tasks'),list=$('#project-task-list'),status=$('#project-task-status');
+  section.hidden=!project;list.replaceChildren();status.textContent='';
+  if(!project)return;
+  const url='/aufgaben?'+new URLSearchParams({project});
+  $('#project-plan-new').href=url+'&new=1';$('#project-plan-all').href=url;
+  status.textContent='Zeitpläne werden geladen …';
+  const ticket=++planListTicket;
+  const current=()=>projectDialog.open&&projectEdit?.id===project&&ticket===planListTicket;
+  try{
+    const {plans}=await projectPlans(project);
+    if(!current())return;
+    status.textContent=plans.length?'':'Für dieses Projekt ist noch keine Aufgabe geplant.';
+    for(const plan of plans){
+      const li=document.createElement('li'),link=document.createElement('a'),meta=document.createElement('small');
+      link.href=url+'&plan='+encodeURIComponent(plan.id);link.textContent=plan.task;
+      link.title='Ergebnisse öffnen';meta.className='project-hint';
+      const days=plan.days.length===7?'Täglich':plan.days.map(d=>['Mo','Di','Mi','Do','Fr','Sa','So'][d-1]).join(', ');
+      meta.textContent=(plan.enabled?'Aktiv':'Inaktiv')+' · '+days+' · '+plan.time+' Uhr · '+plan.zone;
+      li.append(link,meta);list.append(li);
+    }
+  }catch(error){if(current())status.textContent=error.message}
+}
+let planListTicket=0;
 function showProjectLibrary(p){
+  showProjectPlans(p?.id);
   releaseGallery();$('#project-library').hidden=!p;$('#library-upload-status').textContent='';
   $('#project-upload').disabled=!!p&&projectUploads.has(p.id);
   if(p)loadProjectLibrary(p.id);

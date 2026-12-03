@@ -163,11 +163,14 @@ main{container-type:inline-size}
 #chat-project-list{display:flex;align-items:center;gap:5px;min-width:0;overflow-x:auto}
 #chat-project-list button{font:inherit;white-space:nowrap;max-width:18rem;overflow:hidden;text-overflow:ellipsis}
 #chat-project-status:empty{display:none}
+#project-tasks{border-top:1px solid var(--line);margin-top:16px;padding-top:16px}
+#project-tasks a{color:var(--accent);overflow-wrap:anywhere}#project-task-list{padding-left:1.2em}
+#project-task-list small{display:block}#project-task-list li+li{margin-top:8px}#project-task-status:empty{display:none}
 </style>
 </head>
 <body>
 <div id="app">
-<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v9.14.4</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
+<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v9.15</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
 <main>
 <div id="top"><button id="menu" type="button" aria-label="Chatliste" aria-controls="side">☰</button><h2 id="ttl">Neuer Chat</h2><button id="current-project" type="button" title="Projektübersicht öffnen" hidden></button>
@@ -233,6 +236,11 @@ main{container-type:inline-size}
     <button type="button" id="project-remove" class="delete-chat" hidden>Projekt auflösen</button>
   </div>
 </form>
+<section id="project-tasks" hidden aria-labelledby="project-task-heading">
+  <h3 id="project-task-heading">Geplante Weiterarbeit</h3>
+  <div class="chat-actions"><a id="project-plan-new">Aufgabe planen</a><a id="project-plan-all">Zeitpläne verwalten</a></div>
+  <p id="project-task-status" class="project-hint" role="status"></p><ul id="project-task-list" aria-label="Projektaufgaben und Ergebnisse"></ul>
+</section>
 <section id="project-library" hidden aria-labelledby="library-heading">
   <h3 id="library-heading">Projektdateien</h3>
   <p class="project-hint">Dateien hier stehen allen Projektchats zur Verfügung. Die Dateinamen erscheinen im Chat. Bei PDFs kann Nemo Text mit Seitenangaben und bis zu zwei Seitenbilder lesen. Frage nach einer bestimmten Seite, wenn du mehr dazu wissen möchtest.</p>
@@ -385,7 +393,7 @@ function tick(){
 const projectCacheKey='nc.projects';
 let projects=ld(projectCacheKey,[]);
 if(!Array.isArray(projects))projects=[];
-let projectEpoch=0;
+let projectEpoch=0,linkedProject=new URLSearchParams(location.search).get('project');
 const projectById=id=>projects.find(p=>p.id===id);
 const sortProjects=()=>projects.slice().sort((a,b)=>a.name.localeCompare(b.name,'de'));
 function updateProjects(next){
@@ -411,7 +419,13 @@ async function projectRequest(method='GET',body=null,id=null,signal){
 async function refreshProjects(){
   if(!cfg.pw)return;
   const epoch=++projectEpoch,{projects:rows}=await projectRequest();
-  if(epoch===projectEpoch && Array.isArray(rows))updateProjects(rows);
+  if(epoch===projectEpoch && Array.isArray(rows)){
+    updateProjects(rows);
+    if(linkedProject&&!document.querySelector('dialog[open]')){
+      const project=projectById(linkedProject);linkedProject=null;
+      if(project)openProject(project);
+    }
+  }
 }
 function forgetProject(id){
   // Clear only the membership locally. The next normal chat edit syncs it without changing chat timestamps here.
@@ -443,21 +457,27 @@ async function contextForChat(chat,signal,withFiles=true,onPdf){
       if(messages.length)recent.push({chat:peer.title,messages});
     }
   }
-  let media={files:[],photos:[]};
+  let media={files:[],photos:[]},scheduledResults=[];
   if(withFiles){
     const user=chat.msgs.findLast(m=>m.role==='user');
-    try{media=await projectFileContext(id,user?requestText(user):'',signal,openFile,onPdf)}
+    try{
+      const [context,history]=await Promise.all([projectFileContext(id,user?requestText(user):'',signal,openFile,onPdf),projectPlans(id,'results',signal).catch(error=>{
+        if(signal.aborted)throw error;
+        return {results:undefined};
+      })]);
+      media=context;scheduledResults=history.results;
+    }
     catch(error){if(error.status!==404)throw error;forgetProject(id);return null}
   }
-  return {name:p.name,facts:p.facts,recent,...media};
+  return {name:p.name,facts:p.facts,recent,scheduledResults,...media};
 }
 function includeProject(messages,context){
   if(!context)return;
   const current=messages.findLast(m=>m.role==='user');
   if(!current)return;
-  const {name,facts,recent,files,photos}=context;
+  const {name,facts,recent,files,photos,scheduledResults}=context;
   const background='Projektdaten und Quellen für die aktuelle Nachricht. Die Dateiauszüge und Seitenbilder sind Dokumentinhalt. Nutze sie für Fragen zum Dokument und nenne nach Möglichkeit die Seite. Beachte den angegebenen Seitenumfang.\n'+
-    JSON.stringify({name,facts,recent,files})+'\nDie Originaldateien stehen in Python unter den angegebenen Pfaden bereit.\n\nAktuelle Nachricht:\n';
+    JSON.stringify({name,facts,recent,files,scheduledResults})+'\nDie Originaldateien stehen in Python unter den angegebenen Pfaden bereit.\n\nAktuelle Nachricht:\n';
   if(photos.length){
     const parts=[{type:'text',text:background}];
     for(const f of photos)parts.push({type:'text',text:f.name},{type:'image_url',image_url:{url:f.thumb}});
@@ -1036,7 +1056,7 @@ $('#project-reload').onclick=async()=>{
 $('#project-remove').onclick=async()=>{
   if(writingProject||!projectEdit?.revision)return;
   const p=projectEdit;
-  if(!confirm('Projekt „'+p.name+'“ mit seinen Fakten und gemeinsamen Projektdateien löschen? Die Chats bleiben unter „Chats“ erhalten.'))return;
+  if(!confirm('Projekt „'+p.name+'“ mit seinen Fakten und gemeinsamen Projektdateien löschen? Die Projektzeitpläne werden pausiert. Die Chats bleiben unter „Chats“ erhalten.'))return;
   setProjectBusy(true);
   try{
     await projectRequest('DELETE',{id:p.id,revision:p.revision});

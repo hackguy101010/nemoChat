@@ -41,8 +41,9 @@ ol{list-style:none;margin:0;padding:0}li+li{border-top:1px solid var(--line)}.pl
 </style>
 </head>
 <body><main>
-<nav><a href="/">‹ Nemo Chat</a></nav>
+<nav><a id="chat-link" href="/">‹ Nemo Chat</a></nav>
 <header><h1>Geplante Aufgaben</h1><button type="button" id="new-plan" class="primary">Neue Aufgabe</button></header>
+<p id="project-scope" class="quiet" hidden></p>
 <p class="quiet">Aktive Aufgaben laufen auch bei geschlossenem Tab. Unter „Ergebnisse“ findest du die Antworten zu jedem Zeitplan.</p>
 <section aria-labelledby="push-title" id="push-panel">
 <div class="row"><h2 id="push-title">Benachrichtigungen</h2><button id="push-toggle" type="button" disabled>Einschalten</button></div>
@@ -184,6 +185,12 @@ for(const name of new Set([browserZone,'UTC','Europe/Berlin',...zones])){
 }
 let historyPlan=null, historyVersion=0, olderBefore=null, linkedRun=null;
 const linkParams=new URLSearchParams(location.search);
+const projectId=linkParams.get('project'),plannerUrl='/aufgaben'+(projectId!==null?'?'+new URLSearchParams({project:projectId}):'');
+let startNew=linkParams.get('new')==='1';
+if(projectId!==null){
+  $('new-plan').disabled=true;
+  $('chat-link').href='/?'+new URLSearchParams({project:projectId});$('chat-link').textContent='‹ Projektübersicht';
+}
 let requestedPlan=linkParams.get('plan');
 const requestedRun=Number(linkParams.get('run'));
 function runTime(at,zone){
@@ -290,7 +297,7 @@ function openHistory(plan,run=null){
 }
 $('back').onclick=()=>{
   const id=historyPlan.id;historyPlan=null;linkedRun=null;requestedPlan=null;
-  history.replaceState(null,'','/aufgaben');$('push-panel').hidden=false;++historyVersion;$('history').hidden=true;$('overview').hidden=false;$('new-plan').hidden=false;
+  history.replaceState(null,'',plannerUrl);$('push-panel').hidden=false;++historyVersion;$('history').hidden=true;$('overview').hidden=false;$('new-plan').hidden=false;
   refresh().then(()=>{if(!draft&&!historyPlan)document.getElementById('results-'+id)?.focus()});
 };
 $('reload-runs').onclick=()=>loadRuns();
@@ -300,7 +307,7 @@ function preview(){$('summary').textContent=scheduleLabel(selectedDays(),$('time
 $('review-form').oninput=preview;
 function openEditor(plan=null){
   requestedPlan=null;$('push-panel').hidden=true;
-  draft=plan?{...plan}:{id:crypto.randomUUID(),revision:0};
+  draft=plan?{...plan}:{id:crypto.randomUUID(),revision:0,projectId};
   $('overview').hidden=true;$('new-plan').hidden=true;$('editor').hidden=false;
   $('description-form').hidden=!!plan;$('review-form').hidden=!plan;
   $('description').readOnly=false;$('description').value='';status();
@@ -326,14 +333,18 @@ async function refresh(message=''){
   $('refresh').disabled=true;
   if(!draft)status('Zeitpläne werden geladen …');
   try{
-    const {plans}=await request('/api/task-plans');
+    const {plans,project}=await request('/api/task-plans'+(projectId!==null?'?'+new URLSearchParams({project:projectId}):''));
     if(version!==loadVersion)return;
+    if(project){
+      $('project-scope').hidden=false;$('project-scope').textContent='Projekt: '+project.name;
+      $('new-plan').disabled=false;
+    }
     const fragment=document.createDocumentFragment();
     for(const plan of plans){
       const li=document.createElement('li'),button=document.createElement('button');
       button.type='button';button.className='plan';button.onclick=()=>openEditor(plan);
       const task=document.createElement('strong'),details=document.createElement('span');
-      task.textContent=plan.task;details.className='details';details.textContent=planDetails(plan);
+      task.textContent=plan.task;details.className='details';details.textContent=(plan.projectName&&!project?'Projekt: '+plan.projectName+' · ':'')+planDetails(plan);
       button.append(task,details);button.setAttribute('aria-label','Zeitplan bearbeiten: '+plan.task);
       const results=document.createElement('button');results.type='button';results.textContent='Ergebnisse';results.id='results-'+plan.id;
       results.setAttribute('aria-label','Ergebnisse zu '+plan.task);results.onclick=()=>openHistory(plan);
@@ -341,9 +352,11 @@ async function refresh(message=''){
     }
     $('plans').replaceChildren(fragment);$('empty').hidden=plans.length!==0;
     if(!draft)status(message);
+    if(startNew&&!draft&&!requestedPlan){startNew=false;history.replaceState(null,'',plannerUrl);openEditor()}
     if(requestedPlan && !draft){
       const plan=plans.find(p=>p.id===requestedPlan);requestedPlan=null;
       if(plan && Number.isSafeInteger(requestedRun) && requestedRun>0 && requestedRun<Number.MAX_SAFE_INTEGER)openHistory(plan,requestedRun);
+      else if(plan&&!linkParams.has('run'))openHistory(plan);
       else status('Der verlinkte Zeitplan oder sein Ergebnis ist nicht mehr verfügbar.',true);
     }
   }catch(e){if(!draft&&version===loadVersion)status([message,e.message].filter(Boolean).join(' '),true)}
@@ -433,7 +446,7 @@ async function saveOrRemove(remove){
     const days=selectedDays(),zone=knownZone($('zone').value);
     if(!days.length){status('Wähle mindestens einen Wochentag.',true);$('days').querySelector('input').focus();return}
     if(!zone){status('Gib eine gültige Zeitzone an, zum Beispiel Europe/Berlin.',true);$('zone').focus();return}
-    Object.assign(data,{task:$('task').value.trim(),days,time:$('time').value,zone,enabled:$('enabled').checked});
+    Object.assign(data,{projectId:draft.projectId??null,task:$('task').value.trim(),days,time:$('time').value,zone,enabled:$('enabled').checked});
     if(!data.task){status('Gib einen Auftrag ein.',true);$('task').focus();return}
   }
   writing=true;
