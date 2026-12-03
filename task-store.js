@@ -7,11 +7,11 @@ async function prepareSchema(db) {
   await db.prepare(`CREATE TABLE IF NOT EXISTS task_plans (
     id TEXT PRIMARY KEY, task TEXT NOT NULL, days_mask INTEGER NOT NULL, local_time TEXT NOT NULL,
     time_zone TEXT NOT NULL, revision INTEGER NOT NULL, updated_at INTEGER NOT NULL,
-    enabled INTEGER NOT NULL DEFAULT 0, next_at INTEGER, project_id TEXT REFERENCES projects(id)
+    enabled INTEGER NOT NULL DEFAULT 0, next_at INTEGER, project_id TEXT REFERENCES projects(id), use_agents INTEGER NOT NULL DEFAULT 0
   )`).run();
   const columns = () => db.prepare('PRAGMA table_info(task_plans)').all();
   const info=await columns();
-  for(const [name,type] of [['next_at','INTEGER'],['project_id','TEXT REFERENCES projects(id)']]){
+  for(const [name,type] of [['next_at','INTEGER'],['project_id','TEXT REFERENCES projects(id)'],['use_agents','INTEGER NOT NULL DEFAULT 0']]){
     if(info.results.some(column=>column.name===name))continue;
     try{await db.prepare('ALTER TABLE task_plans ADD COLUMN '+name+' '+type).run()}
     catch(error){if(!(await columns()).results.some(column=>column.name===name))throw error}
@@ -23,6 +23,11 @@ async function prepareSchema(db) {
       revision INTEGER NOT NULL, task TEXT NOT NULL, zone TEXT NOT NULL, scheduled_at INTEGER NOT NULL,
       state TEXT NOT NULL, available_at INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,
       token TEXT, result TEXT, sources TEXT, error TEXT, finished_at INTEGER, UNIQUE(plan_id, scheduled_at)
+    )`,
+    `CREATE TABLE IF NOT EXISTS task_run_parts (
+      run_id INTEGER NOT NULL REFERENCES task_runs(id) ON DELETE CASCADE, position INTEGER NOT NULL,
+      title TEXT NOT NULL, brief TEXT NOT NULL, search_query TEXT, state TEXT NOT NULL DEFAULT 'queued',
+      answer TEXT, sources TEXT, error TEXT, PRIMARY KEY(run_id,position)
     )`,
     'CREATE INDEX IF NOT EXISTS task_plans_project ON task_plans(project_id)',
     `CREATE TRIGGER IF NOT EXISTS stop_project_plans AFTER UPDATE OF archived ON projects WHEN NEW.archived=1 BEGIN

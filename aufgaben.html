@@ -38,6 +38,7 @@ ol{list-style:none;margin:0;padding:0}li+li{border-top:1px solid var(--line)}.pl
 .answer .katex-display{padding:.2em 0;margin:.6em 0}.answer .eq-number{display:block;text-align:end;color:var(--muted)}
 .sources{list-style:decimal;padding-left:28px}.sources li{border:0}.sources a{color:var(--accent)}#history-title{margin:0}
 @media(max-width:420px){.pair{grid-template-columns:1fr;gap:0}.actions button{flex-grow:1}}
+.agent-part{margin:.5rem 0;padding:.5rem .75rem;border-left:2px solid var(--line);overflow-wrap:anywhere}
 </style>
 </head>
 <body><main>
@@ -74,6 +75,8 @@ ol{list-style:none;margin:0;padding:0}li+li{border-top:1px solid var(--line)}.pl
 <div class="pair"><div><label class="field" for="time">Uhrzeit</label><input id="time" type="time" step="60" required></div>
 <div><label class="field" for="zone">Zeitzone</label><input id="zone" list="zones" placeholder="Europe/Berlin" required maxlength="100"><datalist id="zones"></datalist></div></div>
 <label class="activation"><input type="checkbox" id="enabled"> Automatisch ausführen</label>
+<label class="activation"><input type="checkbox" id="use-agents" aria-describedby="agents-help"> Subagenten bei Bedarf einsetzen</label>
+<p class="quiet" id="agents-help">Bei umfangreichen Aufgaben kann Nemo zwei oder drei Teilaufträge parallel bearbeiten. Jeder nutzt einen eigenen Modellaufruf und kann bei Bedarf im Web recherchieren.</p>
 <div id="summary" class="status"></div>
 <div class="actions"><button type="submit" id="save" class="primary">Zeitplan speichern</button><button type="button" data-cancel>Abbrechen</button><button id="remove" type="button" class="danger" hidden>Löschen</button></div>
 </form>
@@ -197,7 +200,7 @@ function runTime(at,zone){
   return new Intl.DateTimeFormat('de-DE',{timeZone:zone,dateStyle:'medium',timeStyle:'short'}).format(at);
 }
 function planDetails(plan){
-  const schedule=scheduleLabel(plan.days,plan.time,plan.zone);
+  const schedule=scheduleLabel(plan.days,plan.time,plan.zone)+(plan.useAgents?' · Subagenten bei Bedarf':'');
   if(!plan.enabled)return 'Inaktiv · '+schedule;
   return 'Aktiv · '+schedule+(plan.nextAt?' · Nächster Termin '+runTime(plan.nextAt,plan.zone):'');
 }
@@ -232,7 +235,18 @@ document.addEventListener('DOMContentLoaded',()=>{
   resultMarkdown=md;
   for(const body of $('runs').querySelectorAll('details[open] [data-result]'))formatAnswer(body);
 });
-function renderRun(run,open){
+function appendSources(target,sources){
+  if(!sources?.length)return;
+  const list=document.createElement('ol');list.className='sources';list.setAttribute('aria-label','Webquellen');
+  for(const source of sources){
+    if(!/^https?:\/\//i.test(source.url))continue;
+    const item=document.createElement('li'),a=document.createElement('a');
+    a.href=source.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=source.title||source.url;
+    item.append(a);list.append(item);
+  }
+  target.append(list);
+}
+function renderRun(run,open,openParts){
   const li=document.createElement('li'),details=document.createElement('details'),summary=document.createElement('summary');
   details.className='run';details.open=open;details.dataset.id=String(run.id);
   summary.textContent=runTime(run.scheduledAt,run.zone)+' · '+run.zone+' · '+(states[run.state]||run.state);
@@ -251,15 +265,26 @@ function renderRun(run,open){
       cancelled:'Der Zeitplan wurde vor der Ausführung geändert oder pausiert.'}[run.state]||'');
   }
   details.append(body);
-  if(run.sources.length){
-    const list=document.createElement('ol');list.className='sources';list.setAttribute('aria-label','Webquellen');
-    for(const source of run.sources){
-      if(!/^https?:\/\//i.test(source.url))continue;
-      const item=document.createElement('li'),a=document.createElement('a');
-      a.href=source.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=source.title||source.url;
-      item.append(a);list.append(item);
-    }
-    details.append(list);
+  appendSources(details,run.sources);
+  if(run.parts?.length){
+    const heading=document.createElement('h3');
+    const done=run.parts.filter(p=>p.state==='done').length;
+    heading.textContent='Subagenten · '+done+' von '+run.parts.length+' fertig';
+    details.append(heading);
+    run.parts.forEach((part,index)=>{
+      const panel=document.createElement('details'),label=document.createElement('summary'),brief=document.createElement('p');
+      panel.className='agent-part';panel.dataset.part=run.id+'-'+index;panel.open=openParts.has(panel.dataset.part);
+      label.textContent=part.title+' · '+(states[part.state]||part.state);
+      brief.className='quiet';brief.textContent=part.brief;panel.append(label,brief);
+      if(part.answer){
+        const content=document.createElement('div');content.className='answer';content.dataset.result='';content.textContent=part.answer;
+        panel.append(content);
+        if(open&&panel.open)formatAnswer(content);
+        panel.addEventListener('toggle',()=>{if(panel.open)formatAnswer(content)});
+      }
+      if(part.error){const error=document.createElement('p');error.className='error';error.textContent=part.error;panel.append(error)}
+      appendSources(panel,part.sources);details.append(panel);
+    });
   }
   li.append(details);return li;
 }
@@ -274,10 +299,11 @@ async function loadRuns(append=false){
     const {runs,before}=await request('/api/task-plans?'+params);
     if(version!==historyVersion)return;
     const hadRows=$('runs').childElementCount>0;
-    const open=new Set([...$('runs').querySelectorAll('details[open]')].map(el=>el.dataset.id));
+    const open=new Set([...$('runs').querySelectorAll('.run[open]')].map(el=>el.dataset.id));
+    const openParts=new Set([...$('runs').querySelectorAll('[data-part][open]')].map(el=>el.dataset.part));
     if(!append)$('runs').replaceChildren();
     for(const [index,run] of runs.entries()){
-      $('runs').append(renderRun(run,(!hadRows&&!append&&index===0)||open.has(String(run.id))));
+      $('runs').append(renderRun(run,(!hadRows&&!append&&index===0)||open.has(String(run.id)),openParts));
     }
     olderBefore=before;$('older').hidden=!before;$('history-empty').hidden=!!$('runs').childElementCount;status();
     if(!append && linkedRun){
@@ -324,7 +350,7 @@ function review(values,note=''){
   $('description-form').hidden=true;$('review-form').hidden=false;
   $('task').value=values.task||'';$('time').value=values.time||'';$('zone').value=values.zone||browserZone;
   for(const box of $('days').querySelectorAll('input'))box.checked=values.days.includes(Number(box.value));
-  $('remove').hidden=!draft.revision;$('enabled').checked=values.enabled===true;
+  $('remove').hidden=!draft.revision;$('enabled').checked=values.enabled===true;$('use-agents').checked=values.useAgents===true;
   preview();status(note);
   if(!values.task||values.time)$('task').focus();else $('time').focus();
 }
@@ -446,7 +472,7 @@ async function saveOrRemove(remove){
     const days=selectedDays(),zone=knownZone($('zone').value);
     if(!days.length){status('Wähle mindestens einen Wochentag.',true);$('days').querySelector('input').focus();return}
     if(!zone){status('Gib eine gültige Zeitzone an, zum Beispiel Europe/Berlin.',true);$('zone').focus();return}
-    Object.assign(data,{projectId:draft.projectId??null,task:$('task').value.trim(),days,time:$('time').value,zone,enabled:$('enabled').checked});
+    Object.assign(data,{projectId:draft.projectId??null,task:$('task').value.trim(),days,time:$('time').value,zone,enabled:$('enabled').checked,useAgents:$('use-agents').checked});
     if(!data.task){status('Gib einen Auftrag ein.',true);$('task').focus();return}
   }
   writing=true;

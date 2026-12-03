@@ -52,10 +52,16 @@ Jeder Lauf nutzt die aktuellen Projektfakten, Dateinamen und vorhandenen Textaus
 
 Bei eingeschalteter automatischer Werkzeugnutzung kann eine Chatantwort auch mit Foto oder ausgeschaltetem Denkmodus die Websuche und Bilderzeugung verwenden. Die Websuche setzt einen eingerichteten Suchdienst voraus. Lehnt ein Modell die Werkzeugparameter ab, kann dasselbe Modell zwischen einer direkten Antwort, einer Websuche und einem neuen Bild wählen. Suchergebnisse und erzeugte Bilder erscheinen wie bisher im Chat. Das eingestellte Wartelimit gilt auch für die separate Modellentscheidung.
 
+## Subagenten für geplante Aufgaben · v9.17
+
+Im Zeitplan lässt sich „Subagenten bei Bedarf einsetzen“ einschalten. Einfache Aufträge kann Nemo direkt beantworten. Für einen umfangreichen Auftrag kann es zwei bis drei voneinander unabhängige Teilaufträge festlegen. Diese werden parallel vom Modell bearbeitet und können jeweils eine Websuche verwenden. Projektzeitpläne geben ihren freigegebenen Projektkontext mit.
+
+Unter „Ergebnisse“ stehen die gemeinsame Antwort sowie die einzelnen Teilaufträge mit Status, Beitrag und Quellen. „Aktualisieren“ zeigt den Zwischenstand. Bei einem Wiederholungsversuch werden gespeicherte erfolgreiche Teilbeiträge weiterverwendet.
+
 ## Weitere offene Wünsche
 
 | Bereich | Umfang |
 |---|---|
-| Hintergrundaufgaben und Subagenten | Umfangreiche Aufgaben in getrennte Arbeitsschritte aufteilen, im Hintergrund bearbeiten und die Teilergebnisse zusammenführen. |
+| Subagenten im Chat | Die Aufgabenaufteilung auch aus einem laufenden Chat anstoßen. |
 | Externe Integrationen | Für gewünschte ChatGPT- und Claude-Erweiterungen einzeln prüfen, welche Schnittstelle und Anmeldung Nemo nutzen kann. |
 | Eigene Rechner und Browser | Einen eigenen Rechner über SSH für beauftragte Befehle anbinden. Browserbedienung mit Maus und Tastatur anhand von Karten und Vergleichsportalen testen. |
