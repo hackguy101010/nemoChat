@@ -64,6 +64,12 @@ Bei eingeschalteter automatischer Werkzeugwahl kann Nemo einen sehr komplexen Au
 
 Ein Projektlink aus dem Aufgabenplaner öffnet die Projektübersicht einmalig. Beim Neuladen startet die Chatseite mit einem leeren Chat.
 
+## Direkter Start klarer Teilaufträge · v9.18.1
+
+Bei aktivierter automatischer Werkzeugnutzung kann der Chat ausdrücklich formulierte Teilaufträge direkt starten. Zum Beispiel können die Recherche zu Veranstaltungsorten und die Ausarbeitung eines Workshopplans parallel beginnen. Das funktioniert auch mit ausgeschaltetem Denken. Bei weniger eindeutig gegliederten Aufträgen entscheidet weiterhin das Modell über die Aufteilung.
+
+Das Wartelimit gilt für den Beginn jedes Modellaufrufs. Die Fehlermeldung unterscheidet, ob der Browser auf Antwortheader, den ersten Modellinhalt oder einen Wiederholungsversuch gewartet hat. Scheitern alle Teilaufträge, zeigt der Chat die Fehler an und beendet den Versuch.
+
 ## Weitere offene Wünsche
 
 | Bereich | Umfang |

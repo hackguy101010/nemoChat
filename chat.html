@@ -172,7 +172,7 @@ main{container-type:inline-size}
 </head>
 <body>
 <div id="app">
-<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v9.18</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
+<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v9.18.1</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
 <main>
 <div id="top"><button id="menu" type="button" aria-label="Chatliste" aria-controls="side">☰</button><h2 id="ttl">Neuer Chat</h2><button id="current-project" type="button" title="Projektübersicht öffnen" hidden></button>
@@ -710,6 +710,33 @@ async function modelErrorText(response){
   }catch{/* Manche Endpunkte senden Klartext. */}
   return (typeof detail==='string'?detail:JSON.stringify(detail)).slice(0,300);
 }
+async function* modelEvents(response){
+  if(response.headers.get('content-type')?.includes('application/json')){
+    yield await response.json();
+    return;
+  }
+  const reader=response.body.getReader(),decoder=new TextDecoder();
+  let buffer='';
+  try{
+    for(;;){
+      const {done,value}=await reader.read();
+      buffer+=done?decoder.decode()+'\n':decoder.decode(value,{stream:true});
+      let end;
+      while((end=buffer.indexOf('\n'))>=0){
+        const line=buffer.slice(0,end).trim();
+        buffer=buffer.slice(end+1);
+        if(!line.startsWith('data:'))continue;
+        const data=line.slice(5).trim();
+        if(data==='[DONE]')return;
+        if(data)yield JSON.parse(data);
+      }
+      if(done)return;
+    }
+  }finally{
+    void reader.cancel().catch(()=>{});
+    reader.releaseLock();
+  }
+}
 /* CHAT AGENTS */
 function decisionPrompt(names){
   const formats=['{"tool":"none"}'];
@@ -741,7 +768,7 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null){
   if(think==='medium'&&!hasImg)k.medium_effort=true;
   const subtask=guide?.subtask,canDelegate=!subtask&&!a.steps?.some(s=>s.kind==='team');
   const automatic=cfg.tools!==false&&!final&&!subtask;
-  const tools=automatic?[...(kimi||(think!=='off'&&!hasImg)?TOOLS:[]),...(await loadCap()?[T_SEARCH]:[]),T_IMG,...(canDelegate?[T_TEAM]:[])]:[];
+  const tools=guide?.chooseSearch?[T_SEARCH]:automatic?[...(kimi||(think!=='off'&&!hasImg)?TOOLS:[]),...(await loadCap()?[T_SEARCH]:[]),T_IMG,...(canDelegate?[T_TEAM]:[])]:[];
   sig.throwIfAborted();
   const names=new Set(tools.map(t=>t.function.name));
   const compat=guide?(guide.compatibility??={}):{};
@@ -767,7 +794,7 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null){
   }
   const id=mdl||ULTRA,label=modelNames.get(id)||id;
   const seconds=modelWait(id,guide?.waitSettings??cfg);
-  async function receive(signal,started,deadline,mode){
+  async function receive(signal,started,deadline,mode,timing){
     const retryDelays=[5000,15000];
     let retries=0;
     const post=async(kw,mode)=>{
@@ -783,7 +810,16 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null){
       if(mode==='native'){params.tools=tools;if(!kimi)params.tool_choice='auto'}
       const request={method:'POST',signal,headers:{'content-type':'application/json',authorization:'Bearer '+cfg.pw},body:JSON.stringify(params)};
       for(;;){
+        timing.phase='headers';
+        if(a.phase==='Sendet Anfrage …'){
+          ph(a,'Wartet auf '+label+' …','Antwortheader ausstehend');upd();
+        }
         const response=await fetch('/api/chat',request);
+        timing.phase=response.ok?'output':'http';
+        timing.status=response.status;
+        if(response.ok&&(a.phase==='Wartet auf '+label+' …'||a.phase==='Fragt '+label+' erneut an …')){
+          ph(a,'Wartet auf die erste Modellausgabe …',label);upd();
+        }
         if(![408,503,504].includes(response.status))return response;
         const after=retryAfterMs(response.headers);
         const delay=Math.max(retryDelays[Math.min(retries,retryDelays.length-1)],after);
@@ -795,6 +831,7 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null){
           throw Object.assign(new Error(reason+' Für eine Wiederholung reicht die verbleibende Wartezeit nicht. Du kannst das Wartelimit in den Einstellungen erhöhen und „Neu generieren“ wählen.'),{status:response.status});
         }
         retries++;
+        timing.phase='retry';
         await response.body?.cancel();
         const attempt='Wiederholung '+retries+' · Wartelimit '+seconds+' s';
         ph(a,'Wartet auf '+label+' …',attempt+' in '+Math.ceil(delay/1000)+' s');upd();
@@ -829,48 +866,56 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null){
     if(invalid(r)&&mode==='decide'){await r.body?.cancel();return {decision:true,calls:[]}}
     if(!r.ok)throw Object.assign(new Error(await modelErrorText(r)),{status:r.status});
     a.model=mdl||ULTRA;
-    const rd=r.body.getReader(),dec=new TextDecoder();let buf='';const calls=[],activity=new OutputActivity();let text='',roundReasoning='';
+    const calls=[],activity=new OutputActivity();let text='',roundReasoning='';
     const result=()=>{
       if(mode==='decide')return {decision:true,calls:parseToolDecision(text,names),text:''};
       const offered=mode==='native'?calls.filter(call=>call&&names.has(call.function.name)):[];
       if(calls.length&&!offered.length&&!text.trim())throw new Error('Das Modell hat ein nicht verfügbares Werkzeug angefordert.');
       return {calls:offered,text,...(kimi&&roundReasoning?{reasoning_content:roundReasoning}:{})};
     };
-    for(;;){const{done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;
-      while((i=buf.indexOf('\n'))>=0){const ln=buf.slice(0,i).trim();buf=buf.slice(i+1);
-        if(!ln.startsWith('data:'))continue;const d=ln.slice(5).trim();if(d==='[DONE]')return result();
-        let j;try{j=JSON.parse(d)}catch{continue}
-        const dl=j.choices?.[0]?.delta||{},rs=dl.reasoning_content??dl.reasoning;
-        if(rs||dl.content||dl.tool_calls?.length)started();
-        if(mode==='decide'){if(dl.content)text+=dl.content;continue}
-        if(rs){a.reasoning=(a.reasoning||'')+rs;if(kimi)roundReasoning+=rs}
-        if(dl.content){a.content+=dl.content;text+=dl.content}
-        let tool;
-        for(const delta of dl.tool_calls||[]){
-          const index=delta.index??0;
-          tool=calls[index]??(calls[index]={id:'',type:'function',function:{name:'',arguments:''}});
-          if(delta.id)tool.id=delta.id;
-          if(delta.function?.name)tool.function.name+=delta.function.name;
-          if(delta.function?.arguments)tool.function.arguments+=delta.function.arguments;
-        }
-        const phase=dl.content?activity.read(text):'';
-        if(tool)ph(a,preparingTool.get(tool.function.name)||'Bereitet Werkzeugaufruf vor …');
-        else if(phase)ph(a,phase);
-        else if(rs)ph(a,'Denkt nach …',fmtN(a.reasoning.length));
-        upd()}}
-
+    for await(const event of modelEvents(r)){
+      if(event.error)throw new Error(typeof event.error==='string'?event.error:event.error.message||'Der Modelldienst meldet einen Fehler.');
+      const choice=event.choices?.[0];
+      if(choice?.finish_reason==='error')throw new Error('Der Modelldienst hat die Ausgabe mit einem Fehler beendet.');
+      const dl=choice?.delta??choice?.message??{},rs=dl.reasoning_content??dl.reasoning;
+      if(rs||dl.content||dl.tool_calls?.length)started();
+      if(mode==='decide'){if(dl.content)text+=dl.content;continue}
+      if(rs){a.reasoning=(a.reasoning||'')+rs;if(kimi)roundReasoning+=rs}
+      if(dl.content){a.content+=dl.content;text+=dl.content}
+      let tool;
+      for(const delta of dl.tool_calls||[]){
+        const index=delta.index??0;
+        tool=calls[index]??(calls[index]={id:'',type:'function',function:{name:'',arguments:''}});
+        if(delta.id)tool.id=delta.id;
+        if(delta.function?.name)tool.function.name+=delta.function.name;
+        if(delta.function?.arguments)tool.function.arguments+=delta.function.arguments;
+      }
+      const phase=dl.content?activity.read(text):'';
+      if(tool)ph(a,preparingTool.get(tool.function.name)||'Bereitet Werkzeugaufruf vor …');
+      else if(phase)ph(a,phase);
+      else if(rs)ph(a,'Denkt nach …',fmtN(a.reasoning.length));
+      upd()
+    }
+    if(mode!=='decide'&&!text.trim()&&!calls.length)throw new Error(label+' hat die Anfrage ohne Antworttext oder Werkzeugaufruf beendet.');
     return result()
   }
   async function requestRound(mode){
     const controller=new AbortController(),deadline=Date.now()+seconds*1000;
-    const timeout=new Error(label+' hat innerhalb von '+seconds+' Sekunden keine Antwort begonnen. Du kannst das Wartelimit in den Einstellungen erhöhen und „Neu generieren“ wählen.');
+    const timing={phase:'headers'};
+    function onTimeout(){
+      const reason=timing.phase==='output'?'Die Verbindung stand, aber es kam noch kein Modellinhalt oder Werkzeugaufruf.':
+        timing.phase==='retry'||timing.phase==='http'?'Der Chatdienst meldete HTTP '+timing.status+'.':
+        'Der Browser hat noch keine Antwortheader vom Chatdienst erhalten.';
+      controller.abort(new Error('Wartelimit für '+label+' erreicht ('+seconds+' s). '+reason));
+    }
     const stop=()=>controller.abort(sig.reason);
     sig.throwIfAborted();sig.addEventListener('abort',stop,{once:true});
-    const timer=setTimeout(()=>controller.abort(timeout),seconds*1000);
-    try{return await receive(controller.signal,()=>clearTimeout(timer),deadline,mode)}
+    const timer=setTimeout(onTimeout,seconds*1000);
+    try{return await receive(controller.signal,()=>clearTimeout(timer),deadline,mode,timing)}
     catch(error){throw controller.signal.aborted?controller.signal.reason:error}
     finally{clearTimeout(timer);sig.removeEventListener('abort',stop)}
   }
+  if(guide?.chooseSearch)return requestRound('decide');
   let first=await requestRound(!automatic?'answer':compat.indirect?fallback:'native');
   if(first.retryMode)first=await requestRound(first.retryMode);
   if(!first.decision||first.calls.length)return first;
@@ -943,7 +988,7 @@ function send(text){
   docs=[];selectTool('chat');chips();
   return generateReply(c,mode);
 }
-async function generateReply(source,mode,replacement=null){
+async function generateReply(source,mode,replacement=null,retrying=false){
   if(busy||!source)return;
   const original=source.msgs;
   const c=replacement?{...source,msgs:replacement}:source;
@@ -971,6 +1016,7 @@ async function generateReply(source,mode,replacement=null){
     if(!a.gen)await turn(c,a,upd,ctl.signal,guide)}catch(e){if(e.name!=='AbortError')a.err=hint(e)}
   a.dur=Math.round((Date.now()-t0)/1000);delete a.phase;delete a.detail;delete a.p0;delete a.round;
   const stopped=ctl.signal.aborted;
+  let keptParts=false;
   let error=a.err||(stopped?'Generierung gestoppt.':'');
   if(replacement){
     if(!chats.includes(source)||source.msgs!==original)error='Der Verlauf hat sich inzwischen geändert.';
@@ -984,14 +1030,22 @@ async function generateReply(source,mode,replacement=null){
         source.title=provisionalTitle(c.msgs[0].content,c.msgs[0].docs);source.titleMode='pending';
       }
     }else{
-      releasePython(c.msgs);
-      if(chats.includes(source))restoreRemarkDraft(source.id,message.remarks?.slice(start)||[]);
+      const prior=original.at(-1);
+      const onlyError=prior?.err&&!prior.content&&!prior.reasoning&&!prior.steps?.length&&!prior.images?.length&&!prior.outputs?.length&&!prior.sources?.length;
+      if(retrying&&onlyError&&chats.includes(source)&&source.msgs===original&&!stopped&&a.steps?.some(step=>step.parts?.some(part=>part.answer))){
+        source.msgs=c.msgs;
+        releasePython(original);
+        keptParts=true;
+      }else{
+        releasePython(c.msgs);
+        if(chats.includes(source))restoreRemarkDraft(source.id,message.remarks?.slice(start)||[]);
+      }
     }
   }
-  if(!replacement||!error)touchChat(source,true);
+  if(!replacement||!error||keptParts)touchChat(source,true);
   activeReply=null;activeConversation=null;activeGuidance=null;busy=false;ctl=null;setBtn();save();side();draw();
   if(!error&&chats.includes(source))void nameNewChat(source);
-  return {error};
+  return {error,keptParts};
 }
 function grow(){const t=$('#t');t.style.height='auto';t.style.height=Math.min(t.scrollHeight,200)+'px'}
 $('#f').onsubmit=e=>{
@@ -1080,8 +1134,8 @@ $('#msgs').onclick=async e=>{
   if(i!==c.msgs.length-1)return;
   if(b.dataset.a==='answer'&&m.role==='user')return generateReply(c,messageMode(m));
   if(b.dataset.a==='rg'&&m.role==='assistant'&&c.msgs[i-1]?.role==='user'){
-    const result=await generateReply(c,messageMode(c.msgs[i-1],m),c.msgs.slice(0,i));
-    if(result?.error&&cur()===c)alert(result.error+' Die bisherige Antwort bleibt erhalten.');
+    const result=await generateReply(c,messageMode(c.msgs[i-1],m),c.msgs.slice(0,i),true);
+    if(result?.error&&!result.keptParts&&cur()===c)alert(result.error+' Die bisherige Antwort bleibt erhalten.');
   }
 };
 const composerDrafts=new Map();
@@ -1729,6 +1783,14 @@ async function turn(c,a,upd,sig,guide){
   if(guide){
     // Notes from a preceding manual web search can go into the first request.
     guide.initial=guide.sent=guide.message.remarks?.length||0;setBtn();
+  }
+  if(guide&&cfg.tools!==false){
+    sig.throwIfAborted();
+    const parts=explicitChatParts(guide.message,cfg.sys);
+    if(parts){
+      const contributions=await runChatTeam({parts},c,a,upd,sig,guide,[],true);
+      extra.push({role:'user',content:'Arbeitsmaterial für die Antwort auf meinen Auftrag:\n'+contributions});
+    }
   }
   for(;;){
     if(sig.aborted)throw new DOMException('Abgebrochen','AbortError');
