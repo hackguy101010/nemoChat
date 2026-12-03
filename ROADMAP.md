@@ -48,11 +48,14 @@ In der Projektübersicht führt „Aufgabe planen“ zum Zeitplaner für dieses 
 
 Jeder Lauf nutzt die aktuellen Projektfakten, Dateinamen und vorhandenen Textauszüge. Bei aktivierter Chatfreigabe kommen kurze Beiträge aus synchronisierten Projektchats hinzu. Das letzte erfolgreiche Ergebnis desselben Auftrags kann in den nächsten Lauf einfließen. Die Projektchats erhalten Auszüge aus den drei jüngsten erfolgreichen Projektläufen. Beim Auflösen eines Projekts werden seine Zeitpläne pausiert. Frühere Ergebnisse bleiben in der allgemeinen Aufgabenübersicht verfügbar.
 
+## Automatische Werkzeugwahl bei Bildanhängen und ausgeschaltetem Denken · v9.16
+
+Bei eingeschalteter automatischer Werkzeugnutzung kann eine Chatantwort auch mit Foto oder ausgeschaltetem Denkmodus die Websuche und Bilderzeugung verwenden. Die Websuche setzt einen eingerichteten Suchdienst voraus. Lehnt ein Modell die Werkzeugparameter ab, kann dasselbe Modell zwischen einer direkten Antwort, einer Websuche und einem neuen Bild wählen. Suchergebnisse und erzeugte Bilder erscheinen wie bisher im Chat. Das eingestellte Wartelimit gilt auch für die separate Modellentscheidung.
+
 ## Weitere offene Wünsche
 
 | Bereich | Umfang |
 |---|---|
 | Hintergrundaufgaben und Subagenten | Umfangreiche Aufgaben in getrennte Arbeitsschritte aufteilen, im Hintergrund bearbeiten und die Teilergebnisse zusammenführen. |
-| Automatische Werkzeugwahl | Vorhandene Websuche und Bilderzeugung auch in den bisher eingeschränkten Kombinationen mit Denkmodus und Bildanhängen prüfen. |
 | Externe Integrationen | Für gewünschte ChatGPT- und Claude-Erweiterungen einzeln prüfen, welche Schnittstelle und Anmeldung Nemo nutzen kann. |
 | Eigene Rechner und Browser | Einen eigenen Rechner über SSH für beauftragte Befehle anbinden. Browserbedienung mit Maus und Tastatur anhand von Karten und Vergleichsportalen testen. |

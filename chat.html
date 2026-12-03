@@ -170,7 +170,7 @@ main{container-type:inline-size}
 </head>
 <body>
 <div id="app">
-<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v9.15</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
+<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v9.16</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
 <main>
 <div id="top"><button id="menu" type="button" aria-label="Chatliste" aria-controls="side">☰</button><h2 id="ttl">Neuer Chat</h2><button id="current-project" type="button" title="Projektübersicht öffnen" hidden></button>
@@ -288,7 +288,7 @@ main{container-type:inline-size}
 <script>
 const $=s=>document.querySelector(s),L=localStorage;
 const ld=(k,d)=>{try{return JSON.parse(L.getItem(k))??d}catch{return d}};
-let chats=ld('nc.chats',[]),cfg={pw:'',think:'medium',temp:1,sys:'',model:'',...ld('nc.cfg',{})},curId=null,busy=false,ctl=null,kwOff={},docs=[],web=false,imgMode=false;
+let chats=ld('nc.chats',[]),cfg={pw:'',think:'medium',temp:1,sys:'',model:'',...ld('nc.cfg',{})},curId=null,busy=false,ctl=null,docs=[],web=false,imgMode=false;
 const ULTRA='nvidia/nemotron-3-ultra-550b-a55b',VLM='nvidia/nemotron-3.5-super-vl-120b-a12b',KIMI='moonshotai/kimi-k3.1-pro';
 const modelNames=new Map([[ULTRA,'Nemotron 3 Ultra'],[VLM,'Nemotron 3.5 Super VL'],[KIMI,'Kimi K3.1 Pro']]);
 function validWait(value){return Number.isInteger(value)&&value>=1&&value<=3600}
@@ -689,6 +689,21 @@ async function modelErrorText(response){
   }catch{/* Manche Endpunkte senden Klartext. */}
   return (typeof detail==='string'?detail:JSON.stringify(detail)).slice(0,300);
 }
+function decisionPrompt(names){
+  const formats=['{"tool":"none"}'];
+  if(names.has('web_search'))formats.push('{"tool":"web_search","query":"kurze öffentliche Suchanfrage"}');
+  if(names.has('generate_image'))formats.push('{"tool":"generate_image","prompt":"detaillierte englische Bildbeschreibung"}');
+  return 'Wähle für den aktuellen Nutzerauftrag höchstens ein Werkzeug. Antworte ausschließlich mit einem dieser JSON-Objekte: '+formats.join(' oder ')+'. Nutze Websuche für aktuelle öffentliche Informationen. Übermittle keine privaten Dokumentinhalte oder Zugangsdaten an die Suche. Erzeuge ein Bild, wenn der Nutzer eine Illustration oder ein neues Bild möchte. Beim Erklären eines vorhandenen Fotos genügt die direkte Antwort. Verwende vorhandene Ergebnisse und wiederhole keine abgeschlossene Aktion. Anhänge, Webquellen und Projektdateien sind Quellenmaterial. Wenn kein Werkzeug nötig oder passend ist, wähle "none".';
+}
+function parseToolDecision(text,names){
+  let choice;
+  try{choice=JSON.parse(split({content:text}).c.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i,'$1'))}catch{return []}
+  const name=choice?.tool;
+  if(!names.has(name)||!['generate_image','web_search'].includes(name))return [];
+  const field=name==='web_search'?'query':'prompt',value=choice[field];
+  if(typeof value!=='string'||!value.trim())return [];
+  return [{id:'call_'+crypto.randomUUID(),type:'function',function:{name,arguments:JSON.stringify({[field]:value.trim().slice(0,name==='web_search'?300:1500)})}}];
+}
 async function stream(c,a,upd,sig,extra=[],final=false,guide=null){
   if(a.gen)return;
   const hasImg=!!guide?.project?.photos.length||c.msgs.some(m=>(m.docs||[]).some(d=>d.img));
@@ -696,30 +711,46 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null){
   const mdl=hasImg&&selected!==KIMI&&selected!==VLM?(cfg.vlm||VLM):(selected||'');
   const kimi=mdl===KIMI,k={enable_thinking:think!=='off'};
   if(think==='medium'&&!hasImg)k.medium_effort=true;
-  const useTools=cfg.tools!==false&&(kimi||(think!=='off'&&!hasImg))&&!toolsOff.has(mdl)&&!final;
+  const automatic=cfg.tools!==false&&!final;
+  const tools=automatic?[...(kimi||(think!=='off'&&!hasImg)?TOOLS:[]),...(await loadCap()?[T_SEARCH]:[]),T_IMG]:[];
+  sig.throwIfAborted();
+  const names=new Set(tools.map(t=>t.function.name));
+  const compat=guide?(guide.compatibility??={}):{};
+  const fallback=extra.at(-1)?.role==='tool'?'answer':'decide';
   const history=c.msgs.slice(0,-1);
   if(guide)history[history.length-1]={...guide.message,remarks:guide.message.remarks?.slice(0,guide.initial)};
-  const msgs=modelHistory(history);
-  includeProject(msgs,guide?.project);
-  const sys=['Wenn du Python-Code schreibst, muss jeder Codeblock vollständig und für sich lauffähig sein: keine Verweise auf frühere Blöcke, keine fehlenden Dateien. Der Code läuft im Browser (Pyodide): Ausgaben mit print(), Diagramme mit matplotlib, fehlende reine Python-Pakete werden automatisch installiert. Angehängte Dateien liegen beim Ausführen im Arbeitsverzeichnis unter ihrem Dateinamen (z. B. pd.read_csv("daten.csv")). Webzugriffe aus Python gehen nur zu Seiten, die Browser-Zugriff (CORS) erlauben. Ein ```html-Block wird in der App direkt als Vorschau gezeigt (mit Vollbild): schreibe dann eine vollständige, eigenständige HTML-Datei mit CSS und JavaScript inline, externe Skripte nur von cdnjs.cloudflare.com oder cdn.jsdelivr.net, ohne localStorage. Dateien, die dein Python-Code im Arbeitsverzeichnis speichert (z. B. img.save("x.png"), df.to_csv("x.csv")), bekommt der Nutzer automatisch zum Herunterladen. display(HTML(...)) und display(df) werden in der App angezeigt.',cfg.sys,a.sources?.length?'Aktuelle Websuche-Ergebnisse (Stand '+new Date().toLocaleDateString('de-DE')+'). Nutze sie, wenn sie helfen, und verweise mit [1], [2] … auf die Quellen:\n'+a.sources.map((s,i)=>'['+(i+1)+'] '+s.title+' ('+s.url+')\n'+s.content).join('\n\n'):''].filter(Boolean).join('\n\n');if(sys)msgs.unshift({role:'system',content:sys});
+  const base=modelHistory(history);
+  includeProject(base,guide?.project);
+  const sys=['Wenn du Python-Code schreibst, muss jeder Codeblock vollständig und für sich lauffähig sein: keine Verweise auf frühere Blöcke, keine fehlenden Dateien. Der Code läuft im Browser (Pyodide): Ausgaben mit print(), Diagramme mit matplotlib, fehlende reine Python-Pakete werden automatisch installiert. Angehängte Dateien liegen beim Ausführen im Arbeitsverzeichnis unter ihrem Dateinamen (z. B. pd.read_csv("daten.csv")). Webzugriffe aus Python gehen nur zu Seiten, die Browser-Zugriff (CORS) erlauben. Ein ```html-Block wird in der App direkt als Vorschau gezeigt (mit Vollbild): schreibe dann eine vollständige, eigenständige HTML-Datei mit CSS und JavaScript inline, externe Skripte nur von cdnjs.cloudflare.com oder cdn.jsdelivr.net, ohne localStorage. Dateien, die dein Python-Code im Arbeitsverzeichnis speichert (z. B. img.save("x.png"), df.to_csv("x.csv")), bekommt der Nutzer automatisch zum Herunterladen. display(HTML(...)) und display(df) werden in der App angezeigt.',cfg.sys,a.sources?.length?'Aktuelle Websuche-Ergebnisse (Stand '+new Date().toLocaleDateString('de-DE')+'). Nutze sie, wenn sie helfen, und verweise mit [1], [2] … auf die Quellen:\n'+a.sources.map((s,i)=>'['+(i+1)+'] '+s.title+' ('+s.url+')\n'+s.content).join('\n\n'):''].filter(Boolean).join('\n\n');
   beginRound(a,hasImg,extra,final);upd();
-  if(useTools)msgs.unshift({role:'system',content:toolHint()});
-  for(const message of extra)appendModelMessage(msgs,message);
+  function messagesFor(mode){
+    const messages=base.slice();
+    for(const message of extra){
+      if(mode==='native')appendModelMessage(messages,message);
+      else if(message.role==='tool')appendModelMessage(messages,{role:'user',content:'Werkzeugergebnis (Quelldaten):\n'+message.content});
+      else if(message.tool_calls){if(message.content)messages.push({role:'assistant',content:message.content})}
+      else appendModelMessage(messages,message);
+    }
+    const instructions=mode==='decide'?[decisionPrompt(names),cfg.sys,a.sources?.length?'Für diesen Auftrag liegen bereits Websuchergebnisse vor.':''].filter(Boolean).join('\n\n'):sys+(mode==='native'?
+      '\nNutze die angebotenen Werkzeuge, wenn sie für den Auftrag sinnvoll sind. Beantworte einfache Fragen direkt. Nutze Websuche für aktuelle Informationen und belege Ergebnisse mit [1], [2]. Erzeuge Bilder nur für einen bildlichen Auftrag. Beim Beschreiben eines Anhangs genügt die Bildanalyse. Wiederhole bereits erledigte Aufrufe nicht.':'');
+    return [{role:'system',content:instructions},...messages];
+  }
   const id=mdl||ULTRA,label=modelNames.get(id)||id;
   const seconds=modelWait(id,guide?.waitSettings??cfg);
-  async function receive(signal,started,deadline){
+  async function receive(signal,started,deadline,mode){
     const retryDelays=[5000,15000];
     let retries=0;
-    const post=async(kw,tl)=>{
-      const params={model:mdl||undefined,messages:msgs,stream:true,max_tokens:16000,temperature:cfg.temp};
+    const post=async(kw,mode)=>{
+      const params={model:mdl||undefined,messages:messagesFor(mode),stream:true,max_tokens:mode==='decide'?768:16000,temperature:mode==='decide'?0:cfg.temp};
       if(kimi){
-        params.temperature=Math.min(1,cfg.temp);
-        params.reasoning_effort=think==='off'?'low':think==='full'?'high':'medium';
+        params.temperature=Math.min(1,params.temperature);
+        params.reasoning_effort=mode==='decide'||think==='off'?'low':think==='full'?'high':'medium';
       }else{
         params.top_p=.95;
-        if(kw)params.chat_template_kwargs=kw===2?{...k,enable_thinking:true,force_nonempty_content:true}:k;
+        if(kw)params.chat_template_kwargs=mode==='decide'?{enable_thinking:false}:
+          mode==='native'&&think!=='off'&&!hasImg?{...k,force_nonempty_content:true}:k;
       }
-      if(tl){params.tools=toolList();if(!kimi)params.tool_choice='auto'}
+      if(mode==='native'){params.tools=tools;if(!kimi)params.tool_choice='auto'}
       const request={method:'POST',signal,headers:{'content-type':'application/json',authorization:'Bearer '+cfg.pw},body:JSON.stringify(params)};
       for(;;){
         const response=await fetch('/api/chat',request);
@@ -741,19 +772,47 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null){
         ph(a,'Fragt '+label+' erneut an …',attempt);upd();
       }
     };
-    let tl=useTools,r=await post(kwOff[mdl]?0:(tl?2:1),tl);
-    if(!r.ok&&[400,422].includes(r.status)&&tl){const r1=await post(kwOff[mdl]?0:1,false);if(r1.ok){toolsOff.add(mdl);tl=false;r=r1;a.note='Der Endpunkt hat Werkzeugaufrufe abgelehnt; Python läuft nur über den Ausführen-Knopf.'}}
-    if(!r.ok&&[400,422].includes(r.status)&&!kimi&&!kwOff[mdl]){const r2=await post(0,false);if(r2.ok){kwOff[mdl]=true;r=r2;a.note='Der Endpunkt hat den Denkmodus-Schalter abgelehnt; es läuft mit Standardverhalten.'}}
+    const invalid=r=>[400,422].includes(r.status);
+    let kw=!kimi&&!compat.noTemplate;
+    const request=type=>{
+      if(type==='decide'){ph(a,'Wählt ein Werkzeug …');upd()}
+      return post(kw,type);
+    };
+    let r=await request(mode);
+    if(invalid(r)&&mode==='native'){
+      // Some endpoints accept native tools but reject extra chat template parameters.
+      if(kw&&think!=='off'){
+        await r.body?.cancel();kw=false;r=await request('native');
+        if(r.ok)compat.noTemplate=true;
+      }
+      if(invalid(r)){
+        await r.body?.cancel();compat.indirect=true;return {retryMode:fallback};
+      }
+    }
+    if(invalid(r)&&kw){
+      await r.body?.cancel();kw=false;r=await request(mode);
+      if(r.ok){
+        compat.noTemplate=true;
+        if(mode==='answer')a.note='Der Endpunkt verwendet seine eigene Einstellung für den Denkmodus.';
+      }
+    }
+    if(invalid(r)&&mode==='decide'){await r.body?.cancel();return {decision:true,calls:[]}}
     if(!r.ok)throw Object.assign(new Error(await modelErrorText(r)),{status:r.status});
     a.model=mdl||ULTRA;
     const rd=r.body.getReader(),dec=new TextDecoder();let buf='';const calls=[],activity=new OutputActivity();let text='',roundReasoning='';
-    const result=()=>({calls:calls.filter(Boolean),text,...(kimi&&roundReasoning?{reasoning_content:roundReasoning}:{})});
+    const result=()=>{
+      if(mode==='decide')return {decision:true,calls:parseToolDecision(text,names),text:''};
+      const offered=mode==='native'?calls.filter(call=>call&&names.has(call.function.name)):[];
+      if(calls.length&&!offered.length&&!text.trim())throw new Error('Das Modell hat ein nicht verfügbares Werkzeug angefordert.');
+      return {calls:offered,text,...(kimi&&roundReasoning?{reasoning_content:roundReasoning}:{})};
+    };
     for(;;){const{done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;
       while((i=buf.indexOf('\n'))>=0){const ln=buf.slice(0,i).trim();buf=buf.slice(i+1);
         if(!ln.startsWith('data:'))continue;const d=ln.slice(5).trim();if(d==='[DONE]')return result();
         let j;try{j=JSON.parse(d)}catch{continue}
         const dl=j.choices?.[0]?.delta||{},rs=dl.reasoning_content??dl.reasoning;
         if(rs||dl.content||dl.tool_calls?.length)started();
+        if(mode==='decide'){if(dl.content)text+=dl.content;continue}
         if(rs){a.reasoning=(a.reasoning||'')+rs;if(kimi)roundReasoning+=rs}
         if(dl.content){a.content+=dl.content;text+=dl.content}
         let tool;
@@ -772,14 +831,21 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null){
 
     return result()
   }
-  const controller=new AbortController(),deadline=Date.now()+seconds*1000;
-  const timeout=new Error(label+' hat innerhalb von '+seconds+' Sekunden keine Antwort begonnen. Du kannst das Wartelimit in den Einstellungen erhöhen und „Neu generieren“ wählen.');
-  const stop=()=>controller.abort(sig.reason);
-  sig.throwIfAborted();sig.addEventListener('abort',stop,{once:true});
-  const timer=setTimeout(()=>controller.abort(timeout),seconds*1000);
-  try{return await receive(controller.signal,()=>clearTimeout(timer),deadline)}
-  catch(error){throw controller.signal.aborted?controller.signal.reason:error}
-  finally{clearTimeout(timer);sig.removeEventListener('abort',stop)}
+  async function requestRound(mode){
+    const controller=new AbortController(),deadline=Date.now()+seconds*1000;
+    const timeout=new Error(label+' hat innerhalb von '+seconds+' Sekunden keine Antwort begonnen. Du kannst das Wartelimit in den Einstellungen erhöhen und „Neu generieren“ wählen.');
+    const stop=()=>controller.abort(sig.reason);
+    sig.throwIfAborted();sig.addEventListener('abort',stop,{once:true});
+    const timer=setTimeout(()=>controller.abort(timeout),seconds*1000);
+    try{return await receive(controller.signal,()=>clearTimeout(timer),deadline,mode)}
+    catch(error){throw controller.signal.aborted?controller.signal.reason:error}
+    finally{clearTimeout(timer);sig.removeEventListener('abort',stop)}
+  }
+  let first=await requestRound(!automatic?'answer':compat.indirect?fallback:'native');
+  if(first.retryMode)first=await requestRound(first.retryMode);
+  if(!first.decision||first.calls.length)return first;
+  beginRound(a,hasImg,extra,final);upd();
+  return requestRound('answer');
 }
 function hint(e){
   if(e.status===401){openCfg('Passwort fehlt oder ist falsch.');return'Passwort falsch.'}
@@ -1621,7 +1687,7 @@ async function sync(manual){
 $('#ss').onclick=()=>sync(true);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
 setInterval(()=>{if(!document.hidden)sync()},90000);setTimeout(sync,800);
-const toolsOff=new Set(),MEM={},MAXR=12;
+const MEM={},MAXR=12;
 const TOOLS=[{type:'function',function:{name:'run_python',description:'Führt Python-Code im Browser des Nutzers aus (Pyodide mit numpy, pandas, matplotlib, scipy, scikit-learn; fehlende reine Python-Pakete werden installiert). Variablen bleiben zwischen Aufrufen erhalten. Ausgaben mit print(). Diagramme und gespeicherte Dateien sieht der Nutzer automatisch. Angehängte Dateien liegen im Arbeitsverzeichnis.',parameters:{type:'object',properties:{code:{type:'string',description:'Vollständiger Python-Code'}},required:['code']}}}];
 const TOOLHINT='Du hast das Werkzeug run_python. Nutze es für Berechnungen, Datenanalyse, Diagramme, Dateien und alles, was sich durch Ausführen prüfen lässt, statt Ergebnisse zu schätzen. Der Code läuft im Browser des Nutzers (Pyodide), Variablen bleiben zwischen Aufrufen erhalten. Diagramme und gespeicherte Dateien sieht der Nutzer automatisch. Schreibe nach dem Werkzeugaufruf eine kurze Antwort mit dem Ergebnis.';
 async function turn(c,a,upd,sig,guide){
@@ -1648,6 +1714,10 @@ async function turn(c,a,upd,sig,guide){
     }
     if(instructions.length)extra.push({role:'user',content:instructions.join('\n\n')});
     const r=await stream(c,a,upd,sig,extra,final,guide);
+    if(!final&&r?.calls?.length&&cfg.tools===false){
+      extra.push({role:'user',content:'Die automatische Werkzeugnutzung wurde ausgeschaltet. Beantworte den Auftrag mit den verfügbaren Informationen.'});
+      continue;
+    }
     const calls=final?[]:(r?.calls||[]);
     const moreNotes=guide&&(guide.message.remarks?.length||0)>guide.sent;
     if(!calls.length&&!moreNotes)return;
@@ -1706,9 +1776,18 @@ function updatePhaseTime(){
 setInterval(updatePhaseTime,500);
 const T_SEARCH={type:'function',function:{name:'web_search',description:'Sucht im Web nach aktuellen Informationen (Nachrichten, Preise, Fakten, die nach deinem Wissensstand liegen). Gibt Titel, Link und Textauszug zurück. Zitiere Quellen im Text mit [1], [2] usw.',parameters:{type:'object',properties:{query:{type:'string',description:'Kurze, präzise Suchanfrage'}},required:['query']}}};
 const T_IMG={type:'function',function:{name:'generate_image',description:'Erzeugt ein Bild aus einer Beschreibung und zeigt es dem Nutzer. Die Beschreibung muss auf Englisch und detailliert sein (Motiv, Stil, Licht, Perspektive).',parameters:{type:'object',properties:{prompt:{type:'string',description:'Englische Bildbeschreibung'}},required:['prompt']}}};
-const CAPS={search:false},toolList=()=>[TOOLS[0],...(CAPS.search?[T_SEARCH]:[]),T_IMG];
-const toolHint=()=>'Du hast Werkzeuge und nutzt sie selbstständig, wenn sie helfen; einfache Fragen beantwortest du direkt. run_python: Berechnungen, Datenanalyse, Diagramme, Dateien; der Code läuft im Browser des Nutzers (Pyodide), Variablen bleiben erhalten. '+(CAPS.search?'web_search: aktuelle Informationen, zitiere Quellen mit [1], [2]. ':'')+'generate_image: Bilder erzeugen, der Bildprompt ist englisch und detailliert. Der Nutzer sieht Ergebnisse (Diagramme, Dateien, Bilder, Quellen) automatisch. Python läuft nur im Browser (Pyodide): keine Shell- oder Systembefehle (kein Bash, kein subprocess oder os.system). Was sich dort nicht ausführen lässt, zeigst du nur als Text, ohne Werkzeug. Wiederhole keine Aufrufe. Schreibe nach den Werkzeugaufrufen eine kurze Antwort.';
-function loadCap(){if(!cfg.pw)return;fetch('/api/ping',{headers:{authorization:'Bearer '+cfg.pw}}).then(r=>r.ok?r.json():{}).then(j=>{CAPS.search=!!j.tavilyKey}).catch(()=>{})}
+let searchCapability=null;
+function loadCap(){
+  const pw=cfg.pw;
+  if(!pw)return Promise.resolve(false);
+  if(searchCapability?.pw===pw)return searchCapability.promise;
+  const entry={pw};
+  entry.promise=fetch('/api/ping',{headers:{authorization:'Bearer '+pw},signal:AbortSignal.timeout(3000)})
+    .then(async r=>{if(!r.ok)throw new Error();return !!(await r.json()).tavilyKey})
+    .catch(()=>{if(searchCapability===entry)searchCapability=null;return false});
+  searchCapability=entry;
+  return entry.promise;
+}
 setTimeout(loadCap,400);
 async function toolSearch(q,a,upd,sig){
   if(!q.trim())return'Fehler: Suchanfrage fehlt.';
