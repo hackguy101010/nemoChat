@@ -38,6 +38,10 @@ Excel-Arbeitsblätter wechseln, Word-Dokumente lesen und PowerPoint-Folien durch
 
 Oben im Chat lässt sich zwischen Nemotron 3 Ultra, Nemotron 3.5 Super VL, Kimi K3.1 Pro und einer eigenen NVIDIA-Modell-ID wechseln. Die Auswahl wird auf diesem Gerät gespeichert und gilt ab der nächsten Antwort. Mit Kimi laufen Text- und Bildfragen über `moonshotai/kimi-k3.1-pro`. Für Kimi stehen die Denkstufen Niedrig, Mittel und Hoch zur Verfügung.
 
+## PDFs im Projektchat · v9.14.2
+
+Unter dem Chatkopf lassen sich Projektdateien direkt öffnen. Beim Antworten liest Nemo passende PDFs aus den gespeicherten Originalen. Textauszüge enthalten Seitenangaben. Für lange Dokumente wertet Nemo ohne Seitenangabe eine Auswahl von Seiten aus. Eine Frage wie „Was steht auf Seite 25?“ berücksichtigt die genannte Seite direkt. Bei Scans können bis zu zwei Seitenbilder mitgegeben werden. Sind mehrere PDFs im Projekt, lässt sich die Datei mit ihrem Namen oder durch Öffnen ihrer Vorschau auswählen.
+
 ## Weitere offene Wünsche
 
 | Bereich | Umfang |

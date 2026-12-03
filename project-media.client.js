@@ -4,6 +4,44 @@ async function projectFileRequest(project,{id,view,method='GET',form,signal}={})
   if(!r.ok){const j=await r.json().catch(()=>({}));throw Object.assign(new Error(j.error||'Dateianfrage fehlgeschlagen.'),{status:r.status})}
   return method==='GET'&&id&&view!=='thumb'?r.blob():r.json();
 }
+let stripProject=null,stripRequest=0,stripUpdated=0,stripPassword=null,stripLoading=false;
+function refreshChatFileStrip(project){
+  if(project&&cur()?.projectId===project)syncChatFileStrip(project,true);
+}
+async function syncChatFileStrip(project,force=false){
+  const area=$('#chat-project-files'),list=$('#chat-project-list'),status=$('#chat-project-status');
+  const changed=project!==stripProject||cfg.pw!==stripPassword;
+  if(!changed&&!force&&(stripLoading||Date.now()-stripUpdated<60000))return;
+  const sequence=++stripRequest;
+  stripProject=project;stripPassword=cfg.pw;stripUpdated=Date.now();stripLoading=false;
+  if(changed||!project){list.replaceChildren();status.textContent='';area.hidden=true}
+  if(!project||!cfg.pw)return;
+  stripLoading=true;
+  const current=()=>sequence===stripRequest&&cur()?.projectId===project;
+  try{
+    const {files}=await projectFileRequest(project,{view:'names'});
+    if(!current())return;
+    list.replaceChildren();status.textContent='';area.hidden=!files.length;
+    for(const f of files){
+      const button=document.createElement('button');button.type='button';button.textContent=f.name;button.title=f.name+' öffnen';
+      button.onclick=async()=>{
+        const chat=curId;
+        button.disabled=true;status.textContent='Datei wird geladen …';
+        try{
+          const blob=await projectFileRequest(project,{id:f.id});
+          if(!current()||chat!==curId||!button.isConnected)return;
+          status.textContent='';showPreview({name:f.name,type:previewType(f.name,f.type),blob,projectFile:{project,id:f.id}},button);
+        }catch(error){if(current()&&chat===curId)status.textContent=error.message}
+        finally{button.disabled=false;if(current()&&chat!==curId)status.textContent=''}
+      };
+      list.append(button);
+    }
+  }catch(error){
+    if(!current())return;
+    area.hidden=false;status.textContent=error.message;list.replaceChildren();
+    const retry=document.createElement('button');retry.type='button';retry.textContent='Erneut laden';retry.onclick=()=>syncChatFileStrip(project,true);list.append(retry);
+  }finally{if(sequence===stripRequest)stripLoading=false}
+}
 function textualFile(name,type){
   return /^text\//i.test(type)||/\.(txt|md|csv|tsv|log|json|xml|ya?ml|css|js|ts|py|html?|ini|sql|java|cpp|rs|go|sh)$/i.test(name);
 }
@@ -17,20 +55,162 @@ async function uploadProjectFile(project,file){
   }else if(textualFile(file.name,file.type))form.append('excerpt',(await file.slice(0,48000).text()).slice(0,12000));
   await projectFileRequest(project,{method:'PUT',id:crypto.randomUUID(),form});
 }
-async function projectFileContext(project,question,signal){
+const recentPdfs=new Map();
+function queryTerms(q){
+  const skip=new Set('bitte diese dieser dieses einer einen eine einem sind steht stehen kann kannst pdf datei dokument projekt seite seiten über hier meine meinen meinem mich sich zusammen fassen fasse zusammenfassung welche welches für und der die das den dem des was ist von mit auf wie aus als hat zum zur mir gib'.split(' '));
+  return [...new Set(q.toLowerCase().match(/[\p{L}\d]{3,}/gu)||[])].filter(w=>!skip.has(w)).slice(0,20);
+}
+function askedPdfPages(q,total){
+  const pages=new Set(),add=n=>{if(pages.size<4)pages.add(n)};
+  for(const match of q.matchAll(/\b(?:seite[n]?|pages?|s\.)\s*(\d{1,7})(?:\s*(?:bis|to|[-–—])\s*(\d{1,7}))?/gi)){
+    const first=Number(match[1]),last=match[2]?Number(match[2]):first;
+    add(first);for(let n=first+1;n<=last&&pages.size<4;n++)add(n);
+  }
+  for(const m of q.matchAll(/\b(\d{1,7})\.\s*seite\b/gi))add(Number(m[1]));
+  if(/\bletzte[nr]?\s+seite\b|\blast page\b/i.test(q))add(total);
+  return [...pages];
+}
+async function pdfPageImage(doc,n){
+  const page=await doc.getPage(n),normal=page.getViewport({scale:1});
+  const viewport=page.getViewport({scale:Math.min(2,1500/Math.max(normal.width,normal.height))});
+  const canvas=document.createElement('canvas');canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+  try{
+    await page.render({canvasContext:canvas.getContext('2d'),viewport,background:'#fff'}).promise;
+    for(const quality of [.84,.65,.48]){
+      const url=canvas.toDataURL('image/jpeg',quality);
+      if(url.length<=190000&&okImg(url))return url;
+    }
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.72));
+    return blob?await shrink(blob):null;
+  }finally{canvas.width=canvas.height=0}
+}
+async function readProjectPdf(project,file,q,terms,imageLimit,signal){
+  const key=project+'/'+file.id;let entry=recentPdfs.get(key);
+  if(!entry){
+    const blob=await projectFileRequest(project,{id:file.id,signal});
+    entry={blob,pages:new Map(),images:new Map(),total:0};
+  }
+  recentPdfs.delete(key);recentPdfs.set(key,entry);
+  if(recentPdfs.size>2)recentPdfs.delete(recentPdfs.keys().next().value);
+  let task,closing;
+  const close=()=>{if(task&&!closing)closing=task.destroy().catch(()=>{});return closing};
+  async function documentForRead(){
+    if(!task){
+      const lib=await pdfLibrary(),data=await entry.blob.arrayBuffer();
+      signal.throwIfAborted();task=lib.getDocument(pdfOptions({data}));signal.addEventListener('abort',close,{once:true});
+    }
+    return task.promise;
+  }
+  try{
+    signal.throwIfAborted();
+    if(!entry.total)entry.total=(await documentForRead()).numPages;
+    const total=entry.total,asked=askedPdfPages(q,total);
+    const valid=asked.filter(n=>n>=1&&n<=total);
+    if(asked.length&&!valid.length)return {pages:total,notice:'Angefragte Seite liegt außerhalb des Dokuments.',photos:[]};
+    // For long documents, search a spread of pages. Explicit page numbers always take precedence.
+    const count=Math.min(32,total),numbers=asked.length?valid:Array.from({length:count},(_,i)=>1+Math.round(i*(total-1)/Math.max(count-1,1)));
+    const parts=[];
+    for(const n of numbers){
+      signal.throwIfAborted();
+      let text=entry.pages.get(n);
+      if(text===undefined){
+        const doc=await documentForRead(),page=await doc.getPage(n);
+        try{
+          const content=await page.getTextContent();
+          text=content.items.map(item=>item.str||'').join(' ').replace(/\s+/g,' ').trim().slice(0,24000);
+        }finally{page.cleanup()}
+        if(entry.pages.size>=64)entry.pages.delete(entry.pages.keys().next().value);
+        entry.pages.set(n,text);
+      }
+      const lower=text.toLowerCase(),hits=terms.map(t=>lower.indexOf(t)).filter(i=>i>=0);
+      parts.push({n,text,hits:hits.length,start:hits.length?Math.min(...hits):0});
+    }
+    const withText=parts.filter(p=>p.text);
+    let selected=withText;
+    if(!asked.length&&withText.length>8){
+      if(withText.some(p=>p.hits))selected=[...withText].sort((a,b)=>b.hits-a.hits).slice(0,8).sort((a,b)=>a.n-b.n);
+      else selected=Array.from({length:8},(_,i)=>withText[Math.round(i*(withText.length-1)/7)]);
+    }
+    const perPage=Math.floor(11000/Math.max(1,selected.length));
+    const excerpt=selected.map(p=>{
+      const start=Math.min(Math.max(0,p.start-280),Math.max(0,p.text.length-perPage));
+      return '[Seite '+p.n+'] '+(start?'… ':'')+p.text.slice(start,start+perPage)+(p.text.length>start+perPage?' …':'');
+    }).join('\n');
+    const visual=/\b(?:grafik|tabelle|abbildung|schaubild|diagramm|layout|zeichnung|scan)\w*/i.test(q);
+    const images=parts.filter(p=>p.text.length<30||(visual&&(asked.length||!withText.length||selected.includes(p))));
+    const photos=[],imagePages=[];
+    for(const p of images.slice(0,imageLimit)){
+      signal.throwIfAborted();
+      let thumb=entry.images.get(p.n);
+      if(!thumb){
+        try{thumb=await pdfPageImage(await documentForRead(),p.n)}catch(error){if(signal.aborted)throw error}
+        if(thumb){if(entry.images.size>=4)entry.images.delete(entry.images.keys().next().value);entry.images.set(p.n,thumb)}
+      }
+      if(thumb){photos.push({name:file.name+' · Seite '+p.n+' von '+total,thumb});imagePages.push(p.n)}
+    }
+    const notice=!excerpt&&!photos.length?'Kein lesbarer Seiteninhalt für diese Anfrage.':undefined;
+    return {pages:total,excerpt,photos,notice,textPages:selected.map(p=>p.n),imagePages};
+  }finally{signal.removeEventListener('abort',close);await close()}
+}
+async function projectFileContext(project,question,signal,openFile,onPdf){
   const {files}=await projectFileRequest(project,{view:'context',signal});
-  const q=question.normalize('NFC').toLowerCase(),named=f=>q.includes(f.name.toLowerCase());
-  files.sort((a,b)=>Number(named(b))-Number(named(a)));
+  const q=question.normalize('NFC').toLowerCase(),terms=queryTerms(q);
+  const isPdf=f=>previewType(f.name,f.type)==='application/pdf';
+  const named=f=>{
+    const name=f.name.toLowerCase(),stem=name.replace(/\.pdf$/,'');
+    return q.includes(name)||(isPdf(f)&&stem.length>=3&&q.includes(stem));
+  };
+  const rank=f=>{
+    const name=f.name.toLowerCase(),sample=(f.excerpt||'').toLowerCase();
+    return (named(f)?100:0)+terms.reduce((score,t)=>score+(name.includes(t)?3:sample.includes(t)?1:0),0);
+  };
+  const scores=new Map(files.map(f=>[f.id,rank(f)]));
+  files.sort((a,b)=>scores.get(b.id)-scores.get(a.id));
   const images=files.filter(f=>f.has_thumb);
   let selected=images.filter(named);
   if(!selected.length&&/\b(?:bilder?|bild(?:ern|es)?|foto\w*|photo\w*|grafik\w*|screenshot\w*|abbildung\w*|skizze\w*|picture\w*|images?)\b/i.test(q)&&!/\b(?:erzeuge|generiere|erstelle|zeichne|generate|create)\b/i.test(q))selected=images;
-  const photos=[];
-  for(const f of selected.slice(0,2)){
-    try{const {thumb}=await projectFileRequest(project,{id:f.id,view:'thumb',signal});if(okImg(thumb))photos.push({name:f.name,thumb})}
+  const photos=[],pdfs=files.filter(isPdf),focused=pdfs.filter(named);
+  const openPdf=pdfs.find(f=>f.id===openFile);
+  const inspect=focused.length?focused:files.some(named)?[]:openPdf?[openPdf]:pdfs;
+  const photoSlots=focused.length||openPdf?0:Math.min(2,selected.length);
+  const details=new Map(),pdfSources=[];
+  const chosen=inspect.slice(0,2);
+  for(const [index,file] of chosen.entries()){
+    onPdf?.(file.name);
+    try{
+      const slots=Math.ceil((2-photos.length-photoSlots)/(chosen.length-index));
+      const data=await readProjectPdf(project,file,q,terms,slots,signal);
+      photos.push(...data.photos);
+      details.set(file.id,{pages:data.pages,excerpt:data.excerpt,notice:data.notice});
+      const description=[];
+      if(data.textPages?.length)description.push('Text von Seite '+data.textPages.join(', '));
+      if(data.imagePages?.length)description.push('Seitenbild: '+data.imagePages.join(', '));
+      if(data.notice)description.push(data.notice);
+      pdfSources.push({name:file.name,info:description.join(' · ')});
+    }catch(error){
+      signal.throwIfAborted();
+      const notice=error.name==='PasswordException'?'Dieses PDF ist passwortgeschützt.':error.status===404?'Die Projektdatei wurde inzwischen entfernt.':'Das PDF-Original konnte für diese Antwort nicht gelesen werden.';
+      details.set(file.id,{notice,excerpt:file.excerpt||''});
+      pdfSources.push({name:file.name,info:notice+(file.excerpt?' Der gespeicherte Textauszug ist verfügbar.':'')});
+    }
+  }
+  for(const f of selected.slice(0,2-photos.length)){
+    try{const {thumb}=await projectFileRequest(project,{id:f.id,view:'thumb',signal});if(okImg(thumb))photos.push({name:'Projektbild: '+f.name,thumb})}
     catch(error){if(error.status!==404)throw error}
   }
-  let remaining=12000;
-  return {photos,files:files.map(f=>{const excerpt=(f.excerpt||'').slice(0,remaining);remaining-=excerpt.length;return {path:'projekt/'+f.name,...(excerpt?{excerpt}:{})}})};
+  const sources=files.map(f=>{
+    const data=details.get(f.id);
+    return {path:'projekt/'+f.name,excerpt:data?data.excerpt:f.excerpt,pages:data?.pages,notice:data?.notice};
+  });
+  // Reserve room for the opened PDFs, even if several newer files have excerpts.
+  const budget=inspect.length?24000:12000;
+  let remaining=budget;
+  const allocation=[...sources.keys()].sort((a,b)=>Number(details.has(files[b].id))-Number(details.has(files[a].id)));
+  for(const i of allocation){
+    const source=sources[i];source.excerpt=(source.excerpt||'').slice(0,remaining);
+    remaining-=source.excerpt.length;if(!source.excerpt)delete source.excerpt;
+  }
+  return {photos,files:sources,pdfSources};
 }
 function collectPythonFiles(message,key,result){
   const outputs=[];
@@ -85,7 +265,7 @@ function galleryRow(entry,project){
     try{
       const blob=entry.remote?await projectFileRequest(project,{id:entry.remote}):entry.blob;
       if(generation!==galleryGeneration||!current())return;
-      projectDialog.close();showPreview({...entry,blob},$('#menu'));
+      projectDialog.close();showPreview({...entry,blob,projectFile:entry.remote?{project,id:entry.remote}:null},$('#menu'));
       preview.returnToProject=()=>{
         if(projectEdit?.id===project&&projectById(project)&&!document.querySelector('dialog[open]')){
           projectDialog.showModal();showProjectLibrary(projectEdit);$('#project-upload').focus();
@@ -99,7 +279,7 @@ function galleryRow(entry,project){
     remove.onclick=async()=>{
       if(!confirm('„'+entry.name+'“ aus den gemeinsamen Projektdateien entfernen?'))return;
       remove.disabled=true;
-      try{await projectFileRequest(project,{id:entry.remote,method:'DELETE'});if(current())loadProjectLibrary(project)}
+      try{await projectFileRequest(project,{id:entry.remote,method:'DELETE'});refreshChatFileStrip(project);if(current())loadProjectLibrary(project)}
       catch(error){if(current())$('#library-status').textContent=error.message;remove.disabled=false}
     };
   }
@@ -137,7 +317,7 @@ function setupProjectLibrary(){
       if(projectEdit?.id===project)$('#library-upload-status').textContent=file.name+' wird gespeichert …';
       try{await uploadProjectFile(project,file)}catch(error){errors.push(file.name+' – '+error.message)}
     }
-    projectUploads.delete(project);
+    projectUploads.delete(project);refreshChatFileStrip(project);
     if(projectDialog.open&&projectEdit?.id===project){
       upload.disabled=false;$('#library-upload-status').textContent=errors.length?errors.join('\n'):'Dateien gespeichert.';loadProjectLibrary(project);
     }

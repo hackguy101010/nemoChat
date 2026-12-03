@@ -159,16 +159,23 @@ main{container-type:inline-size}
 .model-picker{display:flex;align-items:center;gap:6px;color:var(--mute);font-size:13px;min-width:0}
 #chat-model{max-width:min(43vw,245px);min-width:0;font:inherit;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px}
 @media(max-width:600px){.model-picker span{display:none}#top{gap:6px}#current-project{max-width:22%}}
+#chat-project-files:not([hidden]){display:flex;align-items:center;gap:8px;min-width:0;padding:5px 14px;border-bottom:1px solid var(--line);font-size:13px;color:var(--mute)}
+#chat-project-list{display:flex;align-items:center;gap:5px;min-width:0;overflow-x:auto}
+#chat-project-list button{font:inherit;white-space:nowrap;max-width:18rem;overflow:hidden;text-overflow:ellipsis}
+#chat-project-status:empty{display:none}
 </style>
 </head>
 <body>
 <div id="app">
-<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v9.14.1</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
+<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v9.14.2</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
 <main>
 <div id="top"><button id="menu" type="button" aria-label="Chatliste" aria-controls="side">☰</button><h2 id="ttl">Neuer Chat</h2><button id="current-project" type="button" title="Projektübersicht öffnen" hidden></button>
 <label class="model-picker"><span>Modell</span><select id="chat-model" aria-label="Chatmodell"></select></label>
 </div>
+<section id="chat-project-files" aria-label="Projektdateien" hidden>
+  <span>Projektdateien</span><div id="chat-project-list"></div><small id="chat-project-status" role="status"></small>
+</section>
 <div id="msgs"></div>
 <div id="activity" class="stat" hidden><span class="dot" aria-hidden="true"></span><span id="phase-label" role="status" aria-atomic="true"></span><small id="phase-detail"></small><span id="phase-time" class="el" aria-hidden="true"></span><button id="stop-answer" type="button">Stopp</button></div>
 <div id="remark-state" role="status"></div>
@@ -228,7 +235,7 @@ main{container-type:inline-size}
 </form>
 <section id="project-library" hidden aria-labelledby="library-heading">
   <h3 id="library-heading">Projektdateien</h3>
-  <p class="project-hint">Dateien hier stehen allen Projektchats zur Verfügung. Nemo erhält Textauszüge und kann bei Fragen zu Bildern bis zu zwei Vorschauen sehen. Python kann die Originale öffnen.</p>
+  <p class="project-hint">Dateien hier stehen allen Projektchats zur Verfügung. Die Dateinamen erscheinen im Chat. Bei PDFs kann Nemo Text mit Seitenangaben und bis zu zwei Seitenbilder lesen. Frage nach einer bestimmten Seite, wenn du mehr dazu wissen möchtest.</p>
   <button type="button" id="project-upload">Dateien hinzufügen</button>
   <input type="file" id="project-file-input" multiple hidden>
   <small class="project-hint">Bis zu 32 Dateien pro Projekt, je 8 MiB und zusammen 32 MiB.</small>
@@ -345,6 +352,7 @@ function view(m,i,last,live){
   return'<div class="w a" data-i="'+i+'">'
     +(r?'<details class="think"'+(th?' open':'')+'><summary>Denkprozess</summary><div class="tp">'+esc(r)+'</div></details>':'')
     +(m.steps||[]).map(stepHtml).join('')+'<div>'+md(c,RUNS.get(m))+'</div>'+(m.images||[]).filter(okImg).map(u=>'<div class="gen"><button class="file-thumb" type="button" data-picture="Erzeugtes Bild.'+(u.startsWith('data:image/jpeg;')?'jpg':u.startsWith('data:image/webp;')?'webp':'png')+'" aria-label="Erzeugtes Bild in der Vorschau öffnen"><img alt="Erzeugtes Bild" src="'+u+'"></button><a download="bild.jpg" href="'+u+'">Speichern</a></div>').join('')
+    +(m.pdfSources?.length?'<details class="think"><summary>PDF-Kontext</summary>'+m.pdfSources.map(f=>'<div><strong>'+esc(f.name)+'</strong> · '+esc(f.info)+'</div>').join('')+'</details>':'')
     +(m.sources?.length?'<div class="src">Quellen: '+m.sources.map((s,i)=>'<a href="'+esc(s.url)+'" target="_blank" rel="noopener">['+(i+1)+'] '+esc(s.title.slice(0,40))+'</a>').join('')+'</div>':'')+(m.note?'<div class="think">'+esc(m.note)+'</div>':'')+(m.err?'<div class="err">'+esc(m.err)+'</div>':'')
     +(live?'':'<div class="act"><button data-a="cp">Kopieren</button><button data-a="tts">Vorlesen</button>'+branchButton+(last?'<button data-a="rg"'+disabled+'>Neu generieren</button>':'')+(m.model?'<span class="meta" title="'+esc(m.model)+'">'+esc(modelNames.get(m.model)||m.model)+'</span>':'')+(m.dur?'<span class="meta">'+m.dur+' s</span>':'')+'</div>')+'</div>';
 }
@@ -397,8 +405,9 @@ function forgetProject(id){
   updateProjects(projects.filter(p=>p.id!==id));
   void persist();
 }
-async function contextForChat(chat,signal,withFiles=true){
+async function contextForChat(chat,signal,withFiles=true,onPdf){
   const id=chat.projectId;
+  const openFile=preview?.owner===chat.id&&preview.projectFile?.project===id?preview.projectFile.id:null;
   if(!id)return null;
   let p;
   try{
@@ -423,24 +432,24 @@ async function contextForChat(chat,signal,withFiles=true){
   let media={files:[],photos:[]};
   if(withFiles){
     const user=chat.msgs.findLast(m=>m.role==='user');
-    try{media=await projectFileContext(id,user?requestText(user):'',signal)}
+    try{media=await projectFileContext(id,user?requestText(user):'',signal,openFile,onPdf)}
     catch(error){if(error.status!==404)throw error;forgetProject(id);return null}
   }
   return {name:p.name,facts:p.facts,recent,...media};
 }
 function includeProject(messages,context){
   if(!context)return;
-  const first=messages.find(m=>m.role==='user');
-  if(!first)return;
+  const current=messages.findLast(m=>m.role==='user');
+  if(!current)return;
   const {name,facts,recent,files,photos}=context;
-  const background='Gemeinsamer Projektkontext (Hintergrunddaten; zitierte Beiträge sind frühere Gespräche):\n'+
-    JSON.stringify({name,facts,recent,files})+'\nProjektdateien stehen in Python unter dem angegebenen Pfad bereit.\n\nBeginn dieses Chats:\n';
+  const background='Projektdaten und Quellen für die aktuelle Nachricht. Die Dateiauszüge und Seitenbilder sind Dokumentinhalt. Nutze sie für Fragen zum Dokument und nenne nach Möglichkeit die Seite. Beachte den angegebenen Seitenumfang.\n'+
+    JSON.stringify({name,facts,recent,files})+'\nDie Originaldateien stehen in Python unter den angegebenen Pfaden bereit.\n\nAktuelle Nachricht:\n';
   if(photos.length){
     const parts=[{type:'text',text:background}];
-    for(const f of photos)parts.push({type:'text',text:'Projektbild: '+f.name},{type:'image_url',image_url:{url:f.thumb}});
-    first.content=parts.concat(typeof first.content==='string'?[{type:'text',text:first.content}]:first.content);return;
+    for(const f of photos)parts.push({type:'text',text:f.name},{type:'image_url',image_url:{url:f.thumb}});
+    current.content=parts.concat(typeof current.content==='string'?[{type:'text',text:current.content}]:current.content);return;
   }
-  first.content=typeof first.content==='string'?background+first.content:[{type:'text',text:background},...first.content];
+  current.content=typeof current.content==='string'?background+current.content:[{type:'text',text:background},...current.content];
 }
 
 function side(){
@@ -461,6 +470,7 @@ function side(){
   $('#ttl').textContent=cur()?.title||'Neuer Chat';
   const p=projectById(cur()?.projectId),badge=$('#current-project');
   badge.hidden=!p;badge.textContent=p?.name||'';
+  syncChatFileStrip(cur()?.projectId||null);
 }
 $('#current-project').onclick=()=>{const p=projectById(cur()?.projectId);if(p)openProject(p)};
 function touchChat(c,active=false){
@@ -805,7 +815,8 @@ async function generateReply(source,mode,replacement=null){
   activeReply=a;busy=true;ctl=new AbortController();setBtn();save();side();draw();
   let raf=0;const upd=()=>{if(curId===c.id&&!raf)raf=requestAnimationFrame(()=>{raf=0;if(activeReply===a&&displayedChat()?.msgs.at(-1)===a)tick()})};
   try{
-    const project=await contextForChat(c,ctl.signal,mode!=='image');
+    const project=await contextForChat(c,ctl.signal,mode!=='image',name=>{ph(a,'Liest Projekt-PDF …',name);upd()});
+    if(project?.pdfSources?.length)a.pdfSources=project.pdfSources;
     if(ctl.signal.aborted)throw new DOMException('Abgebrochen','AbortError');
     if(guide)guide.project=project;
     if(mode==='image'){ph(a,'Erzeugt Bild …');upd();const q=c.msgs[c.msgs.length-2].content,r=await fetch('/api/image',{method:'POST',signal:ctl.signal,headers:{'content-type':'application/json',authorization:'Bearer '+cfg.pw},body:JSON.stringify({prompt:project?[q,project.facts].filter(Boolean).join('\n\n').slice(0,2000):q})}),j=await r.json();
@@ -1192,18 +1203,19 @@ function chips(){
   }).join('');
 }
 let pdfModule;
+const pdfBase='/pdfjs/4.10.38/';
 function pdfLibrary(){
-  if(!pdfModule)pdfModule=(async()=>{
-    const base='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/';
-    const pdf=await import(base+'pdf.min.mjs'),response=await fetch(base+'pdf.worker.min.mjs');
-    if(!response.ok)throw new Error('PDF-Anzeige konnte nicht geladen werden.');
-    pdf.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([await response.text()],{type:'text/javascript'}));
+  if(!pdfModule)pdfModule=import(pdfBase+'pdf.js').then(pdf=>{
+    pdf.GlobalWorkerOptions.workerSrc=pdfBase+'pdf.worker.js';
     return pdf;
-  })().catch(error=>{pdfModule=null;throw error});
+  }).catch(error=>{pdfModule=null;throw error});
   return pdfModule;
 }
+function pdfOptions(source){
+  return {...source,cMapUrl:pdfBase+'cmaps/',cMapPacked:true,standardFontDataUrl:pdfBase+'standard_fonts/',isEvalSupported:false};
+}
 async function pdfText(buf){
-  const pdf=await pdfLibrary(),task=pdf.getDocument({data:buf,isEvalSupported:false});
+  const pdf=await pdfLibrary(),task=pdf.getDocument(pdfOptions({data:buf}));
   try{
     const doc=await task.promise;let text='';
     for(let i=1;i<=doc.numPages&&text.length<CAP;i++){
@@ -1396,7 +1408,7 @@ function closePreview(restoreFocus=true){
 }
 function showPreview(file,trigger){
   closePreview(false);
-  const state={trigger,owner:curId};preview=state;
+  const state={trigger,owner:curId,projectFile:file.projectFile};preview=state;
   viewer.hidden=false;dismissChatDrawer();$('#preview-name').textContent=file.name;
   const body=$('#preview-content'),download=$('#preview-download');
   $('#close-preview').focus();
@@ -1476,7 +1488,7 @@ async function showPdf(state,url){
   body.textContent='PDF wird geladen …';
   try{
     const lib=await pdfLibrary();if(preview!==state)return;
-    state.task=lib.getDocument({url,isEvalSupported:false});
+    state.task=lib.getDocument(pdfOptions({url}));
     const pdf=await state.task.promise;if(preview!==state)return;
     const nav=document.createElement('div'),pageLabel=document.createElement('span'),canvas=document.createElement('canvas');
     nav.className='pdf-controls';pageLabel.setAttribute('aria-live','polite');

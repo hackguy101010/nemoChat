@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 
@@ -17,3 +17,13 @@ const page = template.replace('__SCRIPT_HASH__', 'sha256-' + digest).replace('/*
 const dir = new URL('./public/office-preview/', import.meta.url);
 await mkdir(dir, { recursive: true });
 await writeFile(new URL('index.html', dir), page);
+
+const pdfSource = new URL('./', import.meta.resolve('pdfjs-dist/package.json'));
+const pdfDest = new URL('./public/pdfjs/4.10.38/', import.meta.url);
+await mkdir(pdfDest, { recursive: true });
+await Promise.all([
+  copyFile(new URL('legacy/build/pdf.min.mjs', pdfSource), new URL('pdf.js', pdfDest)),
+  copyFile(new URL('legacy/build/pdf.worker.min.mjs', pdfSource), new URL('pdf.worker.js', pdfDest)),
+  copyFile(new URL('LICENSE', pdfSource), new URL('LICENSE', pdfDest)),
+  ...['cmaps/', 'standard_fonts/'].map(name => cp(new URL(name, pdfSource), new URL(name, pdfDest), { recursive: true }))
+]);
