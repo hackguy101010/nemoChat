@@ -58,10 +58,15 @@ Im Zeitplan lässt sich „Subagenten bei Bedarf einsetzen“ einschalten. Einfa
 
 Unter „Ergebnisse“ stehen die gemeinsame Antwort sowie die einzelnen Teilaufträge mit Status, Beitrag und Quellen. „Aktualisieren“ zeigt den Zwischenstand. Bei einem Wiederholungsversuch werden gespeicherte erfolgreiche Teilbeiträge weiterverwendet.
 
+## Sofortaufträge mit Subagenten im Chat · v9.18
+
+Bei eingeschalteter automatischer Werkzeugwahl kann Nemo einen sehr komplexen Auftrag direkt im normalen Chat und im Projektchat an zwei oder drei Subagenten verteilen. Sie arbeiten im geöffneten Tab parallel mit dem gewählten Chatmodell und dem Gesprächskontext. Bei Bedarf ist eine öffentliche Websuche möglich. Im Chat lassen sich Status und Teilbeiträge öffnen. Nemo verwendet die Beiträge für die abschließende Antwort. „Stopp“ beendet die laufenden Teilaufträge.
+
+Ein Projektlink aus dem Aufgabenplaner öffnet die Projektübersicht einmalig. Beim Neuladen startet die Chatseite mit einem leeren Chat.
+
 ## Weitere offene Wünsche
 
 | Bereich | Umfang |
 |---|---|
-| Subagenten im Chat | Die Aufgabenaufteilung auch aus einem laufenden Chat anstoßen. |
 | Externe Integrationen | Für gewünschte ChatGPT- und Claude-Erweiterungen einzeln prüfen, welche Schnittstelle und Anmeldung Nemo nutzen kann. |
 | Eigene Rechner und Browser | Einen eigenen Rechner über SSH für beauftragte Befehle anbinden. Browserbedienung mit Maus und Tastatur anhand von Karten und Vergleichsportalen testen. |
