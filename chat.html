@@ -167,7 +167,7 @@ main{container-type:inline-size}
 </head>
 <body>
 <div id="app">
-<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v9.14.2</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
+<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v9.14.3</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
 <main>
 <div id="top"><button id="menu" type="button" aria-label="Chatliste" aria-controls="side">☰</button><h2 id="ttl">Neuer Chat</h2><button id="current-project" type="button" title="Projektübersicht öffnen" hidden></button>
@@ -265,6 +265,9 @@ main{container-type:inline-size}
 <h3 style="margin:0">Einstellungen</h3>
 <label for="pw">Passwort der App</label><input id="pw" type="password" autocomplete="current-password">
 <label for="md">Modell-ID (leer = Nemotron 3 Ultra)</label><input id="md" placeholder="nvidia/nemotron-3-ultra-550b-a55b">
+<label for="kimi-wait">Kimi-Wartelimit in Sekunden</label>
+<input id="kimi-wait" type="number" min="1" max="3600" step="1" required aria-describedby="kimi-wait-help">
+<small id="kimi-wait-help">Standard: 15 Sekunden. Gilt pro Modellaufruf bis zum ersten Denk-, Text- oder Werkzeugsignal. Innerhalb dieser Zeit kann Nemo abgewiesene Anfragen erneut senden.</small>
 <label for="tp">Temperatur: <span id="tv"></span></label><input id="tp" type="range" min="0" max="1.5" step="0.05">
 <label for="sy">Eigene Anweisungen</label><textarea id="sy" rows="3" placeholder="z. B. Antworte kurz und auf Deutsch."></textarea>
 <label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input id="tl" type="checkbox" style="width:auto"> Modell darf Werkzeuge selbst nutzen (Python, Websuche, Bilder)</label>
@@ -671,69 +674,82 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null){
   beginRound(a,hasImg,extra,final);upd();
   if(useTools)msgs.unshift({role:'system',content:toolHint()});
   for(const message of extra)appendModelMessage(msgs,message);
-  const retryDelays=[5000,15000],label=modelNames.get(mdl||ULTRA)||mdl;
-  let retries=0;
-  const post=async(kw,tl)=>{
-    const params={model:mdl||undefined,messages:msgs,stream:true,max_tokens:16000,temperature:cfg.temp};
-    if(kimi){
-      params.temperature=Math.min(1,cfg.temp);
-      params.reasoning_effort=think==='off'?'low':think==='full'?'high':'medium';
-    }else{
-      params.top_p=.95;
-      if(kw)params.chat_template_kwargs=kw===2?{...k,enable_thinking:true,force_nonempty_content:true}:k;
-    }
-    if(tl){params.tools=toolList();if(!kimi)params.tool_choice='auto'}
-    const request={method:'POST',signal:sig,headers:{'content-type':'application/json',authorization:'Bearer '+cfg.pw},body:JSON.stringify(params)};
-    for(;;){
-      const response=await fetch('/api/chat',request);
-      if(response.status!==503)return response;
-      const after=retryAfterMs(response.headers);
-      if(retries>=retryDelays.length||after>60000){
-        const detail=await modelErrorText(response);
-        const reason=/max_wait_ms|queue.{0,80}(timeout|limit|full)/i.test(detail)
-          ?'Das Wartelimit für '+label+' wurde erreicht.'
-          :label+' ist gerade nicht verfügbar.'+(detail?' '+detail:'');
-        const next=after>60000?'Der Anbieter bittet um eine längere Pause. ':'';
-        throw Object.assign(new Error(reason+' '+next+'Versuche es später über „Neu generieren“ erneut.'),{status:503});
+  const seconds=guide?.kimiWait??kimiWait();
+  async function receive(signal,started,deadline){
+    const retryDelays=[5000,15000],label=modelNames.get(mdl||ULTRA)||mdl;
+    let retries=0;
+    const post=async(kw,tl)=>{
+      const params={model:mdl||undefined,messages:msgs,stream:true,max_tokens:16000,temperature:cfg.temp};
+      if(kimi){
+        params.temperature=Math.min(1,cfg.temp);
+        params.reasoning_effort=think==='off'?'low':think==='full'?'high':'medium';
+      }else{
+        params.top_p=.95;
+        if(kw)params.chat_template_kwargs=kw===2?{...k,enable_thinking:true,force_nonempty_content:true}:k;
       }
-      const delay=Math.max(retryDelays[retries],after);
-      retries++;
-      await response.body?.cancel();
-      const attempt='Wiederholung '+retries+' von '+retryDelays.length;
-      ph(a,'Wartet auf '+label+' …',attempt+' in '+Math.ceil(delay/1000)+' s');upd();
-      await waitForModelRetry(delay,sig);
-      ph(a,'Fragt '+label+' erneut an …',attempt);upd();
-    }
-  };
-  let tl=useTools,r=await post(kwOff[mdl]?0:(tl?2:1),tl);
-  if(!r.ok&&[400,422].includes(r.status)&&tl){const r1=await post(kwOff[mdl]?0:1,false);if(r1.ok){toolsOff.add(mdl);tl=false;r=r1;a.note='Der Endpunkt hat Werkzeugaufrufe abgelehnt; Python läuft nur über den Ausführen-Knopf.'}}
-  if(!r.ok&&[400,422].includes(r.status)&&!kimi&&!kwOff[mdl]){const r2=await post(0,false);if(r2.ok){kwOff[mdl]=true;r=r2;a.note='Der Endpunkt hat den Denkmodus-Schalter abgelehnt; es läuft mit Standardverhalten.'}}
-  if(!r.ok)throw Object.assign(new Error(await modelErrorText(r)),{status:r.status});
-  a.model=mdl||ULTRA;
-  const rd=r.body.getReader(),dec=new TextDecoder();let buf='';const calls=[],activity=new OutputActivity();let text='',roundReasoning='';
-  const result=()=>({calls:calls.filter(Boolean),text,...(kimi&&roundReasoning?{reasoning_content:roundReasoning}:{})});
-  for(;;){const{done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;
-    while((i=buf.indexOf('\n'))>=0){const ln=buf.slice(0,i).trim();buf=buf.slice(i+1);
-      if(!ln.startsWith('data:'))continue;const d=ln.slice(5).trim();if(d==='[DONE]')return result();
-      let j;try{j=JSON.parse(d)}catch{continue}
-      const dl=j.choices?.[0]?.delta||{},rs=dl.reasoning_content??dl.reasoning;
-      if(rs){a.reasoning=(a.reasoning||'')+rs;if(kimi)roundReasoning+=rs}
-      if(dl.content){a.content+=dl.content;text+=dl.content}
-      let tool;
-      for(const delta of dl.tool_calls||[]){
-        const index=delta.index??0;
-        tool=calls[index]??(calls[index]={id:'',type:'function',function:{name:'',arguments:''}});
-        if(delta.id)tool.id=delta.id;
-        if(delta.function?.name)tool.function.name+=delta.function.name;
-        if(delta.function?.arguments)tool.function.arguments+=delta.function.arguments;
+      if(tl){params.tools=toolList();if(!kimi)params.tool_choice='auto'}
+      const request={method:'POST',signal,headers:{'content-type':'application/json',authorization:'Bearer '+cfg.pw},body:JSON.stringify(params)};
+      for(;;){
+        const response=await fetch('/api/chat',request);
+        if(response.status!==503&&!(kimi&&[408,504].includes(response.status)))return response;
+        const after=retryAfterMs(response.headers);
+        const delay=Math.max(retryDelays[Math.min(retries,retryDelays.length-1)],after);
+        if(kimi?Date.now()+delay>=deadline:retries>=retryDelays.length||after>60000){
+          const detail=await modelErrorText(response);
+          const reason=/max_wait_ms|queue.{0,80}(timeout|limit|full)/i.test(detail)
+            ?'Das Wartelimit für '+label+' wurde erreicht.'
+            :label+' ist gerade nicht verfügbar.'+(detail?' '+detail:'');
+          const next=kimi?'Für eine Wiederholung reicht die verbleibende Wartezeit nicht. Du kannst das Kimi-Wartelimit in den Einstellungen erhöhen. ':after>60000?'Der Anbieter bittet um eine längere Pause. ':'';
+          throw Object.assign(new Error(reason+' '+next+'Versuche es später über „Neu generieren“ erneut.'),{status:response.status});
+        }
+        retries++;
+        await response.body?.cancel();
+        const attempt='Wiederholung '+retries+(kimi?' · Wartelimit '+seconds+' s':' von '+retryDelays.length);
+        ph(a,'Wartet auf '+label+' …',attempt+' in '+Math.ceil(delay/1000)+' s');upd();
+        await waitForModelRetry(delay,signal);
+        ph(a,'Fragt '+label+' erneut an …',attempt);upd();
       }
-      const phase=dl.content?activity.read(text):'';
-      if(tool)ph(a,preparingTool.get(tool.function.name)||'Bereitet Werkzeugaufruf vor …');
-      else if(phase)ph(a,phase);
-      else if(rs)ph(a,'Denkt nach …',fmtN(a.reasoning.length));
-      upd()}}
+    };
+    let tl=useTools,r=await post(kwOff[mdl]?0:(tl?2:1),tl);
+    if(!r.ok&&[400,422].includes(r.status)&&tl){const r1=await post(kwOff[mdl]?0:1,false);if(r1.ok){toolsOff.add(mdl);tl=false;r=r1;a.note='Der Endpunkt hat Werkzeugaufrufe abgelehnt; Python läuft nur über den Ausführen-Knopf.'}}
+    if(!r.ok&&[400,422].includes(r.status)&&!kimi&&!kwOff[mdl]){const r2=await post(0,false);if(r2.ok){kwOff[mdl]=true;r=r2;a.note='Der Endpunkt hat den Denkmodus-Schalter abgelehnt; es läuft mit Standardverhalten.'}}
+    if(!r.ok)throw Object.assign(new Error(await modelErrorText(r)),{status:r.status});
+    a.model=mdl||ULTRA;
+    const rd=r.body.getReader(),dec=new TextDecoder();let buf='';const calls=[],activity=new OutputActivity();let text='',roundReasoning='';
+    const result=()=>({calls:calls.filter(Boolean),text,...(kimi&&roundReasoning?{reasoning_content:roundReasoning}:{})});
+    for(;;){const{done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;
+      while((i=buf.indexOf('\n'))>=0){const ln=buf.slice(0,i).trim();buf=buf.slice(i+1);
+        if(!ln.startsWith('data:'))continue;const d=ln.slice(5).trim();if(d==='[DONE]')return result();
+        let j;try{j=JSON.parse(d)}catch{continue}
+        const dl=j.choices?.[0]?.delta||{},rs=dl.reasoning_content??dl.reasoning;
+        if(rs||dl.content||dl.tool_calls?.length)started();
+        if(rs){a.reasoning=(a.reasoning||'')+rs;if(kimi)roundReasoning+=rs}
+        if(dl.content){a.content+=dl.content;text+=dl.content}
+        let tool;
+        for(const delta of dl.tool_calls||[]){
+          const index=delta.index??0;
+          tool=calls[index]??(calls[index]={id:'',type:'function',function:{name:'',arguments:''}});
+          if(delta.id)tool.id=delta.id;
+          if(delta.function?.name)tool.function.name+=delta.function.name;
+          if(delta.function?.arguments)tool.function.arguments+=delta.function.arguments;
+        }
+        const phase=dl.content?activity.read(text):'';
+        if(tool)ph(a,preparingTool.get(tool.function.name)||'Bereitet Werkzeugaufruf vor …');
+        else if(phase)ph(a,phase);
+        else if(rs)ph(a,'Denkt nach …',fmtN(a.reasoning.length));
+        upd()}}
 
-  return result()
+    return result()
+  }
+  if(!kimi)return receive(sig,()=>{},Infinity);
+  const controller=new AbortController(),deadline=Date.now()+seconds*1000;
+  const timeout=new Error('Kimi hat innerhalb von '+seconds+' Sekunden keine Antwort begonnen. Du kannst das Kimi-Wartelimit in den Einstellungen erhöhen und „Neu generieren“ wählen.');
+  const stop=()=>controller.abort(sig.reason);
+  sig.throwIfAborted();sig.addEventListener('abort',stop,{once:true});
+  const timer=setTimeout(()=>controller.abort(timeout),seconds*1000);
+  try{return await receive(controller.signal,()=>clearTimeout(timer),deadline)}
+  catch(error){throw controller.signal.aborted?controller.signal.reason:error}
+  finally{clearTimeout(timer);sig.removeEventListener('abort',stop)}
 }
 function hint(e){
   if(e.status===401){openCfg('Passwort fehlt oder ist falsch.');return'Passwort falsch.'}
@@ -808,7 +824,7 @@ async function generateReply(source,mode,replacement=null){
   const messageIndex=c.msgs.length-1;
   if(replacement)c.msgs[messageIndex]={...c.msgs[messageIndex],remarks:[...(c.msgs[messageIndex].remarks||[])]};
   const message=c.msgs[messageIndex],start=message.remarks?.length||0;
-  const guide=mode==='image'?null:{message,start,initial:start,sent:start,model:cfg.model||'',think:cfg.think};
+  const guide=mode==='image'?null:{message,start,initial:start,sent:start,model:cfg.model||'',think:cfg.think,kimiWait:kimiWait()};
   const a={role:'assistant',content:''},t0=Date.now();ph(a,'Startet …');c.msgs.push(a);
   if(!replacement)touchChat(source,true);
   activeConversation=c;activeGuidance=guide;
@@ -1183,10 +1199,11 @@ $('#chat-model').onchange=e=>{
 };
 refreshModelPicker();
 $('#th').value=cfg.think;$('#th').onchange=e=>{cfg.think=e.target.value;save()};
-function openCfg(msg){$('#pw').value=cfg.pw;$('#md').value=cfg.model;$('#tp').value=cfg.temp;$('#tv').textContent=cfg.temp;$('#sy').value=cfg.sys;$('#tl').checked=cfg.tools!==false;$('#st').textContent=msg||'';if(!$('#dg').open)$('#dg').showModal()}
+function kimiWait(){return Number.isInteger(cfg.kimiWait)&&cfg.kimiWait>=1&&cfg.kimiWait<=3600?cfg.kimiWait:15}
+function openCfg(msg){$('#kimi-wait').value=kimiWait();$('#pw').value=cfg.pw;$('#md').value=cfg.model;$('#tp').value=cfg.temp;$('#tv').textContent=cfg.temp;$('#sy').value=cfg.sys;$('#tl').checked=cfg.tools!==false;$('#st').textContent=msg||'';if(!$('#dg').open)$('#dg').showModal()}
 $('#cfgb').onclick=()=>openCfg();$('#cx').onclick=()=>$('#dg').close();
 $('#tp').oninput=e=>$('#tv').textContent=e.target.value;
-$('#sv').onclick=()=>{cfg={...cfg,pw:$('#pw').value,temp:+$('#tp').value,sys:$('#sy').value,tools:$('#tl').checked};selectChatModel($('#md').value.trim());setTimeout(loadCap,100);$('#dg').close()};
+$('#sv').onclick=()=>{const wait=$('#kimi-wait');if(!wait.reportValidity())return;cfg={...cfg,kimiWait:wait.valueAsNumber,pw:$('#pw').value,temp:+$('#tp').value,sys:$('#sy').value,tools:$('#tl').checked};selectChatModel($('#md').value.trim());setTimeout(loadCap,100);$('#dg').close()};
 $('#ts').onclick=async()=>{const s=$('#st');s.textContent='Teste …';
   try{const r=await fetch('/api/ping',{headers:{authorization:'Bearer '+$('#pw').value}}),j=await r.json();
     s.textContent=!r.ok?(j.error||'Fehler '+r.status):j.nvidiaKey?'Verbindung ok, NVIDIA-Key ist gesetzt.'+(j.sync?' Sync aktiv.':' Sync noch nicht eingerichtet.'):'Passwort ok, aber NVIDIA_API_KEY fehlt in Cloudflare.'}
