@@ -175,7 +175,7 @@ main{container-type:inline-size}
 </head>
 <body>
 <div id="app">
-<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v11.0</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
+<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v11.0.1</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
 <main>
 <div id="top"><button id="menu" type="button" aria-label="Chatliste" aria-controls="side">☰</button><h2 id="ttl">Neuer Chat</h2><button id="current-project" type="button" title="Projektübersicht öffnen" hidden></button>
@@ -284,7 +284,7 @@ main{container-type:inline-size}
 <label for="md">Modell-ID (leer = Nemotron 3 Ultra)</label><input id="md" placeholder="nvidia/nemotron-3-ultra-550b-a55b">
 <label for="chat-wait">Wartelimit für alle Chatmodelle (Sekunden)</label>
 <input id="chat-wait" type="number" min="1" max="3600" step="1" required aria-describedby="chat-wait-help">
-<small id="chat-wait-help">Standard: 10 Sekunden bis zum ersten Denk-, Text- oder Werkzeugsignal pro Modellaufruf.</small>
+<small id="chat-wait-help">Standard: 10 Sekunden bis zur ersten Modellausgabe. Danach darf die Antwort weiterlaufen, solange innerhalb von 60 Sekunden neuer Denktext, Antworttext oder ein Teil eines Werkzeugaufrufs eintrifft.</small>
 <label for="model-wait" id="model-wait-label">Eigenes Wartelimit für dieses Modell (Sekunden)</label>
 <input id="model-wait" type="number" min="1" max="3600" step="1" aria-describedby="model-wait-help">
 <small id="model-wait-help">Leer lassen, um das gemeinsame Wartelimit zu verwenden.</small>
@@ -729,16 +729,21 @@ async function modelErrorText(response){
   }catch{/* Manche Endpunkte senden Klartext. */}
   return (typeof detail==='string'?detail:JSON.stringify(detail)).slice(0,300);
 }
+const MODEL_DONE=Symbol('model stream complete');
+const MODEL_IDLE_SECONDS=60;
 async function* modelEvents(response){
   if(response.headers.get('content-type')?.includes('application/json')){
     yield await response.json();
+    yield MODEL_DONE;
     return;
   }
   const reader=response.body.getReader(),decoder=new TextDecoder();
   let buffer='';
   try{
     for(;;){
-      const {done,value}=await reader.read();
+      const {done,value}=await reader.read().catch(()=>{
+        throw Object.assign(new Error('Die Verbindung zum Modelldienst wurde während der Ausgabe unterbrochen.'),{streamInterrupted:true});
+      });
       buffer+=done?decoder.decode()+'\n':decoder.decode(value,{stream:true});
       let end;
       while((end=buffer.indexOf('\n'))>=0){
@@ -746,7 +751,7 @@ async function* modelEvents(response){
         buffer=buffer.slice(end+1);
         if(!line.startsWith('data:'))continue;
         const data=line.slice(5).trim();
-        if(data==='[DONE]')return;
+        if(data==='[DONE]'){yield MODEL_DONE;return}
         if(data)yield JSON.parse(data);
       }
       if(done)return;
@@ -819,14 +824,15 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null){
   }
   const id=mdl||ULTRA,label=modelNames.get(id)||id;
   const seconds=modelWait(id,guide?.waitSettings??cfg);
-  async function receive(signal,started,deadline,mode,timing){
-    const retryDelays=[5000,15000];
+  async function receive(signal,progress,deadline,mode,timing,recovery){
+    const retryDelays=[1000,3000,6000,15000];
     let retries=0;
     const post=async(kw,mode)=>{
       const params={model:mdl||undefined,messages:messagesFor(mode),stream:true,max_tokens:mode==='decide'?1000:subtask?4000:16000,temperature:mode==='decide'?0:cfg.temp};
       if(kimi){
         params.temperature=Math.min(1,params.temperature);
-        params.reasoning_effort=mode==='decide'||think==='off'?'low':think==='full'?'high':'medium';
+        if(recovery)params.messages[0].content+='\nLiefere jetzt direkt die Antwort oder den erforderlichen Werkzeugaufruf. Berücksichtige bereits vorliegende Werkzeugergebnisse.';
+        params.reasoning_effort=recovery||mode==='decide'||think==='off'?'low':think==='full'?'high':'medium';
       }else{
         params.top_p=.95;
         if(kw)params.chat_template_kwargs=mode==='decide'?{enable_thinking:false}:
@@ -841,19 +847,19 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null){
         }
         const response=await fetch('/api/chat',request);
         timing.phase=response.ok?'output':'http';
-        timing.status=response.status;
         if(response.ok&&(a.phase==='Wartet auf '+label+' …'||a.phase==='Fragt '+label+' erneut an …')){
           ph(a,'Wartet auf die erste Modellausgabe …',label);upd();
         }
         if(![408,503,504].includes(response.status))return response;
+        timing.lastHttp=response.status;
         const after=retryAfterMs(response.headers);
         const delay=Math.max(retryDelays[Math.min(retries,retryDelays.length-1)],after);
         if(Date.now()+delay>=deadline){
           const detail=await modelErrorText(response);
           const reason=/max_wait_ms|queue.{0,80}(timeout|limit|full)/i.test(detail)
-            ?'Das Wartelimit für '+label+' wurde erreicht.'
+            ?'Die Warteschlange des Modelldienstes für '+label+' ist ausgelastet.'
             :label+' ist gerade nicht verfügbar.'+(detail?' '+detail:'');
-          throw Object.assign(new Error(reason+' Für eine Wiederholung reicht die verbleibende Wartezeit nicht. Du kannst das Wartelimit in den Einstellungen erhöhen und „Neu generieren“ wählen.'),{status:response.status});
+          throw Object.assign(new Error(reason+' Die verbleibende Wartezeit reicht für diesen Wiederholungsversuch nicht aus.'),{status:response.status});
         }
         retries++;
         timing.phase='retry';
@@ -891,7 +897,7 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null){
     if(invalid(r)&&mode==='decide'){await r.body?.cancel();return {decision:true,calls:[]}}
     if(!r.ok)throw Object.assign(new Error(await modelErrorText(r)),{status:r.status});
     a.model=mdl||ULTRA;
-    const calls=[],activity=new OutputActivity();let text='',roundReasoning='';
+    const calls=[],activity=new OutputActivity();let text='',roundReasoning='',finish='',complete=false;
     const result=()=>{
       if(mode==='decide')return {decision:true,calls:parseToolDecision(text,names),text:''};
       const offered=mode==='native'?calls.filter(call=>call&&names.has(call.function.name)):[];
@@ -899,46 +905,93 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null){
       return {calls:offered,text,...(kimi&&roundReasoning?{reasoning_content:roundReasoning}:{})};
     };
     for await(const event of modelEvents(r)){
+      if(event===MODEL_DONE){complete=true;break}
       if(event.error)throw new Error(typeof event.error==='string'?event.error:event.error.message||'Der Modelldienst meldet einen Fehler.');
       const choice=event.choices?.[0];
-      if(choice?.finish_reason==='error')throw new Error('Der Modelldienst hat die Ausgabe mit einem Fehler beendet.');
-      const dl=choice?.delta??choice?.message??{},rs=dl.reasoning_content??dl.reasoning;
-      if(rs||dl.content||dl.tool_calls?.length)started();
-      if(mode==='decide'){if(dl.content)text+=dl.content;continue}
-      if(rs){a.reasoning=(a.reasoning||'')+rs;if(kimi)roundReasoning+=rs}
-      if(dl.content){a.content+=dl.content;text+=dl.content}
-      let tool;
-      for(const delta of dl.tool_calls||[]){
-        const index=delta.index??0;
-        tool=calls[index]??(calls[index]={id:'',type:'function',function:{name:'',arguments:''}});
-        if(delta.id)tool.id=delta.id;
-        if(delta.function?.name)tool.function.name+=delta.function.name;
-        if(delta.function?.arguments)tool.function.arguments+=delta.function.arguments;
+      if(!choice)continue;
+      finish=choice.finish_reason||'';
+      if(finish==='error')throw new Error('Der Modelldienst hat die Ausgabe mit einem Fehler beendet.');
+      if(finish==='content_filter')throw new Error('Der Inhaltsfilter des Modelldienstes hat die Ausgabe beendet.');
+      const dl=choice.delta??choice.message??{},rs=dl.reasoning_content??dl.reasoning;
+      const fragments=dl.tool_calls||[];
+      const hasTool=fragments.some(part=>part.id||part.function?.name||part.function?.arguments);
+      if(rs)timing.reasoning=true;
+      if(dl.content?.trim()||hasTool)timing.hasOutput=true;
+      if(rs||dl.content||hasTool)progress();
+      if(dl.content)text+=dl.content;
+      if(mode!=='decide'){
+        if(rs){a.reasoning=(a.reasoning||'')+rs;if(kimi)roundReasoning+=rs}
+        if(dl.content)a.content+=dl.content;
+        let tool;
+        for(const [position,delta] of fragments.entries()){
+          if(!delta.id&&!delta.function?.name&&!delta.function?.arguments)continue;
+          const index=delta.index??position;
+          tool=calls[index]??(calls[index]={id:'',type:'function',function:{name:'',arguments:''}});
+          if(delta.id)tool.id=delta.id;
+          if(delta.function?.name)tool.function.name+=delta.function.name;
+          if(delta.function?.arguments)tool.function.arguments+=delta.function.arguments;
+        }
+        const phase=dl.content?activity.read(text):'';
+        if(tool)ph(a,preparingTool.get(tool.function.name)||'Bereitet Werkzeugaufruf vor …');
+        else if(phase)ph(a,phase);
+        else if(rs)ph(a,'Denkt nach …',fmtN(a.reasoning.length));
+        upd();
       }
-      const phase=dl.content?activity.read(text):'';
-      if(tool)ph(a,preparingTool.get(tool.function.name)||'Bereitet Werkzeugaufruf vor …');
-      else if(phase)ph(a,phase);
-      else if(rs)ph(a,'Denkt nach …',fmtN(a.reasoning.length));
-      upd()
+      if(finish){complete=true;break}
+    }
+    signal.throwIfAborted();
+    if(calls.length&&(finish==='length'||!complete))throw new Error('Der Werkzeugaufruf kam unvollständig an und wurde nicht ausgeführt.');
+    if(timing.reasoning&&!timing.hasOutput){
+      const reason=finish==='length'?' hat das Ausgabelimit beim Denken erreicht.':' hat nur Denktext geliefert.';
+      throw Object.assign(new Error(label+reason+' Antworttext und Werkzeugaufruf fehlen.'),{reasoningOnly:true});
     }
     if(mode!=='decide'&&!text.trim()&&!calls.length)throw new Error(label+' hat die Anfrage ohne Antworttext oder Werkzeugaufruf beendet.');
+    if(!complete&&text.trim()&&mode!=='decide')a.note=[a.note,'Die Verbindung endete ohne Abschlusssignal. Die Antwort ist möglicherweise unvollständig.'].filter(Boolean).join(' ');
+    if(finish==='length'&&text.trim()&&mode!=='decide')a.note=[a.note,'Der Modelldienst hat die Antwort am Ausgabelimit gekürzt.'].filter(Boolean).join(' ');
     return result()
   }
-  async function requestRound(mode){
+  async function requestOnce(mode,recovery){
     const controller=new AbortController(),deadline=Date.now()+seconds*1000;
-    const timing={phase:'headers'};
+    const timing={phase:'headers',reasoning:false,hasOutput:false};
     function onTimeout(){
-      const reason=timing.phase==='output'?'Die Verbindung stand, aber es kam noch kein Modellinhalt oder Werkzeugaufruf.':
-        timing.phase==='retry'||timing.phase==='http'?'Der Chatdienst meldete HTTP '+timing.status+'.':
+      const reason=timing.phase==='output'?'Die Verbindung stand, aber es kam noch keine Modellausgabe.':
+        timing.lastHttp?'Der Chatdienst meldete zuletzt HTTP '+timing.lastHttp+'.':
         'Der Browser hat noch keine Antwortheader vom Chatdienst erhalten.';
       controller.abort(new Error('Wartelimit für '+label+' erreicht ('+seconds+' s). '+reason));
     }
+    function onIdle(){
+      const error=new Error(label+' hat seit '+MODEL_IDLE_SECONDS+' Sekunden keine neuen Daten gesendet.');
+      error.reasoningOnly=timing.reasoning&&!timing.hasOutput;
+      controller.abort(error);
+    }
     const stop=()=>controller.abort(sig.reason);
     sig.throwIfAborted();sig.addEventListener('abort',stop,{once:true});
-    const timer=setTimeout(onTimeout,seconds*1000);
-    try{return await receive(controller.signal,()=>clearTimeout(timer),deadline,mode,timing)}
-    catch(error){throw controller.signal.aborted?controller.signal.reason:error}
-    finally{clearTimeout(timer);sig.removeEventListener('abort',stop)}
+    let timer=setTimeout(onTimeout,seconds*1000);
+    function progress(){
+      a.lastModelProgress=Date.now();
+      clearTimeout(timer);
+      timer=setTimeout(onIdle,MODEL_IDLE_SECONDS*1000);
+    }
+    try{return await receive(controller.signal,progress,deadline,mode,timing,recovery)}
+    catch(error){
+      controller.signal.throwIfAborted();
+      if(error.streamInterrupted&&timing.reasoning&&!timing.hasOutput)error.reasoningOnly=true;
+      throw error;
+    }
+    finally{clearTimeout(timer);delete a.lastModelProgress;sig.removeEventListener('abort',stop)}
+  }
+  const retryState=guide||{};
+  async function requestRound(mode){
+    try{return await requestOnce(mode,false)}
+    catch(error){
+      sig.throwIfAborted();
+      if(!kimi||!error.reasoningOnly||retryState.kimiRecoveryUsed)throw error;
+      retryState.kimiRecoveryUsed=true;
+      if(a.reasoning)a.reasoning+='\n\n';
+      a.note=[a.note,'Nach der reinen Denkausgabe wurde '+label+' einmal mit niedrigem Denkaufwand erneut angefragt.'].filter(Boolean).join(' ');
+      ph(a,'Fragt '+label+' erneut an …','Zweiter Versuch mit niedrigem Denkaufwand');upd();
+      return requestOnce(mode,true);
+    }
   }
   if(guide?.chooseSearch)return requestRound('decide');
   let first=await requestRound(!automatic?'answer':compat.indirect?fallback:'native');
@@ -1058,7 +1111,7 @@ async function generateReply(source,mode,replacement=null,retrying=false){
     if(!a.gen&&mode!=='map')await turn(c,a,upd,ctl.signal,guide)}catch(e){if(e.name!=='AbortError')a.err=hint(e)}
   a.dur=Math.round((Date.now()-t0)/1000);delete a.phase;delete a.detail;delete a.p0;delete a.round;
   const stopped=ctl.signal.aborted;
-  let keptParts=false;
+  let keptAttempt=false;
   let error=a.err||(stopped?'Generierung gestoppt.':'');
   if(replacement){
     if(!chats.includes(source)||source.msgs!==original)error='Der Verlauf hat sich inzwischen geändert.';
@@ -1073,21 +1126,21 @@ async function generateReply(source,mode,replacement=null,retrying=false){
       }
     }else{
       const prior=original.at(-1);
-      const onlyError=prior?.err&&!prior.content&&!prior.reasoning&&!prior.steps?.length&&!prior.images?.length&&!prior.outputs?.length&&!prior.sources?.length;
-      if(retrying&&onlyError&&chats.includes(source)&&source.msgs===original&&!stopped&&a.steps?.some(step=>step.parts?.some(part=>part.answer)||step.pages?.some(page=>page.content))){
+      const onlyError=prior?.err&&!split(prior).c.trim()&&!prior.steps?.length&&!prior.images?.length&&!prior.outputs?.length&&!prior.sources?.length;
+      if(retrying&&onlyError&&chats.includes(source)&&source.msgs===original&&!stopped&&a.err){
         source.msgs=c.msgs;
         releasePython(original);
-        keptParts=true;
+        keptAttempt=true;
       }else{
         releasePython(c.msgs);
         if(chats.includes(source))restoreRemarkDraft(source.id,message.remarks?.slice(start)||[]);
       }
     }
   }
-  if(!replacement||!error||keptParts)touchChat(source,true);
+  if(!replacement||!error||keptAttempt)touchChat(source,true);
   activeReply=null;activeConversation=null;activeGuidance=null;busy=false;ctl=null;setBtn();save();side();draw();
   if(!error&&chats.includes(source))void nameNewChat(source);
-  return {error,keptParts};
+  return {error,keptAttempt};
 }
 function grow(){const t=$('#t');t.style.height='auto';t.style.height=Math.min(t.scrollHeight,200)+'px'}
 $('#f').onsubmit=e=>{
@@ -1190,7 +1243,7 @@ $('#msgs').onclick=async e=>{
   if(b.dataset.a==='answer'&&m.role==='user')return generateReply(c,messageMode(m));
   if(b.dataset.a==='rg'&&m.role==='assistant'&&c.msgs[i-1]?.role==='user'){
     const result=await generateReply(c,messageMode(c.msgs[i-1],m),c.msgs.slice(0,i),true);
-    if(result?.error&&!result.keptParts&&cur()===c)alert(result.error+' Die bisherige Antwort bleibt erhalten.');
+    if(result?.error&&!result.keptAttempt&&cur()===c)alert(result.error+' Die bisherige Antwort bleibt erhalten.');
   }
 };
 const composerDrafts=new Map();
@@ -1948,13 +2001,14 @@ function showActivity(){
   const label=$('#phase-label');
   if(label.textContent!==phase)label.textContent=phase;
   if(bar.hidden)return;
-  const detail=[reply.detail,reply.round>1?'Runde '+reply.round+'/'+MAXR:''].filter(Boolean).join(' · ');
-  const info=$('#phase-detail');
-  if(info.textContent!==detail)info.textContent=detail;
   updatePhaseTime();
 }
 function updatePhaseTime(){
   if(!activeReply||$('#activity').hidden)return;
+  const idle=activeReply.lastModelProgress?Math.floor((Date.now()-activeReply.lastModelProgress)/1000):0;
+  const detail=[activeReply.detail,activeReply.round>1?'Runde '+activeReply.round+'/'+MAXR:'',idle>=5?'seit '+idle+' s keine neuen Daten':''].filter(Boolean).join(' · ');
+  const info=$('#phase-detail');
+  if(info.textContent!==detail)info.textContent=detail;
   const time=$('#phase-time'),seconds=Math.max(0,Math.floor((Date.now()-activeReply.p0)/1000))+' s';
   if(time.textContent!==seconds)time.textContent=seconds;
 }

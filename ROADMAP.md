@@ -96,6 +96,12 @@ Im normalen Chat kann das Modell bei eingeschalteter automatischer Werkzeugwahl 
 
 Diese erste Version unterstützt Artikel der deutschen und englischen Wikipedia, MDN, Microsoft Learn und Produktseiten von Geizhals.de und Idealo.de. Bei eingeschalteter automatischer Werkzeugwahl kann das Modell den Browser auch für Links in einer normalen Nachricht verwenden. Weitere Schritte sind die Bedienung interaktiver Seiten mit Maus und Tastatur und die SSH-Anbindung.
 
+### v11.0.1
+
+Das eingestellte Wartelimit gilt bis zur ersten Modellausgabe. Während einer laufenden Ausgabe zeigt der Chat Pausen ab fünf Sekunden an. Nach 60 Sekunden ohne weiteren Denktext, Antworttext oder Werkzeugdaten beendet er den blockierten Modellaufruf. Ein Abschlusssignal des Modells verarbeitet der Chat sofort.
+
+Liefert Kimi nur Denktext und beendet sich oder bleibt hängen, versucht der Chat es einmal mit niedrigem Denkaufwand. Vorhandene Werkzeugergebnisse bleiben im Gespräch. Bei HTTP 503 berücksichtigt der Chat die vom Dienst angegebene Wartezeit und das verbleibende Zeitbudget. Nach „Neu generieren“ kann eine neue Fehlermeldung die alte ersetzen, wenn der vorherige Versuch kein nutzbares Ergebnis hatte.
+
 ## Weitere offene Wünsche
 
 | Bereich | Umfang |
