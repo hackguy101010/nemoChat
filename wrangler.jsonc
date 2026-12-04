@@ -2,6 +2,7 @@
   "name": "nemo-chat",
   "main": "worker.js",
   "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["fetch_redirect_error"],
   "build": { "command": "node office/build.mjs", "watch_dir": ["office/frame.js", "office/frame.html", "office/build.mjs"] },
   "assets": { "directory": "./office/public", "html_handling": "auto-trailing-slash", "not_found_handling": "none" },
   "rules": [{ "type": "Text", "globs": ["**/sw.client.js", "**/project-media.client.js", "**/chat-agents.client.js", "**/markdown-it.umd.min.js", "**/markdown-it-texmath/texmath.js"], "fallthrough": true }],

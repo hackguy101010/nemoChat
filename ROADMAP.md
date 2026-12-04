@@ -80,6 +80,10 @@ Das Wartelimit gilt für den Beginn jedes Modellaufrufs. Die Fehlermeldung unter
 
 Im Plus-Menü durchsucht „Microsoft Learn“ die offizielle Dokumentation für die nächste Nachricht. Der Chat zeigt die Suchfrage und die gefundenen Quellen an. Für die manuelle Suche gehen bis zu 400 Zeichen der Nachricht an Microsoft. Im automatischen Modus kann das Modell eine kurze öffentliche Suchfrage formulieren. Die Dokumentationssuche benötigt keinen separaten API-Schlüssel.
 
+### v9.19.1
+
+Der Worker aktiviert `fetch_redirect_error`, damit Cloudflare den von der Microsoft-Learn-Erweiterung verwendeten Redirect-Modus akzeptiert.
+
 ## Weitere offene Wünsche
 
 | Bereich | Umfang |
