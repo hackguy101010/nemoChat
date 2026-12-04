@@ -90,6 +90,12 @@ Der Worker aktiviert `fetch_redirect_error`, damit Cloudflare den von der Micros
 
 Im normalen Chat kann das Modell bei eingeschalteter automatischer Werkzeugwahl selbst eine Ortsanfrage stellen. Die Kartenansicht lädt beim Öffnen eines Treffers.
 
+## Browser-Recherche · v11.0
+
+Über **Plus → Browser-Recherche** lassen sich ein oder zwei HTTPS-Links zusammen mit einer Frage senden. Der Cloudflare-Browser liest die Seiten nacheinander. Im Chat steht bei jedem Link der gelesene Auszug oder der Grund, weshalb der Abruf gescheitert ist. Nemo kann die Inhalte mit nummerierten Quellen vergleichen und bei Rückfragen auf die letzte Browser-Recherche zurückgreifen.
+
+Diese erste Version unterstützt Artikel der deutschen und englischen Wikipedia, MDN, Microsoft Learn und Produktseiten von Geizhals.de und Idealo.de. Bei eingeschalteter automatischer Werkzeugwahl kann das Modell den Browser auch für Links in einer normalen Nachricht verwenden. Weitere Schritte sind die Bedienung interaktiver Seiten mit Maus und Tastatur und die SSH-Anbindung.
+
 ## Weitere offene Wünsche
 
 | Bereich | Umfang |
