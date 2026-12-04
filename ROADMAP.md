@@ -70,6 +70,10 @@ Bei aktivierter automatischer Werkzeugnutzung kann der Chat ausdrücklich formul
 
 Das Wartelimit gilt für den Beginn jedes Modellaufrufs. Die Fehlermeldung unterscheidet, ob der Browser auf Antwortheader, den ersten Modellinhalt oder einen Wiederholungsversuch gewartet hat. Scheitern alle Teilaufträge, zeigt der Chat die Fehler an und beendet den Versuch.
 
+## Microsoft Learn als MCP-Erweiterung · v9.19
+
+Im Plus-Menü durchsucht „Microsoft Learn“ die offizielle Dokumentation für die nächste Nachricht. Der Chat zeigt die Suchfrage und die gefundenen Quellen an. Für die manuelle Suche gehen bis zu 400 Zeichen der Nachricht an Microsoft. Im automatischen Modus kann das Modell eine kurze öffentliche Suchfrage formulieren. Die Dokumentationssuche benötigt keinen separaten API-Schlüssel.
+
 ## Weitere offene Wünsche
 
 | Bereich | Umfang |

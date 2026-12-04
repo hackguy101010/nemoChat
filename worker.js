@@ -1,3 +1,4 @@
+import { searchLearn } from './learn-mcp.js';
 import { MODEL, postChat, postSearch, searchResults } from './providers.js';
 import { runScheduledTasks } from './task-runner.js';
 import serviceWorker from './sw.client.js';
@@ -47,6 +48,17 @@ export default {
     if (pathname === '/api/task-push') return handleTaskPush(req,env);
     if (pathname === '/api/task-plans') return handleTaskPlans(req, env);
     if (pathname === '/api/ping') return J({ ok: true, nvidiaKey: !!env.NVIDIA_API_KEY, tavilyKey: !!env.TAVILY_API_KEY, sync: !!env.DB, model: MODEL });
+    if (pathname === '/api/learn' && req.method === 'POST') {
+      let body;
+      try { body = await req.json(); } catch { return J({ error: 'Ungültige Suchanfrage.' }, 400); }
+      const query = typeof body?.query === 'string' ? body.query.trim() : '';
+      if (!query || query.length > 400) return J({ error: 'Gib eine Suchfrage mit höchstens 400 Zeichen ein.' }, 400);
+      try {
+        return J({ results: await searchLearn(query, req.signal) });
+      } catch (error) {
+        return J({ error: 'Microsoft Learn ist nicht erreichbar oder konnte die Suche nicht abschließen. ' + error.message.slice(0, 220) }, 502);
+      }
+    }
     if (pathname === '/api/chat' && req.method === 'POST') {
       if (!env.NVIDIA_API_KEY) return J({ error: 'NVIDIA_API_KEY ist in Cloudflare nicht gesetzt.' }, 500);
       let body;
