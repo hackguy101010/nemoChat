@@ -1,3 +1,5 @@
+import wikipediaSearch from './wikipedia.browser.js';
+
 // Public article and product pages supported by the first browser reader.
 const pagePaths = new Map([
   ['de.wikipedia.org', /^\/wiki\/[^:?#]+$/u],
@@ -67,5 +69,39 @@ export async function readBrowserPage(req, browser) {
       { headers: { 'cache-control': 'no-store' } });
   } catch (error) {
     return fail('Browserabruf fehlgeschlagen. ' + String(error.message || error).slice(0, 180), 502);
+  }
+}
+
+export async function searchBrowserWikipedia(req, browser) {
+  const reply = (data, status = 200) => Response.json(data, { status, headers: { 'cache-control': 'no-store' } });
+  let input;
+  try { input = await req.json(); } catch { return reply({ error: 'Ungültige Anfrage.' }, 400); }
+  const query = typeof input?.query === 'string' ? input.query.trim() : '';
+  if (!query || query.length > 160 || /[\u0000-\u001f\u007f]/u.test(query))
+    return reply({ error: 'Gib einen einzeiligen Wikipedia-Suchbegriff mit höchstens 160 Zeichen ein.' }, 400);
+  if (!browser?.script) return reply({ error: 'Die interaktive Browsersuche ist für diesen Worker nicht verfügbar.' }, 503);
+  let session;
+  try {
+    if (req.signal.aborted) return reply({ error: 'Wikipedia-Suche gestoppt.' }, 499);
+    // Only the query is supplied by the caller, as a quoted string argument.
+    const code = 'async session => (' + wikipediaSearch + ')(session, ' + JSON.stringify(query) + ')';
+    const response = await browser.script(code, { library: 'playwright', timeout: 50000, keepAlive: 10000 });
+    session = response.headers.get('cf-browser-session-id');
+    if (req.signal.aborted) return reply({ error: 'Wikipedia-Suche gestoppt.' }, 499);
+    if (response.status === 429) return reply({ error: 'Das Cloudflare-Browserlimit wurde erreicht. Versuche es später erneut.' }, 429);
+    if (!response.ok) return reply({ error: 'Der Recherchebrowser meldet HTTP ' + response.status + '.' }, 502);
+    const data = await response.json();
+    const result = data.result;
+    if (!data.success || !result) return reply({ error: 'Der Recherchebrowser hat kein Ergebnis geliefert.' }, 502);
+    const actions = Array.isArray(result.actions) ? result.actions.slice(0, 6) : [];
+    if (result.error) return reply({ actions, error: result.error }, 422);
+    const url = new URL(result.url);
+    if (url.origin !== 'https://de.wikipedia.org' || url.username || url.password || !url.pathname.startsWith('/wiki/') || !result.content)
+      return reply({ actions, error: 'Der Browser hat keinen deutschen Wikipedia-Artikel gelesen.' }, 422);
+    return reply({ actions, url: url.href, title: result.title.slice(0, 180), content: result.content.slice(0, 7500), truncated: !!result.truncated });
+  } catch {
+    return reply({ error: 'Die Verbindung zum Recherchebrowser ist fehlgeschlagen.' }, 502);
+  } finally {
+    if (session) await browser.closeSession(session).catch(() => {});
   }
 }

@@ -1,4 +1,4 @@
-import { readBrowserPage } from './browser-reader.js';
+import { readBrowserPage, searchBrowserWikipedia } from './browser-reader.js';
 import browserResearch from './browser-research.client.js';
 import { searchPlaces } from './maps.js';
 import { searchLearn } from './learn-mcp.js';
@@ -46,6 +46,7 @@ export default {
     if (pathname === '/aufgaben' || pathname === '/aufgaben/') return new Response(plannerPage, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' } });
     if (!pathname.startsWith('/api/')) return asset(pathname);
     if (!(await authed(req, env))) return J({ error: 'Passwort fehlt oder ist falsch.' }, 401);
+    if (pathname === '/api/browser-wikipedia' && req.method === 'POST') return searchBrowserWikipedia(req, env.BROWSER);
     if (pathname === '/api/browser-page' && req.method === 'POST') return readBrowserPage(req, env.BROWSER);
     if (pathname === '/api/project-files') return handleProjectFiles(req,env);
     if (pathname === '/api/projects') return handleProjects(req,env);

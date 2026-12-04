@@ -106,6 +106,10 @@ Liefert Kimi nur Denktext und beendet sich oder bleibt hängen, versucht der Cha
 
 Bricht die Übertragung nach einem Teil der Antwort ab, versucht Nemo einmal, beim vorhandenen Text weiterzuschreiben. Das Modell erhält die bisherige Ausgabe und wiederholt beim Anschluss deren letzte Zeichen. Nemo fügt nur den anschließenden Text an. Bleibt der Versuch erfolglos, lässt sich die Teilantwort über **Antwort fortsetzen** wieder aufnehmen. Das gilt auch für gespeicherte Teilantworten mit dem Verbindungsfehler aus v11.0.1. Die Fortsetzung verwendet das bisherige Modell und führt keine Werkzeuge erneut aus.
 
+### Interaktive Wikipedia-Suche · v11.1
+
+Über **Plus → Wikipedia-Suche** nimmt Nemo in der ersten Zeile einen Suchbegriff an. Weitere Zeilen gehören zur Frage im Chat. Der Browser bedient das deutsche Wikipedia-Suchformular per Tastatur, öffnet den ersten Artikeltreffer per Mausklick und liefert einen Auszug mit Quellenlink. Im Chat lassen sich die ausgeführten Schritte aufklappen. Bei eingeschalteter automatischer Werkzeugwahl kann das Modell dieselbe Recherche aus einer normalen Nachricht heraus starten.
+
 ## Weitere offene Wünsche
 
 | Bereich | Umfang |

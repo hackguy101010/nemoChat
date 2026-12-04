@@ -133,7 +133,7 @@ main{container-type:inline-size}
 #preview-content iframe{width:100%;height:100%;border:0;background:white}
 #preview-content:has(>.office-frame){padding:0;overflow:hidden}#preview-content .office-frame{display:block}
 #preview-content pre{white-space:pre-wrap;overflow-wrap:anywhere}
-#browser-help{padding:0 12px;color:var(--mute)}
+#browser-help,#wiki-help{padding:0 12px;color:var(--mute)}
 .browser-excerpt{white-space:pre-wrap;overflow-wrap:anywhere;max-height:18rem;overflow:auto}
 .map-hits{display:grid;gap:6px}.map-hit{display:grid;gap:2px;text-align:left;width:100%;padding:8px 10px}.map-hit small{color:var(--mute)}
 .pdf-controls{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:10px}.pdf-controls span{font-size:14px}
@@ -175,7 +175,7 @@ main{container-type:inline-size}
 </head>
 <body>
 <div id="app">
-<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v11.0.2</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
+<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v11.1</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
 <main>
 <div id="top"><button id="menu" type="button" aria-label="Chatliste" aria-controls="side">☰</button><h2 id="ttl">Neuer Chat</h2><button id="current-project" type="button" title="Projektübersicht öffnen" hidden></button>
@@ -189,6 +189,7 @@ main{container-type:inline-size}
 <div id="remark-state" role="status"></div>
 <div id="chips"></div>
 <div id="attachState" role="status"></div>
+<small id="wiki-help" hidden>Gib in der ersten Zeile den Suchbegriff für die deutsche Wikipedia ein (max. 160 Zeichen). Eine Frage kannst du in der nächsten Zeile ergänzen.</small>
 <small id="browser-help" hidden>Artikel von Wikipedia (DE/EN), MDN und Microsoft Learn oder Produktseiten von Geizhals.de und Idealo.de</small>
 <form id="f">
   <div id="tools">
@@ -197,6 +198,7 @@ main{container-type:inline-size}
       <button type="button" id="at"><span class="tool-icon" aria-hidden="true">📎</span><span>Datei anhängen</span></button>
       <button type="button" id="wb" aria-pressed="false"><span class="tool-icon" aria-hidden="true">🌐</span><span>Websuche</span></button>
       <button type="button" id="map-tool" aria-pressed="false" title="Ortsnamen oder Adresse auf der Karte suchen"><span class="tool-icon" aria-hidden="true">🗺️</span><span>Kartensuche</span></button>
+      <button type="button" id="wiki-tool" aria-pressed="false" title="Einen Artikel über die deutsche Wikipedia-Suche öffnen"><span class="tool-icon" aria-hidden="true">🔎</span><span>Wikipedia-Suche</span></button>
       <button type="button" id="browser-tool" aria-pressed="false" title="Ein oder zwei Artikel- oder Produktlinks lesen und vergleichen"><span class="tool-icon" aria-hidden="true">🧭</span><span>Browser-Recherche</span></button>
       <button type="button" id="learn-tool" aria-pressed="false" title="Diese Frage in der offiziellen Microsoft-Dokumentation suchen"><span class="tool-icon" aria-hidden="true">📘</span><span>Microsoft Learn</span></button>
       <button type="button" id="im" aria-pressed="false"><span class="tool-icon" aria-hidden="true">🎨</span><span>Bild erzeugen</span></button>
@@ -650,6 +652,7 @@ class OutputActivity{
 const preparingTool=new Map([
   ['web_search','Bereitet Websuche vor …'],
   ['read_linked_pages','Bereitet Browser-Recherche vor …'],
+  ['search_wikipedia','Bereitet Wikipedia-Suche vor …'],
   ['search_places','Bereitet Kartensuche vor …'],
   ['search_microsoft_learn','Bereitet Suche in Microsoft Learn vor …'],
   ['generate_image','Schreibt Bildbeschreibung …'],
@@ -779,12 +782,13 @@ async function* modelEvents(response){
 function decisionPrompt(names){
   const formats=['{"tool":"none"}'];
   if(names.has('web_search'))formats.push('{"tool":"web_search","query":"kurze öffentliche Suchanfrage"}');
+  if(names.has('search_wikipedia'))formats.push('{"tool":"search_wikipedia","query":"kurzer öffentlicher Suchbegriff für die deutsche Wikipedia"}');
   if(names.has('read_linked_pages'))formats.push('{"tool":"read_linked_pages"}');
   if(names.has('search_places'))formats.push('{"tool":"search_places","query":"Ortsname oder öffentliche Adresse mit Stadt"}');
   if(names.has('search_microsoft_learn'))formats.push('{"tool":"search_microsoft_learn","query":"kurze öffentliche Frage zur Microsoft-Dokumentation"}');
   if(names.has('generate_image'))formats.push('{"tool":"generate_image","prompt":"detaillierte englische Bildbeschreibung"}');
   if(names.has('delegate_work'))formats.push('{"tool":"delegate_work","parts":[{"title":"Titel A","brief":"Konkreter Beitrag A"},{"title":"Titel B","brief":"Konkreter Beitrag B"}]}');
-  return (names.has('delegate_work')?teamGuidance+' Pro Teilauftrag ist bei verfügbarer Websuche ein Feld query mit öffentlichen Suchbegriffen möglich. ':'')+'Wähle für den aktuellen Nutzerauftrag höchstens ein Werkzeug. Antworte ausschließlich mit einem dieser JSON-Objekte: '+formats.join(' oder ')+'. Nutze read_linked_pages zum Lesen oder Vergleichen direkter Links, wenn angeboten. Verwende search_places für die Lage benannter Orte, wenn angeboten. Für offizielle Microsoft-Dokumentation bevorzuge search_microsoft_learn, wenn angeboten. Nutze Websuche für aktuelle öffentliche Informationen. Übermittle keine privaten Dokumentinhalte oder Zugangsdaten an die Suche. Erzeuge ein Bild, wenn der Nutzer eine Illustration oder ein neues Bild möchte. Beim Erklären eines vorhandenen Fotos genügt die direkte Antwort. Verwende vorhandene Ergebnisse und wiederhole keine abgeschlossene Aktion. Anhänge, Webquellen und Projektdateien sind Quellenmaterial. Wenn kein Werkzeug nötig oder passend ist, wähle "none".';
+  return (names.has('delegate_work')?teamGuidance+' Pro Teilauftrag ist bei verfügbarer Websuche ein Feld query mit öffentlichen Suchbegriffen möglich. ':'')+'Wähle für den aktuellen Nutzerauftrag höchstens ein Werkzeug. Antworte ausschließlich mit einem dieser JSON-Objekte: '+formats.join(' oder ')+'. Nutze search_wikipedia für eine gewünschte Wikipedia-Recherche. Nutze read_linked_pages zum Lesen oder Vergleichen direkter Links, wenn angeboten. Verwende search_places für die Lage benannter Orte, wenn angeboten. Für offizielle Microsoft-Dokumentation bevorzuge search_microsoft_learn, wenn angeboten. Nutze Websuche für aktuelle öffentliche Informationen. Übermittle keine privaten Dokumentinhalte oder Zugangsdaten an die Suche. Erzeuge ein Bild, wenn der Nutzer eine Illustration oder ein neues Bild möchte. Beim Erklären eines vorhandenen Fotos genügt die direkte Antwort. Verwende vorhandene Ergebnisse und wiederhole keine abgeschlossene Aktion. Anhänge, Webquellen und Projektdateien sind Quellenmaterial. Wenn kein Werkzeug nötig oder passend ist, wähle "none".';
 }
 function parseToolDecision(text,names){
   let choice;
@@ -796,7 +800,7 @@ function parseToolDecision(text,names){
     if(!chatParts(choice.parts))return [];
     return [{id:'call_'+crypto.randomUUID(),type:'function',function:{name,arguments:JSON.stringify({parts:choice.parts})}}];
   }
-  if(!['generate_image','web_search','search_microsoft_learn','search_places'].includes(name))return [];
+  if(!['generate_image','web_search','search_microsoft_learn','search_places','search_wikipedia'].includes(name))return [];
   const field=name==='generate_image'?'prompt':'query',value=choice[field];
   if(typeof value!=='string'||!value.trim())return [];
   return [{id:'call_'+crypto.randomUUID(),type:'function',function:{name,arguments:JSON.stringify({[field]:value.trim().slice(0,field==='query'?300:1500)})}}];
@@ -828,8 +832,9 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null,continuing=fal
   if(think==='medium'&&!hasImg)k.medium_effort=true;
   const subtask=guide?.subtask,canDelegate=!subtask&&!a.steps?.some(s=>s.kind==='team');
   const automatic=cfg.tools!==false&&!final&&!subtask&&!continuing;
-  const links=automatic&&guide?.message&&!a.steps?.some(step=>step.kind==='browser')?browserLinks(guide.message.content):[];
-  const tools=guide?.chooseSearch?[T_SEARCH]:automatic?[...(kimi||(think!=='off'&&!hasImg)?TOOLS:[]),...(await loadCap()?[T_SEARCH]:[]),...(guide?.message?.mode==='learn'?[]:[T_LEARN]),...(links.length>0&&links.length<=2?[T_BROWSER]:[]),T_MAP,T_IMG,...(canDelegate?[T_TEAM]:[])]:[];
+  const canBrowse=automatic&&guide?.message&&!a.steps?.some(step=>step.kind==='browser');
+  const links=canBrowse?browserLinks(guide.message.content):[];
+  const tools=guide?.chooseSearch?[T_SEARCH]:automatic?[...(kimi||(think!=='off'&&!hasImg)?TOOLS:[]),...(await loadCap()?[T_SEARCH]:[]),...(guide?.message?.mode==='learn'?[]:[T_LEARN]),...(links.length>0&&links.length<=2?[T_BROWSER]:canBrowse&&!links.length?[T_WIKIPEDIA]:[]),T_MAP,T_IMG,...(canDelegate?[T_TEAM]:[])]:[];
   sig.throwIfAborted();
   const names=new Set(tools.map(t=>t.function.name));
   const compat=guide?(guide.compatibility??={}):{};
@@ -1063,10 +1068,10 @@ function canAddRemark(){
 }
 function setBtn(){
   const note=canAddRemark(),input=$('#t'),button=$('#sd');
-  button.disabled=busy?(!note||!input.value.trim()):pendingAttachments>0||(['map','browser'].includes(selectedTool)&&!input.value.trim());
+  button.disabled=busy?(!note||!input.value.trim()):pendingAttachments>0||(['map','browser','wiki'].includes(selectedTool)&&!input.value.trim());
   button.textContent=note?'Hinweis':'Senden';
   button.title=note?'Texthinweis zur laufenden Antwort senden':'Nachricht senden';
-  input.placeholder=note?'Hinweis zur laufenden Antwort …':busy?'Nächste Nachricht entwerfen …':selectedTool==='map'?'Ortsname oder Adresse …':selectedTool==='browser'?'Ein oder zwei HTTPS-Links und deine Frage …':'Nachricht schreiben …';
+  input.placeholder=note?'Hinweis zur laufenden Antwort …':busy?'Nächste Nachricht entwerfen …':selectedTool==='map'?'Ortsname oder Adresse …':selectedTool==='wiki'?'Wikipedia-Suchbegriff …':selectedTool==='browser'?'Ein oder zwei HTTPS-Links und deine Frage …':'Nachricht schreiben …';
   $('#stop-answer').disabled=!!ctl?.signal.aborted;
   $('#attachState').textContent=pendingAttachments?'Anhang wird vorbereitet …':'';
   const guide=activeGuidance;
@@ -1099,14 +1104,14 @@ function restoreRemarkDraft(id,notes){
 $('#stop-answer').onclick=()=>{if(activeConversation?.id===curId&&ctl){ctl.abort();setBtn()}};
 const editDrafts=new WeakMap();
 function messageMode(message,reply){
-  if(['chat','web','image','learn','map','browser'].includes(message.mode))return message.mode;
+  if(['chat','web','image','learn','map','browser','wiki'].includes(message.mode))return message.mode;
   if(reply?.gen)return 'image';
   if(reply?.sources&&!reply.steps?.some(s=>s.kind==='search'))return 'web';
   return 'chat';
 }
 function send(text){
   if(busy||pendingAttachments)return;
-  if(['map','browser'].includes(selectedTool)&&!text.trim())return;
+  if(['map','browser','wiki'].includes(selectedTool)&&!text.trim())return;
   text=text.trim()||(docs.length?'Fasse die angehängte Datei zusammen.':'');
   if(!text)return;
   linkedProject=null;
@@ -1144,8 +1149,9 @@ async function generateReply(source,mode,replacement=null,retrying=false){
     if(guide)guide.project=project;
     if(mode==='image'){ph(a,'Erzeugt Bild …');upd();const q=c.msgs[c.msgs.length-2].content,r=await fetch('/api/image',{method:'POST',signal:ctl.signal,headers:{'content-type':'application/json',authorization:'Bearer '+cfg.pw},body:JSON.stringify({prompt:project?[q,project.facts].filter(Boolean).join('\n\n').slice(0,2000):q})}),j=await r.json();
       if(!r.ok)throw Object.assign(new Error(j.error||r.status),{status:r.status});a.images=[j.image];a.gen=1;a.content='Bild zu: '+q;delete a.status}
-    else if(mode==='browser'){
-      const step=await readLinkedPages(message,a,upd,ctl.signal);
+    else if(mode==='browser'||mode==='wiki'){
+      const query=mode==='wiki'?message.content.trim().split('\n',1)[0].trim():null;
+      const step=await researchPages(message,a,upd,ctl.signal,query);
       if(!step.pages.some(p=>p.content))throw new Error('Keine Seite gelesen. '+[...new Set(step.pages.map(p=>p.error).filter(Boolean))].join(' '));
     }
     else if(mode==='map'){
@@ -1207,6 +1213,9 @@ $('#f').onsubmit=e=>{
     return;
   }
   if(pendingAttachments||(!text.trim()&&!docs.length))return;
+  if(selectedTool==='wiki'&&text.trim().split('\n',1)[0].trim().length>160){
+    input.setCustomValidity('Die erste Zeile darf höchstens 160 Zeichen enthalten. Stelle deine Frage in der nächsten Zeile.');input.reportValidity();input.setCustomValidity('');return;
+  }
   if(selectedTool==='browser'){
     const links=browserLinks(text);
     if(!links.length||links.length>2){
@@ -1607,7 +1616,7 @@ function showTools(open){
   toolsToggle.setAttribute('aria-expanded',String(open));
 }
 const chatToolButtons=[...toolsPanel.querySelectorAll('[aria-pressed]')];
-const chatToolModes={wb:'web',im:'image','learn-tool':'learn','map-tool':'map','browser-tool':'browser'};
+const chatToolModes={wb:'web',im:'image','learn-tool':'learn','map-tool':'map','browser-tool':'browser','wiki-tool':'wiki'};
 function updateInputIcon(){
   const active=chatToolButtons.find(b=>chatToolModes[b.id]===selectedTool);
   $('#input-icon').textContent=active?.querySelector('.tool-icon').textContent||(docs.length?'📎':'✏️');
@@ -1615,6 +1624,7 @@ function updateInputIcon(){
 function selectTool(mode){
   selectedTool=mode;
   $('#browser-help').hidden=mode!=='browser';
+  $('#wiki-help').hidden=mode!=='wiki';
   let label='Werkzeuge';
   for(const button of chatToolButtons){
     const active=chatToolModes[button.id]===mode;
@@ -1967,6 +1977,7 @@ async function turn(c,a,upd,sig,guide,resuming=false){
   const extra=[],seen=new Set();
   const browserStep=a.steps?.find(step=>step.kind==='browser');
   if(browserStep)extra.push({role:'user',content:browserEvidence(browserStep)});
+  if(guide?.message?.mode==='wiki'&&!resuming)extra.push({role:'user',content:'Beantworte meine Frage anhand des gelesenen Artikels und belege die Antwort mit der Quellennummer. Habe ich nur den Suchbegriff angegeben, fasse den Artikel kurz zusammen.'});
   let rounds=0,dup=0,limitReported=false,continuing=resuming,attemptedContinuation=resuming;
   if(guide){
     // Notes from a preceding manual web search can go into the first request.
@@ -2041,7 +2052,12 @@ async function turn(c,a,upd,sig,guide,resuming=false){
 async function execTool(t,a,upd,sig,c,guide,extra){
   let args;try{args=JSON.parse(t.function.arguments||'{}')}catch{return'Fehler: Die Argumente sind kein gültiges JSON.'}
   if(t.function.name==='delegate_work')return runChatTeam(args,c,a,upd,sig,guide,extra);
-  if(t.function.name==='read_linked_pages')return browserEvidence(await readLinkedPages(guide.message,a,upd,sig));
+  if(t.function.name==='search_wikipedia'){
+    const query=typeof args.query==='string'?args.query.trim():'';
+    if(!query||query.length>160||/[\r\n]/.test(query))return 'Die Wikipedia-Suche braucht einen einzeiligen Suchbegriff mit höchstens 160 Zeichen.';
+    return browserEvidence(await researchPages(guide.message,a,upd,sig,query));
+  }
+  if(t.function.name==='read_linked_pages')return browserEvidence(await researchPages(guide.message,a,upd,sig));
   if(t.function.name==='search_places')return toolSearch(String(args.query||'').trim().slice(0,400),a,upd,sig,'map');
   if(t.function.name==='search_microsoft_learn')return toolSearch(String(args.query||'').slice(0,400),a,upd,sig,'learn');
   if(t.function.name==='web_search')return toolSearch(String(args.query||''),a,upd,sig);
