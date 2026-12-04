@@ -84,6 +84,12 @@ Im Plus-Menü durchsucht „Microsoft Learn“ die offizielle Dokumentation für
 
 Der Worker aktiviert `fetch_redirect_error`, damit Cloudflare den von der Microsoft-Learn-Erweiterung verwendeten Redirect-Modus akzeptiert.
 
+## Kartensuche · v10.0
+
+Über **Plus → Kartensuche** sucht eine Nachricht direkt nach einem Ortsnamen oder einer Adresse. Photon liefert bis zu fünf Treffer aus OpenStreetMap. Ein Klick auf einen Treffer öffnet eine verschiebbare, zoombare Karte in der vorhandenen Seitenvorschau. Die Treffer bleiben im Chat für Rückfragen verfügbar.
+
+Im normalen Chat kann das Modell bei eingeschalteter automatischer Werkzeugwahl selbst eine Ortsanfrage stellen. Die Kartenansicht lädt beim Öffnen eines Treffers.
+
 ## Weitere offene Wünsche
 
 | Bereich | Umfang |

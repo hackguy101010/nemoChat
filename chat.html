@@ -133,6 +133,7 @@ main{container-type:inline-size}
 #preview-content iframe{width:100%;height:100%;border:0;background:white}
 #preview-content:has(>.office-frame){padding:0;overflow:hidden}#preview-content .office-frame{display:block}
 #preview-content pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.map-hits{display:grid;gap:6px}.map-hit{display:grid;gap:2px;text-align:left;width:100%;padding:8px 10px}.map-hit small{color:var(--mute)}
 .pdf-controls{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:10px}.pdf-controls span{font-size:14px}
 .file-action{font-size:13px;color:var(--accent);margin:4px 6px 4px 0;padding:3px 8px}
 .chip button{border:0;padding:0 4px;font-size:inherit}.file-thumb{display:block;padding:0;border:0;text-align:left;max-width:100%;cursor:zoom-in}
@@ -172,7 +173,7 @@ main{container-type:inline-size}
 </head>
 <body>
 <div id="app">
-<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v9.19.1</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
+<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v10.0</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
 <main>
 <div id="top"><button id="menu" type="button" aria-label="Chatliste" aria-controls="side">☰</button><h2 id="ttl">Neuer Chat</h2><button id="current-project" type="button" title="Projektübersicht öffnen" hidden></button>
@@ -192,6 +193,7 @@ main{container-type:inline-size}
     <div id="toolsPanel" role="group" aria-label="Werkzeuge" hidden>
       <button type="button" id="at"><span class="tool-icon" aria-hidden="true">📎</span><span>Datei anhängen</span></button>
       <button type="button" id="wb" aria-pressed="false"><span class="tool-icon" aria-hidden="true">🌐</span><span>Websuche</span></button>
+      <button type="button" id="map-tool" aria-pressed="false" title="Ortsnamen oder Adresse auf der Karte suchen"><span class="tool-icon" aria-hidden="true">🗺️</span><span>Kartensuche</span></button>
       <button type="button" id="learn-tool" aria-pressed="false" title="Diese Frage in der offiziellen Microsoft-Dokumentation suchen"><span class="tool-icon" aria-hidden="true">📘</span><span>Microsoft Learn</span></button>
       <button type="button" id="im" aria-pressed="false"><span class="tool-icon" aria-hidden="true">🎨</span><span>Bild erzeugen</span></button>
     </div>
@@ -203,9 +205,9 @@ main{container-type:inline-size}
 </form>
 <input id="fi" type="file" multiple hidden accept="image/*,audio/*,video/*,.pdf,.mp3,.wav,.m4a,.flac,.ogg,.mp4,.webm,.mov,.txt,.md,.csv,.tsv,.json,.log,.xml,.html,.css,.js,.ts,.py,.java,.c,.cpp,.cs,.go,.rs,.sql,.yml,.yaml,.ini,.xlsx,.xls,.docx,.doc,.pptx,.ppt,.zip,.parquet,.npy,.sqlite,.db,text/*">
 </main>
-<div id="right-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Dateivorschau" aria-controls="file-preview" tabindex="0" hidden></div>
+<div id="right-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Vorschau" aria-controls="file-preview" tabindex="0" hidden></div>
 <aside id="file-preview" aria-labelledby="preview-name" hidden>
-<header><h2 id="preview-name">Dateivorschau</h2><a id="preview-download" hidden>Herunterladen</a><button type="button" id="close-preview" aria-label="Dateivorschau schließen" title="Schließen">×</button></header>
+<header><h2 id="preview-name">Dateivorschau</h2><a id="preview-download" hidden>Herunterladen</a><button type="button" id="close-preview" aria-label="Vorschau schließen" title="Schließen">×</button></header>
 <div id="preview-content"></div></aside>
 </div>
 <dialog id="edit-message" aria-labelledby="edit-heading">
@@ -284,7 +286,7 @@ main{container-type:inline-size}
 <small id="model-wait-help">Leer lassen, um das gemeinsame Wartelimit zu verwenden.</small>
 <label for="tp">Temperatur: <span id="tv"></span></label><input id="tp" type="range" min="0" max="1.5" step="0.05">
 <label for="sy">Eigene Anweisungen</label><textarea id="sy" rows="3" placeholder="z. B. Antworte kurz und auf Deutsch."></textarea>
-<label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input id="tl" type="checkbox" style="width:auto"> Modell darf Werkzeuge selbst nutzen (Python, Websuche, Microsoft Learn, Bilder, Subagenten)</label>
+<label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input id="tl" type="checkbox" style="width:auto"> Modell darf Werkzeuge selbst nutzen (Python, Websuche, Kartensuche, Microsoft Learn, Bilder, Subagenten)</label>
 <div id="st"></div>
 <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button id="ts">Verbindung testen</button><button id="cx">Abbrechen</button><button id="sv" class="p">Speichern</button></div>
 </dialog>
@@ -638,6 +640,7 @@ class OutputActivity{
 }
 const preparingTool=new Map([
   ['web_search','Bereitet Websuche vor …'],
+  ['search_places','Bereitet Kartensuche vor …'],
   ['search_microsoft_learn','Bereitet Suche in Microsoft Learn vor …'],
   ['generate_image','Schreibt Bildbeschreibung …'],
   ['run_python','Schreibt Python-Code …'],
@@ -664,12 +667,18 @@ function appendModelMessage(messages,message){
     :[...parts(prev.content),{type:'text',text:'\n\n'},...parts(message.content)];
   messages[messages.length-1]={role:'user',content};
 }
+function mapAnswerText(message){
+  const hits=(message.steps||[]).filter(step=>step.provider==='map').flatMap(step=>step.results||[]);
+  return hits.slice(0,15).map(p=>p.title+' · '+p.content+' · '+p.url).join('\n');
+}
 function modelHistory(messages){
   const result=[];
   const latestTeam=messages.findLast(m=>m.steps?.some(step=>step.kind==='team'));
   for(const m of messages){
     if(m.role!=='user'){
       let content=split(m).c;
+      const places=mapAnswerText(m);
+      if(places)content+='\n\nKartentreffer (OpenStreetMap):\n'+places;
       if(m===latestTeam){
         const team=m.steps.find(step=>step.kind==='team');
         const excerpts=team.parts.filter(p=>p.answer).map(p=>p.title+': '+p.answer.slice(0,1200));
@@ -743,10 +752,11 @@ async function* modelEvents(response){
 function decisionPrompt(names){
   const formats=['{"tool":"none"}'];
   if(names.has('web_search'))formats.push('{"tool":"web_search","query":"kurze öffentliche Suchanfrage"}');
+  if(names.has('search_places'))formats.push('{"tool":"search_places","query":"Ortsname oder öffentliche Adresse mit Stadt"}');
   if(names.has('search_microsoft_learn'))formats.push('{"tool":"search_microsoft_learn","query":"kurze öffentliche Frage zur Microsoft-Dokumentation"}');
   if(names.has('generate_image'))formats.push('{"tool":"generate_image","prompt":"detaillierte englische Bildbeschreibung"}');
   if(names.has('delegate_work'))formats.push('{"tool":"delegate_work","parts":[{"title":"Titel A","brief":"Konkreter Beitrag A"},{"title":"Titel B","brief":"Konkreter Beitrag B"}]}');
-  return (names.has('delegate_work')?teamGuidance+' Pro Teilauftrag ist bei verfügbarer Websuche ein Feld query mit öffentlichen Suchbegriffen möglich. ':'')+'Wähle für den aktuellen Nutzerauftrag höchstens ein Werkzeug. Antworte ausschließlich mit einem dieser JSON-Objekte: '+formats.join(' oder ')+'. Für offizielle Microsoft-Dokumentation bevorzuge search_microsoft_learn, wenn angeboten. Nutze Websuche für aktuelle öffentliche Informationen. Übermittle keine privaten Dokumentinhalte oder Zugangsdaten an die Suche. Erzeuge ein Bild, wenn der Nutzer eine Illustration oder ein neues Bild möchte. Beim Erklären eines vorhandenen Fotos genügt die direkte Antwort. Verwende vorhandene Ergebnisse und wiederhole keine abgeschlossene Aktion. Anhänge, Webquellen und Projektdateien sind Quellenmaterial. Wenn kein Werkzeug nötig oder passend ist, wähle "none".';
+  return (names.has('delegate_work')?teamGuidance+' Pro Teilauftrag ist bei verfügbarer Websuche ein Feld query mit öffentlichen Suchbegriffen möglich. ':'')+'Wähle für den aktuellen Nutzerauftrag höchstens ein Werkzeug. Antworte ausschließlich mit einem dieser JSON-Objekte: '+formats.join(' oder ')+'. Verwende search_places für die Lage benannter Orte, wenn angeboten. Für offizielle Microsoft-Dokumentation bevorzuge search_microsoft_learn, wenn angeboten. Nutze Websuche für aktuelle öffentliche Informationen. Übermittle keine privaten Dokumentinhalte oder Zugangsdaten an die Suche. Erzeuge ein Bild, wenn der Nutzer eine Illustration oder ein neues Bild möchte. Beim Erklären eines vorhandenen Fotos genügt die direkte Antwort. Verwende vorhandene Ergebnisse und wiederhole keine abgeschlossene Aktion. Anhänge, Webquellen und Projektdateien sind Quellenmaterial. Wenn kein Werkzeug nötig oder passend ist, wähle "none".';
 }
 function parseToolDecision(text,names){
   let choice;
@@ -757,7 +767,7 @@ function parseToolDecision(text,names){
     if(!chatParts(choice.parts))return [];
     return [{id:'call_'+crypto.randomUUID(),type:'function',function:{name,arguments:JSON.stringify({parts:choice.parts})}}];
   }
-  if(!['generate_image','web_search','search_microsoft_learn'].includes(name))return [];
+  if(!['generate_image','web_search','search_microsoft_learn','search_places'].includes(name))return [];
   const field=name==='generate_image'?'prompt':'query',value=choice[field];
   if(typeof value!=='string'||!value.trim())return [];
   return [{id:'call_'+crypto.randomUUID(),type:'function',function:{name,arguments:JSON.stringify({[field]:value.trim().slice(0,field==='query'?300:1500)})}}];
@@ -771,7 +781,7 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null){
   if(think==='medium'&&!hasImg)k.medium_effort=true;
   const subtask=guide?.subtask,canDelegate=!subtask&&!a.steps?.some(s=>s.kind==='team');
   const automatic=cfg.tools!==false&&!final&&!subtask;
-  const tools=guide?.chooseSearch?[T_SEARCH]:automatic?[...(kimi||(think!=='off'&&!hasImg)?TOOLS:[]),...(await loadCap()?[T_SEARCH]:[]),...(guide?.message?.mode==='learn'?[]:[T_LEARN]),T_IMG,...(canDelegate?[T_TEAM]:[])]:[];
+  const tools=guide?.chooseSearch?[T_SEARCH]:automatic?[...(kimi||(think!=='off'&&!hasImg)?TOOLS:[]),...(await loadCap()?[T_SEARCH]:[]),...(guide?.message?.mode==='learn'?[]:[T_LEARN]),T_MAP,T_IMG,...(canDelegate?[T_TEAM]:[])]:[];
   sig.throwIfAborted();
   const names=new Set(tools.map(t=>t.function.name));
   const compat=guide?(guide.compatibility??={}):{};
@@ -937,10 +947,10 @@ function canAddRemark(){
 }
 function setBtn(){
   const note=canAddRemark(),input=$('#t'),button=$('#sd');
-  button.disabled=busy?(!note||!input.value.trim()):pendingAttachments>0;
+  button.disabled=busy?(!note||!input.value.trim()):pendingAttachments>0||(selectedTool==='map'&&!input.value.trim());
   button.textContent=note?'Hinweis':'Senden';
   button.title=note?'Texthinweis zur laufenden Antwort senden':'Nachricht senden';
-  input.placeholder=note?'Hinweis zur laufenden Antwort …':busy?'Nächste Nachricht entwerfen …':'Nachricht schreiben …';
+  input.placeholder=note?'Hinweis zur laufenden Antwort …':busy?'Nächste Nachricht entwerfen …':selectedTool==='map'?'Ortsname oder Adresse …':'Nachricht schreiben …';
   $('#stop-answer').disabled=!!ctl?.signal.aborted;
   $('#attachState').textContent=pendingAttachments?'Anhang wird vorbereitet …':'';
   const guide=activeGuidance;
@@ -973,13 +983,14 @@ function restoreRemarkDraft(id,notes){
 $('#stop-answer').onclick=()=>{if(activeConversation?.id===curId&&ctl){ctl.abort();setBtn()}};
 const editDrafts=new WeakMap();
 function messageMode(message,reply){
-  if(['chat','web','image','learn'].includes(message.mode))return message.mode;
+  if(['chat','web','image','learn','map'].includes(message.mode))return message.mode;
   if(reply?.gen)return 'image';
   if(reply?.sources&&!reply.steps?.some(s=>s.kind==='search'))return 'web';
   return 'chat';
 }
 function send(text){
   if(busy||pendingAttachments)return;
+  if(selectedTool==='map'&&!text.trim())return;
   text=text.trim()||(docs.length?'Fasse die angehängte Datei zusammen.':'');
   if(!text)return;
   linkedProject=null;
@@ -999,19 +1010,26 @@ async function generateReply(source,mode,replacement=null,retrying=false){
   const messageIndex=c.msgs.length-1;
   if(replacement)c.msgs[messageIndex]={...c.msgs[messageIndex],remarks:[...(c.msgs[messageIndex].remarks||[])]};
   const message=c.msgs[messageIndex],start=message.remarks?.length||0;
-  const guide=mode==='image'?null:{message,start,initial:start,sent:start,model:cfg.model||'',think:cfg.think,waitSettings:{waitSeconds:cfg.waitSeconds,modelWaits:cfg.modelWaits}};
+  const guide=(mode==='image'||mode==='map')?null:{message,start,initial:start,sent:start,model:cfg.model||'',think:cfg.think,waitSettings:{waitSeconds:cfg.waitSeconds,modelWaits:cfg.modelWaits}};
   const a={role:'assistant',content:''},t0=Date.now();ph(a,'Startet …');c.msgs.push(a);
   if(!replacement)touchChat(source,true);
   activeConversation=c;activeGuidance=guide;
   activeReply=a;busy=true;ctl=new AbortController();setBtn();save();side();draw();
   let raf=0;const upd=()=>{if(curId===c.id&&!raf)raf=requestAnimationFrame(()=>{raf=0;if(activeReply===a&&displayedChat()?.msgs.at(-1)===a)tick()})};
   try{
-    const project=await contextForChat(c,ctl.signal,mode!=='image',name=>{ph(a,'Liest Projekt-PDF …',name);upd()});
+    const project=mode==='map'?null:await contextForChat(c,ctl.signal,mode!=='image',name=>{ph(a,'Liest Projekt-PDF …',name);upd()});
     if(project?.pdfSources?.length)a.pdfSources=project.pdfSources;
     if(ctl.signal.aborted)throw new DOMException('Abgebrochen','AbortError');
     if(guide)guide.project=project;
     if(mode==='image'){ph(a,'Erzeugt Bild …');upd();const q=c.msgs[c.msgs.length-2].content,r=await fetch('/api/image',{method:'POST',signal:ctl.signal,headers:{'content-type':'application/json',authorization:'Bearer '+cfg.pw},body:JSON.stringify({prompt:project?[q,project.facts].filter(Boolean).join('\n\n').slice(0,2000):q})}),j=await r.json();
       if(!r.ok)throw Object.assign(new Error(j.error||r.status),{status:r.status});a.images=[j.image];a.gen=1;a.content='Bild zu: '+q;delete a.status}
+    else if(mode==='map'){
+      if(message.content.length>400)throw new Error('Gib für die Kartensuche einen Ortsnamen oder eine Adresse mit höchstens 400 Zeichen ein.');
+      await toolSearch(message.content,a,upd,ctl.signal,'map');
+      const lookup=a.steps?.at(-1);
+      if(lookup?.err)throw new Error(lookup.err);
+      if(!lookup?.results?.length)a.content='Ergänze die Stadt oder die Postleitzahl und suche erneut.';
+    }
     else if(mode==='learn'){
       await toolSearch(message.content.slice(0,400),a,upd,ctl.signal,'learn');
       const lookup=a.steps?.at(-1);
@@ -1021,7 +1039,7 @@ async function generateReply(source,mode,replacement=null,retrying=false){
       try{const r=await fetch('/api/search',{method:'POST',signal:ctl.signal,headers:{'content-type':'application/json',authorization:'Bearer '+cfg.pw},body:JSON.stringify({query:c.msgs[c.msgs.length-2].content.slice(0,300)})}),j=await r.json();if(!r.ok)throw new Error(j.error||r.status);a.sources=j.results}
       catch(e){if(e.name==='AbortError')throw e;a.note='Websuche nicht möglich: '+e.message}
       delete a.status}
-    if(!a.gen)await turn(c,a,upd,ctl.signal,guide)}catch(e){if(e.name!=='AbortError')a.err=hint(e)}
+    if(!a.gen&&mode!=='map')await turn(c,a,upd,ctl.signal,guide)}catch(e){if(e.name!=='AbortError')a.err=hint(e)}
   a.dur=Math.round((Date.now()-t0)/1000);delete a.phase;delete a.detail;delete a.p0;delete a.round;
   const stopped=ctl.signal.aborted;
   let keptParts=false;
@@ -1120,6 +1138,13 @@ $('#msgs').onclick=async e=>{
   const b=e.target.closest('button');if(!b||b.disabled)return;
   const c=displayedChat(),row=b.closest('.w'),i=Number(row?.dataset.i),m=c?.msgs[i];
   if(b.hasAttribute('data-doc')){openDoc(m?.docs?.[Number(b.dataset.doc)],b);return}
+  if(b.hasAttribute('data-map-hit')){
+    const step=m?.steps?.find(s=>s.id===b.dataset.mapStep&&s.provider==='map');
+    const place=step?.results?.[Number(b.dataset.mapHit)];
+    if(place&&Number.isFinite(place.lat)&&Number.isFinite(place.lon)&&Math.abs(place.lat)<=90&&Math.abs(place.lon)<=180)
+      showPreview({name:place.title,mapPlace:place},b);
+    return;
+  }
   if(b.hasAttribute('data-picture')){
     const image=b.querySelector('img');
     showPreview({name:b.dataset.picture,type:'image/'+(image?.src.startsWith('data:image/jpeg;')?'jpeg':'png'),image:image?.src},b);return;
@@ -1134,8 +1159,8 @@ $('#msgs').onclick=async e=>{
   if(b.classList.contains('rn')){if(m)runBlock(b,c.msgs,i);return}
   if(b.classList.contains('cp')){navigator.clipboard.writeText(b.closest('.code').querySelector('pre').textContent);b.textContent='Kopiert';setTimeout(()=>b.textContent='Kopieren',1200);return}
   if(!m)return;
-  if(b.dataset.a==='cp'){navigator.clipboard.writeText(split(m).c);return}
-  if(b.dataset.a==='tts'){speak(split(m).c,b);return}
+  if(b.dataset.a==='cp'){navigator.clipboard.writeText(split(m).c||mapAnswerText(m));return}
+  if(b.dataset.a==='tts'){speak(split(m).c||mapAnswerText(m),b);return}
   if(busy)return;
   if(b.dataset.a==='edit'){openMessageEditor(c,i);return}
   if(b.dataset.a==='fork'){forkChat(c,i);return}
@@ -1450,7 +1475,7 @@ function showTools(open){
   toolsToggle.setAttribute('aria-expanded',String(open));
 }
 const chatToolButtons=[...toolsPanel.querySelectorAll('[aria-pressed]')];
-const chatToolModes={wb:'web',im:'image','learn-tool':'learn'};
+const chatToolModes={wb:'web',im:'image','learn-tool':'learn','map-tool':'map'};
 function updateInputIcon(){
   const active=chatToolButtons.find(b=>chatToolModes[b.id]===selectedTool);
   $('#input-icon').textContent=active?.querySelector('.tool-icon').textContent||(docs.length?'📎':'✏️');
@@ -1466,7 +1491,7 @@ function selectTool(mode){
   toolsToggle.title=label;
   toolsToggle.setAttribute('aria-label',label);
   toolsToggle.classList.toggle('active',mode!=='chat');
-  updateInputIcon();
+  updateInputIcon();setBtn();
 }
 for(const button of chatToolButtons){
   button.onclick=()=>{
@@ -1639,6 +1664,18 @@ function showPreview(file,trigger){
   viewer.hidden=false;dismissChatDrawer();$('#preview-name').textContent=file.name;
   const body=$('#preview-content'),download=$('#preview-download');
   $('#close-preview').focus();
+  if(file.mapPlace){
+    const {lat,lon,area}=file.mapPlace;
+    const dy=area?0.065:0.004,dx=dy/Math.max(0.1,Math.cos(lat*Math.PI/180));
+    const box=[lon-dx,Math.max(-90,lat-dy),lon+dx,Math.min(90,lat+dy)];
+    const frame=document.createElement('iframe');
+    const url=new URL('https://www.openstreetmap.org/export/embed.html');
+    url.search=new URLSearchParams({bbox:box.join(','),layer:'mapnik',marker:lat+','+lon}).toString();
+    frame.title='Karte für '+file.name;frame.src=url.href;
+    frame.referrerPolicy='strict-origin-when-cross-origin';
+    frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-popups');
+    body.append(frame);return;
+  }
   function htmlFrame(source){
     const frame=document.createElement('iframe');frame.title=file.name;
     frame.setAttribute('sandbox',file.passive?'':'allow-scripts allow-forms allow-modals allow-popups');
@@ -1854,6 +1891,7 @@ async function turn(c,a,upd,sig,guide){
 async function execTool(t,a,upd,sig,c,guide,extra){
   let args;try{args=JSON.parse(t.function.arguments||'{}')}catch{return'Fehler: Die Argumente sind kein gültiges JSON.'}
   if(t.function.name==='delegate_work')return runChatTeam(args,c,a,upd,sig,guide,extra);
+  if(t.function.name==='search_places')return toolSearch(String(args.query||'').trim().slice(0,400),a,upd,sig,'map');
   if(t.function.name==='search_microsoft_learn')return toolSearch(String(args.query||'').slice(0,400),a,upd,sig,'learn');
   if(t.function.name==='web_search')return toolSearch(String(args.query||''),a,upd,sig);
   if(t.function.name==='generate_image')return toolImage(String(args.prompt||''),a,upd,sig);
@@ -1864,7 +1902,14 @@ async function execTool(t,a,upd,sig,c,guide,extra){
   st.run=false;st.out=(r.out||'').slice(0,20000);st.err=r.err||'';st.names=(r.files||[]).map(f=>f.n);MEM[st.id]={imgs:r.imgs,html:r.html,files:r.files};collectPythonFiles(a,st.id,r);delete a.status;upd();
   if(sig.aborted)throw new DOMException('abort','AbortError');
   return[st.out?'Ausgabe:\n'+st.out.slice(0,6000):'(keine Textausgabe)',st.err?'Fehler:\n'+st.err:'',(r.imgs||[]).length?(r.imgs.length+' Diagramm(e) erzeugt und dem Nutzer angezeigt.'):'',st.names.length?'Gespeicherte Dateien (dem Nutzer zum Download angeboten): '+st.names.join(', '):''].filter(Boolean).join('\n\n')}
-const stepHtml=s=>{if(s.kind==='search')return'<div class="tool"><details class="think"><summary>'+(s.provider==='learn'?'Microsoft Learn':'Websuche')+': '+esc(s.query)+'</summary>'+(s.results||[]).map(x=>'<div><a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.title)+'</a></div>').join('')+(s.err?'<div class="err">'+esc(s.err)+'</div>':'')+'</details></div>';
+function mapStepHtml(step){
+  const buttons=(step.results||[]).map((p,i)=>'<button type="button" class="map-hit" data-map-step="'+esc(step.id)+'" data-map-hit="'+i+'" title="Auf der Karte anzeigen"><strong>'+esc(p.title)+'</strong>'+(p.address?'<small>'+esc(p.address)+'</small>':'')+'</button>').join('');
+  return '<section class="tool map-hits"><strong>Kartensuche · '+esc(step.query)+'</strong>'+buttons+
+    (buttons?'<small>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a></small>':
+      step.err?'<small>'+esc(step.err)+'</small>':step.results?'<small>Keine Treffer</small>':'')+'</section>';
+}
+const stepHtml=s=>{if(s.kind==='search'&&s.provider==='map')return mapStepHtml(s);
+  if(s.kind==='search')return'<div class="tool"><details class="think"><summary>'+(s.provider==='learn'?'Microsoft Learn':'Websuche')+': '+esc(s.query)+'</summary>'+(s.results||[]).map(x=>'<div><a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.title)+'</a></div>').join('')+(s.err?'<div class="err">'+esc(s.err)+'</div>':'')+'</details></div>';
   if(s.kind==='img')return'<div class="tool"><details class="think"><summary>'+(s.err?'Bildgenerierung fehlgeschlagen':s.done?'Bild erzeugt':'Bildgenerierung')+'</summary><div>'+esc(s.prompt)+'</div>'+(s.err?'<div class="err">'+esc(s.err)+'</div>':'')+'</details></div>';
   const mm=MEM[s.id]||{};return'<div class="tool"><details class="think"><summary>Python-Code'+(s.run?' (läuft …)':'')+'</summary><div class="code"><pre><code>'+esc(s.code)+'</code></pre></div></details>'+(s.run?'':'<div class="run">'+runHtml({out:s.out,err:s.err,imgs:mm.imgs,htmls:mm.html,files:mm.files})+(!mm.files&&(s.names||[]).length?'<div class="think">Dateien: '+esc(s.names.join(', '))+'</div>':'')+'</div>')+'</div>'};
 const ph=(a,k,d)=>{if(a.phase!==k)a.p0=Date.now();a.phase=k;a.detail=d||''};
@@ -1887,6 +1932,7 @@ function updatePhaseTime(){
   if(time.textContent!==seconds)time.textContent=seconds;
 }
 setInterval(updatePhaseTime,500);
+const T_MAP={type:'function',function:{name:'search_places',description:'Sucht benannte Orte, öffentliche Adressen und Sehenswürdigkeiten auf OpenStreetMap. Verwende einen kurzen Ortsnamen mit Stadt. Liefert mögliche Treffer mit Adresse, Koordinaten und Quellenlink. Die Nutzer können jeden Treffer auf einer Karte öffnen. Keine Live-Informationen zu Verkehr oder Öffnungszeiten. Sende keine privaten Angaben aus Projektdateien.',parameters:{type:'object',properties:{query:{type:'string',description:'Ortsname mit Stadt oder öffentliche Adresse'}},required:['query']}}};
 const T_LEARN={type:'function',function:{name:'search_microsoft_learn',description:'Durchsucht die offizielle Microsoft-Dokumentation via MCP. Für technische Fragen zu Windows, Azure, Microsoft 365 oder .NET verwenden. Sende nur eine kurze öffentliche Sachfrage ohne Projektinhalte oder Zugangsdaten. Belege die Antwort mit den gelieferten Quellennummern.',parameters:{type:'object',properties:{query:{type:'string',description:'Öffentliche Suchfrage zur Microsoft-Dokumentation'}},required:['query']}}};
 const T_SEARCH={type:'function',function:{name:'web_search',description:'Sucht im Web nach aktuellen Informationen (Nachrichten, Preise, Fakten, die nach deinem Wissensstand liegen). Gibt Titel, Link und Textauszug zurück. Zitiere Quellen im Text mit [1], [2] usw.',parameters:{type:'object',properties:{query:{type:'string',description:'Kurze, präzise Suchanfrage'}},required:['query']}}};
 const T_IMG={type:'function',function:{name:'generate_image',description:'Erzeugt ein Bild aus einer Beschreibung und zeigt es dem Nutzer. Die Beschreibung muss auf Englisch und detailliert sein (Motiv, Stil, Licht, Perspektive).',parameters:{type:'object',properties:{prompt:{type:'string',description:'Englische Bildbeschreibung'}},required:['prompt']}}};
@@ -1904,22 +1950,22 @@ function loadCap(){
 }
 setTimeout(loadCap,400);
 async function searchChatWeb(q,signal,provider='web'){
-  const learn=provider==='learn';
-  const r=await fetch(learn?'/api/learn':'/api/search',{method:'POST',signal,headers:{'content-type':'application/json',authorization:'Bearer '+cfg.pw},body:JSON.stringify({query:q.slice(0,learn?400:300)})});
+  const path=provider==='map'?'/api/places':provider==='learn'?'/api/learn':'/api/search';
+  const r=await fetch(path,{method:'POST',signal,headers:{'content-type':'application/json',authorization:'Bearer '+cfg.pw},body:JSON.stringify({query:q.slice(0,provider==='web'?300:400)})});
   const data=await r.json();
   if(!r.ok||!Array.isArray(data.results))throw new Error(data.error||'Keine gültige Antwort vom Suchdienst.');
   return data.results;
 }
 async function toolSearch(q,a,upd,sig,provider='web'){
-  const learn=provider==='learn';
+  const phase={learn:'Durchsucht Microsoft Learn …',map:'Sucht Orte auf der Karte …',web:'Sucht im Web …'};
   if(!q.trim())return'Fehler: Suchanfrage fehlt.';
-  ph(a,learn?'Durchsucht Microsoft Learn …':'Sucht im Web …',q.slice(0,60));upd();
-  const st={id:'s'+Date.now().toString(36),kind:'search',provider,query:q,results:[]};(a.steps=a.steps||[]).push(st);
+  ph(a,phase[provider],q.slice(0,60));upd();
+  const st={id:crypto.randomUUID(),kind:'search',provider,query:q,results:null};(a.steps=a.steps||[]).push(st);
   try{
     const hits=await searchChatWeb(q,sig,provider);
     const base=(a.sources=a.sources||[]).length;st.results=hits;a.sources.push(...hits);upd();
     return hits.length?hits.map((x,i)=>'['+(base+i+1)+'] '+x.title+' ('+x.url+')\n'+x.content).join('\n\n'):'Keine Ergebnisse.'}
-  catch(e){if(e.name==='AbortError')throw e;st.err=e.message;return(learn?'Suche in Microsoft Learn':'Websuche')+' fehlgeschlagen: '+e.message}}
+  catch(e){if(e.name==='AbortError')throw e;st.err=e.message;return'Suche fehlgeschlagen: '+e.message}}
 async function toolImage(q,a,upd,sig){
   if(!q.trim())return'Fehler: Bildbeschreibung fehlt.';
   ph(a,'Erzeugt Bild …');upd();
