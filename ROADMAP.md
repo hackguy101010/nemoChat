@@ -1,5 +1,11 @@
 # Nächste Testpakete für Nemo Chat
 
+## Versionsnummern ab v9.19
+
+- Ein neuer Funktionsbereich erhält eine eigene Hauptversion. Subagenten, geplante Aufgaben und Plugins sind Beispiele für eigenständige Bereiche. Der nächste neue Bereich nach v9.19 beginnt bei v10.0.
+- Eine Erweiterung oder Anpassung innerhalb eines eingeführten Bereichs erhöht die zweite Zahl, zum Beispiel von v10.0 auf v10.1.
+- Eine reine Fehlerbehebung erhöht die dritte Zahl, zum Beispiel von v10.1 auf v10.1.1.
+
 ## Eingabe und Hinweise · v9.6
 
 Im Plus-Menü stehen Symbole neben Datei, Websuche und Bild. Während einer Chatantwort lässt sich ein Texthinweis ergänzen. Er geht mit dem nächsten Modellaufruf in die Bearbeitung ein. Ist die laufende Textantwort bereits fertig, setzt Nemo sie bei Bedarf mit dem Hinweis fort. Stopp ist eine eigene Schaltfläche. Bei einer direkt gestarteten Bilderzeugung bleibt das Eingabefeld für den nächsten Entwurf verfügbar.
