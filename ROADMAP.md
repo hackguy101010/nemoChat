@@ -102,6 +102,10 @@ Das eingestellte Wartelimit gilt bis zur ersten Modellausgabe. Während einer la
 
 Liefert Kimi nur Denktext und beendet sich oder bleibt hängen, versucht der Chat es einmal mit niedrigem Denkaufwand. Vorhandene Werkzeugergebnisse bleiben im Gespräch. Bei HTTP 503 berücksichtigt der Chat die vom Dienst angegebene Wartezeit und das verbleibende Zeitbudget. Nach „Neu generieren“ kann eine neue Fehlermeldung die alte ersetzen, wenn der vorherige Versuch kein nutzbares Ergebnis hatte.
 
+### v11.0.2
+
+Bricht die Übertragung nach einem Teil der Antwort ab, versucht Nemo einmal, beim vorhandenen Text weiterzuschreiben. Das Modell erhält die bisherige Ausgabe und wiederholt beim Anschluss deren letzte Zeichen. Nemo fügt nur den anschließenden Text an. Bleibt der Versuch erfolglos, lässt sich die Teilantwort über **Antwort fortsetzen** wieder aufnehmen. Das gilt auch für gespeicherte Teilantworten mit dem Verbindungsfehler aus v11.0.1. Die Fortsetzung verwendet das bisherige Modell und führt keine Werkzeuge erneut aus.
+
 ## Weitere offene Wünsche
 
 | Bereich | Umfang |
