@@ -27,3 +27,13 @@ await Promise.all([
   copyFile(new URL('LICENSE', pdfSource), new URL('LICENSE', pdfDest)),
   ...['cmaps/', 'standard_fonts/'].map(name => cp(new URL(name, pdfSource), new URL(name, pdfDest), { recursive: true }))
 ]);
+
+const leafletRoot = new URL('./', import.meta.resolve('leaflet/package.json'));
+const mapDir = new URL('./public/place-map/', import.meta.url);
+await mkdir(mapDir, { recursive: true });
+await Promise.all([
+  copyFile(new URL('../place-map.html', import.meta.url), new URL('index.html', mapDir)),
+  copyFile(new URL('dist/leaflet.js', leafletRoot), new URL('leaflet.js', mapDir)),
+  copyFile(new URL('dist/leaflet.css', leafletRoot), new URL('leaflet.css', mapDir)),
+  copyFile(new URL('LICENSE', leafletRoot), new URL('LICENSE', mapDir))
+]);

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Zwei Orte auf der Karte</title>
+<link rel="stylesheet" href="./leaflet.css">
+<style>
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{display:flex;flex-direction:column;background:#141922;color:#e6edf3;font:15px/1.45 system-ui,sans-serif}
+#map{flex:1;min-height:110px;background:#d8e1de}.pin{display:grid;place-items:center;border:2px solid white;border-radius:50%;box-shadow:0 1px 5px #0009;background:#136378;color:white;font:bold 13px system-ui}.pin.b{background:#83401a}
+footer{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;padding:8px 12px}#places{flex:1;margin:0;padding:0;list-style:none}button{padding:7px 10px;color:inherit;background:transparent;border:1px solid #72818d;border-radius:6px;cursor:pointer}button:focus-visible{outline:2px solid #4bc4d1}#status{margin:0;padding:6px 12px}
+</style>
+</head>
+<body>
+<div id="map" aria-label="Karte mit den beiden Orten"></div>
+<p id="status" role="status" hidden></p>
+<footer><ul id="places" aria-label="Gefundene Orte"></ul><button id="fit" type="button" disabled>Beide Orte zeigen</button></footer>
+<script src="./leaflet.js"></script>
+<script>
+function renderMap(){
+  const places=JSON.parse(decodeURIComponent(location.hash.slice(1)));
+  if(!Array.isArray(places)||places.length!==2||!places.every(p=>p&&typeof p.title==='string'&&Number.isFinite(p.lat)&&Math.abs(p.lat)<=90&&Number.isFinite(p.lon)&&Math.abs(p.lon)<=180))throw new Error();
+  const map=L.map('map',{minZoom:1,maxZoom:19});
+  map.attributionControl.setPrefix(false);
+  const tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,
+    attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a>'}).addTo(map);
+  // Keep the shorter longitude interval when the points straddle the date line.
+  const [a,b]=places;
+  const points=[[a.lat,a.lon],[b.lat,a.lon+((b.lon-a.lon+540)%360-180)]];
+  const together=points[0][0]===points[1][0] && Math.abs(points[0][1]-points[1][1])<1e-10;
+  places.forEach((place,i)=>{
+    const letter=i?'B':'A';
+    const name=letter+' · '+place.title;
+    const row=document.createElement('li');
+    row.textContent=name;document.querySelector('#places').append(row);
+    if(together&&i)return;
+    const label=together?'A/B':letter;
+    const icon=L.divIcon({className:'pin'+(i?' b':''),html:label,iconSize:[30,30],iconAnchor:[15,15]});
+    const tip=document.createElement('span');
+    tip.textContent=together?a.title+' / '+b.title:name;
+    L.marker(points[i],{icon,title:tip.textContent}).addTo(map).bindTooltip(tip);
+  });
+  const fit=()=>map.fitBounds(points,{padding:[28,28],maxZoom:17,animate:false});
+  fit();
+  const button=document.querySelector('#fit');button.disabled=false;button.onclick=fit;
+  const status=document.querySelector('#status');
+  tiles.on('tileerror',()=>{status.textContent='Ein Teil der Hintergrundkarte konnte nicht geladen werden.';status.hidden=false});
+  new ResizeObserver(()=>map.invalidateSize({animate:false})).observe(document.querySelector('#map'));
+}
+try{renderMap()}catch{
+  const status=document.querySelector('#status');status.textContent='Die Kartenansicht konnte nicht geöffnet werden.';status.hidden=false;
+}
+</script>
+</body>
+</html>

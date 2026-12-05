@@ -36,7 +36,7 @@ function learnResults(reply) {
 }
 
 export async function searchLearn(query, signal) {
-  const client = new Client({ name: 'nemo-chat', version: '11.2.1' });
+  const client = new Client({ name: 'nemo-chat', version: '11.3' });
   const transport = new StreamableHTTPClientTransport(endpoint, {
     requestInit: { redirect: 'error' },
     fetch: (url, init) => fetch(url, init?.method === 'DELETE' ? { ...init, signal: AbortSignal.timeout(2000) } : init)

@@ -120,6 +120,10 @@ Bei HTTP 429 berücksichtigt der Preisvergleich die von Cloudflare angegebene Wa
 
 Bleibt der Browser begrenzt, kann Nemo den von Tavily mitgelieferten Seitentext desselben Produkt-Treffers verwenden. Ist nur der Suchtreffer verfügbar, erscheint er als Hinweis. Quellenansicht und Modellkontext unterscheiden diesen Datenstand von einem direkten Seitenabruf. Ein bereits gelesenes Portal bleibt im Vergleich erhalten.
 
+### Zwei Orte auf einer Karte · v11.3
+
+**Plus → Kartensuche** versteht zwei Ortsnamen mit einem Pfeil dazwischen, etwa `Semperoper Dresden → Frauenkirche Dresden`. Der Chat zeigt für A und B den gewählten Photon-Treffer mit Adresse und Quellenlink. Aus beiden Kartenpunkten berechnet Nemo die ungefähre Luftlinie. Die Seitenvorschau zeigt beide Markierungen gemeinsam und lässt sich verschieben und zoomen. Mit „Beide Orte zeigen“ passt sie den Ausschnitt wieder an. Fehlt ein Ort, bleibt der vorhandene Treffer sichtbar. Im normalen Chat steht der Vergleich bei eingeschalteter automatischer Werkzeugwahl ebenfalls zur Verfügung.
+
 ## Weitere offene Wünsche
 
 | Bereich | Umfang |

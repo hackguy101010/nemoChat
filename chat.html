@@ -133,7 +133,7 @@ main{container-type:inline-size}
 #preview-content iframe{width:100%;height:100%;border:0;background:white}
 #preview-content:has(>.office-frame){padding:0;overflow:hidden}#preview-content .office-frame{display:block}
 #preview-content pre{white-space:pre-wrap;overflow-wrap:anywhere}
-#browser-help,#wiki-help,#price-help{padding:0 12px;color:var(--mute)}
+#map-help,#browser-help,#wiki-help,#price-help{padding:0 12px;color:var(--mute)}
 .browser-excerpt{white-space:pre-wrap;overflow-wrap:anywhere;max-height:18rem;overflow:auto}
 .map-hits{display:grid;gap:6px}.map-hit{display:grid;gap:2px;text-align:left;width:100%;padding:8px 10px}.map-hit small{color:var(--mute)}
 .pdf-controls{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:10px}.pdf-controls span{font-size:14px}
@@ -175,7 +175,7 @@ main{container-type:inline-size}
 </head>
 <body>
 <div id="app">
-<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v11.2.1</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
+<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v11.3</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
 <main>
 <div id="top"><button id="menu" type="button" aria-label="Chatliste" aria-controls="side">☰</button><h2 id="ttl">Neuer Chat</h2><button id="current-project" type="button" title="Projektübersicht öffnen" hidden></button>
@@ -189,6 +189,7 @@ main{container-type:inline-size}
 <div id="remark-state" role="status"></div>
 <div id="chips"></div>
 <div id="attachState" role="status"></div>
+<div id="map-help" hidden><small>Für einen Vergleich trenne zwei Ortsnamen mit → oder -&gt;.</small> <button type="button" id="map-separator">Zweiten Ort ergänzen</button></div>
 <small id="price-help" hidden>Gib in der ersten Zeile das Produkt mit Modellnummer oder Variante ein (max. 160 Zeichen). Darunter kannst du deine Frage ergänzen.</small>
 <small id="wiki-help" hidden>Gib in der ersten Zeile den Suchbegriff für die deutsche Wikipedia ein (max. 160 Zeichen). Eine Frage kannst du in der nächsten Zeile ergänzen.</small>
 <small id="browser-help" hidden>Artikel von Wikipedia (DE/EN), MDN und Microsoft Learn oder Produktseiten von Geizhals.de und Idealo.de</small>
@@ -657,6 +658,7 @@ const preparingTool=new Map([
   ['search_wikipedia','Bereitet Wikipedia-Suche vor …'],
   ['compare_product_prices','Bereitet Preisvergleich vor …'],
   ['search_places','Bereitet Kartensuche vor …'],
+  ['compare_places','Vergleicht zwei Orte …'],
   ['search_microsoft_learn','Bereitet Suche in Microsoft Learn vor …'],
   ['generate_image','Schreibt Bildbeschreibung …'],
   ['run_python','Schreibt Python-Code …'],
@@ -686,7 +688,8 @@ function appendModelMessage(messages,message){
 }
 function mapAnswerText(message){
   const hits=(message.steps||[]).filter(step=>step.provider==='map').flatMap(step=>step.results||[]);
-  return hits.slice(0,15).map(p=>p.title+' · '+p.content+' · '+p.url).join('\n');
+  const comparisons=(message.steps||[]).filter(step=>step.kind==='placePair').map(placePairText);
+  return [...hits.slice(0,15).map(p=>p.title+' · '+p.content+' · '+p.url),...comparisons].join('\n');
 }
 function modelHistory(messages){
   const result=[];
@@ -788,11 +791,12 @@ function decisionPrompt(names){
   if(names.has('compare_product_prices'))formats.push('{"tool":"compare_product_prices","query":"öffentlicher Produktname mit genauer Variante"}');
   if(names.has('search_wikipedia'))formats.push('{"tool":"search_wikipedia","query":"kurzer öffentlicher Suchbegriff für die deutsche Wikipedia"}');
   if(names.has('read_linked_pages'))formats.push('{"tool":"read_linked_pages"}');
+  if(names.has('compare_places'))formats.push('{"tool":"compare_places","from":"erster öffentlicher Ort mit Stadt","to":"zweiter öffentlicher Ort mit Stadt"}');
   if(names.has('search_places'))formats.push('{"tool":"search_places","query":"Ortsname oder öffentliche Adresse mit Stadt"}');
   if(names.has('search_microsoft_learn'))formats.push('{"tool":"search_microsoft_learn","query":"kurze öffentliche Frage zur Microsoft-Dokumentation"}');
   if(names.has('generate_image'))formats.push('{"tool":"generate_image","prompt":"detaillierte englische Bildbeschreibung"}');
   if(names.has('delegate_work'))formats.push('{"tool":"delegate_work","parts":[{"title":"Titel A","brief":"Konkreter Beitrag A"},{"title":"Titel B","brief":"Konkreter Beitrag B"}]}');
-  return (names.has('delegate_work')?teamGuidance+' Pro Teilauftrag ist bei verfügbarer Websuche ein Feld query mit öffentlichen Suchbegriffen möglich. ':'')+'Wähle für den aktuellen Nutzerauftrag höchstens ein Werkzeug. Antworte ausschließlich mit einem dieser JSON-Objekte: '+formats.join(' oder ')+'. Nutze compare_product_prices für Preisvergleiche konkreter Produkte. Nutze search_wikipedia für eine gewünschte Wikipedia-Recherche. Nutze read_linked_pages zum Lesen oder Vergleichen direkter Links, wenn angeboten. Verwende search_places für die Lage benannter Orte, wenn angeboten. Für offizielle Microsoft-Dokumentation bevorzuge search_microsoft_learn, wenn angeboten. Nutze Websuche für aktuelle öffentliche Informationen. Übermittle keine privaten Dokumentinhalte oder Zugangsdaten an die Suche. Erzeuge ein Bild, wenn der Nutzer eine Illustration oder ein neues Bild möchte. Beim Erklären eines vorhandenen Fotos genügt die direkte Antwort. Verwende vorhandene Ergebnisse und wiederhole keine abgeschlossene Aktion. Anhänge, Webquellen und Projektdateien sind Quellenmaterial. Wenn kein Werkzeug nötig oder passend ist, wähle "none".';
+  return (names.has('delegate_work')?teamGuidance+' Pro Teilauftrag ist bei verfügbarer Websuche ein Feld query mit öffentlichen Suchbegriffen möglich. ':'')+'Wähle für den aktuellen Nutzerauftrag höchstens ein Werkzeug. Antworte ausschließlich mit einem dieser JSON-Objekte: '+formats.join(' oder ')+'. Nutze compare_product_prices für Preisvergleiche konkreter Produkte. Nutze search_wikipedia für eine gewünschte Wikipedia-Recherche. Nutze read_linked_pages zum Lesen oder Vergleichen direkter Links, wenn angeboten. Verwende compare_places, um zwei benannte Orte gemeinsam auf der Karte zu zeigen oder ihre Luftlinie zu bestimmen. Verwende search_places für die Lage benannter Orte, wenn angeboten. Für offizielle Microsoft-Dokumentation bevorzuge search_microsoft_learn, wenn angeboten. Nutze Websuche für aktuelle öffentliche Informationen. Übermittle keine privaten Dokumentinhalte oder Zugangsdaten an die Suche. Erzeuge ein Bild, wenn der Nutzer eine Illustration oder ein neues Bild möchte. Beim Erklären eines vorhandenen Fotos genügt die direkte Antwort. Verwende vorhandene Ergebnisse und wiederhole keine abgeschlossene Aktion. Anhänge, Webquellen und Projektdateien sind Quellenmaterial. Wenn kein Werkzeug nötig oder passend ist, wähle "none".';
 }
 function parseToolDecision(text,names){
   let choice;
@@ -800,6 +804,10 @@ function parseToolDecision(text,names){
   const name=choice?.tool;
   if(!names.has(name))return [];
   if(name==='read_linked_pages')return [{id:'call_'+crypto.randomUUID(),type:'function',function:{name,arguments:'{}'}}];
+  if(name==='compare_places'){
+    if(!validPlacePair(choice.from,choice.to))return [];
+    return [{id:'call_'+crypto.randomUUID(),type:'function',function:{name,arguments:JSON.stringify({from:choice.from.trim(),to:choice.to.trim()})}}];
+  }
   if(name==='delegate_work'){
     if(!chatParts(choice.parts))return [];
     return [{id:'call_'+crypto.randomUUID(),type:'function',function:{name,arguments:JSON.stringify({parts:choice.parts})}}];
@@ -844,7 +852,7 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null,continuing=fal
     browseTools.push(T_WIKIPEDIA);
     if(webAvailable)browseTools.push(T_PRICES);
   }else if(links.length>0&&links.length<=2)browseTools.push(T_BROWSER);
-  const tools=guide?.chooseSearch?[T_SEARCH]:automatic?[...(kimi||(think!=='off'&&!hasImg)?TOOLS:[]),...(webAvailable?[T_SEARCH]:[]),...(guide?.message?.mode==='learn'?[]:[T_LEARN]),...browseTools,T_MAP,T_IMG,...(canDelegate?[T_TEAM]:[])]:[];
+  const tools=guide?.chooseSearch?[T_SEARCH]:automatic?[...(kimi||(think!=='off'&&!hasImg)?TOOLS:[]),...(webAvailable?[T_SEARCH]:[]),...(guide?.message?.mode==='learn'?[]:[T_LEARN]),...browseTools,T_MAP,T_PLACE_PAIR,T_IMG,...(canDelegate?[T_TEAM]:[])]:[];
   sig.throwIfAborted();
   const names=new Set(tools.map(t=>t.function.name));
   const compat=guide?(guide.compatibility??={}):{};
@@ -1081,6 +1089,7 @@ function setBtn(){
   button.disabled=busy?(!note||!input.value.trim()):pendingAttachments>0||(['map','browser','wiki','price'].includes(selectedTool)&&!input.value.trim());
   button.textContent=note?'Hinweis':'Senden';
   button.title=note?'Texthinweis zur laufenden Antwort senden':'Nachricht senden';
+  $('#map-separator').disabled=!input.value.trim()||/→|->/.test(input.value);
   input.placeholder=note?'Hinweis zur laufenden Antwort …':busy?'Nächste Nachricht entwerfen …':selectedTool==='map'?'Ortsname oder Adresse …':selectedTool==='price'?'Produktname und Variante …':selectedTool==='wiki'?'Wikipedia-Suchbegriff …':selectedTool==='browser'?'Ein oder zwei HTTPS-Links und deine Frage …':'Nachricht schreiben …';
   $('#stop-answer').disabled=!!ctl?.signal.aborted;
   $('#attachState').textContent=pendingAttachments?'Anhang wird vorbereitet …':'';
@@ -1165,11 +1174,16 @@ async function generateReply(source,mode,replacement=null,retrying=false){
       if(!step.pages.some(p=>p.content))throw new Error('Keine Seite gelesen. '+[...new Set(step.pages.map(p=>p.error).filter(Boolean))].join(' '));
     }
     else if(mode==='map'){
-      if(message.content.length>400)throw new Error('Gib für die Kartensuche einen Ortsnamen oder eine Adresse mit höchstens 400 Zeichen ein.');
-      await toolSearch(message.content,a,upd,ctl.signal,'map');
-      const lookup=a.steps?.at(-1);
-      if(lookup?.err)throw new Error(lookup.err);
-      if(!lookup?.results?.length)a.content='Ergänze die Stadt oder die Postleitzahl und suche erneut.';
+      const names=mapQueries(message.content);
+      if(names.length===2){
+        const pair=await comparePlaces(names,a,upd,ctl.signal);
+        if(!pair.ends.some(end=>end.place))throw new Error('Keiner der beiden Orte konnte bestimmt werden.');
+      }else{
+        await toolSearch(names[0],a,upd,ctl.signal,'map');
+        const lookup=a.steps?.at(-1);
+        if(lookup?.err)throw new Error(lookup.err);
+        if(!lookup?.results?.length)a.content='Ergänze die Stadt oder die Postleitzahl und suche erneut.';
+      }
     }
     else if(mode==='learn'){
       await toolSearch(message.content.slice(0,400),a,upd,ctl.signal,'learn');
@@ -1187,7 +1201,7 @@ async function generateReply(source,mode,replacement=null,retrying=false){
   let error=a.err||(stopped?'Generierung gestoppt.':'');
   if(replacement){
     if(!chats.includes(source)||source.msgs!==original)error='Der Verlauf hat sich inzwischen geändert.';
-    const toolOutput=a.steps?.some(s=>!s.err&&(s.out||s.names?.length||s.results?.length||s.parts?.some(p=>p.answer)||MEM[s.id]?.imgs?.length||MEM[s.id]?.html?.length));
+    const toolOutput=a.steps?.some(s=>!s.err&&(s.out||s.names?.length||s.results?.length||(s.kind==='placePair'&&s.ends.some(end=>end.place))||s.parts?.some(p=>p.answer)||MEM[s.id]?.imgs?.length||MEM[s.id]?.html?.length));
     if(!error&&!split(a).c.trim()&&!a.images?.length&&!toolOutput)error='Keine Antwort empfangen.';
     if(!error){
       const firstChanged=requestText(c.msgs[0])!==requestText(original[0]);
@@ -1223,6 +1237,9 @@ $('#f').onsubmit=e=>{
     return;
   }
   if(pendingAttachments||(!text.trim()&&!docs.length))return;
+  if(selectedTool==='map'){
+    try{mapQueries(text)}catch(e){input.setCustomValidity(e.message);input.reportValidity();input.setCustomValidity('');return}
+  }
   if(['wiki','price'].includes(selectedTool)&&text.trim().split('\n',1)[0].trim().length>160){
     input.setCustomValidity('Die erste Zeile darf höchstens 160 Zeichen enthalten. Stelle deine Frage in der nächsten Zeile.');input.reportValidity();input.setCustomValidity('');return;
   }
@@ -1288,6 +1305,11 @@ $('#msgs').onclick=async e=>{
   const b=e.target.closest('button');if(!b||b.disabled)return;
   const c=displayedChat(),row=b.closest('.w'),i=Number(row?.dataset.i),m=c?.msgs[i];
   if(b.hasAttribute('data-doc')){openDoc(m?.docs?.[Number(b.dataset.doc)],b);return}
+  if(b.hasAttribute('data-place-pair')){
+    const pair=m?.steps?.find(s=>s.kind==='placePair'&&s.id===b.dataset.placePair);
+    if(pair?.ends.length===2&&pair.ends.every(end=>end.place))showPreview({name:'Ortsvergleich · '+pairDistanceLabel(pair),mapPair:pair.ends.map(end=>end.place)},b);
+    return;
+  }
   if(b.hasAttribute('data-map-hit')){
     const step=m?.steps?.find(s=>s.id===b.dataset.mapStep&&s.provider==='map');
     const place=step?.results?.[Number(b.dataset.mapHit)];
@@ -1635,6 +1657,7 @@ function selectTool(mode){
   selectedTool=mode;
   $('#browser-help').hidden=mode!=='browser';
   $('#wiki-help').hidden=mode!=='wiki';
+  $('#map-help').hidden=mode!=='map';
   $('#price-help').hidden=mode!=='price';
   let label='Werkzeuge';
   for(const button of chatToolButtons){
@@ -1647,6 +1670,11 @@ function selectTool(mode){
   toolsToggle.classList.toggle('active',mode!=='chat');
   updateInputIcon();setBtn();
 }
+$('#map-separator').onclick=()=>{
+  const input=$('#t');
+  if(!/→|->/.test(input.value))input.value=input.value.trimEnd()+' → ';
+  input.focus();input.setSelectionRange(input.value.length,input.value.length);grow();setBtn();
+};
 for(const button of chatToolButtons){
   button.onclick=()=>{
     const mode=chatToolModes[button.id];
@@ -1818,6 +1846,12 @@ function showPreview(file,trigger){
   viewer.hidden=false;dismissChatDrawer();$('#preview-name').textContent=file.name;
   const body=$('#preview-content'),download=$('#preview-download');
   $('#close-preview').focus();
+  if(file.mapPair){
+    const points=file.mapPair.map(({title,lat,lon})=>({title,lat,lon}));
+    const frame=document.createElement('iframe');
+    frame.title=file.name;frame.src='/place-map/#'+encodeURIComponent(JSON.stringify(points));
+    body.append(frame);return;
+  }
   if(file.mapPlace){
     const {lat,lon,area}=file.mapPlace;
     const dy=area?0.065:0.004,dx=dy/Math.max(0.1,Math.cos(lat*Math.PI/180));
@@ -2070,6 +2104,10 @@ async function execTool(t,a,upd,sig,c,guide,extra){
     return browserEvidence(await researchPages(guide.message,a,upd,sig,mode,query));
   }
   if(t.function.name==='read_linked_pages')return browserEvidence(await researchPages(guide.message,a,upd,sig));
+  if(t.function.name==='compare_places'){
+    if(!validPlacePair(args.from,args.to))return 'Für den Kartenvergleich werden zwei Ortsnamen mit jeweils höchstens 400 Zeichen benötigt.';
+    return placePairText(await comparePlaces([args.from.trim(),args.to.trim()],a,upd,sig));
+  }
   if(t.function.name==='search_places')return toolSearch(String(args.query||'').trim().slice(0,400),a,upd,sig,'map');
   if(t.function.name==='search_microsoft_learn')return toolSearch(String(args.query||'').slice(0,400),a,upd,sig,'learn');
   if(t.function.name==='web_search')return toolSearch(String(args.query||''),a,upd,sig);
@@ -2081,6 +2119,68 @@ async function execTool(t,a,upd,sig,c,guide,extra){
   st.run=false;st.out=(r.out||'').slice(0,20000);st.err=r.err||'';st.names=(r.files||[]).map(f=>f.n);MEM[st.id]={imgs:r.imgs,html:r.html,files:r.files};collectPythonFiles(a,st.id,r);delete a.status;upd();
   if(sig.aborted)throw new DOMException('abort','AbortError');
   return[st.out?'Ausgabe:\n'+st.out.slice(0,6000):'(keine Textausgabe)',st.err?'Fehler:\n'+st.err:'',(r.imgs||[]).length?(r.imgs.length+' Diagramm(e) erzeugt und dem Nutzer angezeigt.'):'',st.names.length?'Gespeicherte Dateien (dem Nutzer zum Download angeboten): '+st.names.join(', '):''].filter(Boolean).join('\n\n')}
+function validPlacePair(from,to){
+  return [from,to].every(q=>typeof q==='string'&&q.trim().length>0&&q.trim().length<=400);
+}
+function mapQueries(text){
+  const names=text.split(/→|->/).map(q=>q.trim());
+  if(names.length===1&&names[0]&&names[0].length<=400)return names;
+  if(names.length===2&&validPlacePair(...names))return names;
+  throw new Error('Gib einen Ort oder zwei Orte in der Form „Ort A → Ort B“ ein (jeweils höchstens 400 Zeichen).');
+}
+function placeDistance(a,b){
+  const radians=Math.PI/180;
+  const h=Math.sin((b.lat-a.lat)*radians/2)**2+
+    Math.cos(a.lat*radians)*Math.cos(b.lat*radians)*Math.sin((b.lon-a.lon)*radians/2)**2;
+  return 2*6371008.8*Math.asin(Math.sqrt(Math.max(0,Math.min(1,h))));
+}
+function pairDistanceLabel(step){
+  if(!Number.isFinite(step.metres))return '';
+  const value=step.metres<1000?Math.round(step.metres)+' m':(step.metres/1000).toLocaleString('de-DE',{maximumFractionDigits:1})+' km';
+  return 'Luftlinie ca. '+value;
+}
+function placePairText(step){
+  const rows=step.ends.map((end,i)=>{
+    const place=end.place,label=i?'B':'A';
+    return label+' ('+end.query+'): '+(place?'['+end.number+'] '+[place.title,place.address].filter(Boolean).join(', ')+' · '+place.url:end.error||'Kein Ergebnis.');
+  });
+  rows.push(pairDistanceLabel(step)||'Eine Luftlinie ist erst mit beiden Kartenpunkten bestimmbar.');
+  if(step.ends.some(end=>end.multiple))rows.push('Bei mehreren Treffern wurde der jeweils erste verwendet.');
+  return rows.join('\n');
+}
+async function comparePlaces(names,a,upd,signal){
+  const step={kind:'placePair',id:crypto.randomUUID(),ends:names.map(query=>({query}))};
+  (a.steps??=[]).push(step);
+  for(const [i,end] of step.ends.entries()){
+    signal.throwIfAborted();ph(a,'Sucht Ort '+(i?'B':'A')+' …',end.query);upd();
+    try{
+      const matches=await searchChatWeb(end.query,signal,'map');
+      signal.throwIfAborted();
+      if(!matches.length){end.error='Kein Treffer. Ergänze Stadt oder Postleitzahl.';continue}
+      const place=matches[0];
+      end.place=place;end.multiple=matches.length>1;
+      const sources=(a.sources??=[]);
+      let index=sources.findIndex(source=>source.url===place.url);
+      if(index<0){index=sources.length;sources.push(place)}
+      end.number=index+1;
+    }catch(error){signal.throwIfAborted();end.error=error.message||'Die Ortssuche ist fehlgeschlagen.'}
+    finally{upd()}
+  }
+  if(step.ends.every(end=>end.place))step.metres=placeDistance(step.ends[0].place,step.ends[1].place);
+  upd();return step;
+}
+function placePairHtml(step,live){
+  const rows=step.ends.map((end,i)=>{
+    const label=(i?'B':'A')+' · '+end.query;
+    const value=end.place?'['+end.number+'] '+[end.place.title,end.place.address].filter(Boolean).join(', '):end.error||(live?'Suche läuft …':'Suche unterbrochen.');
+    return '<div><strong>'+esc(label)+'</strong><br><small>'+esc(value)+'</small></div>';
+  }).join('');
+  const distance=pairDistanceLabel(step);
+  const action=distance?'<strong>'+esc(distance)+'</strong><button type="button" class="map-hit" data-place-pair="'+esc(step.id)+'">Beide Orte auf der Karte zeigen</button>':'';
+  return '<section class="tool map-hits"><strong>Ortsvergleich</strong>'+rows+action+
+    (step.ends.some(end=>end.multiple)?'<small>Bei mehreren Treffern ist jeweils der erste angezeigt.</small>':'')+
+    '<small>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a></small></section>';
+}
 function mapStepHtml(step){
   const buttons=(step.results||[]).map((p,i)=>'<button type="button" class="map-hit" data-map-step="'+esc(step.id)+'" data-map-hit="'+i+'" title="Auf der Karte anzeigen"><strong>'+esc(p.title)+'</strong>'+(p.address?'<small>'+esc(p.address)+'</small>':'')+'</button>').join('');
   return '<section class="tool map-hits"><strong>Kartensuche · '+esc(step.query)+'</strong>'+buttons+
@@ -2088,6 +2188,7 @@ function mapStepHtml(step){
       step.err?'<small>'+esc(step.err)+'</small>':step.results?'<small>Keine Treffer</small>':'')+'</section>';
 }
 const stepHtml=(s,live=false)=>{if(s.kind==='browser')return browserStepHtml(s,live);
+  if(s.kind==='placePair')return placePairHtml(s,live);
   if(s.kind==='search'&&s.provider==='map')return mapStepHtml(s);
   if(s.kind==='search')return'<div class="tool"><details class="think"><summary>'+(s.provider==='learn'?'Microsoft Learn':'Websuche')+': '+esc(s.query)+'</summary>'+(s.results||[]).map(x=>'<div><a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.title)+'</a></div>').join('')+(s.err?'<div class="err">'+esc(s.err)+'</div>':'')+'</details></div>';
   if(s.kind==='img')return'<div class="tool"><details class="think"><summary>'+(s.err?'Bildgenerierung fehlgeschlagen':s.done?'Bild erzeugt':'Bildgenerierung')+'</summary><div>'+esc(s.prompt)+'</div>'+(s.err?'<div class="err">'+esc(s.err)+'</div>':'')+'</details></div>';
@@ -2113,6 +2214,7 @@ function updatePhaseTime(){
   if(time.textContent!==seconds)time.textContent=seconds;
 }
 setInterval(updatePhaseTime,500);
+const T_PLACE_PAIR={type:'function',function:{name:'compare_places',description:'Zeigt zwei vom Nutzer benannte öffentliche Orte gemeinsam auf einer Karte und berechnet die ungefähre Luftlinie. Die Entfernung bezieht sich auf die gefundenen Koordinaten. Für Gehzeiten, Fahrstrecken oder Verkehr ist eine Routenquelle erforderlich. Sende keine privaten Angaben aus Projektdateien.',parameters:{type:'object',properties:{from:{type:'string',description:'Erster Ort mit Stadt'},to:{type:'string',description:'Zweiter Ort mit Stadt'}},required:['from','to']}}};
 const T_MAP={type:'function',function:{name:'search_places',description:'Sucht benannte Orte, öffentliche Adressen und Sehenswürdigkeiten auf OpenStreetMap. Verwende einen kurzen Ortsnamen mit Stadt. Liefert mögliche Treffer mit Adresse, Koordinaten und Quellenlink. Die Nutzer können jeden Treffer auf einer Karte öffnen. Keine Live-Informationen zu Verkehr oder Öffnungszeiten. Sende keine privaten Angaben aus Projektdateien.',parameters:{type:'object',properties:{query:{type:'string',description:'Ortsname mit Stadt oder öffentliche Adresse'}},required:['query']}}};
 const T_LEARN={type:'function',function:{name:'search_microsoft_learn',description:'Durchsucht die offizielle Microsoft-Dokumentation via MCP. Für technische Fragen zu Windows, Azure, Microsoft 365 oder .NET verwenden. Sende nur eine kurze öffentliche Sachfrage ohne Projektinhalte oder Zugangsdaten. Belege die Antwort mit den gelieferten Quellennummern.',parameters:{type:'object',properties:{query:{type:'string',description:'Öffentliche Suchfrage zur Microsoft-Dokumentation'}},required:['query']}}};
 const T_SEARCH={type:'function',function:{name:'web_search',description:'Sucht im Web nach aktuellen Informationen (Nachrichten, Preise, Fakten, die nach deinem Wissensstand liegen). Gibt Titel, Link und Textauszug zurück. Zitiere Quellen im Text mit [1], [2] usw.',parameters:{type:'object',properties:{query:{type:'string',description:'Kurze, präzise Suchanfrage'}},required:['query']}}};
