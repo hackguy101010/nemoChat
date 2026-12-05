@@ -1,4 +1,5 @@
 import wikipediaSearch from './wikipedia.browser.js';
+import { postSearch } from './providers.js';
 
 // Public article and product pages supported by the first browser reader.
 const pagePaths = new Map([
@@ -26,15 +27,97 @@ function articleUrl(value) {
 const allowedOrigins = [...pagePaths.keys(), 'cdn.idealo.com', 'gzhls.at']
   .map(host => host.replaceAll('.', '\\.')).join('|');
 
+const productDomains = new Set(['geizhals.de', 'idealo.de']);
+
+function productUrl(value, domain) {
+  const url = articleUrl(value);
+  if (!url || !productDomains.has(domain) || url.hostname.replace(/^www\./, '') !== domain) return null;
+  if (domain === 'idealo.de' && !/^\/preisvergleich\/OffersOfProduct\/\d+(?:_[^/]+)?\.html$/i.test(url.pathname)) return null;
+  url.search = '';
+  url.hash = '';
+  return url;
+}
+
+function productCandidate(results, domain, query) {
+  const words = text => String(text).toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '').match(/[\p{L}\p{N}]+/gu) || [];
+  const terms = [...new Set(words(query))];
+  if (!terms.length) return null;
+  const modelNumbers = terms.filter(term => /^\d{4,}$/.test(term));
+  let best = null, bestScore = 0;
+  for (const hit of results) {
+    const url = productUrl(hit?.url, domain);
+    if (!url) continue;
+    const tokens = new Set(words((hit.title || '') + ' ' + decodeURIComponent(url.pathname.split('/').pop())));
+    const snippetNumbers = modelNumbers.length ? new Set(words(hit.content || '')) : null;
+    for (const number of modelNumbers) if (snippetNumbers.has(number)) tokens.add(number);
+    if (modelNumbers.some(number => !tokens.has(number))) continue;
+    let score = 0, matched = 0;
+    for (const term of terms) {
+      if (!tokens.has(term)) continue;
+      matched++;
+      score += /\d/.test(term) ? 3 : 1;
+    }
+    if (matched >= Math.ceil(terms.length * 0.6) && score > bestScore) { best = url; bestScore = score; }
+  }
+  return best;
+}
+
+function productExcerpt(text) {
+  if (text.length <= 7500) return text;
+  const lines = text.split('\n'), selected = new Set();
+  let length = 0;
+  for (let i = 0; i < lines.length && length < 3000; i++) {
+    selected.add(i);
+    length += lines[i].length + 1;
+  }
+  // Keep the surrounding offer text together when prices occur below the product description.
+  for (let i = 0; i < lines.length && length < 7500; i++) {
+    if (!/(?:€|\bEUR\b)\s*\d|\d[\d.,]*\s*(?:€|\bEUR\b)/i.test(lines[i])) continue;
+    for (let j = Math.max(0, i - 2); j <= Math.min(lines.length - 1, i + 2); j++) {
+      if (!selected.has(j)) { selected.add(j); length += lines[j].length + 1; }
+    }
+  }
+  if (length < 7500 && selected.size && Math.max(...selected) === selected.size - 1) return text.slice(0, 7500);
+  const indices = [...selected].sort((a, b) => a - b);
+  return indices.map((n, i) => (i && n > indices[i - 1] + 1 ? '[…]\n' : '') + lines[n]).join('\n').slice(0, 7500);
+}
+
+export async function compareProductPage(req, env) {
+  const fail = (error, status) => Response.json({ error }, { status });
+  let input;
+  try { input = await req.json(); } catch { return fail('Ungültige Anfrage.', 400); }
+  const domain = input?.portal;
+  const query = typeof input?.query === 'string' ? input.query.trim() : '';
+  if (!productDomains.has(domain) || !query || query.length > 160 || /[\u0000-\u001f\u007f]/u.test(query))
+    return fail('Gib ein unterstütztes Portal und eine einzeilige Produktbezeichnung mit höchstens 160 Zeichen an.', 400);
+  if (!env.TAVILY_API_KEY) return fail('Für die Produktsuche fehlt der Tavily-Schlüssel der Websuche.', 503);
+  if (!env.BROWSER?.quickAction) return fail('Der Recherchebrowser ist für diesen Worker nicht verfügbar.', 503);
+  try {
+    const search = await postSearch(env, query, req.signal, domain);
+    if (!search.ok) return fail('Die Produktsuche meldet HTTP ' + search.status + '.', search.status === 429 ? 429 : 502);
+    const data = await search.json();
+    const url = productCandidate(Array.isArray(data.results) ? data.results : [], domain, query);
+    if (!url) return fail('Keine passende Produktseite auf ' + domain + ' gefunden.', 404);
+    return await readArticle(url, env.BROWSER, req.signal, domain);
+  } catch {
+    return fail(req.signal.aborted ? 'Preisvergleich gestoppt.' : 'Die Produktsuche ist fehlgeschlagen.', req.signal.aborted ? 499 : 502);
+  }
+}
+
 export async function readBrowserPage(req, browser) {
   const fail = (error, status) => Response.json({ error }, { status });
   let input;
   try { input = await req.json(); } catch { return fail('Ungültige Anfrage.', 400); }
   const url = articleUrl(input?.url);
   if (!url) return fail('Unterstützt werden Artikel der deutschen und englischen Wikipedia, MDN, Microsoft Learn sowie Produktseiten von Geizhals.de und Idealo.de. Verwende den direkten HTTPS-Link zur Seite.', 400);
+  return readArticle(url, browser, req.signal);
+}
+
+async function readArticle(url, browser, signal, productDomain = '') {
+  const fail = (error, status) => Response.json({ error, ...(productDomain ? { foundUrl: url.href } : {}) }, { status });
   if (!browser?.quickAction) return fail('Der Recherchebrowser ist für diesen Worker nicht verfügbar.', 503);
   try {
-    if (req.signal.aborted) return fail('Browserabruf gestoppt.', 499);
+    if (signal.aborted) return fail('Browserabruf gestoppt.', 499);
     const response = await browser.quickAction('markdown', {
       url: url.href,
       gotoOptions: { waitUntil: 'domcontentloaded', timeout: 20000 },
@@ -47,7 +130,8 @@ export async function readBrowserPage(req, browser) {
     const data = await response.json();
     if (!data.success || typeof data.result !== 'string') return fail('Der Browser konnte den Seiteninhalt nicht auslesen.', 502);
     const meta = data.meta || {};
-    const finalUrl = meta.finalUrl ? articleUrl(meta.finalUrl) : url;
+    const destination = meta.finalUrl || url.href;
+    const finalUrl = productDomain ? productUrl(destination, productDomain) : articleUrl(destination);
     if (finalUrl && !finalUrl.hash) finalUrl.hash = url.hash;
     if (!finalUrl) return fail('Die Seite wurde auf ein nicht unterstütztes Ziel umgeleitet.', 422);
     if (meta.status >= 400) return fail('Die verlinkte Seite meldet HTTP ' + meta.status + '.', 422);
@@ -65,7 +149,8 @@ export async function readBrowserPage(req, browser) {
     }
     const article = markdown.slice(section?.index ?? heading?.index ?? 0).trim();
     if (!article) return fail('Die Seite enthält keinen lesbaren Text.', 422);
-    return Response.json({ url: finalUrl.href, title, content: article.slice(0, 7500), sectionMissed: Boolean(url.hash && !section), truncated: article.length > 7500 },
+    return Response.json({ url: finalUrl.href, title, content: productDomain ? productExcerpt(article) : article.slice(0, 7500),
+      ...(productDomain ? { checkedAt: new Date().toISOString() } : {}), sectionMissed: Boolean(url.hash && !section), truncated: article.length > 7500 },
       { headers: { 'cache-control': 'no-store' } });
   } catch (error) {
     return fail('Browserabruf fehlgeschlagen. ' + String(error.message || error).slice(0, 180), 502);

@@ -110,6 +110,10 @@ Bricht die Übertragung nach einem Teil der Antwort ab, versucht Nemo einmal, be
 
 Über **Plus → Wikipedia-Suche** nimmt Nemo in der ersten Zeile einen Suchbegriff an. Weitere Zeilen gehören zur Frage im Chat. Der Browser bedient das deutsche Wikipedia-Suchformular per Tastatur, öffnet den ersten Artikeltreffer per Mausklick und liefert einen Auszug mit Quellenlink. Im Chat lassen sich die ausgeführten Schritte aufklappen. Bei eingeschalteter automatischer Werkzeugwahl kann das Modell dieselbe Recherche aus einer normalen Nachricht heraus starten.
 
+### Preisvergleich per Produktname · v11.2
+
+**Plus → Preisvergleich** sucht über die eingerichtete Tavily-Websuche je eine Produktseite von Geizhals.de und idealo.de. In die erste Zeile gehört das Produkt mit möglichst genauer Variante. Weitere Zeilen können die Vergleichsfrage enthalten. Der Recherchebrowser liest die gefundenen Seiten. Pro Portal zeigt der Chat den Auszug und den Abrufzeitpunkt oder den Grund für den fehlenden Abruf. Bei eingeschalteter automatischer Werkzeugwahl und verfügbarer Websuche kann das Modell den Preisvergleich auch im normalen Chat nutzen.
+
 ## Weitere offene Wünsche
 
 | Bereich | Umfang |

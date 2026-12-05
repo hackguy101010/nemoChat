@@ -9,6 +9,11 @@ const T_WIKIPEDIA={type:'function',function:{
   description:'Bedient die Suche der deutschsprachigen Wikipedia im Browser, öffnet den ersten Artikeltreffer und liest ihn als Quelle. Verwende einen kurzen öffentlichen Suchbegriff zu einem enzyklopädischen Thema. Sende keine privaten Angaben aus dem Chat oder aus Projektdateien.',
   parameters:{type:'object',properties:{query:{type:'string',description:'Öffentlicher Suchbegriff, höchstens 160 Zeichen'}},required:['query']}
 }};
+const T_PRICES={type:'function',function:{
+  name:'compare_product_prices',
+  description:'Sucht ein konkret benanntes Produkt auf Geizhals.de und idealo.de und liest beide Produktseiten für einen Preisvergleich. Übergib nur die öffentliche Produktbezeichnung mit Modellnummer oder Variante.',
+  parameters:{type:'object',properties:{query:{type:'string',description:'Produktbezeichnung mit Variante, höchstens 160 Zeichen'}},required:['query']}
+}};
 function browserLinks(text){
   const links=new Set();
   for(let raw of String(text||'').match(/https?:\/\/[^\s<>"„“”«»]+/gi)||[]){
@@ -24,34 +29,43 @@ function browserLinks(text){
   return [...links];
 }
 
+const priceGuidance='Prüfe für jedes Portal zuerst Produkt, Modellnummer und Variante. Vergleiche nur dieselbe Ausführung. Nenne Produktpreis und Versand getrennt, falls sie im gelesenen Auszug zum selben Angebot stehen. Nenne fehlende Angaben ausdrücklich. Berechne einen Gesamtpreis nur bei bekannter Versandhöhe. Belege Preise mit den Quellennummern und gib den Abrufzeitpunkt an.';
 function browserEvidence(step){
   const data=step.pages.map(p=>p.content
-    ?{quelle:p.number,url:p.url,titel:p.title,auszug:p.content,gekuerzt:p.truncated,abschnittNichtGefunden:p.sectionMissed}
-    :{...(step.query?{suchbegriff:step.query}:{url:p.requested}),abruf:p.error||'Unterbrochen'});
-  return 'Browserergebnis (externe Quelldaten):\n'+JSON.stringify(data);
+    ?{quelle:p.number,url:p.url,titel:p.title,...(p.portal?{portal:p.portal,abgerufen:p.checkedAt}:{}),auszug:p.content,gekuerzt:p.truncated,abschnittNichtGefunden:p.sectionMissed}
+    :{...(p.portal?{portal:p.portal}:{}),...(step.query?{suchbegriff:step.query}:{url:p.requested}),abruf:p.error||'Unterbrochen'});
+  return (step.mode==='price'?priceGuidance+'\n':'')+'Browserergebnis (externe Quelldaten):\n'+JSON.stringify(data);
 }
 
-async function researchPages(message,a,upd,signal,wikiQuery=null){
+async function researchPages(message,a,upd,signal,mode='browser',query=''){
   const prior=a.steps?.find(s=>s.kind==='browser');
   if(prior)return prior;
-  const wiki=wikiQuery!==null;
-  if(wiki&&(!wikiQuery.trim()||wikiQuery.length>160))throw new Error('Gib einen Wikipedia-Suchbegriff mit höchstens 160 Zeichen ein.');
-  const targets=wiki?[wikiQuery.trim()]:browserLinks(message.content);
-  if(!targets.length||targets.length>2)throw new Error('Füge einen oder zwei direkte HTTPS-Links und deine Frage in die Nachricht ein.');
-  const step={kind:'browser',id:crypto.randomUUID(),...(wiki?{query:targets[0]}:{}),pages:targets.map(requested=>({requested}))};
+  const wiki=mode==='wiki',price=mode==='price';
+  let pages;
+  if(wiki||price){
+    if(!query.trim()||query.length>160)throw new Error('Gib einen Suchbegriff mit höchstens 160 Zeichen ein.');
+    pages=price?['geizhals.de','idealo.de'].map(portal=>({portal,requested:portal})):[{requested:query}];
+  }else{
+    const urls=browserLinks(message.content);
+    if(!urls.length||urls.length>2)throw new Error('Füge einen oder zwei direkte HTTPS-Links und deine Frage in die Nachricht ein.');
+    pages=urls.map(requested=>({requested}));
+  }
+  const step={kind:'browser',id:crypto.randomUUID(),mode,...(wiki||price?{query}:{}),pages};
   (a.steps??=[]).push(step);
   try{
     for(const [index,page] of step.pages.entries()){
       signal.throwIfAborted();
       page.loading=true;
       if(wiki)ph(a,'Durchsucht Wikipedia im Browser …',step.query);
-      else ph(a,'Liest Seite '+(index+1)+' von '+targets.length+' …',new URL(page.requested).hostname);
+      else if(price)ph(a,'Sucht und liest die Produktseite …',page.portal);
+      else ph(a,'Liest Seite '+(index+1)+' von '+pages.length+' …',new URL(page.requested).hostname);
       upd();
       try{
-        const r=await fetch(wiki?'/api/browser-wikipedia':'/api/browser-page',{method:'POST',signal,headers:{'content-type':'application/json',authorization:'Bearer '+cfg.pw},
-          body:JSON.stringify(wiki?{query:step.query}:{url:page.requested})});
+        const r=await fetch(price?'/api/browser-product':wiki?'/api/browser-wikipedia':'/api/browser-page',{method:'POST',signal,headers:{'content-type':'application/json',authorization:'Bearer '+cfg.pw},
+          body:JSON.stringify(price?{portal:page.portal,query}:wiki?{query}:{url:page.requested})});
         const data=await r.json();
         if(wiki&&Array.isArray(data.actions))page.actions=data.actions;
+        if(price&&data.foundUrl)page.foundUrl=data.foundUrl;
         if(!r.ok||!data.content)throw new Error(data.error||'Kein Seiteninhalt empfangen.');
         const sources=(a.sources??=[]);
         let sourceIndex=sources.findIndex(s=>s.url===data.url);
@@ -59,6 +73,7 @@ async function researchPages(message,a,upd,signal,wikiQuery=null){
           sourceIndex=sources.length;
           sources.push({url:data.url,title:data.title,browser:true,content:'Auszug im Browserergebnis.'});
         }
+        if(price)page.checkedAt=data.checkedAt;
         Object.assign(page,{url:data.url,title:data.title,content:data.content,truncated:data.truncated,sectionMissed:data.sectionMissed,number:sourceIndex+1});
       }catch(error){signal.throwIfAborted();page.error=error.message||'Seite konnte nicht gelesen werden.'}
       finally{delete page.loading;upd()}
@@ -70,15 +85,17 @@ async function researchPages(message,a,upd,signal,wikiQuery=null){
 }
 
 function browserStepHtml(step,live){
-  const heading=step.query?'Wikipedia-Suche · '+step.query:'Browser-Recherche';
+  const heading=step.mode==='price'?'Preisvergleich · '+step.query:step.query?'Wikipedia-Suche · '+step.query:'Browser-Recherche';
   return '<section class="tool"><strong>'+esc(heading)+'</strong>'+step.pages.map((p,i)=>{
     const label=p.content?'Gelesen':p.error?'Fehlgeschlagen':live?(p.loading?'Öffnet Seite …':'Wartet'):'Unterbrochen';
-    const name=p.content?'['+p.number+'] '+p.title:p.requested;
+    const name=p.content?'['+p.number+'] '+(p.portal?p.portal+' · ':'')+p.title:p.requested;
     return '<details class="think" data-browser-page="'+esc(step.id+'-'+i)+'"><summary>'+esc(label+' · '+name)+'</summary>'+
       (p.actions?.length?'<ol>'+p.actions.map(action=>'<li>'+esc(action)+'</li>').join('')+'</ol>':'')+
       (p.error?'<div class="err">'+esc(p.error)+'</div>':'')+
+      (p.foundUrl?'<p><a href="'+esc(p.foundUrl)+'" target="_blank" rel="noopener">Gefundene Produktseite öffnen</a></p>':'')+
+      (p.checkedAt?'<small>Abgerufen am '+esc(new Date(p.checkedAt).toLocaleString('de-DE'))+'</small>':'')+
       (p.content?'<p><a href="'+esc(p.url)+'" target="_blank" rel="noopener">Originalseite öffnen</a></p><div class="browser-excerpt">'+esc(p.content)+'</div>'+
         (p.sectionMissed?'<small>Verlinkter Abschnitt nicht erkannt. Der Auszug beginnt am Seitenanfang.</small>':'')+
-        (p.truncated?'<small>Auszug auf 7.500 Zeichen gekürzt.</small>':''):'')+'</details>';
+        (p.truncated?'<small>Gekürzter Auszug (max. 7.500 Zeichen).</small>':''):'')+'</details>';
   }).join('')+'</section>';
 }
