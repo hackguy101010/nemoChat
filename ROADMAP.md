@@ -114,6 +114,12 @@ Bricht die Übertragung nach einem Teil der Antwort ab, versucht Nemo einmal, be
 
 **Plus → Preisvergleich** sucht über die eingerichtete Tavily-Websuche je eine Produktseite von Geizhals.de und idealo.de. In die erste Zeile gehört das Produkt mit möglichst genauer Variante. Weitere Zeilen können die Vergleichsfrage enthalten. Der Recherchebrowser liest die gefundenen Seiten. Pro Portal zeigt der Chat den Auszug und den Abrufzeitpunkt oder den Grund für den fehlenden Abruf. Bei eingeschalteter automatischer Werkzeugwahl und verfügbarer Websuche kann das Modell den Preisvergleich auch im normalen Chat nutzen.
 
+### v11.2.1
+
+Bei HTTP 429 berücksichtigt der Preisvergleich die von Cloudflare angegebene Wartezeit. Bei einer kurzen Sperre (bis 15 Sekunden) versucht er den direkten Abruf des betroffenen Portals einmal erneut. Meldet Cloudflare ein Tageslimit, entfällt der zweite Versuch. Ohne Zeitangabe wartet Nemo für den einen Versuch zehn Sekunden.
+
+Bleibt der Browser begrenzt, kann Nemo den von Tavily mitgelieferten Seitentext desselben Produkt-Treffers verwenden. Ist nur der Suchtreffer verfügbar, erscheint er als Hinweis. Quellenansicht und Modellkontext unterscheiden diesen Datenstand von einem direkten Seitenabruf. Ein bereits gelesenes Portal bleibt im Vergleich erhalten.
+
 ## Weitere offene Wünsche
 
 | Bereich | Umfang |

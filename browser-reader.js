@@ -57,7 +57,7 @@ function productCandidate(results, domain, query) {
       matched++;
       score += /\d/.test(term) ? 3 : 1;
     }
-    if (matched >= Math.ceil(terms.length * 0.6) && score > bestScore) { best = url; bestScore = score; }
+    if (matched >= Math.ceil(terms.length * 0.6) && score > bestScore) { best = { url, hit }; bestScore = score; }
   }
   return best;
 }
@@ -82,6 +82,49 @@ function productExcerpt(text) {
   return indices.map((n, i) => (i && n > indices[i - 1] + 1 ? '[…]\n' : '') + lines[n]).join('\n').slice(0, 7500);
 }
 
+function priceSearchFallback(hit, note, retrievedAt) {
+  // The text belongs to this search hit, including any variant selected in its URL.
+  const sourceUrl = articleUrl(hit.url);
+  const title = String(hit.title || sourceUrl.hostname).slice(0, 180);
+  const raw = typeof hit.raw_content === 'string' ? hit.raw_content.trim() : '';
+  const snippet = typeof hit.content === 'string' ? hit.content.trim() : '';
+  const blocked = /just a moment|access denied|verify (?:that )?you are human|zugriff verweigert|captcha/i;
+  const usable = text => text && !blocked.test(text.slice(0, 300));
+  if (blocked.test(title)) return null;
+  const fromPage = !!usable(raw);
+  const text = fromPage ? raw : usable(snippet) ? snippet : '';
+  if (!text) return null;
+  const heading = fromPage ? /^# +.+$/m.exec(text) : null;
+  const article = text.slice(heading?.index ?? 0);
+  return Response.json({
+    url: sourceUrl.href, title, content: productExcerpt(article), truncated: article.length > 7500,
+    sourceKind: fromPage ? 'searchPage' : 'searchSnippet', retrievedAt, browserNotice: note
+  }, { headers: { 'cache-control': 'no-store' } });
+}
+
+async function browserLimit(response) {
+  const details = await response.text().catch(() => '');
+  if (/browser time limit exceeded for today|daily (?:browser )?(?:time )?(?:limit|quota)|daily browser time/i.test(details))
+    return { message: 'Das Tageslimit des Cloudflare-Recherchebrowsers ist erreicht.', waitMs: null };
+  const header = response.headers.get('retry-after')?.trim() || '';
+  const delay = /^\d+$/.test(header) ? Number(header) * 1000 : Date.parse(header) - Date.now();
+  // Cloudflare Free Quick Actions can be spaced ten seconds apart.
+  const waitMs = Number.isNaN(delay) ? 10000 : Math.max(0, delay);
+  return { message: 'Cloudflare hat den Browserabruf begrenzt (HTTP 429).', waitMs };
+}
+
+function waitForBrowser(ms, signal) {
+  return new Promise((resolve, reject) => {
+    signal.throwIfAborted();
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', stop);
+      resolve();
+    }, ms);
+    function stop() { clearTimeout(timer); reject(signal.reason); }
+    signal.addEventListener('abort', stop, { once: true });
+  });
+}
+
 export async function compareProductPage(req, env) {
   const fail = (error, status) => Response.json({ error }, { status });
   let input;
@@ -96,9 +139,16 @@ export async function compareProductPage(req, env) {
     const search = await postSearch(env, query, req.signal, domain);
     if (!search.ok) return fail('Die Produktsuche meldet HTTP ' + search.status + '.', search.status === 429 ? 429 : 502);
     const data = await search.json();
-    const url = productCandidate(Array.isArray(data.results) ? data.results : [], domain, query);
-    if (!url) return fail('Keine passende Produktseite auf ' + domain + ' gefunden.', 404);
-    return await readArticle(url, env.BROWSER, req.signal, domain);
+    const candidate = productCandidate(Array.isArray(data.results) ? data.results : [], domain, query);
+    if (!candidate) return fail('Keine passende Produktseite auf ' + domain + ' gefunden.', 404);
+    const retrievedAt = new Date().toISOString();
+    const direct = await readArticle(candidate.url, env.BROWSER, req.signal, domain);
+    req.signal.throwIfAborted();
+    if (direct.status !== 429) return direct;
+    const limit = await direct.json();
+    return priceSearchFallback(candidate.hit, limit.error, retrievedAt) ||
+      Response.json({ ...limit, error: limit.error + ' Die Websuche liefert zu dieser Produktseite ebenfalls keinen nutzbaren Auszug.' },
+        { status: 429, headers: { 'cache-control': 'no-store' } });
   } catch {
     return fail(req.signal.aborted ? 'Preisvergleich gestoppt.' : 'Die Produktsuche ist fehlgeschlagen.', req.signal.aborted ? 499 : 502);
   }
@@ -118,14 +168,25 @@ async function readArticle(url, browser, signal, productDomain = '') {
   if (!browser?.quickAction) return fail('Der Recherchebrowser ist für diesen Worker nicht verfügbar.', 503);
   try {
     if (signal.aborted) return fail('Browserabruf gestoppt.', 499);
-    const response = await browser.quickAction('markdown', {
+    const open = () => browser.quickAction('markdown', {
       url: url.href,
       gotoOptions: { waitUntil: 'domcontentloaded', timeout: 20000 },
       actionTimeout: 10000,
       allowRequestPattern: ['^https://(?:' + allowedOrigins + ')/'],
       rejectResourceTypes: ['image', 'media', 'font']
     });
-    if (response.status === 429) return fail('Das Cloudflare-Browserlimit wurde erreicht. Versuche es später erneut.', 429);
+    let response = await open();
+    if (response.status === 429) {
+      let limit = await browserLimit(response);
+      if (productDomain && limit.waitMs !== null && limit.waitMs <= 15000) {
+        await waitForBrowser(limit.waitMs + 250, signal);
+        signal.throwIfAborted();
+        response = await open();
+        if (response.status === 429) limit = await browserLimit(response);
+      }
+      if (response.status === 429) return fail(limit.message, 429);
+    }
+    signal.throwIfAborted();
     if (!response.ok) return fail('Der Browserdienst meldet HTTP ' + response.status + '.', 502);
     const data = await response.json();
     if (!data.success || typeof data.result !== 'string') return fail('Der Browser konnte den Seiteninhalt nicht auslesen.', 502);
@@ -153,6 +214,7 @@ async function readArticle(url, browser, signal, productDomain = '') {
       ...(productDomain ? { checkedAt: new Date().toISOString() } : {}), sectionMissed: Boolean(url.hash && !section), truncated: article.length > 7500 },
       { headers: { 'cache-control': 'no-store' } });
   } catch (error) {
+    if (signal.aborted) return fail('Browserabruf gestoppt.', 499);
     return fail('Browserabruf fehlgeschlagen. ' + String(error.message || error).slice(0, 180), 502);
   }
 }

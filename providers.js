@@ -14,7 +14,7 @@ export function postSearch(env, query, signal, domain) {
   return fetch('https://api.tavily.com/search', {
     method:'POST', signal,
     headers:{authorization:'Bearer ' + env.TAVILY_API_KEY, 'content-type':'application/json'},
-    body:JSON.stringify({query, max_results:5, search_depth:'basic', ...(domain ? {include_domains:[domain]} : {})})
+    body:JSON.stringify({query, max_results:5, search_depth:'basic', ...(domain ? {include_domains:[domain], include_raw_content:'markdown'} : {})})
   });
 }
 
