@@ -124,6 +124,12 @@ Bleibt der Browser begrenzt, kann Nemo den von Tavily mitgelieferten Seitentext 
 
 **Plus → Kartensuche** versteht zwei Ortsnamen mit einem Pfeil dazwischen, etwa `Semperoper Dresden → Frauenkirche Dresden`. Der Chat zeigt für A und B den gewählten Photon-Treffer mit Adresse und Quellenlink. Aus beiden Kartenpunkten berechnet Nemo die ungefähre Luftlinie. Die Seitenvorschau zeigt beide Markierungen gemeinsam und lässt sich verschieben und zoomen. Mit „Beide Orte zeigen“ passt sie den Ausschnitt wieder an. Fehlt ein Ort, bleibt der vorhandene Treffer sichtbar. Im normalen Chat steht der Vergleich bei eingeschalteter automatischer Werkzeugwahl ebenfalls zur Verfügung.
 
+## Dokumentations-Plugins · v12.0
+
+**Plus → Cloudflare Docs** durchsucht die offizielle Cloudflare-Dokumentation über den öffentlichen MCP-Server. Nemo sendet bei manueller Wahl die ersten 400 Zeichen der Nachricht als Suchfrage und zeigt bis zu fünf Dokumentationsseiten mit Quellenlinks an. Die Auswahl gilt für eine Nachricht. Bei eingeschalteter automatischer Werkzeugwahl kann Nemo selbst eine kurze Suchfrage für Cloudflare Docs formulieren. Microsoft Learn bleibt im selben Menü verfügbar.
+
+Zum Ausprobieren: „Wie löse ich mit einem Cron Trigger einmal täglich einen Cloudflare Worker aus? Zeige mir ein Beispiel aus der offiziellen Dokumentation.“
+
 ## Weitere offene Wünsche
 
 | Bereich | Umfang |

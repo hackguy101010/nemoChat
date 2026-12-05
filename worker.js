@@ -1,7 +1,7 @@
 import { readBrowserPage, searchBrowserWikipedia, compareProductPage } from './browser-reader.js';
 import browserResearch from './browser-research.client.js';
 import { searchPlaces } from './maps.js';
-import { searchLearn } from './learn-mcp.js';
+import { searchLearn, searchCloudflareDocs } from './docs-mcp.js';
 import { MODEL, postChat, postSearch, searchResults } from './providers.js';
 import { runScheduledTasks } from './task-runner.js';
 import serviceWorker from './sw.client.js';
@@ -36,6 +36,12 @@ async function authed(req, env) {
   return crypto.subtle.timingSafeEqual(a, b);
 }
 
+const lookupRoutes = new Map([
+  ['/api/learn', { search: searchLearn, label: 'Microsoft Learn' }],
+  ['/api/cloudflare-docs', { search: searchCloudflareDocs, label: 'Cloudflare Docs' }],
+  ['/api/places', { search: searchPlaces, label: 'Kartensuche' }]
+]);
+
 export default {
   async scheduled(controller, env) {
     await runScheduledTasks(env, controller.scheduledTime);
@@ -54,18 +60,16 @@ export default {
     if (pathname === '/api/task-push') return handleTaskPush(req,env);
     if (pathname === '/api/task-plans') return handleTaskPlans(req, env);
     if (pathname === '/api/ping') return J({ ok: true, nvidiaKey: !!env.NVIDIA_API_KEY, tavilyKey: !!env.TAVILY_API_KEY, sync: !!env.DB, model: MODEL });
-    if ((pathname === '/api/learn' || pathname === '/api/places') && req.method === 'POST') {
-      const places = pathname === '/api/places';
+    const lookup = lookupRoutes.get(pathname);
+    if (lookup && req.method === 'POST') {
       let body;
       try { body = await req.json(); } catch { return J({ error: 'Ungültige Suchanfrage.' }, 400); }
       const query = typeof body?.query === 'string' ? body.query.trim() : '';
       if (!query || query.length > 400) return J({ error: 'Gib eine Suchfrage mit höchstens 400 Zeichen ein.' }, 400);
       try {
-        const search = places ? searchPlaces : searchLearn;
-        return J({ results: await search(query, req.signal) });
+        return J({ results: await lookup.search(query, req.signal) });
       } catch (error) {
-        if (places) return J({ error: 'Kartensuche fehlgeschlagen. ' + String(error.message || error).slice(0, 220) }, 502);
-        return J({ error: 'Microsoft Learn ist nicht erreichbar oder konnte die Suche nicht abschließen. ' + error.message.slice(0, 220) }, 502);
+        return J({ error: lookup.label + ' konnte die Suche nicht abschließen. ' + String(error.message || error).slice(0, 220) }, 502);
       }
     }
     if (pathname === '/api/chat' && req.method === 'POST') {

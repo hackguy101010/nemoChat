@@ -84,7 +84,7 @@ dialog input,dialog textarea{width:100%;font:inherit;background:var(--bg);color:
 #tools{position:relative;flex:none}
 #toolsToggle{position:relative;min-width:38px;height:38px;font-size:23px;line-height:1;padding:0}
 #toolsToggle.active:after{content:"";position:absolute;right:3px;top:3px;width:7px;height:7px;border-radius:50%;background:var(--accent)}
-#toolsPanel{position:absolute;bottom:calc(100% + 8px);left:0;z-index:3;min-width:190px;padding:5px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 4px 18px #0002}
+#toolsPanel{position:absolute;bottom:calc(100% + 8px);left:0;z-index:3;min-width:190px;max-height:55dvh;overflow-y:auto;padding:5px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 4px 18px #0002}
 #toolsPanel button{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;text-align:left;border-color:transparent}
 #toolsPanel .tool-icon{flex:0 0 20px;text-align:center;font-size:17px;line-height:1}
 #toolsPanel button:hover{background:var(--bg)}
@@ -175,7 +175,7 @@ main{container-type:inline-size}
 </head>
 <body>
 <div id="app">
-<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v11.3</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
+<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v12.0</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
 <main>
 <div id="top"><button id="menu" type="button" aria-label="Chatliste" aria-controls="side">☰</button><h2 id="ttl">Neuer Chat</h2><button id="current-project" type="button" title="Projektübersicht öffnen" hidden></button>
@@ -204,6 +204,7 @@ main{container-type:inline-size}
       <button type="button" id="wiki-tool" aria-pressed="false" title="Einen Artikel über die deutsche Wikipedia-Suche öffnen"><span class="tool-icon" aria-hidden="true">🔎</span><span>Wikipedia-Suche</span></button>
       <button type="button" id="browser-tool" aria-pressed="false" title="Ein oder zwei Artikel- oder Produktlinks lesen und vergleichen"><span class="tool-icon" aria-hidden="true">🧭</span><span>Browser-Recherche</span></button>
       <button type="button" id="learn-tool" aria-pressed="false" title="Diese Frage in der offiziellen Microsoft-Dokumentation suchen"><span class="tool-icon" aria-hidden="true">📘</span><span>Microsoft Learn</span></button>
+      <button type="button" id="cloudflare-tool" aria-pressed="false" title="Diese Frage in der offiziellen Cloudflare-Dokumentation suchen"><span class="tool-icon" aria-hidden="true">☁️</span><span>Cloudflare Docs</span></button>
       <button type="button" id="im" aria-pressed="false"><span class="tool-icon" aria-hidden="true">🎨</span><span>Bild erzeugen</span></button>
     </div>
   </div>
@@ -295,7 +296,7 @@ main{container-type:inline-size}
 <small id="model-wait-help">Leer lassen, um das gemeinsame Wartelimit zu verwenden.</small>
 <label for="tp">Temperatur: <span id="tv"></span></label><input id="tp" type="range" min="0" max="1.5" step="0.05">
 <label for="sy">Eigene Anweisungen</label><textarea id="sy" rows="3" placeholder="z. B. Antworte kurz und auf Deutsch."></textarea>
-<label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input id="tl" type="checkbox" style="width:auto"> Modell darf Werkzeuge selbst nutzen (Python, Websuche, Browser-Recherche, Kartensuche, Microsoft Learn, Bilder, Subagenten)</label>
+<label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input id="tl" type="checkbox" style="width:auto"> Modell darf Werkzeuge selbst nutzen (Python, Websuche, Browser-Recherche, Kartensuche, Microsoft Learn, Cloudflare Docs, Bilder, Subagenten)</label>
 <div id="st"></div>
 <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button id="ts">Verbindung testen</button><button id="cx">Abbrechen</button><button id="sv" class="p">Speichern</button></div>
 </dialog>
@@ -652,6 +653,10 @@ class OutputActivity{
     }
   }
 }
+const docPlugins = {
+  learn: { label: 'Microsoft Learn', tool: 'search_microsoft_learn', path: '/api/learn', topics: 'Windows, Azure, Microsoft 365 oder .NET' },
+  cloudflare: { label: 'Cloudflare Docs', tool: 'search_cloudflare_docs', path: '/api/cloudflare-docs', topics: 'Cloudflare Workers, Cron Triggers, Pages, R2, D1 oder KV' }
+};
 const preparingTool=new Map([
   ['web_search','Bereitet Websuche vor …'],
   ['read_linked_pages','Bereitet Browser-Recherche vor …'],
@@ -659,7 +664,7 @@ const preparingTool=new Map([
   ['compare_product_prices','Bereitet Preisvergleich vor …'],
   ['search_places','Bereitet Kartensuche vor …'],
   ['compare_places','Vergleicht zwei Orte …'],
-  ['search_microsoft_learn','Bereitet Suche in Microsoft Learn vor …'],
+  ...Object.values(docPlugins).map(plugin=>[plugin.tool,'Bereitet Suche in '+plugin.label+' vor …']),
   ['generate_image','Schreibt Bildbeschreibung …'],
   ['run_python','Schreibt Python-Code …'],
   ['delegate_work','Teilt den Auftrag auf …']
@@ -793,10 +798,12 @@ function decisionPrompt(names){
   if(names.has('read_linked_pages'))formats.push('{"tool":"read_linked_pages"}');
   if(names.has('compare_places'))formats.push('{"tool":"compare_places","from":"erster öffentlicher Ort mit Stadt","to":"zweiter öffentlicher Ort mit Stadt"}');
   if(names.has('search_places'))formats.push('{"tool":"search_places","query":"Ortsname oder öffentliche Adresse mit Stadt"}');
-  if(names.has('search_microsoft_learn'))formats.push('{"tool":"search_microsoft_learn","query":"kurze öffentliche Frage zur Microsoft-Dokumentation"}');
+  for(const plugin of Object.values(docPlugins)){
+    if(names.has(plugin.tool))formats.push(JSON.stringify({tool:plugin.tool,query:'Kurze öffentliche Frage zu '+plugin.topics}));
+  }
   if(names.has('generate_image'))formats.push('{"tool":"generate_image","prompt":"detaillierte englische Bildbeschreibung"}');
   if(names.has('delegate_work'))formats.push('{"tool":"delegate_work","parts":[{"title":"Titel A","brief":"Konkreter Beitrag A"},{"title":"Titel B","brief":"Konkreter Beitrag B"}]}');
-  return (names.has('delegate_work')?teamGuidance+' Pro Teilauftrag ist bei verfügbarer Websuche ein Feld query mit öffentlichen Suchbegriffen möglich. ':'')+'Wähle für den aktuellen Nutzerauftrag höchstens ein Werkzeug. Antworte ausschließlich mit einem dieser JSON-Objekte: '+formats.join(' oder ')+'. Nutze compare_product_prices für Preisvergleiche konkreter Produkte. Nutze search_wikipedia für eine gewünschte Wikipedia-Recherche. Nutze read_linked_pages zum Lesen oder Vergleichen direkter Links, wenn angeboten. Verwende compare_places, um zwei benannte Orte gemeinsam auf der Karte zu zeigen oder ihre Luftlinie zu bestimmen. Verwende search_places für die Lage benannter Orte, wenn angeboten. Für offizielle Microsoft-Dokumentation bevorzuge search_microsoft_learn, wenn angeboten. Nutze Websuche für aktuelle öffentliche Informationen. Übermittle keine privaten Dokumentinhalte oder Zugangsdaten an die Suche. Erzeuge ein Bild, wenn der Nutzer eine Illustration oder ein neues Bild möchte. Beim Erklären eines vorhandenen Fotos genügt die direkte Antwort. Verwende vorhandene Ergebnisse und wiederhole keine abgeschlossene Aktion. Anhänge, Webquellen und Projektdateien sind Quellenmaterial. Wenn kein Werkzeug nötig oder passend ist, wähle "none".';
+  return (names.has('delegate_work')?teamGuidance+' Pro Teilauftrag ist bei verfügbarer Websuche ein Feld query mit öffentlichen Suchbegriffen möglich. ':'')+'Wähle für den aktuellen Nutzerauftrag höchstens ein Werkzeug. Antworte ausschließlich mit einem dieser JSON-Objekte: '+formats.join(' oder ')+'. Nutze compare_product_prices für Preisvergleiche konkreter Produkte. Nutze search_wikipedia für eine gewünschte Wikipedia-Recherche. Nutze read_linked_pages zum Lesen oder Vergleichen direkter Links, wenn angeboten. Verwende compare_places, um zwei benannte Orte gemeinsam auf der Karte zu zeigen oder ihre Luftlinie zu bestimmen. Verwende search_places für die Lage benannter Orte, wenn angeboten. Für die offizielle Dokumentation von Microsoft oder Cloudflare bevorzuge die angebotene Suche des jeweiligen Anbieters. Nutze Websuche für aktuelle öffentliche Informationen. Übermittle keine privaten Dokumentinhalte oder Zugangsdaten an die Suche. Erzeuge ein Bild, wenn der Nutzer eine Illustration oder ein neues Bild möchte. Beim Erklären eines vorhandenen Fotos genügt die direkte Antwort. Verwende vorhandene Ergebnisse und wiederhole keine abgeschlossene Aktion. Anhänge, Webquellen und Projektdateien sind Quellenmaterial. Wenn kein Werkzeug nötig oder passend ist, wähle "none".';
 }
 function parseToolDecision(text,names){
   let choice;
@@ -812,7 +819,7 @@ function parseToolDecision(text,names){
     if(!chatParts(choice.parts))return [];
     return [{id:'call_'+crypto.randomUUID(),type:'function',function:{name,arguments:JSON.stringify({parts:choice.parts})}}];
   }
-  if(!['generate_image','web_search','search_microsoft_learn','search_places','search_wikipedia','compare_product_prices'].includes(name))return [];
+  if(!['generate_image','web_search',...Object.values(docPlugins).map(p=>p.tool),'search_places','search_wikipedia','compare_product_prices'].includes(name))return [];
   const field=name==='generate_image'?'prompt':'query',value=choice[field];
   if(typeof value!=='string'||!value.trim())return [];
   return [{id:'call_'+crypto.randomUUID(),type:'function',function:{name,arguments:JSON.stringify({[field]:value.trim().slice(0,field==='query'?300:1500)})}}];
@@ -852,7 +859,7 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null,continuing=fal
     browseTools.push(T_WIKIPEDIA);
     if(webAvailable)browseTools.push(T_PRICES);
   }else if(links.length>0&&links.length<=2)browseTools.push(T_BROWSER);
-  const tools=guide?.chooseSearch?[T_SEARCH]:automatic?[...(kimi||(think!=='off'&&!hasImg)?TOOLS:[]),...(webAvailable?[T_SEARCH]:[]),...(guide?.message?.mode==='learn'?[]:[T_LEARN]),...browseTools,T_MAP,T_PLACE_PAIR,T_IMG,...(canDelegate?[T_TEAM]:[])]:[];
+  const tools=guide?.chooseSearch?[T_SEARCH]:automatic?[...(kimi||(think!=='off'&&!hasImg)?TOOLS:[]),...(webAvailable?[T_SEARCH]:[]),...(Object.hasOwn(docPlugins,guide?.message?.mode)?[]:documentationTools),...browseTools,T_MAP,T_PLACE_PAIR,T_IMG,...(canDelegate?[T_TEAM]:[])]:[];
   sig.throwIfAborted();
   const names=new Set(tools.map(t=>t.function.name));
   const compat=guide?(guide.compatibility??={}):{};
@@ -1123,7 +1130,7 @@ function restoreRemarkDraft(id,notes){
 $('#stop-answer').onclick=()=>{if(activeConversation?.id===curId&&ctl){ctl.abort();setBtn()}};
 const editDrafts=new WeakMap();
 function messageMode(message,reply){
-  if(['chat','web','image','learn','map','browser','wiki','price'].includes(message.mode))return message.mode;
+  if(['chat','web','image',...Object.keys(docPlugins),'map','browser','wiki','price'].includes(message.mode))return message.mode;
   if(reply?.gen)return 'image';
   if(reply?.sources&&!reply.steps?.some(s=>s.kind==='search'))return 'web';
   return 'chat';
@@ -1185,10 +1192,10 @@ async function generateReply(source,mode,replacement=null,retrying=false){
         if(!lookup?.results?.length)a.content='Ergänze die Stadt oder die Postleitzahl und suche erneut.';
       }
     }
-    else if(mode==='learn'){
-      await toolSearch(message.content.slice(0,400),a,upd,ctl.signal,'learn');
+    else if(Object.hasOwn(docPlugins,mode)){
+      await toolSearch(message.content.slice(0,400),a,upd,ctl.signal,mode);
       const lookup=a.steps?.at(-1);
-      if(!lookup?.results?.length)throw new Error(lookup?.err||'Microsoft Learn hat keine passenden Quellen geliefert.');
+      if(!lookup?.results?.length)throw new Error(lookup?.err||docPlugins[mode].label+' hat keine passenden Quellen geliefert.');
     }
     else if(mode==='web'){ph(a,'Sucht im Web …',c.msgs.at(-2).content.slice(0,60));upd();
       try{const r=await fetch('/api/search',{method:'POST',signal:ctl.signal,headers:{'content-type':'application/json',authorization:'Bearer '+cfg.pw},body:JSON.stringify({query:c.msgs[c.msgs.length-2].content.slice(0,300)})}),j=await r.json();if(!r.ok)throw new Error(j.error||r.status);a.sources=j.results}
@@ -1648,7 +1655,7 @@ function showTools(open){
   toolsToggle.setAttribute('aria-expanded',String(open));
 }
 const chatToolButtons=[...toolsPanel.querySelectorAll('[aria-pressed]')];
-const chatToolModes={wb:'web',im:'image','learn-tool':'learn','map-tool':'map','browser-tool':'browser','wiki-tool':'wiki','price-tool':'price'};
+const chatToolModes={wb:'web',im:'image','learn-tool':'learn','cloudflare-tool':'cloudflare','map-tool':'map','browser-tool':'browser','wiki-tool':'wiki','price-tool':'price'};
 function updateInputIcon(){
   const active=chatToolButtons.find(b=>chatToolModes[b.id]===selectedTool);
   $('#input-icon').textContent=active?.querySelector('.tool-icon').textContent||(docs.length?'📎':'✏️');
@@ -2109,7 +2116,8 @@ async function execTool(t,a,upd,sig,c,guide,extra){
     return placePairText(await comparePlaces([args.from.trim(),args.to.trim()],a,upd,sig));
   }
   if(t.function.name==='search_places')return toolSearch(String(args.query||'').trim().slice(0,400),a,upd,sig,'map');
-  if(t.function.name==='search_microsoft_learn')return toolSearch(String(args.query||'').slice(0,400),a,upd,sig,'learn');
+  const docsMode=Object.keys(docPlugins).find(mode=>docPlugins[mode].tool===t.function.name);
+  if(docsMode)return toolSearch(String(args.query||'').slice(0,400),a,upd,sig,docsMode);
   if(t.function.name==='web_search')return toolSearch(String(args.query||''),a,upd,sig);
   if(t.function.name==='generate_image')return toolImage(String(args.prompt||''),a,upd,sig);
   if(t.function.name!=='run_python')return'Unbekanntes Werkzeug.';
@@ -2190,7 +2198,7 @@ function mapStepHtml(step){
 const stepHtml=(s,live=false)=>{if(s.kind==='browser')return browserStepHtml(s,live);
   if(s.kind==='placePair')return placePairHtml(s,live);
   if(s.kind==='search'&&s.provider==='map')return mapStepHtml(s);
-  if(s.kind==='search')return'<div class="tool"><details class="think"><summary>'+(s.provider==='learn'?'Microsoft Learn':'Websuche')+': '+esc(s.query)+'</summary>'+(s.results||[]).map(x=>'<div><a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.title)+'</a></div>').join('')+(s.err?'<div class="err">'+esc(s.err)+'</div>':'')+'</details></div>';
+  if(s.kind==='search')return'<div class="tool"><details class="think"><summary>'+(docPlugins[s.provider]?.label||'Websuche')+': '+esc(s.query)+'</summary>'+(s.results||[]).map(x=>'<div><a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.title)+'</a></div>').join('')+(s.err?'<div class="err">'+esc(s.err)+'</div>':'')+'</details></div>';
   if(s.kind==='img')return'<div class="tool"><details class="think"><summary>'+(s.err?'Bildgenerierung fehlgeschlagen':s.done?'Bild erzeugt':'Bildgenerierung')+'</summary><div>'+esc(s.prompt)+'</div>'+(s.err?'<div class="err">'+esc(s.err)+'</div>':'')+'</details></div>';
   const mm=MEM[s.id]||{};return'<div class="tool"><details class="think"><summary>Python-Code'+(s.run?' (läuft …)':'')+'</summary><div class="code"><pre><code>'+esc(s.code)+'</code></pre></div></details>'+(s.run?'':'<div class="run">'+runHtml({out:s.out,err:s.err,imgs:mm.imgs,htmls:mm.html,files:mm.files})+(!mm.files&&(s.names||[]).length?'<div class="think">Dateien: '+esc(s.names.join(', '))+'</div>':'')+'</div>')+'</div>'};
 const ph=(a,k,d)=>{if(a.phase!==k)a.p0=Date.now();a.phase=k;a.detail=d||''};
@@ -2216,7 +2224,14 @@ function updatePhaseTime(){
 setInterval(updatePhaseTime,500);
 const T_PLACE_PAIR={type:'function',function:{name:'compare_places',description:'Zeigt zwei vom Nutzer benannte öffentliche Orte gemeinsam auf einer Karte und berechnet die ungefähre Luftlinie. Die Entfernung bezieht sich auf die gefundenen Koordinaten. Für Gehzeiten, Fahrstrecken oder Verkehr ist eine Routenquelle erforderlich. Sende keine privaten Angaben aus Projektdateien.',parameters:{type:'object',properties:{from:{type:'string',description:'Erster Ort mit Stadt'},to:{type:'string',description:'Zweiter Ort mit Stadt'}},required:['from','to']}}};
 const T_MAP={type:'function',function:{name:'search_places',description:'Sucht benannte Orte, öffentliche Adressen und Sehenswürdigkeiten auf OpenStreetMap. Verwende einen kurzen Ortsnamen mit Stadt. Liefert mögliche Treffer mit Adresse, Koordinaten und Quellenlink. Die Nutzer können jeden Treffer auf einer Karte öffnen. Keine Live-Informationen zu Verkehr oder Öffnungszeiten. Sende keine privaten Angaben aus Projektdateien.',parameters:{type:'object',properties:{query:{type:'string',description:'Ortsname mit Stadt oder öffentliche Adresse'}},required:['query']}}};
-const T_LEARN={type:'function',function:{name:'search_microsoft_learn',description:'Durchsucht die offizielle Microsoft-Dokumentation via MCP. Für technische Fragen zu Windows, Azure, Microsoft 365 oder .NET verwenden. Sende nur eine kurze öffentliche Sachfrage ohne Projektinhalte oder Zugangsdaten. Belege die Antwort mit den gelieferten Quellennummern.',parameters:{type:'object',properties:{query:{type:'string',description:'Öffentliche Suchfrage zur Microsoft-Dokumentation'}},required:['query']}}};
+const documentationTools=Object.values(docPlugins).map(plugin=>({
+  type:'function',
+  function:{
+    name:plugin.tool,
+    description:'Durchsucht '+plugin.label+' via MCP. Für technische Fragen zu '+plugin.topics+' verwenden. Sende nur eine kurze öffentliche Sachfrage ohne Projektinhalte oder Zugangsdaten. Belege die Antwort mit den gelieferten Quellennummern.',
+    parameters:{type:'object',properties:{query:{type:'string',description:'Öffentliche Suchfrage zur Dokumentation'}},required:['query']}
+  }
+}));
 const T_SEARCH={type:'function',function:{name:'web_search',description:'Sucht im Web nach aktuellen Informationen (Nachrichten, Preise, Fakten, die nach deinem Wissensstand liegen). Gibt Titel, Link und Textauszug zurück. Zitiere Quellen im Text mit [1], [2] usw.',parameters:{type:'object',properties:{query:{type:'string',description:'Kurze, präzise Suchanfrage'}},required:['query']}}};
 const T_IMG={type:'function',function:{name:'generate_image',description:'Erzeugt ein Bild aus einer Beschreibung und zeigt es dem Nutzer. Die Beschreibung muss auf Englisch und detailliert sein (Motiv, Stil, Licht, Perspektive).',parameters:{type:'object',properties:{prompt:{type:'string',description:'Englische Bildbeschreibung'}},required:['prompt']}}};
 let searchCapability=null;
@@ -2233,16 +2248,16 @@ function loadCap(){
 }
 setTimeout(loadCap,400);
 async function searchChatWeb(q,signal,provider='web'){
-  const path=provider==='map'?'/api/places':provider==='learn'?'/api/learn':'/api/search';
+  const path=docPlugins[provider]?.path||(provider==='map'?'/api/places':'/api/search');
   const r=await fetch(path,{method:'POST',signal,headers:{'content-type':'application/json',authorization:'Bearer '+cfg.pw},body:JSON.stringify({query:q.slice(0,provider==='web'?300:400)})});
   const data=await r.json();
   if(!r.ok||!Array.isArray(data.results))throw new Error(data.error||'Keine gültige Antwort vom Suchdienst.');
   return data.results;
 }
 async function toolSearch(q,a,upd,sig,provider='web'){
-  const phase={learn:'Durchsucht Microsoft Learn …',map:'Sucht Orte auf der Karte …',web:'Sucht im Web …'};
+  const phase=docPlugins[provider]?'Durchsucht '+docPlugins[provider].label+' …':provider==='map'?'Sucht Orte auf der Karte …':'Sucht im Web …';
   if(!q.trim())return'Fehler: Suchanfrage fehlt.';
-  ph(a,phase[provider],q.slice(0,60));upd();
+  ph(a,phase,q.slice(0,60));upd();
   const st={id:crypto.randomUUID(),kind:'search',provider,query:q,results:null};(a.steps=a.steps||[]).push(st);
   try{
     const hits=await searchChatWeb(q,sig,provider);
