@@ -130,9 +130,15 @@ Bleibt der Browser begrenzt, kann Nemo den von Tavily mitgelieferten Seitentext 
 
 Zum Ausprobieren: „Wie löse ich mit einem Cron Trigger einmal täglich einen Cloudflare Worker aus? Zeige mir ein Beispiel aus der offiziellen Dokumentation.“
 
+## Eigene Rechner über SSH · v13.0
+
+**Plus → SSH-Rechner** koppelt einen Rechner pro Nemo-Installation. Ein lokaler Python-Helfer ruft Betriebssystem, Kernel-/Systemversion, Architektur und logische CPU-Anzahl per OpenSSH ab und sendet den Bericht über HTTPS an Nemo. Der Helfer läuft unter Windows, macOS oder Linux mit Python 3 und einem eingerichteten SSH-Schlüsselzugang. Ziele sind Linux, macOS und Windows mit OpenSSH und PowerShell. Der SSH-Schlüssel bleibt lokal. D1 speichert den letzten Bericht, seinen Empfangszeitpunkt und einen Hash des separaten Schreibcodes. Der Code lässt sich im erstellenden Tab erneut kopieren. Geht er verloren, kann die Kopplung getrennt und neu erstellt werden.
+
+Im Dialog stehen der Download und die Befehle für einen einzelnen Abruf oder regelmäßige Berichte mit `--watch 60`. „Aktualisieren“ liest den zuletzt empfangenen Bericht. „Status an Nachricht anhängen“ übernimmt ihn als Textdatei in den aktuellen Entwurf. „Verbindung trennen“ widerruft den Schreibcode und löscht den gespeicherten Bericht. Bereits an Chats angehängte Kopien gehören zum jeweiligen Verlauf.
+
 ## Weitere offene Wünsche
 
 | Bereich | Umfang |
 |---|---|
 | Externe Integrationen | Für gewünschte ChatGPT- und Claude-Erweiterungen einzeln prüfen, welche Schnittstelle und Anmeldung Nemo nutzen kann. |
-| Eigene Rechner und Browser | Einen eigenen Rechner über SSH für beauftragte Befehle anbinden. Browserbedienung mit Maus und Tastatur anhand von Karten und Vergleichsportalen testen. |
+| Eigene Rechner und Browser | Weitere beauftragte Aktionen auf dem angebundenen SSH-Rechner ergänzen. Browserbedienung mit Maus und Tastatur anhand von Karten und Vergleichsportalen testen. |

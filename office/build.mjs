@@ -37,3 +37,5 @@ await Promise.all([
   copyFile(new URL('dist/leaflet.css', leafletRoot), new URL('leaflet.css', mapDir)),
   copyFile(new URL('LICENSE', leafletRoot), new URL('LICENSE', mapDir))
 ]);
+
+await copyFile(new URL('../nemo-ssh-status.py', import.meta.url), new URL('./public/nemo-ssh-status.py', import.meta.url));

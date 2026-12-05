@@ -67,6 +67,7 @@ main{flex:1;display:flex;flex-direction:column;min-width:0}
 #input-icon{position:absolute;top:12px;left:10px;line-height:1.45;font-size:15px;pointer-events:none}
 #t{display:block;width:100%;min-width:0;resize:none;max-height:200px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:11px 12px 11px 37px;font:inherit}
 dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px;width:min(440px,92vw);padding:18px}
+#ssh-dialog{max-height:88dvh;overflow:auto}#ssh-dialog pre,#ssh-dialog code{white-space:pre-wrap;overflow-wrap:anywhere}#ssh-dialog li+li{margin-top:.6em}
 dialog::backdrop{background:#0008}
 dialog label{display:block;margin:12px 0 4px;font-size:14px;color:var(--mute)}
 dialog input,dialog textarea{width:100%;font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px}
@@ -175,7 +176,7 @@ main{container-type:inline-size}
 </head>
 <body>
 <div id="app">
-<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v12.0</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
+<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v13.0</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
 <main>
 <div id="top"><button id="menu" type="button" aria-label="Chatliste" aria-controls="side">☰</button><h2 id="ttl">Neuer Chat</h2><button id="current-project" type="button" title="Projektübersicht öffnen" hidden></button>
@@ -203,6 +204,7 @@ main{container-type:inline-size}
       <button type="button" id="price-tool" aria-pressed="false" title="Produktseiten von Geizhals und idealo vergleichen"><span class="tool-icon" aria-hidden="true">🏷️</span><span>Preisvergleich</span></button>
       <button type="button" id="wiki-tool" aria-pressed="false" title="Einen Artikel über die deutsche Wikipedia-Suche öffnen"><span class="tool-icon" aria-hidden="true">🔎</span><span>Wikipedia-Suche</span></button>
       <button type="button" id="browser-tool" aria-pressed="false" title="Ein oder zwei Artikel- oder Produktlinks lesen und vergleichen"><span class="tool-icon" aria-hidden="true">🧭</span><span>Browser-Recherche</span></button>
+      <button type="button" id="ssh-tool" aria-haspopup="dialog"><span class="tool-icon" aria-hidden="true">💻</span><span>SSH-Rechner</span></button>
       <button type="button" id="learn-tool" aria-pressed="false" title="Diese Frage in der offiziellen Microsoft-Dokumentation suchen"><span class="tool-icon" aria-hidden="true">📘</span><span>Microsoft Learn</span></button>
       <button type="button" id="cloudflare-tool" aria-pressed="false" title="Diese Frage in der offiziellen Cloudflare-Dokumentation suchen"><span class="tool-icon" aria-hidden="true">☁️</span><span>Cloudflare Docs</span></button>
       <button type="button" id="im" aria-pressed="false"><span class="tool-icon" aria-hidden="true">🎨</span><span>Bild erzeugen</span></button>
@@ -266,6 +268,34 @@ main{container-type:inline-size}
   <ul id="shared-files" aria-label="Gemeinsame Projektdateien"></ul>
   <h3>Aus den Projektchats</h3><ul id="project-chat-files" aria-label="Anhänge und erzeugte Dateien"></ul>
 </section>
+</dialog>
+<dialog id="ssh-dialog" aria-labelledby="ssh-heading">
+  <h3 id="ssh-heading">SSH-Rechner</h3>
+  <p id="ssh-message" role="status"></p>
+  <pre id="ssh-values" hidden></pre>
+  <div id="ssh-code-area" hidden>
+    <label for="ssh-code">Kopplungscode für den lokalen Helfer</label>
+    <input id="ssh-code" type="password" readonly autocomplete="off" spellcheck="false">
+    <button id="ssh-copy" type="button">Code kopieren</button>
+  </div>
+  <details id="ssh-instructions">
+    <summary>Rechner einrichten</summary>
+    <ol>
+      <li>Richte auf deinem Gerät den OpenSSH-Zugang zu deinem Rechner ein. Der Hostschlüssel muss bestätigt sein und die Schlüsselanmeldung für den SSH-Alias funktionieren.</li>
+      <li>Wähle „Kopplung erstellen“ und kopiere den Code. Er erlaubt, Berichte für diesen einen Rechner zu aktualisieren.</li>
+      <li>Lade den <a href="/nemo-ssh-status.py" download>SSH-Helfer für Python 3</a> herunter. Öffne im Downloadordner ein Terminal und ersetze <code>mein-server</code> durch deinen SSH-Alias.
+        <p>Windows: <code>py nemo-ssh-status.py mein-server</code><br>Linux/macOS: <code>python3 nemo-ssh-status.py mein-server</code></p>
+        Läuft Windows auf dem <strong>Zielrechner</strong>, ergänze <code>--windows</code>. Für einen Bericht pro Minute ergänze <code>--watch 60</code>. Strg+C beendet die Wiederholung.</li>
+      <li>Füge den Code an der Abfrage im Terminal ein. Wähle nach der Übermittlung „Aktualisieren“. Der letzte Bericht ist mit deinem Nemo-Passwort abrufbar.</li>
+    </ol>
+  </details>
+  <div class="chat-actions">
+    <button type="button" id="ssh-create" hidden>Kopplung erstellen</button>
+    <button type="button" id="ssh-refresh">Aktualisieren</button>
+    <button type="button" id="ssh-attach" class="p" hidden>Status an Nachricht anhängen</button>
+    <button type="button" id="ssh-revoke" hidden>Verbindung trennen</button>
+    <button type="button" id="ssh-close">Schließen</button>
+  </div>
 </dialog>
 <dialog id="chat-settings" aria-labelledby="chat-settings-heading">
   <form id="chat-details">
@@ -789,6 +819,7 @@ async function* modelEvents(response){
   }
 }
 /* CHAT AGENTS */
+/* SSH RESOURCE */
 /* BROWSER RESEARCH */
 function decisionPrompt(names){
   const formats=['{"tool":"none"}'];

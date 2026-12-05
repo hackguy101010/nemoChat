@@ -52,7 +52,7 @@ function documentationResults(reply, provider) {
 }
 
 async function searchDocumentation(provider, query, signal) {
-  const client = new Client({ name: 'nemo-chat', version: '12.0' });
+  const client = new Client({ name: 'nemo-chat', version: '13.0' });
   const transport = new StreamableHTTPClientTransport(provider.endpoint, {
     requestInit: { redirect: 'error' },
     fetch: (url, init) => fetch(url, init?.method === 'DELETE' ? { ...init, signal: AbortSignal.timeout(2000) } : init)
