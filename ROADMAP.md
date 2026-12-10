@@ -136,6 +136,12 @@ Zum Ausprobieren: „Wie löse ich mit einem Cron Trigger einmal täglich einen 
 
 Im Dialog stehen der Download und die Befehle für einen einzelnen Abruf oder regelmäßige Berichte mit `--watch 60`. „Aktualisieren“ liest den zuletzt empfangenen Bericht. „Status an Nachricht anhängen“ übernimmt ihn als Textdatei in den aktuellen Entwurf. „Verbindung trennen“ widerruft den Schreibcode und löscht den gespeicherten Bericht. Bereits an Chats angehängte Kopien gehören zum jeweiligen Verlauf.
 
+## DeepWiki für öffentliche GitHub-Repositories · v13.1
+
+**Plus → DeepWiki** liest die Themenübersicht eines von DeepWiki erfassten öffentlichen GitHub-Repositories. In die erste Zeile gehört `Besitzer/Repository` oder der HTTPS-Link zur GitHub-Projektstartseite. In den folgenden Zeilen kann eine öffentliche Frage mit bis zu 400 Zeichen stehen. Mit Frage ruft Nemo die Antwort aus dem Projektwiki ab. Der aufklappbare Suchschritt zeigt den verwendeten Auszug und den Link zum Wiki.
+
+Bei eingeschalteter automatischer Werkzeugwahl kann Nemo DeepWiki für einen einzelnen GitHub-Repositorylink in der aktuellen Nachricht verwenden. Der externe Dienst erhält den Repository-Namen und die Suchfrage. Die Inhalte beziehen sich auf den Index von DeepWiki.
+
 ## Weitere offene Wünsche
 
 | Bereich | Umfang |

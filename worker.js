@@ -1,7 +1,7 @@
 import { readBrowserPage, searchBrowserWikipedia, compareProductPage } from './browser-reader.js';
 import browserResearch from './browser-research.client.js';
 import { searchPlaces } from './maps.js';
-import { searchLearn, searchCloudflareDocs } from './docs-mcp.js';
+import { searchLearn, searchCloudflareDocs, searchDeepWiki, validRepository } from './docs-mcp.js';
 import { MODEL, postChat, postSearch, searchResults } from './providers.js';
 import { runScheduledTasks } from './task-runner.js';
 import serviceWorker from './sw.client.js';
@@ -39,6 +39,7 @@ async function authed(req, env) {
 }
 
 const lookupRoutes = new Map([
+  ['/api/deepwiki', { search: searchDeepWiki, label: 'DeepWiki', needsRepository: true }],
   ['/api/learn', { search: searchLearn, label: 'Microsoft Learn' }],
   ['/api/cloudflare-docs', { search: searchCloudflareDocs, label: 'Cloudflare Docs' }],
   ['/api/places', { search: searchPlaces, label: 'Kartensuche' }]
@@ -69,9 +70,12 @@ export default {
       let body;
       try { body = await req.json(); } catch { return J({ error: 'Ungültige Suchanfrage.' }, 400); }
       const query = typeof body?.query === 'string' ? body.query.trim() : '';
-      if (!query || query.length > 400) return J({ error: 'Gib eine Suchfrage mit höchstens 400 Zeichen ein.' }, 400);
+      if (lookup.needsRepository && (!validRepository(body?.repo) || typeof body.query !== 'string')) {
+        return J({ error: 'Gib ein Repository als Besitzer/Name und optional eine Frage an.' }, 400);
+      }
+      if ((!query && !lookup.needsRepository) || query.length > 400) return J({ error: 'Gib eine Suchfrage mit höchstens 400 Zeichen ein.' }, 400);
       try {
-        return J({ results: await lookup.search(query, req.signal) });
+        return J({ results: await lookup.search(query, req.signal, body?.repo) });
       } catch (error) {
         return J({ error: lookup.label + ' konnte die Suche nicht abschließen. ' + String(error.message || error).slice(0, 220) }, 502);
       }
