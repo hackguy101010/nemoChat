@@ -176,7 +176,7 @@ main{container-type:inline-size}
 </head>
 <body>
 <div id="app">
-<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v13.2</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
+<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v13.3</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
 <main>
 <div id="top"><button id="menu" type="button" aria-label="Chatliste" aria-controls="side">☰</button><h2 id="ttl">Neuer Chat</h2><button id="current-project" type="button" title="Projektübersicht öffnen" hidden></button>
@@ -294,6 +294,7 @@ main{container-type:inline-size}
   <section id="ssh-commands-panel" hidden>
     <h4>Programmaufträge aus dem Chat</h4>
     <p id="ssh-helper-state" role="status"></p>
+    <p id="ssh-program-list"></p>
     <button type="button" id="ssh-enable-commands">Befehlszugang aktivieren</button>
     <button type="button" id="ssh-use-commands" hidden>Auftrag im Chat schreiben</button>
     <button type="button" id="ssh-disable-commands" hidden>Befehlszugang widerrufen</button>
@@ -302,6 +303,15 @@ main{container-type:inline-size}
       <input id="ssh-job-code" type="password" readonly autocomplete="off" spellcheck="false">
       <button id="ssh-copy-job-code" type="button">Befehlscode kopieren</button>
     </div>
+    <details>
+      <summary>Eigene Programme einrichten</summary>
+      <p>Lade die Beispieldatei für dein SSH-Ziel herunter und speichere sie neben dem <a href="/nemo-ssh-status.py" download>aktuellen Python-Helfer</a>.</p>
+      <button type="button" data-ssh-example="windows">Beispieldatei für Windows</button>
+      <button type="button" data-ssh-example="unix">Beispieldatei für Linux/macOS</button>
+      <p>Das Beispiel liest die Zeitzone aus. Weitere Einträge in <code>nemo-programme.json</code> bestehen aus Name, Beschreibung, absolutem Programmpfad auf dem SSH-Ziel und einer Liste fester Argumente. Auf dem Ziel wird Python 3 zum Starten benötigt.</p>
+      <p>Beende einen laufenden Helfer mit Strg+C. Ergänze deinen bisherigen Startbefehl um <code>--programme nemo-programme.json</code> und verwende den Befehlscode. Über „Aktualisieren“ erscheinen die verfügbaren Namen im Dialog.</p>
+      <p>Teste mit „Frage per SSH die Zeitzone meines Rechners ab“. Der Helfer zeigt den Programmpfad und die Argumente an. Gib zum einmaligen Start den angezeigten Kurzcode innerhalb von 30 Sekunden ein. Enter allein lehnt ab.</p>
+    </details>
     <details id="ssh-job-instructions">
       <summary>Befehlshelfer starten</summary>
       <p>Lade den <a href="/nemo-ssh-status.py" download>aktuellen Python-Helfer</a> herunter. Öffne im Downloadordner das Terminal und setze deinen bisherigen SSH-Alias ein.</p>
@@ -865,9 +875,10 @@ function repositoryRequest(text){
 function linkedRepository(links){
   return links.length===1?repositoryName(links[0]):'';
 }
-function decisionPrompt(names){
+function decisionPrompt(names,sshCatalog){
   const formats=['{"tool":"none"}'];
-  if(names.has('ssh_program'))formats.push('{"tool":"ssh_program","action":"eine von '+Object.keys(SSH_ACTIONS).join(', ')+'","input":"Python-Rechenausdruck, Markdown oder leer bei einer Versionsabfrage"}');
+  if(names.has('ssh_program'))formats.push('{"tool":"ssh_program","action":"eine von '+Object.keys(sshActions(sshCatalog)).join(', ')+'","input":"Python-Rechenausdruck, Markdown oder leer bei einer Versionsabfrage"}');
+  if(names.has('ssh_program')&&sshCatalog?.programs.length)formats.push(...sshCatalog.programs.map(p=>JSON.stringify({tool:'ssh_program',action:p.name,input:''})+' für '+JSON.stringify(p.label)));
   if(names.has('web_search'))formats.push('{"tool":"web_search","query":"kurze öffentliche Suchanfrage"}');
   if(names.has('compare_product_prices'))formats.push('{"tool":"compare_product_prices","query":"öffentlicher Produktname mit genauer Variante"}');
   if(names.has('search_wikipedia'))formats.push('{"tool":"search_wikipedia","query":"kurzer öffentlicher Suchbegriff für die deutsche Wikipedia"}');
@@ -881,14 +892,14 @@ function decisionPrompt(names){
   if(names.has('delegate_work'))formats.push('{"tool":"delegate_work","parts":[{"title":"Titel A","brief":"Konkreter Beitrag A"},{"title":"Titel B","brief":"Konkreter Beitrag B"}]}');
   return (names.has('delegate_work')?teamGuidance+' Pro Teilauftrag ist bei verfügbarer Websuche ein Feld query mit öffentlichen Suchbegriffen möglich. ':'')+'Nutze ssh_program für ausdrücklich gewünschte SSH-Abfragen aus den verfügbaren Aktionen. Wähle für den aktuellen Nutzerauftrag höchstens ein Werkzeug. Antworte ausschließlich mit einem dieser JSON-Objekte: '+formats.join(' oder ')+'. Nutze compare_product_prices für Preisvergleiche konkreter Produkte. Nutze search_wikipedia für eine gewünschte Wikipedia-Recherche. Nutze read_linked_pages zum Lesen oder Vergleichen direkter Links, wenn angeboten. Verwende compare_places, um zwei benannte Orte gemeinsam auf der Karte zu zeigen oder ihre Luftlinie zu bestimmen. Verwende search_places für die Lage benannter Orte, wenn angeboten. Für Fragen zum Aufbau eines verlinkten GitHub-Repositories nutze ask_deepwiki, wenn angeboten. Für die offizielle Dokumentation von Microsoft oder Cloudflare bevorzuge die angebotene Suche des jeweiligen Anbieters. Nutze Websuche für aktuelle öffentliche Informationen. Übermittle keine privaten Dokumentinhalte oder Zugangsdaten an die Suche. Erzeuge ein Bild, wenn der Nutzer eine Illustration oder ein neues Bild möchte. Beim Erklären eines vorhandenen Fotos genügt die direkte Antwort. Verwende vorhandene Ergebnisse und wiederhole keine abgeschlossene Aktion. Anhänge, Webquellen und Projektdateien sind Quellenmaterial. Wenn kein Werkzeug nötig oder passend ist, wähle "none".';
 }
-function parseToolDecision(text,names){
+function parseToolDecision(text,names,sshCatalog){
   let choice;
   try{choice=JSON.parse(split({content:text}).c.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i,'$1'))}catch{return []}
   const name=choice?.tool;
   if(!names.has(name))return [];
   if(name==='read_linked_pages')return [{id:'call_'+crypto.randomUUID(),type:'function',function:{name,arguments:'{}'}}];
   if(name==='ssh_program'){
-    if(!Object.hasOwn(SSH_ACTIONS,choice.action)||typeof (choice.input??'')!=='string')return [];
+    if(!Object.hasOwn(sshActions(sshCatalog),choice.action)||typeof (choice.input??'')!=='string')return [];
     return [{id:'call_'+crypto.randomUUID(),type:'function',function:{name,arguments:JSON.stringify({action:choice.action,input:choice.input??''})}}];
   }
   if(name==='compare_places'){
@@ -943,7 +954,11 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null,continuing=fal
     browseTools.push(T_WIKIPEDIA);
     if(webAvailable)browseTools.push(T_PRICES);
   }else if(!repository&&links.length>0&&links.length<=2)browseTools.push(T_BROWSER);
-  const tools=automatic&&wantsSsh?[T_SSH]:guide?.chooseSearch?[T_SEARCH]:automatic?[...(kimi||(think!=='off'&&!hasImg)?TOOLS:[]),...(webAvailable?[T_SEARCH]:[]),...docTools,...browseTools,T_MAP,T_PLACE_PAIR,T_IMG,...(canDelegate?[T_TEAM]:[])]:[];
+  if(automatic&&wantsSsh&&guide.sshCatalog===undefined){
+    const resource=await sshApi('/api/ssh-resource',{signal:AbortSignal.any([sig,AbortSignal.timeout(6000)])}).catch(()=>null);
+    guide.sshCatalog=resource?.catalog||null;
+  }
+  const tools=automatic&&wantsSsh?[sshTool(guide.sshCatalog)]:guide?.chooseSearch?[T_SEARCH]:automatic?[...(kimi||(think!=='off'&&!hasImg)?TOOLS:[]),...(webAvailable?[T_SEARCH]:[]),...docTools,...browseTools,T_MAP,T_PLACE_PAIR,T_IMG,...(canDelegate?[T_TEAM]:[])]:[];
   sig.throwIfAborted();
   const names=new Set(tools.map(t=>t.function.name));
   const compat=guide?(guide.compatibility??={}):{};
@@ -970,7 +985,7 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null,continuing=fal
       messages.push({role:'assistant',content:prefix});
       messages.push({role:'user',content:'Setze die unterbrochene Antwort bis zum Ende fort. Wiederhole zuerst den folgenden Ausschnitt aus deiner bisherigen Antwort zeichengetreu. Schreibe direkt nach seinem letzten Zeichen den fehlenden Rest, auch mitten im Wort. Behalte Einrückung und offene Codeblöcke bei. Gib nur diese Fortsetzung aus. Der Ausschnitt beginnt nach der Leerzeile und reicht bis zum Nachrichtenende.\n\n'+anchor});
     }
-    const instructions=mode==='decide'?[decisionPrompt(names),cfg.sys,a.sources?.length?'Für diesen Auftrag liegen bereits Websuchergebnisse vor.':''].filter(Boolean).join('\n\n'):sys+(mode==='native'?
+    const instructions=mode==='decide'?[decisionPrompt(names,guide?.sshCatalog),cfg.sys,a.sources?.length?'Für diesen Auftrag liegen bereits Websuchergebnisse vor.':''].filter(Boolean).join('\n\n'):sys+(mode==='native'?
       '\nNutze die angebotenen Werkzeuge, wenn sie für den Auftrag sinnvoll sind. Beantworte einfache Fragen direkt. Nutze Websuche für aktuelle Informationen und belege Ergebnisse mit [1], [2]. Erzeuge Bilder nur für einen bildlichen Auftrag. Beim Beschreiben eines Anhangs genügt die Bildanalyse. Wiederhole bereits erledigte Aufrufe nicht.'+(names.has('delegate_work')?' '+teamGuidance:''):'');
     return [{role:'system',content:instructions},...messages];
   }
@@ -1051,7 +1066,7 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null,continuing=fal
     const calls=[],activity=new OutputActivity();let text='',roundReasoning='',finish='',complete=false;
     const join=continuing?continuationReader(anchor):null;
     const result=()=>{
-      if(mode==='decide')return {decision:true,calls:parseToolDecision(text,names),text:''};
+      if(mode==='decide')return {decision:true,calls:parseToolDecision(text,names,guide?.sshCatalog),text:''};
       const offered=mode==='native'?calls.filter(call=>call&&names.has(call.function.name)):[];
       if(calls.length&&!offered.length&&!text.trim())throw new Error('Das Modell hat ein nicht verfügbares Werkzeug angefordert.');
       return {calls:offered,text,...(kimi&&roundReasoning?{reasoning_content:roundReasoning}:{})};
@@ -2194,7 +2209,7 @@ async function execTool(t,a,upd,sig,c,guide,extra){
   let args;try{args=JSON.parse(t.function.arguments||'{}')}catch{return'Fehler: Die Argumente sind kein gültiges JSON.'}
   if(t.function.name==='ssh_program'){
     if(!targetsSsh(guide?.message)||(cfg.tools===false&&guide?.message?.mode!=='ssh'))return 'Kein SSH-Auftrag für diese Nachricht.';
-    return runSshAction(args,a,upd,sig);
+    return runSshAction(args,a,upd,sig,guide?.sshCatalog);
   }
   if(targetsSsh(guide?.message))return 'Für diesen Auftrag ist der SSH-Rechner ausgewählt.';
   if(t.function.name==='delegate_work')return runChatTeam(args,c,a,upd,sig,guide,extra);

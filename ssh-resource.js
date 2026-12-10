@@ -69,6 +69,10 @@ export function ensureSshSchema(db) {
         id TEXT PRIMARY KEY, access TEXT NOT NULL REFERENCES ssh_access(id) ON DELETE CASCADE,
         action TEXT NOT NULL, input TEXT NOT NULL, state TEXT NOT NULL, created INTEGER NOT NULL, result TEXT
       )`),
+      db.prepare(`CREATE TABLE IF NOT EXISTS ssh_program_catalog (
+        access TEXT PRIMARY KEY REFERENCES ssh_access(id) ON DELETE CASCADE,
+        session TEXT NOT NULL, programs TEXT NOT NULL, seen INTEGER NOT NULL
+      )`),
       db.prepare('CREATE INDEX IF NOT EXISTS ssh_jobs_access ON ssh_jobs(access, state, created)'),
       db.prepare(`CREATE TRIGGER IF NOT EXISTS ssh_unpair AFTER DELETE ON ssh_resource
         BEGIN DELETE FROM ssh_access WHERE pairing = OLD.pairing; END`)
@@ -84,8 +88,9 @@ export async function manageSshResource(req, db) {
   try {
     await ensureSshSchema(db);
     if (req.method === 'GET') {
-      const row = await db.prepare('SELECT r.pairing, r.report, r.received, a.id AS access, a.seen FROM ssh_resource r LEFT JOIN ssh_access a ON a.pairing = r.pairing WHERE r.slot = 1').first();
-      return json({ pairing: row?.pairing || null, report: row?.report ? JSON.parse(row.report) : null, received: row?.received || null, access: row?.access || null, online: !!row?.seen && Date.now() - row.seen < 45000 });
+      const row = await db.prepare('SELECT r.pairing, r.report, r.received, a.id AS access, a.seen, c.session, c.programs, c.seen AS catalogSeen FROM ssh_resource r LEFT JOIN ssh_access a ON a.pairing = r.pairing LEFT JOIN ssh_program_catalog c ON c.access = a.id WHERE r.slot = 1').first();
+      const catalog = row?.catalogSeen > Date.now() - 45000 ? { session: row.session, programs: JSON.parse(row.programs) } : null;
+      return json({ catalog, pairing: row?.pairing || null, report: row?.report ? JSON.parse(row.report) : null, received: row?.received || null, access: row?.access || null, online: !!row?.seen && Date.now() - row.seen < 45000 });
     }
     if (req.method === 'POST') {
       const token = 'nssh_' + hex(crypto.getRandomValues(new Uint8Array(32)));

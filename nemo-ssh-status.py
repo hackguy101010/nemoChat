@@ -1,6 +1,8 @@
 """Report status or run the supported Nemo actions on a configured SSH host."""
 import argparse
 from datetime import datetime
+from pathlib import Path, PurePosixPath, PureWindowsPath
+import uuid
 import getpass
 import http.client
 import json
@@ -44,8 +46,8 @@ def read_status(host, windows):
     return dict(os=fields[0], release=fields[1], arch=fields[2], cpus=int(fields[3]) or None)
 
 
-def request(site, path, body):
-    connection = http.client.HTTPSConnection(site.hostname, site.port, timeout=15)
+def request(site, path, body, timeout=15):
+    connection = http.client.HTTPSConnection(site.hostname, site.port, timeout=timeout)
     try:
         connection.request("POST", path, json.dumps(body, ensure_ascii=False).encode("utf-8"),
                            {"Authorization": "Bearer " + site.fragment, "Content-Type": "application/json"})
@@ -127,7 +129,134 @@ def run_job(host, python, job):
                 stderr=reply.stderr.decode("utf-8", "replace")[:1200])
 
 
-def serve_jobs(site, host, python):
+
+def load_programs(path, windows):
+    with Path(path).open("rb") as source:
+        raw = source.read(32769)
+    if len(raw) > 32768:
+        raise ValueError("Die Programmdatei darf höchstens 32 KiB groß sein.")
+    rows = json.loads(raw.decode("utf-8-sig"))
+    if not isinstance(rows, list) or not 1 <= len(rows) <= 12:
+        raise ValueError("Die Programmdatei muss eine Liste mit 1 bis 12 Einträgen enthalten.")
+    programs = {}
+    for row in rows:
+        if not isinstance(row, dict):
+            raise ValueError("Jedes Programm benötigt einen eigenen JSON-Eintrag.")
+        name, exe = row.get("name"), row.get("programm")
+        label, args = row.get("beschreibung", ""), row.get("argumente", [])
+        if not isinstance(name, str) or not re.fullmatch(r"[a-z][a-z0-9_]{0,31}", name) or "local_" + name in programs:
+            raise ValueError("Programmnamen müssen eindeutig sein und mit einem Kleinbuchstaben beginnen.")
+        if not isinstance(exe, str) or not exe or len(exe) > 512 or not exe.isprintable():
+            raise ValueError(name + ": ungültiger Programmpfad.")
+        target = PureWindowsPath(exe) if windows else PurePosixPath(exe)
+        if not target.is_absolute() or (windows and (not re.fullmatch("[A-Za-z]:", target.drive) or target.suffix.lower() != ".exe")):
+            raise ValueError(name + ": gib einen absoluten Programmpfad auf dem Ziel an (Windows: lokale EXE-Datei).")
+        if not isinstance(args, list) or len(args) > 16 or not all(isinstance(a, str) and len(a) <= 512 and (not a or a.isprintable()) for a in args):
+            raise ValueError(name + ": argumente muss eine Liste fester Texte sein.")
+        if not isinstance(label, str) or len(label) > 100 or (label and not label.isprintable()):
+            raise ValueError(name + ": die Beschreibung darf bis zu 100 sichtbare Zeichen enthalten.")
+        programs["local_" + name] = (label, [exe] + args)
+    return programs
+
+
+def confirm_program(job, host, argv, seconds=30):
+    if not sys.stdin.isatty():
+        return False
+    import os
+    code = job["id"][-5:]
+    print("\nSSH-Ziel:", host, "\nProgramm und Argumente:", json.dumps(argv, ensure_ascii=True))
+    print("Einmalig ausführen? Innerhalb von %d s %s eingeben und Enter drücken: " % (seconds, code), end="", flush=True)
+    if os.name != "nt":
+        import select
+        if select.select([sys.stdin], [], [], seconds)[0]:
+            return sys.stdin.readline().strip() == code
+        print("\nFreigabe abgelaufen.")
+        return False
+    import msvcrt
+    deadline = time.monotonic() + seconds
+    typed = ""
+    while time.monotonic() < deadline:
+        if not msvcrt.kbhit():
+            time.sleep(0.05)
+            continue
+        ch = msvcrt.getwch()
+        if ch in ("\r", "\n"):
+            print()
+            return typed == code
+        if ch == "\x03":
+            raise KeyboardInterrupt
+        if ch in ("\x00", "\xe0"):
+            msvcrt.getwch()
+        elif ch == "\b" and typed:
+            typed = typed[:-1]
+            print("\b \b", end="", flush=True)
+        elif ch.isprintable() and len(typed) < 16:
+            typed += ch
+            print(ch, end="", flush=True)
+    print("\nFreigabe abgelaufen.")
+    return False
+
+
+PROGRAM_RUNNER = """
+import json
+import subprocess
+import threading
+
+def drain(stream, kept, limit):
+    with stream:
+        while True:
+            chunk = stream.read(4096)
+            if not chunk:
+                break
+            kept.extend(chunk[:max(0, limit - len(kept))])
+
+out, err = bytearray(), bytearray()
+try:
+    proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, shell=False)
+    readers = [threading.Thread(target=drain, args=args, daemon=True) for args in
+               [(proc.stdout, out, 12000), (proc.stderr, err, 3600)]]
+    for reader in readers:
+        reader.start()
+    timeout = False
+    try:
+        proc.wait(timeout=12)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait(timeout=2)
+        timeout = True
+    for reader in readers:
+        reader.join(timeout=0.5)
+    result = dict(exitCode=-1 if timeout else proc.returncode, stdout=out.decode('utf-8', 'replace')[:4000],
+                  stderr=(('Programmzeitlimit erreicht. ' if timeout else '') + err.decode('utf-8', 'replace'))[:1200])
+except (OSError, subprocess.SubprocessError) as exc:
+    result = dict(exitCode=-1, stdout='', stderr=str(exc)[:1200])
+print('NEMO-PROGRAM ' + json.dumps(result, ensure_ascii=True))
+"""
+
+
+def run_local_program(site, host, python, job, session, programs):
+    if job.get("input") != "" or job["action"] not in programs:
+        raise ValueError("Das Programm ist für diesen Helfer nicht eingetragen.")
+    _, argv = programs[job["action"]]
+    if not confirm_program(job, host, argv):
+        raise ValueError("Im lokalen Helfer nicht freigegeben.")
+    check = request(site, "/api/ssh-agent", {"type": "confirm", "session": session, "id": job["id"]})
+    if not check.get("approved"):
+        raise ValueError("Der Auftrag ist abgelaufen oder wurde abgebrochen.")
+    script = ("argv = " + ascii(argv) + "\n" + PROGRAM_RUNNER).encode("utf-8")
+    reply = subprocess.run(ssh_command(host, python + " -I -"), input=script, stdout=subprocess.PIPE,
+                           stderr=subprocess.PIPE, timeout=25)
+    for line in reversed(reply.stdout.decode("utf-8", "replace").splitlines()):
+        if line.startswith("NEMO-PROGRAM "):
+            return json.loads(line[len("NEMO-PROGRAM "):])
+    return dict(exitCode=reply.returncode or -1, stdout="", stderr=reply.stderr.decode("utf-8", "replace")[:1200] or
+                "Der Python-Programmstarter auf dem SSH-Ziel hat kein Ergebnis geliefert.")
+
+def serve_jobs(site, host, python, programs, session):
+    catalog = [dict(name=name, label=item[0]) for name, item in programs.items()]
+    announce_at = 0
+    if programs:
+        print("Eigene Programme:", ", ".join(name[6:] for name in programs), flush=True)
     print("Befehlshelfer aktiv. Strg+C beendet ihn.", flush=True)
     outgoing = None
     delay = 2
@@ -136,13 +265,21 @@ def serve_jobs(site, host, python):
             if outgoing is not None:
                 request(site, "/api/ssh-agent", outgoing)
                 outgoing = None
-            job = request(site, "/api/ssh-agent", {"type": "poll"}).get("job")
+            poll = {"type": "poll", "session": session}
+            if catalog and time.monotonic() >= announce_at:
+                poll["programs"] = catalog
+            job = request(site, "/api/ssh-agent", poll).get("job")
+            if "programs" in poll:
+                announce_at = time.monotonic() + 15
             if job:
                 try:
-                    result = run_job(host, python, job)
+                    if job["action"].startswith("local_"):
+                        result = run_local_program(site, host, python, job, session, programs)
+                    else:
+                        result = run_job(host, python, job)
                 except (ValueError, OSError, subprocess.TimeoutExpired) as error:
                     result = dict(exitCode=-1, stdout="", stderr=str(error)[:1200])
-                outgoing = dict(result, type="result", id=job["id"])
+                outgoing = dict(result, type="result", id=job["id"], session=session)
                 continue
             delay = 3
         except (OSError, http.client.HTTPException) as error:
@@ -158,7 +295,14 @@ def main():
     parser.add_argument("--watch", type=int, metavar="SEKUNDEN", help="Regelmäßig melden, mindestens alle 60 Sekunden")
     parser.add_argument("--jobs", action="store_true", help="Wartet mit separatem Befehlscode auf SSH-Aufträge.")
     parser.add_argument("--python", choices=["python3", "python", "py"], help="Python-Befehl auf dem Zielrechner")
+    parser.add_argument("--programme", "--programs", metavar="DATEI", help="Lokale JSON-Datei mit eigenen Programmen für --jobs")
     args = parser.parse_args()
+    if args.programme and not args.jobs:
+        parser.error("--programme benötigt --jobs.")
+    try:
+        programs = load_programs(args.programme, args.windows) if args.programme else {}
+    except (OSError, ValueError) as error:
+        parser.error("Programmdatei: " + str(error))
     if args.jobs and args.watch is not None:
         parser.error("--jobs und --watch sind getrennte Betriebsarten.")
     if not re.fullmatch(r"(?:[a-zA-Z0-9_][a-zA-Z0-9_.-]*@)?[a-zA-Z0-9_][a-zA-Z0-9_.-]*", args.host):
@@ -174,7 +318,15 @@ def main():
     print("Nemo-Installation:", site.netloc)
     if args.jobs:
         python = args.python or ("py" if args.windows else "python3")
-        serve_jobs(site, args.host, "py -3" if python == "py" else python)
+        session = str(uuid.uuid4())
+        try:
+            serve_jobs(site, args.host, "py -3" if python == "py" else python, programs, session)
+        finally:
+            if programs:
+                try:
+                    request(site, "/api/ssh-agent", {"type": "unregister", "session": session}, timeout=2)
+                except (OSError, ValueError, http.client.HTTPException):
+                    pass
         return
     while True:
         request(site, "/api/ssh-report", read_status(args.host, args.windows))

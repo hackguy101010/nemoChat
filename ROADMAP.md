@@ -150,6 +150,12 @@ In **Plus → SSH-Rechner** lässt sich für eine bestehende Kopplung ein eigene
 
 Verfügbar sind numerische Python-3-Ausdrücke mit Grundrechenarten und ausgewählten mathematischen Funktionen, Markdown-zu-Klartext mit Pandoc und Versionsabfragen für Python, Git, Node.js und FFmpeg. Der Helfer muss während des Auftrags laufen. Stopp beendet das Warten und fordert den Abbruch eines ausstehenden Auftrags an. Eine bereits gestartete SSH-Ausführung kann bis zum lokalen Zeitlimit weiterlaufen.
 
+### Eigene SSH-Programme · v13.3
+
+Im Dialog **Plus → SSH-Rechner → Eigene Programme einrichten** stehen Beispieldateien für ein Windows- und ein Linux-/macOS-Ziel bereit. Der Eintrag `zeitzone` fragt die lokale Zeitzone ab. Bis zu zwölf Einträge geben Namen, Beschreibungen, absolute Programmpfade und feste Argumente an. Der aktualisierte Helfer liest die JSON-Datei beim Start mit `--jobs --programme nemo-programme.json`. Auf dem Ziel wird der im Helfer gewählte Python-3-Interpreter zum Starten der Programme verwendet.
+
+Nemo erhält die Namen und Beschreibungen der angebotenen Aktionen. Pfade und Argumente kommen aus der lokalen Datei. Bei jedem eigenen Programm zeigt der Helfer die tatsächlichen Argumente im Terminal und wartet bis zu 30 Sekunden auf den angezeigten Bestätigungscode. Nach der Freigabe prüft er, ob der konkrete Auftrag noch aktiv ist. Die Ausgabe und der Exitcode erscheinen im Chat.
+
 ## Weitere offene Wünsche
 
 | Bereich | Umfang |

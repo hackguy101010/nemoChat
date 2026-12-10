@@ -36,6 +36,8 @@
     $('#ssh-use-commands').disabled = pending || busy;
     $('#ssh-helper-state').textContent = state?.access
       ? (state.online ? 'Befehlshelfer online' : 'Befehlszugang aktiv · Helfer wartet auf Verbindung') : '';
+    const programNames = state?.access && state.catalog?.programs.map(p=>p.name.slice(6));
+    $('#ssh-program-list').textContent = programNames?.length ? 'Verfügbare eigene Programme: ' + programNames.join(', ') : '';
     $('#ssh-job-code-area').hidden = !(commandCode && commandCode.id === state?.access);
     $('#ssh-job-code').value = $('#ssh-job-code-area').hidden ? '' : commandCode.value;
     $('#ssh-refresh').disabled = pending;
@@ -105,6 +107,18 @@
       display(error.message);
     }
   }
+  for (const button of dialog.querySelectorAll('[data-ssh-example]')) {
+    button.onclick = () => {
+      const windows = button.dataset.sshExample === 'windows';
+      const entry = {name:'zeitzone', beschreibung:'Zeitzone des Rechners anzeigen',
+        programm: windows ? 'C:\\Windows\\System32\\tzutil.exe' : '/bin/date',
+        argumente: windows ? ['/g'] : ['+%Z (%z)']};
+      const url = URL.createObjectURL(new Blob([JSON.stringify([entry], null, 2)+'\n'], {type:'application/json'}));
+      const link = document.createElement('a');
+      link.href = url; link.download = 'nemo-programme.json'; link.click();
+      setTimeout(()=>URL.revokeObjectURL(url), 1000);
+    };
+  }
   $('#ssh-enable-commands').onclick = () => changeCommands('POST');
   $('#ssh-disable-commands').onclick = () => changeCommands('DELETE');
   $('#ssh-use-commands').onclick = () => {
@@ -169,6 +183,18 @@ const T_SSH = { type: 'function', function: {
   }, required: ['action'] }
 }};
 
+function sshActions(catalog) {
+  return {...SSH_ACTIONS, ...Object.fromEntries((catalog?.programs || []).map(p=>[p.name, p.label || p.name.slice(6)]))};
+}
+
+function sshTool(catalog) {
+  if (!catalog?.programs.length) return T_SSH;
+  const tool = structuredClone(T_SSH);
+  tool.function.parameters.properties.action.enum = Object.keys(sshActions(catalog));
+  tool.function.description += ' Aufrufe mit local_ haben feste Argumente und ein leeres input. Der Nutzer bestätigt diese im Helfer. Konfigurierte Programmnamen und Beschreibungen: ' + JSON.stringify(catalog.programs);
+  return tool;
+}
+
 function targetsSsh(message) {
   return message?.mode === 'ssh' || ((!message?.mode || message.mode === 'chat') &&
     /\b(?:(?:per|über|mit|via)\s+ssh\b|(?:auf|on)\s+(?:meinem|dem gekoppelten|my)\s+(?:pc|rechner|computer)\b)/i.test(message?.content || ''));
@@ -188,23 +214,25 @@ function sshJobHtml(step) {
     step.result.stdout && 'stdout\n' + step.result.stdout,
     step.result.stderr && 'stderr\n' + step.result.stderr
   ].filter(Boolean).join('\n\n') : '';
-  return '<details class="think"><summary>SSH · ' + esc(SSH_ACTIONS[step.action] || step.action) + ' · ' + esc(detail || '') +
+  return '<details class="think"><summary>SSH · ' + esc(step.label || SSH_ACTIONS[step.action] || step.action) + ' · ' + esc(detail || '') +
     '</summary>' + (step.input ? '<pre class="browser-excerpt">'+esc(step.input)+'</pre>' : '') +
     (output ? '<pre class="browser-excerpt">'+esc(output)+'</pre>' : '') +
     (step.err ? '<div class="err">'+esc(step.err)+'</div>' : '') + '</details>';
 }
 
-async function runSshAction(args, answer, update, signal) {
+async function runSshAction(args, answer, update, signal, catalog) {
   const action = args.action, input = args.input ?? '';
-  if (!Object.hasOwn(SSH_ACTIONS, action) || typeof input !== 'string') return 'Diese SSH-Aktion wird nicht unterstützt.';
+  const actions = sshActions(catalog);
+  const local = typeof action === 'string' && action.startsWith('local_');
+  if (!Object.hasOwn(actions, action) || typeof input !== 'string' || (local && input !== '')) return 'Diese SSH-Aktion wird nicht unterstützt.';
   const id = crypto.randomUUID();
-  const step = {kind:'ssh', id, action, input, status:'Wartet auf den Helfer'};
+  const step = {kind:'ssh', id, action, label:actions[action], input, status:'Wartet auf den Helfer'};
   (answer.steps ||= []).push(step);
-  const scope = AbortSignal.any([signal, AbortSignal.timeout(80000)]);
+  const scope = AbortSignal.any([signal, AbortSignal.timeout(local ? 105000 : 80000)]);
   const path = '/api/ssh-job?id=' + id;
   try {
-    ph(answer, 'Sendet SSH-Auftrag …', SSH_ACTIONS[action]); update();
-    await sshApi('/api/ssh-job', {method:'POST', body:JSON.stringify({id, action, input}), signal:scope});
+    ph(answer, 'Sendet SSH-Auftrag …', actions[action]); update();
+    await sshApi('/api/ssh-job', {method:'POST', body:JSON.stringify({id, action, input, ...(local ? {session:catalog.session} : {})}), signal:scope});
     for (;;) {
       scope.throwIfAborted();
       const job = await sshApi(path, {signal:scope});
@@ -213,9 +241,9 @@ async function runSshAction(args, answer, update, signal) {
         step.status = 'Beendet';
         return JSON.stringify({ action, ...job.result });
       }
-      if (!['queued','running'].includes(job.state)) throw new Error(job.state === 'cancelled' ? 'SSH-Auftrag abgebrochen.' : 'Der Helfer hat nicht rechtzeitig geantwortet.');
-      step.status = job.state === 'running' ? 'Programm läuft' : 'Wartet auf den Helfer';
-      ph(answer, step.status + ' …', SSH_ACTIONS[action]); update();
+      if (!['queued','awaiting','running'].includes(job.state)) throw new Error(job.state === 'cancelled' ? 'SSH-Auftrag abgebrochen.' : 'Der Helfer hat nicht rechtzeitig geantwortet.');
+      step.status = {queued:'Wartet auf den Helfer', awaiting:'Bitte im lokalen Helfer bestätigen', running:'Programm läuft'}[job.state];
+      ph(answer, step.status + ' …', actions[action]); update();
       await new Promise(resolve => setTimeout(resolve, 1200));
     }
   } catch (error) {
