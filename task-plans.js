@@ -3,12 +3,12 @@ import { nextOccurrence } from './task-clock.js';
 import { ensureTaskStore } from './task-store.js';
 
 const json = (value, status = 200) => Response.json(value, {status, headers: {'cache-control':'no-store'}});
-const columns = 'id, task, days_mask, local_time, time_zone, revision, enabled, next_at, project_id, use_agents';
+const columns = 'id, task, days_mask, local_time, time_zone, revision, enabled, next_at, project_id, use_agents, (chat_context IS NOT NULL) AS background';
 const conflict = () => json({error:'Der Zeitplan wurde inzwischen geändert. Öffne die aktuelle Fassung erneut.'}, 409);
 const weekdays = [1, 2, 3, 4, 5, 6, 7];
 
 function readPlan(row) {
-  return {id:row.id, useAgents:!!row.use_agents, projectId:row.project_id, projectName:row.project_name, task:row.task, days:weekdays.filter(d => row.days_mask & (1 << (d - 1))),
+  return {id:row.id, background:!!row.background, useAgents:!!row.use_agents, projectId:row.project_id, projectName:row.project_name, task:row.task, days:weekdays.filter(d => row.days_mask & (1 << (d - 1))),
     time:row.local_time, zone:row.time_zone, revision:row.revision, enabled:!!row.enabled, nextAt:row.next_at};
 }
 
@@ -54,14 +54,45 @@ async function history(db, params) {
   return json({runs, before:results.length > 10 ? runs.at(-1).id : null});
 }
 
+// A non-null chat_context identifies a one-off. Its NULL next_at keeps it out of the recurring scheduler.
+async function enqueueChatTask(db, input) {
+  const {id, context, projectId = null} = input;
+  const task = typeof input.task === 'string' ? input.task.trim() : '';
+  if (!task || task.length > 2400) return json({error:'Gib einen Auftrag mit höchstens 2400 Zeichen ein.'},400);
+  if (projectId !== null && !validId(projectId)) return json({error:'Ungültige Projekt-ID.'},400);
+  if (!Array.isArray(context) || context.length > 6 || context.some(m => !m || !['user','assistant'].includes(m.role) ||
+      typeof m.text !== 'string' || m.text.length > 1000)) return json({error:'Ungültiger Chatkontext.'},400);
+  if (typeof input.zone !== 'string' || !input.zone || input.zone.length > 100) return json({error:'Ungültige Zeitzone.'},400);
+  let zone;
+  try {zone = new Intl.DateTimeFormat('de',{timeZone:input.zone}).resolvedOptions().timeZone}
+  catch {return json({error:'Unbekannte Zeitzone.'},400)}
+  const snapshot = JSON.stringify(context.map(({role,text}) => ({role,text})));
+  const now = Date.now();
+  const [, , read] = await db.batch([
+    db.prepare(`INSERT INTO task_plans (id,task,days_mask,local_time,time_zone,revision,updated_at,enabled,next_at,project_id,use_agents,chat_context)
+      SELECT ?,?,0,'00:00',?,1,?,1,NULL,?,1,? WHERE ? IS NULL OR EXISTS (SELECT 1 FROM projects WHERE id=? AND archived=0)
+      ON CONFLICT(id) DO NOTHING`).bind(id,task,zone,now,projectId,snapshot,projectId,projectId),
+    db.prepare(`INSERT INTO task_runs(plan_id,revision,task,zone,scheduled_at,state,available_at)
+      SELECT id,revision,task,time_zone,updated_at,'queued',updated_at FROM task_plans
+      WHERE id=? AND chat_context=? AND task=? AND project_id IS ? AND enabled=1
+      ON CONFLICT(plan_id,scheduled_at) DO NOTHING`).bind(id,snapshot,task,projectId),
+    db.prepare('SELECT task,project_id,chat_context FROM task_plans WHERE id=?').bind(id)
+  ]);
+  const row = read.results[0];
+  if (!row) return json({error:'Das Projekt ist nicht mehr verfügbar.'},410);
+  if (row.chat_context !== snapshot || row.task !== task || row.project_id !== projectId)
+    return json({error:'Unter dieser Kennung ist bereits ein anderer Auftrag gespeichert.'},409);
+  return json({id},202);
+}
+
 export async function handleTaskPlans(req, env) {
-  if (!['GET','PUT','DELETE'].includes(req.method)) return json({error:'Methode nicht unterstützt.'},405);
+  if (!['GET','POST','PUT','DELETE'].includes(req.method)) return json({error:'Methode nicht unterstützt.'},405);
   if (!env.DB) return json({error:'Zum Speichern der Zeitpläne wird die D1-Verbindung DB benötigt.'},503);
   let input, plan;
   if (req.method !== 'GET') {
     try {input = await req.json()} catch {return json({error:'Ungültige Anfrage.'},400)}
     if (!input || typeof input.id !== 'string' || !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(input.id) ||
-        !Number.isSafeInteger(input.revision) || input.revision < 0) return json({error:'Ungültige Zeitplan-Version.'},400);
+        (req.method !== 'POST' && (!Number.isSafeInteger(input.revision) || input.revision < 0))) return json({error:'Ungültige Zeitplan-Version.'},400);
     if (req.method === 'PUT') {
       try {plan = normalize(input)} catch (error) {return json({error:error.message},400)}
     }
@@ -69,6 +100,7 @@ export async function handleTaskPlans(req, env) {
   const db = env.DB;
   try {
     await ensureTaskStore(db);
+    if (req.method === 'POST') return await enqueueChatTask(db, input);
     if (req.method === 'GET') {
       const params = new URL(req.url).searchParams;
       if (params.has('runs')) return await history(db, params);
@@ -107,13 +139,13 @@ export async function handleTaskPlans(req, env) {
       row = await db.prepare('INSERT INTO task_plans (id,task,days_mask,local_time,time_zone,revision,updated_at,enabled,next_at,project_id,use_agents) SELECT ?,?,?,?,?,1,?,?,?,?,? WHERE ? IS NULL OR EXISTS (SELECT 1 FROM projects WHERE id=? AND archived=0) ON CONFLICT(id) DO NOTHING RETURNING ' + columns)
         .bind(input.id,...fields,now,enabled ?? 0,enabled ? next : null,projectId,agents??0,projectId,projectId).first();
     } else {
-      row = await db.prepare('UPDATE task_plans SET task=?,days_mask=?,local_time=?,time_zone=?,revision=revision+1,updated_at=?,use_agents=COALESCE(?,use_agents),enabled=COALESCE(?,enabled),next_at=CASE WHEN COALESCE(?,enabled)=1 THEN ? ELSE NULL END WHERE id=? AND revision=? AND (project_id IS NULL OR EXISTS (SELECT 1 FROM projects WHERE id=task_plans.project_id AND archived=0)) AND (? IS NULL OR project_id=?) RETURNING ' + columns)
+      row = await db.prepare('UPDATE task_plans SET task=?,days_mask=?,local_time=?,time_zone=?,revision=revision+1,updated_at=?,use_agents=COALESCE(?,use_agents),enabled=COALESCE(?,enabled),next_at=CASE WHEN COALESCE(?,enabled)=1 THEN ? ELSE NULL END WHERE id=? AND revision=? AND chat_context IS NULL AND (project_id IS NULL OR EXISTS (SELECT 1 FROM projects WHERE id=task_plans.project_id AND archived=0)) AND (? IS NULL OR project_id=?) RETURNING ' + columns)
         .bind(...fields,now,agents,enabled,enabled,next,input.id,input.revision,projectId,projectId).first();
     }
     if (!row) {
       // Recover a save whose successful response did not reach the browser.
       row = await find();
-      if (!row || ((input.revision===0||projectId)&&row.project_id!==projectId) || row.task!==plan.task || row.days_mask!==plan.mask || row.local_time!==plan.time || row.time_zone!==plan.zone || (enabled!==null && row.enabled!==enabled) || (agents!==null && row.use_agents!==agents)) return conflict();
+      if (!row || row.background || ((input.revision===0||projectId)&&row.project_id!==projectId) || row.task!==plan.task || row.days_mask!==plan.mask || row.local_time!==plan.time || row.time_zone!==plan.zone || (enabled!==null && row.enabled!==enabled) || (agents!==null && row.use_agents!==agents)) return conflict();
     }
     return json({plan:readPlan(row)});
   } catch {return json({error:'Die Zeitplan-Datenbank ist gerade nicht erreichbar.'},503)}

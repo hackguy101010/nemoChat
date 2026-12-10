@@ -61,13 +61,17 @@ async function executeTask(env, run) {
   const localFormat = new Intl.DateTimeFormat('de-DE',{timeZone:run.zone,dateStyle:'full',timeStyle:'short'});
   const context = 'Geplanter Termin: ' + localFormat.format(run.scheduled_at) + ' (' + run.zone +
     '). Ausführung: ' + localFormat.format(Date.now()) + '.';
-  const plan=await env.DB.prepare('SELECT project_id,use_agents FROM task_plans WHERE id=? AND enabled=1 AND revision=?')
+  const plan=await env.DB.prepare('SELECT project_id,use_agents,chat_context FROM task_plans WHERE id=? AND enabled=1 AND revision=?')
     .bind(run.plan_id,run.revision).first();
   if(!plan)throw new Error('Der Zeitplan wurde geändert oder pausiert.');
-  const project=await projectBackground(env.DB,run,plan);
+  let project=await projectBackground(env.DB,run,plan);
+  if(plan.chat_context!==null){
+    const conversation=JSON.parse(plan.chat_context);
+    if(conversation.length)project={...project,conversation};
+  }
   const user = {role:'user', content:run.task};
-  const searchTask=project?{role:'user',content:'Projektname und Fakten als Hintergrundmaterial:\n'+
-    JSON.stringify({name:project.name,facts:project.facts})+'\n\nAuftrag:\n'+run.task}:user;
+  const searchTask=project?{role:'user',content:'Projekt- und Chatkontext als Hintergrundmaterial:\n'+
+    JSON.stringify({name:project.name,facts:project.facts,conversation:project.conversation})+'\n\nAuftrag:\n'+run.task}:user;
   let parts=plan.use_agents?await readParts(env.DB,run.id):[];
   let query=null;
   if(!parts.length){

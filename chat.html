@@ -134,7 +134,7 @@ main{container-type:inline-size}
 #preview-content iframe{width:100%;height:100%;border:0;background:white}
 #preview-content:has(>.office-frame){padding:0;overflow:hidden}#preview-content .office-frame{display:block}
 #preview-content pre{white-space:pre-wrap;overflow-wrap:anywhere}
-#map-help,#browser-help,#wiki-help,#price-help,#deepwiki-help{padding:0 12px;color:var(--mute)}
+#map-help,#browser-help,#wiki-help,#price-help,#deepwiki-help,#background-help{padding:0 12px;color:var(--mute)}
 .browser-excerpt{white-space:pre-wrap;overflow-wrap:anywhere;max-height:18rem;overflow:auto}
 .map-hits{display:grid;gap:6px}.map-hit{display:grid;gap:2px;text-align:left;width:100%;padding:8px 10px}.map-hit small{color:var(--mute)}
 .pdf-controls{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:10px}.pdf-controls span{font-size:14px}
@@ -176,7 +176,7 @@ main{container-type:inline-size}
 </head>
 <body>
 <div id="app">
-<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v13.3</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
+<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v14.0</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
 <main>
 <div id="top"><button id="menu" type="button" aria-label="Chatliste" aria-controls="side">☰</button><h2 id="ttl">Neuer Chat</h2><button id="current-project" type="button" title="Projektübersicht öffnen" hidden></button>
@@ -191,6 +191,7 @@ main{container-type:inline-size}
 <div id="chips"></div>
 <div id="attachState" role="status"></div>
 <div id="map-help" hidden><small>Für einen Vergleich trenne zwei Ortsnamen mit → oder -&gt;.</small> <button type="button" id="map-separator">Zweiten Ort ergänzen</button></div>
+<small id="background-help" hidden>Einmaliger Text- oder Rechercheauftrag mit dem Aufgabenmodell. Nemo kann Teilaufgaben verteilen. Nach der Bestätigung kannst du den Tab schließen.</small>
 <small id="price-help" hidden>Gib in der ersten Zeile das Produkt mit Modellnummer oder Variante ein (max. 160 Zeichen). Darunter kannst du deine Frage ergänzen.</small>
 <small id="deepwiki-help" hidden>Erste Zeile: öffentliches Repository als Besitzer/Name oder GitHub-Link. Eine Frage (max. 400 Zeichen) kannst du darunter ergänzen. Ohne Frage erscheint die Themenübersicht.</small>
 <small id="wiki-help" hidden>Gib in der ersten Zeile den Suchbegriff für die deutsche Wikipedia ein (max. 160 Zeichen). Eine Frage kannst du in der nächsten Zeile ergänzen.</small>
@@ -209,6 +210,7 @@ main{container-type:inline-size}
       <button type="button" id="learn-tool" aria-pressed="false" title="Diese Frage in der offiziellen Microsoft-Dokumentation suchen"><span class="tool-icon" aria-hidden="true">📘</span><span>Microsoft Learn</span></button>
       <button type="button" id="deepwiki-tool" aria-pressed="false" title="Dokumentation eines öffentlichen GitHub-Repositories befragen"><span class="tool-icon" aria-hidden="true">📚</span><span>DeepWiki</span></button>
       <button type="button" id="cloudflare-tool" aria-pressed="false" title="Diese Frage in der offiziellen Cloudflare-Dokumentation suchen"><span class="tool-icon" aria-hidden="true">☁️</span><span>Cloudflare Docs</span></button>
+      <button type="button" id="background-tool" aria-pressed="false"><span class="tool-icon" aria-hidden="true">⏳</span><span>Im Hintergrund bearbeiten</span></button>
       <button type="button" id="im" aria-pressed="false"><span class="tool-icon" aria-hidden="true">🎨</span><span>Bild erzeugen</span></button>
     </div>
   </div>
@@ -456,9 +458,10 @@ function view(m,i,last,live){
   return'<div class="w a" data-i="'+i+'">'
     +(r?'<details class="think"'+(th?' open':'')+'><summary>Denkprozess</summary><div class="tp">'+esc(r)+'</div></details>':'')
     +(m.steps||[]).map(s=>s.kind==='team'?chatTeamHtml(s,live):stepHtml(s,live)).join('')+'<div>'+md(c,RUNS.get(m))+'</div>'+(m.images||[]).filter(okImg).map(u=>'<div class="gen"><button class="file-thumb" type="button" data-picture="Erzeugtes Bild.'+(u.startsWith('data:image/jpeg;')?'jpg':u.startsWith('data:image/webp;')?'webp':'png')+'" aria-label="Erzeugtes Bild in der Vorschau öffnen"><img alt="Erzeugtes Bild" src="'+u+'"></button><a download="bild.jpg" href="'+u+'">Speichern</a></div>').join('')
+    +(m.backgroundJob?'<p><a href="/aufgaben?plan='+encodeURIComponent(m.backgroundJob)+'">Status und Ergebnis öffnen</a></p>':'')
     +(m.pdfSources?.length?'<details class="think"><summary>PDF-Kontext</summary>'+m.pdfSources.map(f=>'<div><strong>'+esc(f.name)+'</strong> · '+esc(f.info)+'</div>').join('')+'</details>':'')
     +(m.sources?.length?'<div class="src">Quellen: '+m.sources.map((s,i)=>'<a href="'+esc(s.url)+'" target="_blank" rel="noopener">['+(i+1)+'] '+esc(s.title.slice(0,40))+'</a>').join('')+'</div>':'')+(m.note?'<div class="think">'+esc(m.note)+'</div>':'')+(m.err?'<div class="err">'+esc(m.err)+'</div>':'')
-    +(live?'':'<div class="act"><button data-a="cp">Kopieren</button><button data-a="tts">Vorlesen</button>'+branchButton+(last&&canContinueReply(m)?'<button data-a="continue"'+disabled+'>Antwort fortsetzen</button>':'')+(last?'<button data-a="rg"'+disabled+'>Neu generieren</button>':'')+(m.model?'<span class="meta" title="'+esc(m.model)+'">'+esc(modelNames.get(m.model)||m.model)+'</span>':'')+(m.dur?'<span class="meta">'+m.dur+' s</span>':'')+'</div>')+'</div>';
+    +(live?'':'<div class="act"><button data-a="cp">Kopieren</button><button data-a="tts">Vorlesen</button>'+branchButton+(last&&canContinueReply(m)?'<button data-a="continue"'+disabled+'>Antwort fortsetzen</button>':'')+(last&&!m.backgroundJob?'<button data-a="rg"'+disabled+'>Neu generieren</button>':'')+(m.model?'<span class="meta" title="'+esc(m.model)+'">'+esc(modelNames.get(m.model)||m.model)+'</span>':'')+(m.dur?'<span class="meta">'+m.dur+' s</span>':'')+'</div>')+'</div>';
 }
 function draw(){
   if(preview&&preview.owner!==curId)closePreview(false);
@@ -1192,11 +1195,11 @@ function canAddRemark(){
 }
 function setBtn(){
   const note=canAddRemark(),input=$('#t'),button=$('#sd');
-  button.disabled=busy?(!note||!input.value.trim()):pendingAttachments>0||(['map','browser','wiki','price','deepwiki','ssh'].includes(selectedTool)&&!input.value.trim());
-  button.textContent=note?'Hinweis':'Senden';
+  button.disabled=busy?(!note||!input.value.trim()):pendingAttachments>0||(['map','browser','wiki','price','deepwiki','ssh','background'].includes(selectedTool)&&!input.value.trim());
+  button.textContent=note?'Hinweis':selectedTool==='background'?'Beauftragen':'Senden';
   button.title=note?'Texthinweis zur laufenden Antwort senden':'Nachricht senden';
   $('#map-separator').disabled=!input.value.trim()||/→|->/.test(input.value);
-  input.placeholder=note?'Hinweis zur laufenden Antwort …':busy?'Nächste Nachricht entwerfen …':selectedTool==='ssh'?'Auftrag für den SSH-Rechner …':selectedTool==='deepwiki'?'GitHub-Repository und optionale Frage …':selectedTool==='map'?'Ortsname oder Adresse …':selectedTool==='price'?'Produktname und Variante …':selectedTool==='wiki'?'Wikipedia-Suchbegriff …':selectedTool==='browser'?'Ein oder zwei HTTPS-Links und deine Frage …':'Nachricht schreiben …';
+  input.placeholder=note?'Hinweis zur laufenden Antwort …':busy?'Nächste Nachricht entwerfen …':selectedTool==='background'?'Auftrag für den Hintergrund …':selectedTool==='ssh'?'Auftrag für den SSH-Rechner …':selectedTool==='deepwiki'?'GitHub-Repository und optionale Frage …':selectedTool==='map'?'Ortsname oder Adresse …':selectedTool==='price'?'Produktname und Variante …':selectedTool==='wiki'?'Wikipedia-Suchbegriff …':selectedTool==='browser'?'Ein oder zwei HTTPS-Links und deine Frage …':'Nachricht schreiben …';
   $('#stop-answer').disabled=!!ctl?.signal.aborted;
   $('#attachState').textContent=pendingAttachments?'Anhang wird vorbereitet …':'';
   const guide=activeGuidance;
@@ -1229,10 +1232,24 @@ function restoreRemarkDraft(id,notes){
 $('#stop-answer').onclick=()=>{if(activeConversation?.id===curId&&ctl){ctl.abort();setBtn()}};
 const editDrafts=new WeakMap();
 function messageMode(message,reply){
-  if(['chat','web','image',...Object.keys(docPlugins),'map','browser','wiki','price','ssh'].includes(message.mode))return message.mode;
+  if(['chat','web','image',...Object.keys(docPlugins),'map','browser','wiki','price','ssh','background'].includes(message.mode))return message.mode;
   if(reply?.gen)return 'image';
   if(reply?.sources&&!reply.steps?.some(s=>s.kind==='search'))return 'web';
   return 'chat';
+}
+async function enqueueBackground(chat,index,signal){
+  const message=chat.msgs[index];
+  const context=chat.msgs.slice(0,index).filter(m=>['user','assistant'].includes(m.role)&&!m.err&&!m.backgroundJob)
+    .map(m=>({role:m.role,text:(m.role==='user'?requestText(m):split(m).c).trim().slice(-1000)}))
+    .filter(m=>m.text).slice(-6);
+  const response=await fetch('/api/task-plans',{method:'POST',signal,
+    headers:{'content-type':'application/json',authorization:'Bearer '+cfg.pw},
+    body:JSON.stringify({id:message.backgroundId,projectId:chat.projectId||null,task:message.content,context,
+      zone:Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'})});
+  const data=await response.json();
+  if(!response.ok)throw Object.assign(new Error(data.error||'Auftrag konnte nicht gespeichert werden.'),{status:response.status});
+  if(data.id!==message.backgroundId)throw new Error('Bestätigung für den Hintergrundauftrag fehlt.');
+  return data.id;
 }
 function send(text){
   if(busy||pendingAttachments)return;
@@ -1258,21 +1275,25 @@ async function generateReply(source,mode,replacement=null,retrying=false){
   if(c.msgs[messageIndex]?.role!=='user')return;
   if(replacement)c.msgs[messageIndex]={...c.msgs[messageIndex],remarks:[...(c.msgs[messageIndex].remarks||[])]};
   const message=c.msgs[messageIndex],start=message.remarks?.length||0;
-  const guide=(mode==='image'||mode==='map')?null:{message,start,initial:start,sent:start,model:prior?.model||cfg.model||'',think:cfg.think,waitSettings:{waitSeconds:cfg.waitSeconds,modelWaits:cfg.modelWaits}};
+  if(mode==='background')message.backgroundId??=crypto.randomUUID();
+  const guide=(mode==='image'||mode==='map'||mode==='background')?null:{message,start,initial:start,sent:start,model:prior?.model||cfg.model||'',think:cfg.think,waitSettings:{waitSeconds:cfg.waitSeconds,modelWaits:cfg.modelWaits}};
   const a=prior||{role:'assistant',content:''},t0=Date.now(),previousDuration=prior?.dur||0;
   if(resuming){a.canContinue=true;delete a.err}
   else c.msgs.push(a);
-  ph(a,'Startet …');
+  ph(a,mode==='background'?'Speichert Hintergrundauftrag …':'Startet …');
   if(!replacement)touchChat(source,true);
   activeConversation=c;activeGuidance=guide;
   activeReply=a;busy=true;ctl=new AbortController();setBtn();save();side();draw();
   let raf=0;const upd=()=>{if(curId===c.id&&!raf)raf=requestAnimationFrame(()=>{raf=0;if(activeReply===a&&displayedChat()?.msgs.at(-1)===a)tick()})};
   try{
-    const project=mode==='map'?null:await contextForChat(c,ctl.signal,mode!=='image',name=>{ph(a,'Liest Projekt-PDF …',name);upd()});
+    const project=(mode==='map'||mode==='background')?null:await contextForChat(c,ctl.signal,mode!=='image',name=>{ph(a,'Liest Projekt-PDF …',name);upd()});
     if(project?.pdfSources?.length)a.pdfSources=project.pdfSources;
     if(ctl.signal.aborted)throw new DOMException('Abgebrochen','AbortError');
     if(guide)guide.project=project;
-    if(mode==='image'){ph(a,'Erzeugt Bild …');upd();const q=c.msgs[c.msgs.length-2].content,r=await fetch('/api/image',{method:'POST',signal:ctl.signal,headers:{'content-type':'application/json',authorization:'Bearer '+cfg.pw},body:JSON.stringify({prompt:project?[q,project.facts].filter(Boolean).join('\n\n').slice(0,2000):q})}),j=await r.json();
+    if(mode==='background'){
+      a.backgroundJob=await enqueueBackground(c,messageIndex,ctl.signal);
+      a.content='Der Hintergrundauftrag ist gespeichert. Du kannst den Tab jetzt schließen.';
+    }else if(mode==='image'){ph(a,'Erzeugt Bild …');upd();const q=c.msgs[c.msgs.length-2].content,r=await fetch('/api/image',{method:'POST',signal:ctl.signal,headers:{'content-type':'application/json',authorization:'Bearer '+cfg.pw},body:JSON.stringify({prompt:project?[q,project.facts].filter(Boolean).join('\n\n').slice(0,2000):q})}),j=await r.json();
       if(!r.ok)throw Object.assign(new Error(j.error||r.status),{status:r.status});a.images=[j.image];a.gen=1;a.content='Bild zu: '+q;delete a.status}
     else if(['browser','wiki','price'].includes(mode)){
       const query=mode==='browser'?'':message.content.trim().split('\n',1)[0].trim();
@@ -1301,7 +1322,7 @@ async function generateReply(source,mode,replacement=null,retrying=false){
       try{const r=await fetch('/api/search',{method:'POST',signal:ctl.signal,headers:{'content-type':'application/json',authorization:'Bearer '+cfg.pw},body:JSON.stringify({query:c.msgs[c.msgs.length-2].content.slice(0,300)})}),j=await r.json();if(!r.ok)throw new Error(j.error||r.status);a.sources=j.results}
       catch(e){if(e.name==='AbortError')throw e;a.note='Websuche nicht möglich: '+e.message}
       delete a.status}
-    if(!a.gen&&mode!=='map')await turn(c,a,upd,ctl.signal,guide,resuming)}catch(e){if(e.name!=='AbortError')a.err=hint(e)}
+    if(!a.gen&&mode!=='map'&&mode!=='background')await turn(c,a,upd,ctl.signal,guide,resuming)}catch(e){if(e.name!=='AbortError')a.err=hint(e)}
   a.dur=previousDuration+Math.round((Date.now()-t0)/1000);delete a.phase;delete a.detail;delete a.p0;delete a.round;
   const stopped=ctl.signal.aborted;
   let keptAttempt=false;
@@ -1344,6 +1365,10 @@ $('#f').onsubmit=e=>{
     return;
   }
   if(pendingAttachments||(!text.trim()&&!docs.length))return;
+  if(selectedTool==='background'&&(docs.length||!text.trim()||text.trim().length>2400)){
+    input.setCustomValidity(docs.length?'Lege Dateien für diesen Auftrag zuerst im Projekt ab und entferne die Anhänge aus dem Entwurf.':'Gib einen Auftrag mit 1 bis 2400 Zeichen ein.');
+    input.reportValidity();input.setCustomValidity('');return;
+  }
   if(selectedTool==='deepwiki'){
     try{repositoryRequest(text)}catch(e){input.setCustomValidity(e.message);input.reportValidity();input.setCustomValidity('');return}
   }
@@ -1374,6 +1399,7 @@ function openMessageEditor(c,index){
   $('#edit-effect').textContent=index<c.msgs.length-2
     ?'Die neue Antwort ersetzt den weiteren Verlauf ab dieser Nachricht. Über „Ab hier verzweigen“ kannst du beide Fassungen behalten.'
     :index<c.msgs.length-1?'Die neue Antwort ersetzt die bisherige Antwort.':'Nemo antwortet auf die bearbeitete Nachricht.';
+  if(message.mode==='background')$('#edit-effect').textContent+=' Ein geänderter Text startet einen neuen Hintergrundauftrag.';
   messageEditor.showModal();editText.focus();editText.setSelectionRange(editText.value.length,editText.value.length);
 }
 editText.oninput=()=>editText.setCustomValidity('');
@@ -1388,7 +1414,8 @@ $('#edit-form').onsubmit=async e=>{
     editText.setCustomValidity('Der Chat wurde inzwischen geändert. Öffne die Nachricht erneut.');editText.reportValidity();return;
   }
   const prefix=history.slice(0,index),mode=messageMode(message,history[index+1]);
-  prefix.push({...message,content:text,mode,remarks:[]});
+  if(mode==='background'&&text.length>2400){editText.setCustomValidity('Der Hintergrundauftrag darf höchstens 2400 Zeichen enthalten.');editText.reportValidity();return}
+  prefix.push({...message,content:text,mode,remarks:[],...(mode==='background'&&text!==message.content?{backgroundId:crypto.randomUUID()}:{})});
   messageEditor.close();
   const result=await generateReply(c,mode,prefix);
   if(result?.error){
@@ -1401,6 +1428,7 @@ function forkChat(c,index){
   if(busy||!c?.msgs[index])return;
   const start=c.msgs.slice(0,index+1),msgs=structuredClone(start);
   if(msgs[index].role==='user')msgs[index].mode=messageMode(start[index],c.msgs[index+1]);
+  if(msgs[index].role==='user'&&msgs[index].mode==='background')delete msgs[index].backgroundId;
   for(let i=0;i<start.length;i++){
     const runs=RUNS.get(start[i]);
     if(runs)RUNS.set(msgs[i],Object.fromEntries(Object.entries(runs).filter(([,result])=>!result.st)));
@@ -1758,7 +1786,7 @@ function showTools(open){
   toolsToggle.setAttribute('aria-expanded',String(open));
 }
 const chatToolButtons=[...toolsPanel.querySelectorAll('[aria-pressed]')];
-const chatToolModes={wb:'web',im:'image','learn-tool':'learn','cloudflare-tool':'cloudflare','deepwiki-tool':'deepwiki','map-tool':'map','browser-tool':'browser','wiki-tool':'wiki','price-tool':'price'};
+const chatToolModes={wb:'web',im:'image','learn-tool':'learn','cloudflare-tool':'cloudflare','deepwiki-tool':'deepwiki','map-tool':'map','browser-tool':'browser','wiki-tool':'wiki','price-tool':'price','background-tool':'background'};
 function updateInputIcon(){
   const active=chatToolButtons.find(b=>chatToolModes[b.id]===selectedTool);
   $('#input-icon').textContent=active?.querySelector('.tool-icon').textContent||(selectedTool==='ssh'?'💻':docs.length?'📎':'✏️');
@@ -1769,6 +1797,7 @@ function selectTool(mode){
   $('#wiki-help').hidden=mode!=='wiki';
   $('#deepwiki-help').hidden=mode!=='deepwiki';
   $('#map-help').hidden=mode!=='map';
+  $('#background-help').hidden=mode!=='background';
   $('#price-help').hidden=mode!=='price';
   let label=mode==='ssh'?'Werkzeuge · aktiv: SSH-Rechner':'Werkzeuge';
   for(const button of chatToolButtons){

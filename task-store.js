@@ -7,11 +7,12 @@ async function prepareSchema(db) {
   await db.prepare(`CREATE TABLE IF NOT EXISTS task_plans (
     id TEXT PRIMARY KEY, task TEXT NOT NULL, days_mask INTEGER NOT NULL, local_time TEXT NOT NULL,
     time_zone TEXT NOT NULL, revision INTEGER NOT NULL, updated_at INTEGER NOT NULL,
-    enabled INTEGER NOT NULL DEFAULT 0, next_at INTEGER, project_id TEXT REFERENCES projects(id), use_agents INTEGER NOT NULL DEFAULT 0
+    enabled INTEGER NOT NULL DEFAULT 0, next_at INTEGER, project_id TEXT REFERENCES projects(id), use_agents INTEGER NOT NULL DEFAULT 0,
+    chat_context TEXT
   )`).run();
   const columns = () => db.prepare('PRAGMA table_info(task_plans)').all();
   const info=await columns();
-  for(const [name,type] of [['next_at','INTEGER'],['project_id','TEXT REFERENCES projects(id)'],['use_agents','INTEGER NOT NULL DEFAULT 0']]){
+  for(const [name,type] of [['next_at','INTEGER'],['project_id','TEXT REFERENCES projects(id)'],['use_agents','INTEGER NOT NULL DEFAULT 0'],['chat_context','TEXT']]){
     if(info.results.some(column=>column.name===name))continue;
     try{await db.prepare('ALTER TABLE task_plans ADD COLUMN '+name+' '+type).run()}
     catch(error){if(!(await columns()).results.some(column=>column.name===name))throw error}

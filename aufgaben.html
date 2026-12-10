@@ -53,12 +53,13 @@ ol{list-style:none;margin:0;padding:0}li+li{border-top:1px solid var(--line)}.pl
 <section id="overview" aria-labelledby="list-title">
 <div class="row"><h2 id="list-title">Gespeicherte Zeitpläne</h2><button type="button" id="refresh">Aktualisieren</button></div>
 <p class="quiet" id="empty" hidden>Du hast noch keinen Zeitplan gespeichert.</p><ol id="plans"></ol>
+<div id="background-list" hidden><h2>Einmalige Hintergrundaufträge</h2><ol id="background-plans"></ol></div>
 </section>
 <section id="history" hidden aria-labelledby="history-title">
 <div class="row"><h2 id="history-title" tabindex="-1">Ergebnisse</h2><button type="button" id="back">Zur Übersicht</button></div>
 <p id="history-task"></p><div class="row"><span id="history-schedule" class="details"></span><button type="button" id="reload-runs">Aktualisieren</button></div>
 <p id="history-empty" class="quiet" hidden>Bisher gibt es keine Ausführung für diesen Zeitplan.</p>
-<ol id="runs"></ol><button type="button" id="older" hidden>Ältere Ergebnisse laden</button>
+<ol id="runs"></ol><button type="button" class="danger" id="remove-background" hidden>Hintergrundauftrag löschen</button><button type="button" id="older" hidden>Ältere Ergebnisse laden</button>
 </section>
 <section id="editor" hidden>
 <form id="description-form">
@@ -186,7 +187,7 @@ const zones=typeof Intl.supportedValuesOf==='function'?Intl.supportedValuesOf('t
 for(const name of new Set([browserZone,'UTC','Europe/Berlin',...zones])){
   const option=document.createElement('option');option.value=name;$('zones').append(option);
 }
-let historyPlan=null, historyVersion=0, olderBefore=null, linkedRun=null;
+let historyPlan=null, historyVersion=0, olderBefore=null, linkedRun=null, refreshTimer;
 const linkParams=new URLSearchParams(location.search);
 const projectId=linkParams.get('project'),plannerUrl='/aufgaben'+(projectId!==null?'?'+new URLSearchParams({project:projectId}):'');
 let startNew=linkParams.get('new')==='1';
@@ -200,6 +201,7 @@ function runTime(at,zone){
   return new Intl.DateTimeFormat('de-DE',{timeZone:zone,dateStyle:'medium',timeStyle:'short'}).format(at);
 }
 function planDetails(plan){
+  if(plan.background)return 'Einmaliger Hintergrundauftrag';
   const schedule=scheduleLabel(plan.days,plan.time,plan.zone)+(plan.useAgents?' · Subagenten bei Bedarf':'');
   if(!plan.enabled)return 'Inaktiv · '+schedule;
   return 'Aktiv · '+schedule+(plan.nextAt?' · Nächster Termin '+runTime(plan.nextAt,plan.zone):'');
@@ -290,6 +292,7 @@ function renderRun(run,open,openParts){
 }
 async function loadRuns(append=false){
   if(!historyPlan)return;
+  clearTimeout(refreshTimer);
   const version=++historyVersion;
   $('reload-runs').disabled=true;$('older').disabled=true;status('Ergebnisse werden geladen …');
   try{
@@ -306,6 +309,9 @@ async function loadRuns(append=false){
       $('runs').append(renderRun(run,(!hadRows&&!append&&index===0)||open.has(String(run.id)),openParts));
     }
     olderBefore=before;$('older').hidden=!before;$('history-empty').hidden=!!$('runs').childElementCount;status();
+    if(historyPlan.background&&runs.some(run=>['queued','running'].includes(run.state))){
+      refreshTimer=setTimeout(()=>{if(version===historyVersion&&!document.hidden)loadRuns()},15000);
+    }
     if(!append && linkedRun){
       const target=$('runs').querySelector('[data-id="'+linkedRun+'"]');
       if(target){target.open=true;target.querySelector('summary').focus();}
@@ -314,17 +320,32 @@ async function loadRuns(append=false){
   }catch(e){if(version===historyVersion)status(e.message,true)}
   finally{if(version===historyVersion){$('reload-runs').disabled=false;$('older').disabled=false}}
 }
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden&&historyPlan?.background)loadRuns();
+});
 function openHistory(plan,run=null){
   linkedRun=run;$('push-panel').hidden=true;
   historyPlan=plan;olderBefore=null;++loadVersion;
   $('overview').hidden=true;$('new-plan').hidden=true;$('history').hidden=false;
-  $('history-task').textContent=plan.task;$('history-schedule').textContent=scheduleLabel(plan.days,plan.time,plan.zone);
+  $('history-task').textContent=plan.task;$('history-schedule').textContent=plan.background?planDetails(plan):scheduleLabel(plan.days,plan.time,plan.zone);
+  $('remove-background').hidden=!plan.background;
   $('runs').replaceChildren();$('history-empty').hidden=true;$('older').hidden=true;$('history-title').focus();loadRuns();
 }
 $('back').onclick=()=>{
+  clearTimeout(refreshTimer);
   const id=historyPlan.id;historyPlan=null;linkedRun=null;requestedPlan=null;
   history.replaceState(null,'',plannerUrl);$('push-panel').hidden=false;++historyVersion;$('history').hidden=true;$('overview').hidden=false;$('new-plan').hidden=false;
   refresh().then(()=>{if(!draft&&!historyPlan)document.getElementById('results-'+id)?.focus()});
+};
+$('remove-background').onclick=async()=>{
+  const plan=historyPlan;
+  if(!plan?.background||!confirm('Diesen Hintergrundauftrag mit allen Ergebnissen löschen?'))return;
+  const button=$('remove-background');button.disabled=true;
+  try{
+    await request('/api/task-plans','DELETE',{id:plan.id,revision:plan.revision});
+    if(historyPlan===plan)$('back').click();
+  }catch(error){if(historyPlan===plan)status(error.message,true)}
+  finally{button.disabled=false}
 };
 $('reload-runs').onclick=()=>loadRuns();
 $('older').onclick=()=>loadRuns(true);
@@ -365,18 +386,24 @@ async function refresh(message=''){
       $('project-scope').hidden=false;$('project-scope').textContent='Projekt: '+project.name;
       $('new-plan').disabled=false;
     }
-    const fragment=document.createDocumentFragment();
+    const fragment=document.createDocumentFragment(),background=document.createDocumentFragment();
     for(const plan of plans){
       const li=document.createElement('li'),button=document.createElement('button');
-      button.type='button';button.className='plan';button.onclick=()=>openEditor(plan);
+      button.type='button';button.className='plan';button.onclick=()=>plan.background?openHistory(plan):openEditor(plan);
       const task=document.createElement('strong'),details=document.createElement('span');
       task.textContent=plan.task;details.className='details';details.textContent=(plan.projectName&&!project?'Projekt: '+plan.projectName+' · ':'')+planDetails(plan);
-      button.append(task,details);button.setAttribute('aria-label','Zeitplan bearbeiten: '+plan.task);
+      button.append(task,details);
+      if(plan.background){
+        button.id='results-'+plan.id;button.setAttribute('aria-label','Status und Ergebnis zu '+plan.task);li.append(button);background.append(li);continue;
+      }
+      button.setAttribute('aria-label','Zeitplan bearbeiten: '+plan.task);
       const results=document.createElement('button');results.type='button';results.textContent='Ergebnisse';results.id='results-'+plan.id;
       results.setAttribute('aria-label','Ergebnisse zu '+plan.task);results.onclick=()=>openHistory(plan);
       li.className='plan-row';li.append(button,results);fragment.append(li);
     }
-    $('plans').replaceChildren(fragment);$('empty').hidden=plans.length!==0;
+    $('empty').hidden=!!fragment.childElementCount;
+    $('background-list').hidden=!background.childElementCount;
+    $('plans').replaceChildren(fragment);$('background-plans').replaceChildren(background);
     if(!draft)status(message);
     if(startNew&&!draft&&!requestedPlan){startNew=false;history.replaceState(null,'',plannerUrl);openEditor()}
     if(requestedPlan && !draft){

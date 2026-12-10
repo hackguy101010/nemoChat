@@ -156,6 +156,12 @@ Im Dialog **Plus → SSH-Rechner → Eigene Programme einrichten** stehen Beispi
 
 Nemo erhält die Namen und Beschreibungen der angebotenen Aktionen. Pfade und Argumente kommen aus der lokalen Datei. Bei jedem eigenen Programm zeigt der Helfer die tatsächlichen Argumente im Terminal und wartet bis zu 30 Sekunden auf den angezeigten Bestätigungscode. Nach der Freigabe prüft er, ob der konkrete Auftrag noch aktiv ist. Die Ausgabe und der Exitcode erscheinen im Chat.
 
+## Einmalige Hintergrundaufträge aus dem Chat · v14.0
+
+**Plus → Im Hintergrund bearbeiten** erstellt aus der nächsten Nachricht einen einzelnen Text- oder Rechercheauftrag. Nach der Speicherbestätigung darf der Tab geschlossen werden. Der Server übernimmt die Ausführung über die bestehende minütliche Aufgabenwarteschlange. Das Aufgabenmodell entscheidet, ob es Webquellen oder zwei bis drei Teilbeiträge braucht.
+
+Als Gesprächskontext erhält der Auftrag bis zu sechs vorherige Textnachrichten mit jeweils bis zu 1000 Zeichen. Bei Projektchats nutzt er zusätzlich den gespeicherten Projektkontext mit Fakten und verfügbaren Dateiauszügen. Der Link im Chat und **Geplante Aufgaben → Einmalige Hintergrundaufträge** führen zu Status, Teilbeiträgen, Quellen und Ergebnis. Die offene Ergebnisansicht aktualisiert sich während der Bearbeitung. Bereits aktivierte Gerätebenachrichtigungen gelten auch für diese Aufträge.
+
 ## Weitere offene Wünsche
 
 | Bereich | Umfang |
