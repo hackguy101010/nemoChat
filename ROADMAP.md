@@ -142,6 +142,14 @@ Im Dialog stehen der Download und die Befehle für einen einzelnen Abruf oder re
 
 Bei eingeschalteter automatischer Werkzeugwahl kann Nemo DeepWiki für einen einzelnen GitHub-Repositorylink in der aktuellen Nachricht verwenden. Der externe Dienst erhält den Repository-Namen und die Suchfrage. Die Inhalte beziehen sich auf den Index von DeepWiki.
 
+### Programmaufträge aus dem Chat · v13.2
+
+In **Plus → SSH-Rechner** lässt sich für eine bestehende Kopplung ein eigener Befehlszugang aktivieren oder widerrufen. Den aktualisierten Python-Helfer mit dem bisherigen SSH-Ziel und `--jobs` starten und seinen Befehlscode einfügen. Für ein Windows-Ziel kommt `--windows` hinzu. Mit `--python python` oder `--python python3` lässt sich ein anderer installierter Interpreter auswählen.
+
+**Auftrag im Chat schreiben** verwendet den SSH-Rechner für eine Nachricht. Bei eingeschalteter automatischer Werkzeugwahl kann Nemo einen ausdrücklich an SSH gerichteten Auftrag auch im normalen Chat bearbeiten. Der Helfer startet die gewählte Aktion per OpenSSH auf dem lokal eingestellten Ziel. Nemo erhält Exitcode, Standardausgabe und Fehlerausgabe. Der aufklappbare Schritt zeigt die übermittelte Eingabe und das Ergebnis. Ein offline gemeldeter Helfer wird im Chat angezeigt.
+
+Verfügbar sind numerische Python-3-Ausdrücke mit Grundrechenarten und ausgewählten mathematischen Funktionen, Markdown-zu-Klartext mit Pandoc und Versionsabfragen für Python, Git, Node.js und FFmpeg. Der Helfer muss während des Auftrags laufen. Stopp beendet das Warten und fordert den Abbruch eines ausstehenden Auftrags an. Eine bereits gestartete SSH-Ausführung kann bis zum lokalen Zeitlimit weiterlaufen.
+
 ## Weitere offene Wünsche
 
 | Bereich | Umfang |

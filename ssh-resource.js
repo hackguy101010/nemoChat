@@ -1,14 +1,14 @@
-const json = (body, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
-const hex = bytes => Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+export const json = (body, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
+export const hex = bytes => Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
 
-async function tokenHash(token) {
+export async function tokenHash(token) {
   return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token))));
 }
 
-async function smallReport(req) {
+export async function readSshJson(req, limit) {
   if (!req.body) return null;
   const reader = req.body.getReader();
-  const buffer = new Uint8Array(1024);
+  const buffer = new Uint8Array(limit);
   let length = 0;
   try {
     for (;;) {
@@ -18,14 +18,20 @@ async function smallReport(req) {
       buffer.set(value, length);
       length += value.length;
     }
-    const { os, release, arch, cpus } = JSON.parse(new TextDecoder().decode(buffer.subarray(0, length)));
-    if (!['Linux', 'Darwin', 'Windows'].includes(os)) return null;
-    if (typeof release !== 'string' || !/^[0-9][A-Za-z0-9.+_~-]{0,95}$/.test(release)) return null;
-    if (typeof arch !== 'string' || !/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,31}$/.test(arch)) return null;
-    if (cpus !== null && (!Number.isInteger(cpus) || cpus < 1 || cpus > 1048576)) return null;
-    return { os, release, arch, cpus };
+    return JSON.parse(new TextDecoder().decode(buffer.subarray(0, length)));
   } catch { return null; }
   finally { reader.releaseLock(); }
+}
+
+async function smallReport(req) {
+  const body = await readSshJson(req, 1024);
+  if (!body) return null;
+  const { os, release, arch, cpus } = body;
+  if (!['Linux', 'Darwin', 'Windows'].includes(os)) return null;
+  if (typeof release !== 'string' || !/^[0-9][A-Za-z0-9.+_~-]{0,95}$/.test(release)) return null;
+  if (typeof arch !== 'string' || !/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,31}$/.test(arch)) return null;
+  if (cpus !== null && (!Number.isInteger(cpus) || cpus < 1 || cpus > 1048576)) return null;
+  return { os, release, arch, cpus };
 }
 
 // This endpoint accepts only the resource's write token. It cannot read a report or create a pairing.
@@ -47,17 +53,39 @@ export async function receiveSshReport(req, db) {
   return json({ error: 'Kopplungscode ungültig oder widerrufen.' }, 401);
 }
 
+const ready = new WeakMap();
+
+export function ensureSshSchema(db) {
+  if (!ready.has(db)) {
+    const setup = db.batch([
+      db.prepare(`CREATE TABLE IF NOT EXISTS ssh_resource (
+      slot INTEGER PRIMARY KEY CHECK(slot = 1), pairing TEXT NOT NULL, token_hash TEXT NOT NULL,
+      report TEXT, received INTEGER
+    )`),
+      db.prepare(`CREATE TABLE IF NOT EXISTS ssh_access (
+        id TEXT PRIMARY KEY, pairing TEXT NOT NULL UNIQUE, token_hash TEXT NOT NULL UNIQUE, seen INTEGER
+      )`),
+      db.prepare(`CREATE TABLE IF NOT EXISTS ssh_jobs (
+        id TEXT PRIMARY KEY, access TEXT NOT NULL REFERENCES ssh_access(id) ON DELETE CASCADE,
+        action TEXT NOT NULL, input TEXT NOT NULL, state TEXT NOT NULL, created INTEGER NOT NULL, result TEXT
+      )`),
+      db.prepare('CREATE INDEX IF NOT EXISTS ssh_jobs_access ON ssh_jobs(access, state, created)'),
+      db.prepare(`CREATE TRIGGER IF NOT EXISTS ssh_unpair AFTER DELETE ON ssh_resource
+        BEGIN DELETE FROM ssh_access WHERE pairing = OLD.pairing; END`)
+    ]).catch(error => { ready.delete(db); throw error; });
+    ready.set(db, setup);
+  }
+  return ready.get(db);
+}
+
 // All management requests have already passed the chat's normal password check.
 export async function manageSshResource(req, db) {
   if (!db) return json({ error: 'D1 ist nicht eingerichtet.' }, 503);
   try {
-    await db.prepare(`CREATE TABLE IF NOT EXISTS ssh_resource (
-      slot INTEGER PRIMARY KEY CHECK(slot = 1), pairing TEXT NOT NULL, token_hash TEXT NOT NULL,
-      report TEXT, received INTEGER
-    )`).run();
+    await ensureSshSchema(db);
     if (req.method === 'GET') {
-      const row = await db.prepare('SELECT pairing, report, received FROM ssh_resource WHERE slot = 1').first();
-      return json({ pairing: row?.pairing || null, report: row?.report ? JSON.parse(row.report) : null, received: row?.received || null });
+      const row = await db.prepare('SELECT r.pairing, r.report, r.received, a.id AS access, a.seen FROM ssh_resource r LEFT JOIN ssh_access a ON a.pairing = r.pairing WHERE r.slot = 1').first();
+      return json({ pairing: row?.pairing || null, report: row?.report ? JSON.parse(row.report) : null, received: row?.received || null, access: row?.access || null, online: !!row?.seen && Date.now() - row.seen < 45000 });
     }
     if (req.method === 'POST') {
       const token = 'nssh_' + hex(crypto.getRandomValues(new Uint8Array(32)));
