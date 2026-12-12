@@ -162,6 +162,12 @@ Nemo erhält die Namen und Beschreibungen der angebotenen Aktionen. Pfade und Ar
 
 Als Gesprächskontext erhält der Auftrag bis zu sechs vorherige Textnachrichten mit jeweils bis zu 1000 Zeichen. Bei Projektchats nutzt er zusätzlich den gespeicherten Projektkontext mit Fakten und verfügbaren Dateiauszügen. Der Link im Chat und **Geplante Aufgaben → Einmalige Hintergrundaufträge** führen zu Status, Teilbeiträgen, Quellen und Ergebnis. Die offene Ergebnisansicht aktualisiert sich während der Bearbeitung. Bereits aktivierte Gerätebenachrichtigungen gelten auch für diese Aufträge.
 
+### Hintergrundaufträge direkt im Gespräch · v14.1
+
+Im geöffneten Chat zeigt Nemo den Status eines Hintergrundauftrags und die Beiträge der Subagenten an. Laufende Aufträge werden alle 15 Sekunden abgefragt. Die fertige Antwort erscheint mit ihren Quellen an der Stelle der Speicherbestätigung. Nach dem erneuten Öffnen des Chats lädt Nemo die Antwort aus der Aufgabenverwaltung. Das gilt auch für Aufträge ab v14.0.
+
+Sobald das Ergebnis zu sehen ist, kann man direkt dazu weiterfragen, es kopieren oder vorlesen lassen. Über „Details öffnen“ erreicht man die Aufgabenansicht. Wer dort einen Auftrag löscht, entfernt auch die zugehörige Antwort aus der Anzeige im Chat, sobald der Chat erneut geladen wird.
+
 ## Weitere offene Wünsche
 
 | Bereich | Umfang |

@@ -170,13 +170,15 @@ main{container-type:inline-size}
 #project-tasks{border-top:1px solid var(--line);margin-top:16px;padding-top:16px}
 #project-tasks a{color:var(--accent);overflow-wrap:anywhere}#project-task-list{padding-left:1.2em}
 #project-task-list small{display:block}#project-task-list li+li{margin-top:8px}#project-task-status:empty{display:none}
+.job-status{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;color:var(--mute);font-size:14px;margin-bottom:8px}
+.job-status a{color:var(--accent)}.job-status button{font:inherit;padding:4px 8px}
 .chat-team{margin:8px 0}.chat-team .think{margin:4px 0}.chat-team small{display:block;color:var(--mute)}
 .agent-answer{margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
 <div id="app">
-<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v14.0</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
+<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v14.1</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
 <main>
 <div id="top"><button id="menu" type="button" aria-label="Chatliste" aria-controls="side">☰</button><h2 id="ttl">Neuer Chat</h2><button id="current-project" type="button" title="Projektübersicht öffnen" hidden></button>
@@ -427,7 +429,98 @@ function md(t,runs={}){
     else{close();out.push('<p>'+inl(ln)+'</p>')}}
   close();return out.join('').replace(/\u0001(\d+)\u0001/g,(m,i)=>M[i]);
 }
+// Keep server-owned results separate from the synced transcript. Polling must not
+// publish a newer chat revision over edits made on another device.
+const chatRuns=new WeakMap();
+const jobLabels={
+  queued:'In der Warteschlange',running:'In Bearbeitung',done:'Fertig',
+  cancelled:'Abgebrochen',error:'Fehlgeschlagen',missing:'Auftrag gelöscht',offline:'Status nicht abrufbar'
+};
+let jobWatch=null;
+function jobHeader(message,run){
+  const state=run?.state;
+  const label=jobLabels[state]||'Status wird geladen …';
+  const details=state==='missing'?'':'<a href="/aufgaben?plan='+encodeURIComponent(message.backgroundJob)+'">Details öffnen</a>';
+  const refresh=['queued','running','offline'].includes(state)?'<button type="button" data-a="refresh-job">Aktualisieren</button>':'';
+  const note=state==='queued'&&run.error?'Neuer Versuch geplant. '+run.error:run?.error;
+  const team=run?.parts?.length?chatTeamHtml({id:message.backgroundJob,parts:run.parts},true):'';
+  return '<div class="job-status"><strong role="status">Hintergrundauftrag · '+esc(label)+'</strong>'+details+refresh+'</div>'+
+    (note?'<div class="'+(state==='error'?'err':'think')+'">'+esc(note)+'</div>':'')+team;
+}
+function updateJobRow(message,run){
+  const previous=chatRuns.get(message);
+  if(JSON.stringify(previous)===JSON.stringify(run))return;
+  chatRuns.set(message,run);
+  const chat=displayedChat(),index=chat?.msgs.indexOf(message)??-1;
+  if(index<0)return;
+  const list=$('#msgs'),row=list.children[index];
+  if(!row)return;
+  const expanded=new Set([...row.querySelectorAll('[data-agent-part][open]')].map(el=>el.dataset.agentPart));
+  const nearBottom=list.scrollHeight-list.scrollTop-list.clientHeight<100;
+  row.outerHTML=view(message,index,index===chat.msgs.length-1,false);
+  const replacement=list.children[index];
+  for(const panel of replacement.querySelectorAll('[data-agent-part]')){
+    if(expanded.has(panel.dataset.agentPart))panel.open=true;
+  }
+  if(nearBottom){
+    // Show the start of a long answer, keeping later conversation in view.
+    if(index===chat.msgs.length-1&&run.state==='done'){
+      const top=list.getBoundingClientRect().top;
+      list.scrollTop+=Math.max(0,replacement.getBoundingClientRect().top-top-12);
+    }else list.scrollTop=list.scrollHeight;
+  }
+}
+async function loadChatJobs(watch,messages){
+  const pending=[];
+  for(let offset=0;offset<messages.length;offset+=10){
+    if(jobWatch!==watch||document.hidden)return;
+    const batch=messages.slice(offset,offset+10);
+    const params=new URLSearchParams();
+    for(const message of batch)params.append('background',message.backgroundJob);
+    let runs,response;
+    try{
+      response=await fetch('/api/task-plans?'+params,{
+        cache:'no-store',headers:{authorization:'Bearer '+cfg.pw},
+        signal:AbortSignal.any([watch.controller.signal,AbortSignal.timeout(12000)])
+      });
+      if(!response.ok)throw new Error('Status nicht abrufbar');
+      const data=await response.json();
+      runs=new Map(data.runs.map(run=>[run.planId,run]));
+    }catch{
+      if(jobWatch!==watch)return;
+      for(const message of batch){
+        if(chatRuns.get(message)?.state==='done')continue;
+        updateJobRow(message,{state:'offline'});
+        if(!response||response.status>=500||response.status===429)pending.push(message);
+      }
+      continue;
+    }
+    if(jobWatch!==watch)return;
+    for(const message of batch){
+      const run=runs.get(message.backgroundJob)??{state:'missing'};
+      updateJobRow(message,run);
+      if(run.state==='running'||run.state==='queued')pending.push(message);
+    }
+  }
+  if(pending.length&&watch===jobWatch){
+    watch.timer=setTimeout(()=>{watch.loading=loadChatJobs(watch,pending)},15000);
+  }
+}
+function watchChatJobs(force=false){
+  const messages=displayedChat()?.msgs.filter(m=>m.role==='assistant'&&m.backgroundJob).reverse()||[];
+  if(!force&&jobWatch&&jobWatch.messages.length===messages.length&&messages.every((m,i)=>jobWatch.messages[i]===m))return;
+  clearTimeout(jobWatch?.timer);
+  jobWatch?.controller.abort();
+  jobWatch=null;
+  if(document.hidden||!cfg.pw||!messages.length)return;
+  jobWatch={messages,controller:new AbortController()};
+  jobWatch.loading=loadChatJobs(jobWatch,messages);
+}
+document.addEventListener('visibilitychange',()=>watchChatJobs(true));
 function split(m){
+  const job=chatRuns.get(m);
+  if(job?.state==='done')return {c:job.result||'',r:''};
+  if(job&&['error','cancelled','missing'].includes(job.state))return {c:'',r:''};
   let c=m.content||'',r=m.reasoning||'';
   if(!r){const i=c.indexOf('</think>');
     if(i>=0){r=c.slice(0,i).replace(/^\s*<think>/,'');c=c.slice(i+8)}
@@ -455,20 +548,22 @@ function view(m,i,last,live){
       +(draft?.error?'<p class="edit-feedback" role="status">'+esc(draft.error)+'</p>':'')+'</div>';
   }
   const{r,c}=split(m),th=live&&!c;
+  const job=chatRuns.get(m);
+  const sources=job?.sources?.filter(source=>/^https?:\/\//i.test(source.url))??m.sources;
   return'<div class="w a" data-i="'+i+'">'
+    +(m.backgroundJob?jobHeader(m,job):'')
     +(r?'<details class="think"'+(th?' open':'')+'><summary>Denkprozess</summary><div class="tp">'+esc(r)+'</div></details>':'')
     +(m.steps||[]).map(s=>s.kind==='team'?chatTeamHtml(s,live):stepHtml(s,live)).join('')+'<div>'+md(c,RUNS.get(m))+'</div>'+(m.images||[]).filter(okImg).map(u=>'<div class="gen"><button class="file-thumb" type="button" data-picture="Erzeugtes Bild.'+(u.startsWith('data:image/jpeg;')?'jpg':u.startsWith('data:image/webp;')?'webp':'png')+'" aria-label="Erzeugtes Bild in der Vorschau öffnen"><img alt="Erzeugtes Bild" src="'+u+'"></button><a download="bild.jpg" href="'+u+'">Speichern</a></div>').join('')
-    +(m.backgroundJob?'<p><a href="/aufgaben?plan='+encodeURIComponent(m.backgroundJob)+'">Status und Ergebnis öffnen</a></p>':'')
     +(m.pdfSources?.length?'<details class="think"><summary>PDF-Kontext</summary>'+m.pdfSources.map(f=>'<div><strong>'+esc(f.name)+'</strong> · '+esc(f.info)+'</div>').join('')+'</details>':'')
-    +(m.sources?.length?'<div class="src">Quellen: '+m.sources.map((s,i)=>'<a href="'+esc(s.url)+'" target="_blank" rel="noopener">['+(i+1)+'] '+esc(s.title.slice(0,40))+'</a>').join('')+'</div>':'')+(m.note?'<div class="think">'+esc(m.note)+'</div>':'')+(m.err?'<div class="err">'+esc(m.err)+'</div>':'')
-    +(live?'':'<div class="act"><button data-a="cp">Kopieren</button><button data-a="tts">Vorlesen</button>'+branchButton+(last&&canContinueReply(m)?'<button data-a="continue"'+disabled+'>Antwort fortsetzen</button>':'')+(last&&!m.backgroundJob?'<button data-a="rg"'+disabled+'>Neu generieren</button>':'')+(m.model?'<span class="meta" title="'+esc(m.model)+'">'+esc(modelNames.get(m.model)||m.model)+'</span>':'')+(m.dur?'<span class="meta">'+m.dur+' s</span>':'')+'</div>')+'</div>';
+    +(sources?.length?'<div class="src">Quellen: '+sources.map((s,i)=>'<a href="'+esc(s.url)+'" target="_blank" rel="noopener">['+(i+1)+'] '+esc((s.title||s.url).slice(0,40))+'</a>').join('')+'</div>':'')+(m.note?'<div class="think">'+esc(m.note)+'</div>':'')+(m.err?'<div class="err">'+esc(m.err)+'</div>':'')
+    +(live?'':'<div class="act">'+(m.backgroundJob&&job?.state!=='done'?'':'<button data-a="cp">Kopieren</button><button data-a="tts">Vorlesen</button>')+branchButton+(last&&canContinueReply(m)?'<button data-a="continue"'+disabled+'>Antwort fortsetzen</button>':'')+(last&&!m.backgroundJob?'<button data-a="rg"'+disabled+'>Neu generieren</button>':'')+(m.model?'<span class="meta" title="'+esc(m.model)+'">'+esc(modelNames.get(m.model)||m.model)+'</span>':'')+(m.dur?'<span class="meta">'+m.dur+' s</span>':'')+'</div>')+'</div>';
 }
 function draw(){
   if(preview&&preview.owner!==curId)closePreview(false);
   const c=displayedChat(),e=$('#msgs');
   e.innerHTML=c&&c.msgs.length?c.msgs.map((m,i)=>view(m,i,i===c.msgs.length-1,m===activeReply)).join(''):'<div id="empty"><h3>Womit kann ich helfen?</h3>Den Denkaufwand stellst du neben dem Nachrichtenfeld ein.</div>';
   e.scrollTop=e.scrollHeight;
-  setBtn();showActivity();
+  setBtn();showActivity();watchChatJobs();
 }
 function tick(){
   const c=displayedChat(),e=$('#msgs'),near=e.scrollHeight-e.scrollTop-e.clientHeight<120,i=c.msgs.length-1;
@@ -770,6 +865,11 @@ function modelHistory(messages){
   for(const m of messages){
     if(m.role!=='user'){
       let content=split(m).c;
+      if(m.backgroundJob){
+        const job=chatRuns.get(m);
+        if(job?.state!=='done')content='Hintergrundauftrag: '+(jobLabels[job?.state]||'Status ausstehend');
+        else if(job.sources?.length)content+='\n\nQuellen der Antwort:\n'+job.sources.map((s,i)=>'['+(i+1)+'] '+s.title+' '+s.url).join('\n');
+      }
       const places=mapAnswerText(m);
       if(places)content+='\n\nKartentreffer (OpenStreetMap):\n'+places;
       if(m===latestRead)content+='\n\n'+browserEvidence(m.steps.find(step=>step.kind==='browser'));
@@ -1239,7 +1339,7 @@ function messageMode(message,reply){
 }
 async function enqueueBackground(chat,index,signal){
   const message=chat.msgs[index];
-  const context=chat.msgs.slice(0,index).filter(m=>['user','assistant'].includes(m.role)&&!m.err&&!m.backgroundJob)
+  const context=chat.msgs.slice(0,index).filter(m=>['user','assistant'].includes(m.role)&&!m.err&&(!m.backgroundJob||chatRuns.get(m)?.state==='done'))
     .map(m=>({role:m.role,text:(m.role==='user'?requestText(m):split(m).c).trim().slice(-1000)}))
     .filter(m=>m.text).slice(-6);
   const response=await fetch('/api/task-plans',{method:'POST',signal,
@@ -1286,6 +1386,15 @@ async function generateReply(source,mode,replacement=null,retrying=false){
   activeReply=a;busy=true;ctl=new AbortController();setBtn();save();side();draw();
   let raf=0;const upd=()=>{if(curId===c.id&&!raf)raf=requestAnimationFrame(()=>{raf=0;if(activeReply===a&&displayedChat()?.msgs.at(-1)===a)tick()})};
   try{
+    if(jobWatch?.messages.some(m=>!chatRuns.has(m))){
+      const signal=ctl.signal;
+      let stopWaiting;
+      const stopped=new Promise(resolve=>{stopWaiting=resolve});
+      signal.addEventListener('abort',stopWaiting,{once:true});
+      try{await Promise.race([jobWatch.loading,stopped])}
+      finally{signal.removeEventListener('abort',stopWaiting)}
+      signal.throwIfAborted();
+    }
     const project=(mode==='map'||mode==='background')?null:await contextForChat(c,ctl.signal,mode!=='image',name=>{ph(a,'Liest Projekt-PDF …',name);upd()});
     if(project?.pdfSources?.length)a.pdfSources=project.pdfSources;
     if(ctl.signal.aborted)throw new DOMException('Abgebrochen','AbortError');
@@ -1469,6 +1578,7 @@ $('#msgs').onclick=async e=>{
   if(b.classList.contains('rn')){if(m)runBlock(b,c.msgs,i);return}
   if(b.classList.contains('cp')){navigator.clipboard.writeText(b.closest('.code').querySelector('pre').textContent);b.textContent='Kopiert';setTimeout(()=>b.textContent='Kopieren',1200);return}
   if(!m)return;
+  if(b.dataset.a==='refresh-job'){watchChatJobs(true);return}
   if(b.dataset.a==='cp'){navigator.clipboard.writeText(split(m).c||mapAnswerText(m));return}
   if(b.dataset.a==='tts'){speak(split(m).c||mapAnswerText(m),b);return}
   if(busy)return;
@@ -1741,7 +1851,7 @@ $('#sv').onclick=()=>{
   if(!wait.reportValidity()||!override.reportValidity())return;
   const modelWaits={...cfg.modelWaits,[id]:override.valueAsNumber};
   if(override.value==='')delete modelWaits[id];
-  cfg={...cfg,modelWaits,waitSeconds:wait.valueAsNumber,pw:$('#pw').value,temp:+$('#tp').value,sys:$('#sy').value,tools:$('#tl').checked};selectChatModel($('#md').value.trim());setTimeout(loadCap,100);$('#dg').close()};
+  cfg={...cfg,modelWaits,waitSeconds:wait.valueAsNumber,pw:$('#pw').value,temp:+$('#tp').value,sys:$('#sy').value,tools:$('#tl').checked};selectChatModel($('#md').value.trim());watchChatJobs(true);setTimeout(loadCap,100);$('#dg').close()};
 $('#ts').onclick=async()=>{const s=$('#st');s.textContent='Teste …';
   try{const r=await fetch('/api/ping',{headers:{authorization:'Bearer '+$('#pw').value}}),j=await r.json();
     s.textContent=!r.ok?(j.error||'Fehler '+r.status):j.nvidiaKey?'Verbindung ok, NVIDIA-Key ist gesetzt.'+(j.sync?' Sync aktiv.':' Sync noch nicht eingerichtet.'):'Passwort ok, aber NVIDIA_API_KEY fehlt in Cloudflare.'}

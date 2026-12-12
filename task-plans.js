@@ -5,6 +5,7 @@ import { ensureTaskStore } from './task-store.js';
 const json = (value, status = 200) => Response.json(value, {status, headers: {'cache-control':'no-store'}});
 const columns = 'id, task, days_mask, local_time, time_zone, revision, enabled, next_at, project_id, use_agents, (chat_context IS NOT NULL) AS background';
 const conflict = () => json({error:'Der Zeitplan wurde inzwischen geändert. Öffne die aktuelle Fassung erneut.'}, 409);
+const planIdPattern = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const weekdays = [1, 2, 3, 4, 5, 6, 7];
 
 function readPlan(row) {
@@ -37,7 +38,24 @@ async function history(db, params) {
   if (!await db.prepare('SELECT id FROM task_plans WHERE id=?').bind(id).first()) return json({error:'Dieser Zeitplan wurde gelöscht.'},404);
   const {results} = await db.prepare(`SELECT id, task, zone, scheduled_at, state, result, sources, error FROM task_runs
     WHERE plan_id=? AND id<? ORDER BY id DESC LIMIT 11`).bind(id,before).all();
-  const runs = results.slice(0,10).map(row => ({id:row.id, task:row.task, zone:row.zone, scheduledAt:row.scheduled_at,
+  const runs = await readRuns(db, results.slice(0,10));
+  return json({runs, before:results.length > 10 ? runs.at(-1).id : null});
+}
+
+async function backgroundRuns(db, params) {
+  const ids = [...new Set(params.getAll('background'))];
+  if (ids.length > 10 || ids.some(id => !planIdPattern.test(id))) {
+    return json({error:'Ungültige Hintergrundaufträge.'},400);
+  }
+  const markers = ids.map(() => '?').join(',');
+  const {results} = await db.prepare(`SELECT r.id,r.plan_id,r.state,r.result,r.sources,r.error
+    FROM task_runs r JOIN task_plans p ON p.id=r.plan_id
+    WHERE p.chat_context IS NOT NULL AND p.id IN (${markers})`).bind(...ids).all();
+  return json({runs:await readRuns(db,results)});
+}
+
+async function readRuns(db, rows) {
+  const runs = rows.map(row => ({id:row.id, planId:row.plan_id, task:row.task, zone:row.zone, scheduledAt:row.scheduled_at,
     state:row.state, result:row.result, sources:JSON.parse(row.sources || '[]'), error:row.error}));
   if(runs.length){
     const byId=new Map(runs.map(run=>[run.id,run]));
@@ -51,7 +69,7 @@ async function history(db, params) {
         sources:JSON.parse(part.sources||'[]').map(({title,url})=>({title,url}))});
     }
   }
-  return json({runs, before:results.length > 10 ? runs.at(-1).id : null});
+  return runs;
 }
 
 // A non-null chat_context identifies a one-off. Its NULL next_at keeps it out of the recurring scheduler.
@@ -91,7 +109,7 @@ export async function handleTaskPlans(req, env) {
   let input, plan;
   if (req.method !== 'GET') {
     try {input = await req.json()} catch {return json({error:'Ungültige Anfrage.'},400)}
-    if (!input || typeof input.id !== 'string' || !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(input.id) ||
+    if (!input || typeof input.id !== 'string' || !planIdPattern.test(input.id) ||
         (req.method !== 'POST' && (!Number.isSafeInteger(input.revision) || input.revision < 0))) return json({error:'Ungültige Zeitplan-Version.'},400);
     if (req.method === 'PUT') {
       try {plan = normalize(input)} catch (error) {return json({error:error.message},400)}
@@ -103,6 +121,7 @@ export async function handleTaskPlans(req, env) {
     if (req.method === 'POST') return await enqueueChatTask(db, input);
     if (req.method === 'GET') {
       const params = new URL(req.url).searchParams;
+      if (params.has('background')) return await backgroundRuns(db, params);
       if (params.has('runs')) return await history(db, params);
       const projectId=params.get('project');
       if(projectId!==null&&!validId(projectId))return json({error:'Ungültige Projekt-ID.'},400);

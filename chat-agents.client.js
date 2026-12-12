@@ -35,7 +35,7 @@ function explicitChatParts(message,systemPrompt=''){
   if(tasks.length<2||tasks.length>3||(!combine&&tasks.length<3))return null;
   return chatParts(tasks.map(brief=>({title:brief.length<=62?brief:brief.slice(0,59).replace(/\s+\S*$/,'')+'…',brief})));
 }
-const partStates={waiting:'Wartet',query:'Formuliert Suchanfrage',research:'Recherchiert',writing:'Bearbeitet',done:'Fertig',error:'Fehlgeschlagen',stopped:'Gestoppt'};
+const partStates={queued:'Wartet',running:'In Arbeit',cancelled:'Abgebrochen',waiting:'Wartet',query:'Formuliert Suchanfrage',research:'Recherchiert',writing:'Bearbeitet',done:'Fertig',error:'Fehlgeschlagen',stopped:'Gestoppt'};
 function chatTeamHtml(team,live){
   const done=team.parts.filter(p=>p.state==='done').length;
   return '<section class="chat-team"><strong>Subagenten · '+done+' von '+team.parts.length+' fertig</strong>'+
