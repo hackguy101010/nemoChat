@@ -17,6 +17,8 @@ body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);fo
 #map:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
 .pin,.letter{display:grid;place-items:center;border:2px solid white;border-radius:50%;background:#136378;color:white;font:bold 13px system-ui}
 .pin{box-shadow:0 1px 5px #0009}
+.pin.waypoint{background:#5239a4;cursor:grab;font-size:12px}
+.pin.waypoint:active{cursor:grabbing}
 .letter{width:26px;height:26px;flex:none}
 .b{background:#90421c}
 footer{padding:10px;display:grid;gap:8px;max-height:55%;overflow:auto}
@@ -29,7 +31,16 @@ button[aria-pressed=true]{color:var(--bg);background:var(--accent);border-color:
 .name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #help,#status{font-size:13px;color:var(--muted);margin:0}
 #reading{font-variant-numeric:tabular-nums;font-weight:600;overflow-wrap:anywhere;white-space:pre-line}
-#measure-panel:not([hidden]){display:grid;gap:6px}
+#measure-panel:not([hidden]),#path-panel{display:grid;gap:6px;min-width:0}
+.controls{display:flex;flex-wrap:wrap;gap:5px}
+.controls button{flex:1 0 auto;min-height:36px;padding:4px 8px}
+button:disabled{opacity:.5;cursor:default}
+#path-details{font-variant-numeric:tabular-nums}
+#path-details summary{cursor:pointer;font-weight:600;padding:3px 0}
+#path-legs{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:4px;list-style:none;padding:0;margin:6px 0 0;max-height:100px;overflow:auto}
+#path-legs li{border-left:3px solid #8065cd;padding:3px 7px;font-size:13px}
+#path-legs span{display:inline-block;margin-left:8px;font-weight:600}
+#path-add{background:var(--accent);color:var(--bg);border-color:transparent}
 #copy-point{color:var(--accent)}
 #map.measuring{cursor:crosshair}
 .measuring::after{content:"";position:absolute;top:50%;left:50%;z-index:500;transform:translate(-50%,-50%);width:18px;height:18px;border:2px solid #fff;box-shadow:0 0 0 2px #151b23,0 1px 6px #0008;border-radius:50%;pointer-events:none;background:radial-gradient(circle,#151b23 2px,#fff 3px,transparent 4px)}
@@ -45,7 +56,22 @@ button[aria-pressed=true]{color:var(--bg);background:var(--accent);border-color:
     <button id="measure" type="button" aria-pressed="false" aria-keyshortcuts="M" disabled>Messen</button>
   </nav>
   <section id="measure-panel" hidden>
+    <div class="controls" role="group" aria-label="Messart">
+      <button type="button" id="direct-mode" aria-pressed="true">Luftlinie</button>
+      <button type="button" id="path-mode" aria-pressed="false">Weg messen</button>
+    </div>
     <output id="reading" aria-live="polite"></output>
+    <div id="path-panel" hidden>
+      <details id="path-details">
+        <summary title="Längen der Teilstrecken anzeigen"><span id="path-reading" role="status"></span></summary>
+        <ol id="path-legs" aria-label="Teilstrecken"></ol>
+      </details>
+      <div class="controls">
+        <button type="button" id="path-add" aria-keyshortcuts="Enter" title="Punkt am Fadenkreuz setzen (Eingabe)">Punkt setzen</button>
+        <button type="button" id="path-undo" aria-keyshortcuts="Backspace" title="Letzten Punkt entfernen">Rückgängig</button>
+        <button type="button" id="path-clear">Neu starten</button>
+      </div>
+    </div>
     <button id="copy-point" type="button">In Chatentwurf übernehmen</button>
   </section>
   <p id="help"></p>
@@ -78,6 +104,10 @@ function renderMap(){
   const points=[L.latLng(a.lat,a.lon)];
   if(b)points.push(L.latLng(b.lat,a.lon+((b.lon-a.lon+540)%360-180)));
   const together=b&&points[0].equals(points[1]);
+  // Only intermediate points are editable. A stays first, B (when present) always stays last.
+  const waypoints=[];
+  const pathPoints=()=>[points[0],...waypoints,...points.slice(1)];
+  const pathActive=()=>!panel.hidden&&!byId('path-panel').hidden;
   const focusMap=()=>root.focus({preventScroll:true});
   // Leaflet normally pans by whole pixels at unchanged zoom. Keep exact geographic targets.
   const exactView={animate:false,reset:true};
@@ -93,8 +123,9 @@ function renderMap(){
     focusMap();
   }
   function overview(){
-    if(!b)return locate(0);
-    map.fitBounds(points,{padding:[28,28],maxZoom:17,...exactView});
+    const bounds=pathActive()?pathPoints():points;
+    if(bounds.length===1)return locate(0);
+    map.fitBounds(bounds,{padding:[28,28],maxZoom:17,...exactView});
     focusMap();
   }
   places.forEach((place,i)=>{
@@ -117,34 +148,110 @@ function renderMap(){
   const help=(b?'A oder B zentriert den Ort. Pos1 zeigt beide.':'A zentriert den Ort.')+
     ' Pfeiltasten verschieben, + und − zoomen. M startet die Messung.';
   byId('help').textContent=help;
-  if(b)fit.textContent='Beide Orte zeigen';
+  const fitLabel=b?'Beide Orte zeigen':'Übersicht';
+  fit.textContent=fitLabel;
   fit.disabled=measure.disabled=false;
   fit.onclick=overview;
-  const lines=L.layerGroup().addTo(map);
+  const lines=L.layerGroup().addTo(map),pathLayers=L.layerGroup();
+  const send=byId('copy-point'),add=byId('path-add'),undo=byId('path-undo'),clear=byId('path-clear');
+  // Match the mean Earth radius used by placeDistance in the chat.
+  const distance=(from,to)=>map.distance(from,to)*(6371008.8/6371000);
+  const lengthLabel=metres=>metres<1000?Math.round(metres)+' m':(metres/1000).toLocaleString('de-DE',{maximumFractionDigits:2})+' km';
+  const pathLine=L.polyline([],{color:'#6744bf',weight:5,opacity:.93,interactive:false,smoothFactor:0});
+  const outline=L.polyline([],{color:'#fff',weight:8,opacity:.9,interactive:false,smoothFactor:0});
+  function drawPath(){
+    const route=pathPoints(),count=route.length-1;
+    outline.setLatLngs(route);pathLine.setLatLngs(route);
+    const lengths=route.slice(1).map((p,i)=>distance(route[i],p));
+    const total=lengths.reduce((sum,n)=>sum+n,0);
+    byId('path-reading').textContent=count?
+      'Gesamt ca. '+lengthLabel(total)+' · '+count+(count===1?' Teilstrecke':' Teilstrecken'):'Start bei A · Setze den ersten Punkt';
+    const details=byId('path-details');
+    if(!count)details.open=false;
+    if(details.open){
+      const label=i=>i===0?'A':b&&i===count?'B':String(i);
+      byId('path-legs').replaceChildren(...lengths.map((metres,i)=>{
+        const row=document.createElement('li'),value=document.createElement('span');
+        value.textContent=lengthLabel(metres);
+        row.append(label(i)+' → '+label(i+1),value);
+        return row;
+      }));
+    }
+    undo.disabled=clear.disabled=!waypoints.length;
+    add.disabled=repeatPoint(map.getCenter(),waypoints.length);
+    send.disabled=!count;
+  }
+  byId('path-details').ontoggle=()=>{if(pathActive()&&byId('path-details').open)drawPath()};
+  function repeatPoint(point,index){
+    const prev=waypoints[index-1]||points[0],next=waypoints[index+1]||points[1];
+    return distance(prev,point)<0.1||!!next&&distance(point,next)<0.1;
+  }
+  function renderPath(){
+    pathLayers.clearLayers();
+    pathLayers.addLayer(outline).addLayer(pathLine);
+    waypoints.forEach((point,i)=>{
+      const icon=L.divIcon({className:'pin waypoint',html:String(i+1),iconSize:[26,26],iconAnchor:[13,13]});
+      const marker=L.marker(point,{icon,draggable:true,keyboard:false,title:'Wegpunkt '+(i+1)+' verschieben'}).addTo(pathLayers);
+      let before;
+      marker.on('dragstart',()=>{before=waypoints[i]});
+      marker.on('drag',()=>{waypoints[i]=marker.getLatLng();drawPath()});
+      marker.on('dragend',()=>{
+        if(repeatPoint(waypoints[i],i)){
+          waypoints[i]=before;
+          marker.setLatLng(before);drawPath();
+        }
+      });
+    });
+    drawPath();
+  }
+  function appendPoint(point){
+    if(repeatPoint(point,waypoints.length))return;
+    waypoints.push(point);renderPath();focusMap();
+  }
+  add.onclick=()=>appendPoint(map.getCenter());
+  undo.onclick=()=>{waypoints.pop();renderPath();focusMap()};
+  clear.onclick=()=>{waypoints.length=0;renderPath();focusMap()};
   function updateMeasurement(){
     if(panel.hidden)return;
+    if(pathActive()){
+      add.disabled=repeatPoint(map.getCenter(),waypoints.length);
+      return;
+    }
     const center=map.getCenter(),point=center.wrap();
     lines.clearLayers();
     const readings=points.map((p,i)=>{
       const near=L.latLng(p.lat,center.lng+L.Util.wrapNum(p.lng-center.lng,[-180,180]));
       L.polyline([center,near],{color:i?'#90421c':'#136378',weight:3,dashArray:'6 5',interactive:false}).addTo(lines);
-      // Match the mean Earth radius used by placeDistance in the chat.
-      const metres=map.distance(center,near)*(6371008.8/6371000);
-      const value=metres<1000?Math.round(metres)+' m':(metres/1000).toLocaleString('de-DE',{maximumFractionDigits:2})+' km';
-      return (i?'B':'A')+' · '+value;
+      return (i?'B':'A')+' · '+lengthLabel(distance(center,near));
     });
     byId('reading').textContent='Luftlinie zum Fadenkreuz: '+readings.join(' / ')+'\n'+point.lat.toFixed(5)+', '+point.lng.toFixed(5);
   }
-  function toggleMeasurement(){
-    panel.hidden=!panel.hidden;
+  function showMeasurement(){
+    const path=pathActive();
     root.classList.toggle('measuring',!panel.hidden);
+    map.doubleClickZoom[path?'disable':'enable']();
     measure.textContent=panel.hidden?'Messen':'Messung beenden';
     measure.setAttribute('aria-pressed',String(!panel.hidden));
+    fit.textContent=path?'Weg zeigen':fitLabel;
+    send.textContent=path?'Weg in Chatentwurf übernehmen':'In Chatentwurf übernehmen';
+    send.disabled=false;
+    byId('direct-mode').setAttribute('aria-pressed',String(!path));
+    byId('path-mode').setAttribute('aria-pressed',String(path));
+    byId('reading').hidden=path;
     byId('help').textContent=panel.hidden?help:
+      path?(b?'Tippe Zwischenpunkte von A nach B der Reihe nach an.':'Tippe ab A die Punkte der Reihe nach an.')+
+        ' Ziehe Punkte zum Korrigieren. „Punkt setzen“ nutzt das Fadenkreuz.':
       'Ziel antippen oder die Karte unter dem Fadenkreuz verschieben. M beendet die Messung.';
     lines.clearLayers();
+    if(path){pathLayers.addTo(map);renderPath()}else pathLayers.remove();
     resizeMap();updateMeasurement();focusMap();
   }
+  function toggleMeasurement(){
+    panel.hidden=!panel.hidden;
+    showMeasurement();
+  }
+  byId('direct-mode').onclick=()=>{byId('path-panel').hidden=true;showMeasurement()};
+  byId('path-mode').onclick=()=>{byId('path-panel').hidden=false;showMeasurement()};
   measure.onclick=toggleMeasurement;
   // Only view changes are exposed to Nemo. Sharing a point requires a separate user click.
   window.nemoMapControl=action=>{
@@ -161,10 +268,17 @@ function renderMap(){
     return true;
   };
   map.on('moveend',updateMeasurement);
-  map.on('click',event=>{if(!panel.hidden)map.setView(event.latlng,map.getZoom(),exactView)});
-  const send=byId('copy-point');
+  map.on('click',event=>{
+    if(pathActive())appendPoint(event.latlng);
+    else if(!panel.hidden)map.setView(event.latlng,map.getZoom(),exactView);
+  });
   send.hidden=window.parent===window;
   send.onclick=()=>{
+    if(pathActive()){
+      const via=waypoints.map(p=>{const {lat,lng}=p.wrap();return {lat,lon:lng}});
+      window.parent.postMessage({type:'nemo-map-path',via},location.origin);
+      return;
+    }
     const point=map.getCenter().wrap();
     window.parent.postMessage({type:'nemo-map-point',lat:point.lat,lon:point.lng},location.origin);
   };
@@ -174,7 +288,9 @@ function renderMap(){
     if(key==='escape'){
       if(!panel.hidden)toggleMeasurement();
       else if(window.parent!==window)window.parent.postMessage({type:'nemo-map-close'},location.origin);
-    }else if(key==='home')overview();
+    }else if(pathActive()&&key==='enter'&&event.target===root){if(!event.repeat)add.click()}
+    else if(pathActive()&&key==='backspace'){if(!event.repeat)undo.click()}
+    else if(key==='home')overview();
     else if(key==='a')locate(0);
     else if(key==='b'&&b)locate(1);
     else if(key==='m'){if(!event.repeat)toggleMeasurement()}

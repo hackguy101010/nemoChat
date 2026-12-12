@@ -1,0 +1,44 @@
+# Übergabe zu Google Drive und SSH
+
+Stand v15.1 · 12. Dezember 2026
+
+Beide Funktionen sind begonnen und auf Wunsch des Nutzers zurückgestellt. Sie bleiben im Plus-Menü verfügbar. Die Einrichtung, die Tests mit echten Konten und Geräten sowie die weitere Entwicklung folgen später.
+
+## Google Drive
+
+**Stand seit v15.0**
+
+Unter **Plus → Google Drive** kann man eine Datei über die Dateiauswahl des Geräts in einen Chatentwurf übernehmen. Außerdem ist eine direkte Google-Anmeldung mit Dateiauswahl vorbereitet. Dafür benötigt der Cloudflare Worker die drei in der [Einrichtungsanleitung](INTEGRATIONEN.md) beschriebenen Google-Werte. Die Verbindung von Google Drive mit ChatGPT richtet die Anmeldung in Nemo nicht ein.
+
+**Bisher geprüft**
+
+Auf der veröffentlichten Website wurde eine lokale Textdatei über die Geräteauswahl angehängt, angezeigt und wieder entfernt. Die automatisierten Tests für die direkte Anmeldung, die Dateiauswahl bei Google und den Download verwenden simulierte Antworten. **Der gesamte Ablauf mit einem echten Google-Konto ist noch ungetestet.** Ob die drei Werte bereits in Cloudflare hinterlegt sind, wurde nicht verifiziert.
+
+**Beim Fortsetzen**
+
+- [ ] Die Google-Konfiguration in Cloudflare prüfen und bei Bedarf nach [Anleitung](INTEGRATIONEN.md) ergänzen. Keine Zugangsdaten ins Repository oder in die Übergabe schreiben.
+- [ ] Auf dem Windows-PC und dem Android-Gerät mit einem echten Google-Konto anmelden. Ein unkritisches Dokument, eine Tabelle und eine normale Datei auswählen. Vorschau, Dateiname und Inhalte im Entwurf prüfen.
+- [ ] Abbruch, fehlende Freigabe und erneute Anmeldung ausprobieren. Vorhandener Text und Anhänge müssen erhalten bleiben.
+- [ ] Ergebnisse festhalten, gefundene Fehler beheben und anschließend den weiteren Funktionsumfang abstimmen. Derzeit übernimmt Nemo eine Kopie. Bei Google-Tabellen wird nur das erste Blatt als CSV importiert.
+
+Relevante Dateien sind [drive.client.js](drive.client.js), [chat.html](chat.html), [worker.js](worker.js) und [tests/browser.test.mjs](tests/browser.test.mjs).
+
+## SSH-Rechner
+
+**Stand seit v13.0 bis v13.3**
+
+Unter **Plus → SSH-Rechner** sind die Kopplung eines eigenen Rechners, ein lokaler Python-Helfer, Statusberichte und das Anhängen eines Berichts an den Chat vorbereitet. Zusätzlich gibt es einen getrennten Zugang für Programmaufträge, vorgegebene Aktionen und lokal konfigurierbare Programme mit Bestätigung.
+
+**Teststand**
+
+**Der Ablauf mit einem echten SSH-Rechner des Nutzers ist noch ungetestet.** Die vorhandenen Karten- und Drive-Tests decken SSH nicht ab. Die praktische Erprobung ist derzeit aufwendig. Die Funktion muss noch getestet und weiterentwickelt werden.
+
+**Beim Fortsetzen**
+
+- [ ] Auf einem eigenen Testrechner die Kopplung, den Empfang eines Statusberichts und die Übernahme in einen Entwurf prüfen.
+- [ ] Mit einer einfachen Versionsabfrage prüfen, ob der Auftrag auf dem vorgesehenen Rechner ankommt und die Ausgabe im Chat erscheint.
+- [ ] Lokale Bestätigung und Ablehnung eines eigenen Programms prüfen. Auch einen ausgeschalteten Helfer, Zeitüberschreitung und Abbruch testen.
+- [ ] Prüfen, ob sich der Befehlszugang separat widerrufen und die Kopplung vollständig trennen lässt.
+- [ ] Testergebnisse dokumentieren, Fehler beheben, automatisierte Tests ergänzen und danach die nächsten gewünschten Aktionen mit dem Nutzer festlegen.
+
+Relevante Dateien sind [ssh-resource.client.js](ssh-resource.client.js), [ssh-resource.js](ssh-resource.js), [ssh-commands.js](ssh-commands.js) und [nemo-ssh-status.py](nemo-ssh-status.py). Die bisherige Bedienung ist in der [Roadmap](ROADMAP.md) unter v13.0, v13.2 und v13.3 beschrieben.

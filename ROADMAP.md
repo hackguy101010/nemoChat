@@ -216,6 +216,18 @@ Beim Wechsel zwischen A und B und beim Einblenden der Messung behält Nemo die e
 
 Die automatischen Tests verwenden simulierte Antworten für die Google-Anmeldung, die Dateiauswahl und den Download. Offen bleibt der Test mit einem echten Google-Konto nach Einrichtung des Direktzugriffs.
 
+### Wege mit Zwischenpunkten messen · v15.1
+
+Unter **Plus → Kartensuche** zum Beispiel `Semperoper Dresden → Frauenkirche Dresden` suchen. Die Karte öffnen und **Messen → Weg messen** wählen. A und B bleiben als Start und Ziel stehen. Tippe auf die Abbiegungen von A in Richtung B. Vier Zwischenpunkte ergeben fünf Teilstrecken. Du kannst weitere Punkte setzen. Bei einer Suche nach nur einem Ort beginnt die Messung dort und endet am letzten gesetzten Punkt.
+
+Zum Korrigieren einen nummerierten Punkt verschieben. **Rückgängig** entfernt den letzten Punkt, **Neu starten** entfernt alle selbst gesetzten Punkte. **Weg zeigen** passt den Kartenausschnitt an. Mit den Pfeiltasten lässt sich die Karte unter dem Fadenkreuz bewegen. **Punkt setzen** oder die Eingabetaste auf der Karte übernimmt diese Position. Die Rücktaste entfernt den letzten Punkt.
+
+Ein Klick auf die Gesamtlänge zeigt die einzelnen Abschnitte. Nemo addiert die direkten Entfernungen zwischen aufeinanderfolgenden Punkten. Setze an Kurven mehr Punkte, damit die Linie dem tatsächlichen Weg folgt. Die Summe wird vor dem Runden berechnet. **Weg in Chatentwurf übernehmen** ergänzt die Koordinaten, die Teilstrecken und die Gesamtlänge. Beim Wechsel zur Luftlinie bleiben die Punkte erhalten, bis die Kartenansicht geschlossen wird.
+
+## Zurückgestellte Arbeiten
+
+Die [Übergabe zu Google Drive und SSH](OFFENE_ARBEITEN.md) dokumentiert den begonnenen Funktionsumfang und die ausstehenden Tests. Beide Themen werden auf Wunsch des Nutzers später fortgesetzt.
+
 ## Nächste Erweiterungen
 
-Nach dem Test der Drive-Anmeldung folgen Google Kalender, Gmail und GitHub mit Projektbearbeitung. [Schnittstellen, Anmeldung und Testfälle](INTEGRATIONEN.md#weitere-geplante-integrationen) sind für alle drei beschrieben. Weitere Erweiterungen folgen danach. Die nächsten SSH-Aktionen sind auf Wunsch zurückgestellt.
+Für Google Kalender, Gmail und GitHub mit Projektbearbeitung sind [Schnittstellen, Anmeldung und Testfälle](INTEGRATIONEN.md#weitere-geplante-integrationen) beschrieben. Weitere Erweiterungen folgen danach.

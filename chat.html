@@ -185,7 +185,7 @@ main{container-type:inline-size}
 </head>
 <body>
 <div id="app">
-<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v15.0</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
+<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v15.1</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
 <main>
 <div id="top"><button id="menu" type="button" aria-label="Chatliste" aria-controls="side">☰</button><h2 id="ttl">Neuer Chat</h2><button id="current-project" type="button" title="Projektübersicht öffnen" hidden></button>
@@ -199,7 +199,7 @@ main{container-type:inline-size}
 <div id="remark-state" role="status"></div>
 <div id="chips"></div>
 <div id="attachState" role="status"></div>
-<div id="map-help" hidden><small>Suche einen Ort oder vergleiche zwei Orte mit →. Öffne die Karte zum Messen.</small> <button type="button" id="map-separator">Zweiten Ort ergänzen</button></div>
+<div id="map-help" hidden><small>Suche einen Ort oder vergleiche zwei Orte mit →. Unter „Messen“ kannst du einen Weg mit Zwischenpunkten einzeichnen.</small> <button type="button" id="map-separator">Zweiten Ort ergänzen</button></div>
 <small id="background-help" hidden>Einmaliger Text- oder Rechercheauftrag mit dem Aufgabenmodell. Nemo kann Teilaufgaben verteilen. Nach der Bestätigung kannst du den Tab schließen.</small>
 <small id="price-help" hidden>Erste Zeile: Produkt und genaue Variante (max. 160 Zeichen). Darunter kannst du deine Frage ergänzen.
   <label><input id="price-portal" type="checkbox">Direkt in den Portalen suchen</label>
@@ -2178,13 +2178,19 @@ function showPreview(file,trigger){
     function onMapMessage(event){
       if(event.origin!==location.origin||event.source!==frame.contentWindow||preview!==state||curId!==state.owner)return;
       if(event.data?.type==='nemo-map-close'){closePreview();return}
-      if(event.data?.type!=='nemo-map-point')return;
-      const {lat,lon}=event.data;
-      if(!Number.isFinite(lat)||Math.abs(lat)>90||!Number.isFinite(lon)||Math.abs(lon)>180)return;
+      const valid=p=>Number.isFinite(p?.lat)&&Math.abs(p.lat)<=90&&Number.isFinite(p.lon)&&Math.abs(p.lon)<=180;
+      let text;
+      if(event.data?.type==='nemo-map-path'){
+        const {via}=event.data;
+        if(!Array.isArray(via)||!via.every(valid)||(!via.length&&points.length===1))return;
+        text=measuredPathText(points,via);
+      }else if(event.data?.type==='nemo-map-point'&&valid(event.data)){
+        const {lat,lon}=event.data;
+        const distances=points.map(p=>p.title+': '+pairDistanceLabel({metres:placeDistance(p,{lat,lon})}));
+        text='Kartenpunkt: '+lat.toFixed(5)+', '+lon.toFixed(5)+'\n'+distances.join('\n');
+      }else return;
       if(busy){alert('Warte mit der Übernahme, bis die laufende Antwort fertig ist.');return}
       const input=$('#t');
-      const distances=points.map(p=>p.title+': '+pairDistanceLabel({metres:placeDistance(p,{lat,lon})}));
-      const text='Kartenpunkt: '+lat.toFixed(5)+', '+lon.toFixed(5)+'\n'+distances.join('\n');
       closePreview(false);
       selectTool('chat');
       input.value=[input.value,text].filter(Boolean).join('\n\n');
@@ -2494,10 +2500,24 @@ function placeDistance(a,b){
     Math.cos(a.lat*radians)*Math.cos(b.lat*radians)*Math.sin((b.lon-a.lon)*radians/2)**2;
   return 2*6371008.8*Math.asin(Math.sqrt(Math.max(0,Math.min(1,h))));
 }
+function mapLength(metres){
+  return metres<1000?Math.round(metres)+' m':(metres/1000).toLocaleString('de-DE',{maximumFractionDigits:2})+' km';
+}
+function measuredPathText([a,b],via){
+  const route=[a,...via];
+  if(b)route.push(b);
+  let total=0;
+  const rows=route.map((p,i)=>{
+    const name=i===0?'A · '+a.title:b&&i===route.length-1?'B · '+b.title:'Punkt '+i;
+    const leg=i?placeDistance(route[i-1],p):0;
+    total+=leg;
+    return name+': '+p.lat.toFixed(5)+', '+p.lon.toFixed(5)+(i?' (+'+mapLength(leg)+')':'');
+  });
+  const n=route.length-1;
+  return 'Manuell gemessener Weg: ca. '+mapLength(total)+' · '+n+(n===1?' Teilstrecke':' Teilstrecken')+'\n'+rows.join('\n');
+}
 function pairDistanceLabel(step){
-  if(!Number.isFinite(step.metres))return '';
-  const value=step.metres<1000?Math.round(step.metres)+' m':(step.metres/1000).toLocaleString('de-DE',{maximumFractionDigits:2})+' km';
-  return 'Luftlinie ca. '+value;
+  return Number.isFinite(step.metres)?'Luftlinie ca. '+mapLength(step.metres):'';
 }
 function placePairText(step){
   const rows=step.ends.map((end,i)=>{

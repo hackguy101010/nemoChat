@@ -429,3 +429,134 @@ test('Closing the Drive dialog cancels a download and leaves no pending attachme
   assert.equal(await page.inputValue('#t'),'Meine Frage dazu');
   assert.equal(await page.locator('#sd').isEnabled(),true);
 });
+
+async function openPath(t,{pair=true,mobile=false}={}){
+  const {page,queries}=await openChat(t,mobile);
+  await search(page,pair?places.map(p=>p.title).join(' → '):places[0].title);
+  await page.fill('#t','Wie lang ist der Weg?');
+  const press=mobile?'tap':'click';
+  await page[press](pair?'[data-place-pair]':'[data-map-hit]');
+  const frame=page.frameLocator('#preview-content iframe');
+  await frame.locator('#measure')[press]();
+  await frame.locator('#path-mode')[press]();
+  const map=frame.locator('#map'),reading=frame.locator('#path-reading');
+  const put=async(x,y)=>{
+    const {width,height}=await map.boundingBox();
+    await map[press]({position:{x:width*x,y:height*y}});
+  };
+  return {page,frame,map,reading,put,queries};
+}
+
+test('Four intermediate points make five consecutive segments with a consistent total and unsent draft',async t=>{
+  const {page,frame,reading,put,queries}=await openPath(t);
+  assert.match(await reading.innerText(),/527 m · 1 Teilstrecke$/);
+  for(const [x,y] of [[.25,.25],[.38,.67],[.52,.23],[.69,.55]])await put(x,y);
+  const measured=await reading.innerText();
+  assert.match(measured,/^Gesamt ca\. .* · 5 Teilstrecken$/);
+  assert.equal(await frame.locator('.waypoint').count(),4);
+  await frame.locator('summary').click();
+  await frame.locator('#path-legs li').first().waitFor();
+  const legs=await frame.locator('#path-legs li').allTextContents();
+  assert.deepEqual(legs.map(s=>s.split('→')[0].trim()),['A','1','2','3','4']);
+  const distances=await frame.locator('#path-legs span').allInnerTexts();
+  const inMetres=s=>parseFloat(s.replace(',','.'))*(s.endsWith('km')?1000:1);
+  const total=inMetres(measured.split(' · ')[0].replace('Gesamt ca. ',''));
+  assert.ok(total>527);
+  assert.ok(Math.abs(total-distances.reduce((sum,s)=>sum+inMetres(s),0))<=8);
+  await frame.locator('#copy-point').click();
+  await page.locator('#file-preview').waitFor({state:'hidden'});
+  const draft=await page.inputValue('#t');
+  assert.ok(draft.startsWith('Wie lang ist der Weg?\n\nManuell gemessener Weg: '+measured.replace('Gesamt ','')));
+  assert.match(draft,/A · Semperoper Dresden: 51\.05450, 13\.73520/);
+  assert.match(draft,/B · Frauenkirche Dresden: 51\.05190, 13\.74150/);
+  assert.equal((draft.match(/Punkt \d+:/g)||[]).length,4);
+  assert.deepEqual([...draft.matchAll(/\(\+([^)]+)\)/g)].map(m=>m[1]),distances);
+  assert.equal(await page.locator('.w.u, .w .u').count(),1);
+  assert.deepEqual(queries,places.map(p=>p.title));
+});
+
+test('Single start on a phone supports more than five segments, undo and reset',async t=>{
+  const {page,frame,reading,put}=await openPath(t,{pair:false,mobile:true});
+  assert.equal(await frame.locator('#copy-point').isDisabled(),true);
+  assert.equal(await frame.locator('#path-add').isDisabled(),true);
+  for(const [x,y] of [[.25,.28],[.48,.21],[.72,.26],[.81,.42],[.70,.63],[.34,.74]])await put(x,y);
+  assert.match(await reading.innerText(),/6 Teilstrecken/);
+  assert.equal(await frame.locator('body').evaluate(el=>el.scrollWidth<=el.clientWidth),true);
+  await frame.locator('#path-undo').tap();
+  assert.match(await reading.innerText(),/5 Teilstrecken/);
+  assert.equal(await frame.locator('.waypoint').count(),5);
+  await frame.locator('#path-clear').tap();
+  assert.match(await reading.innerText(),/Start bei A/);
+  assert.equal(await frame.locator('#copy-point').isDisabled(),true);
+  assert.equal(await frame.locator('#path-undo').isDisabled(),true);
+  assert.equal(await frame.locator('.waypoint').count(),0);
+  await put(.5,.2);
+  assert.match(await reading.innerText(),/1 Teilstrecke$/);
+  await frame.locator('#copy-point').tap();
+  await page.locator('#file-preview').waitFor({state:'hidden'});
+  const draft=await page.inputValue('#t');
+  assert.match(draft,/1 Teilstrecke\nA · Semperoper Dresden: .*\nPunkt 1: /);
+  assert.doesNotMatch(draft,/B · /);
+});
+
+test('Dragging a waypoint recalculates both adjoining segments and keeps the path when switching modes',async t=>{
+  const {page,frame,reading,put}=await openPath(t);
+  await put(.42,.27);
+  const before=await reading.innerText();
+  const box=await frame.locator('.waypoint').boundingBox();
+  await page.mouse.move(box.x+13,box.y+13);
+  await page.mouse.down();
+  await page.mouse.move(box.x+20,box.y+190,{steps:10});
+  await page.mouse.up();
+  const after=await reading.innerText();
+  assert.notEqual(after,before);
+  assert.match(after,/2 Teilstrecken/);
+  await frame.locator('#direct-mode').click();
+  assert.equal(await frame.locator('.waypoint').count(),0);
+  await frame.locator('#reading').waitFor();
+  await frame.locator('#path-mode').click();
+  await page.keyboard.press('Escape');
+  await frame.locator('#measure-panel').waitFor({state:'hidden'});
+  await page.keyboard.press('m');
+  await page.keyboard.press('Home');
+  assert.equal(await reading.innerText(),after);
+  assert.equal(await frame.locator('.waypoint').count(),1);
+  await frame.locator('#path-undo').click();
+  assert.match(await reading.innerText(),/527 m · 1 Teilstrecke$/);
+});
+
+test('Keyboard waypoints cannot double count an unchanged crosshair position',async t=>{
+  const {page,frame,reading,map}=await openPath(t);
+  await map.focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  assert.equal(await frame.locator('.waypoint').count(),1);
+  await page.keyboard.press('ArrowRight');
+  await frame.locator('#path-add:enabled').waitFor();
+  await frame.locator('#path-add').click();
+  assert.match(await reading.innerText(),/3 Teilstrecken/);
+  await page.keyboard.press('Backspace');
+  assert.match(await reading.innerText(),/2 Teilstrecken/);
+  await page.keyboard.press('Backspace');
+  assert.match(await reading.innerText(),/527 m · 1 Teilstrecke$/);
+});
+
+test('Five sections remain connected after panning, zooming and fitting on a small screen',async t=>{
+  const {page,frame,reading,put}=await openPath(t,{mobile:true});
+  await page.setViewportSize({width:360,height:720});
+  for(const [x,y] of [[.35,.17],[.53,.28],[.31,.45],[.69,.55]])await put(x,y);
+  const measured=await reading.innerText();
+  assert.match(measured,/5 Teilstrecken$/);
+  await frame.locator('#places button').last().tap();
+  await frame.locator('#fit').tap();
+  await frame.locator('#path-reading').tap();
+  await frame.locator('#path-legs li').last().waitFor();
+  assert.equal(await frame.locator('#path-legs li').count(),5);
+  assert.equal(await reading.innerText(),measured);
+  const path=frame.locator('.leaflet-overlay-pane path').last();
+  assert.equal(((await path.getAttribute('d')).match(/L/g)||[]).length,5);
+  assert.equal(await frame.locator('body').evaluate(el=>el.scrollWidth<=el.clientWidth),true);
+  await frame.locator('#path-clear').tap();
+  assert.match(await reading.innerText(),/527 m · 1 Teilstrecke$/);
+  assert.equal(await frame.locator('#path-legs li').count(),1);
+});
