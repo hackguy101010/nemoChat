@@ -168,6 +168,12 @@ Im geöffneten Chat zeigt Nemo den Status eines Hintergrundauftrags und die Beit
 
 Sobald das Ergebnis zu sehen ist, kann man direkt dazu weiterfragen, es kopieren oder vorlesen lassen. Über „Details öffnen“ erreicht man die Aufgabenansicht. Wer dort einen Auftrag löscht, entfernt auch die zugehörige Antwort aus der Anzeige im Chat, sobald der Chat erneut geladen wird.
 
+### Hintergrundaufträge abbrechen und erneut starten · v14.2
+
+Im Chat und in der Detailansicht unter „Geplante Aufgaben“ lässt sich ein wartender oder laufender Hintergrundauftrag mit „Abbrechen“ beenden. Bereits gesendete Anfragen an externe Dienste können noch zu Ende laufen. Nemo verwirft verspätete Antworten des abgebrochenen Versuchs.
+
+„Erneut starten“ stellt einen abgebrochenen oder fehlgeschlagenen Auftrag mit seinem gespeicherten Gesprächskontext wieder in die Warteschlange. Fertige Teilbeiträge werden übernommen. Nemo führt offene und fehlgeschlagene Teile erneut aus und erstellt die gemeinsame Antwort. Der ursprüngliche Link führt auch nach dem Neustart zum Auftrag.
+
 ## Weitere offene Wünsche
 
 | Bereich | Umfang |

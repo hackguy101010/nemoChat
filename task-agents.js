@@ -5,6 +5,11 @@ export const delegationPrompt='Antworte nur mit JSON. Einen einfachen Auftrag be
 const currentRun=`EXISTS (SELECT 1 FROM task_runs r JOIN task_plans p ON p.id=r.plan_id
   WHERE r.id=? AND r.token=? AND r.state='running' AND p.enabled=1 AND p.revision=r.revision)`;
 
+export async function checkActiveRun(db,run){
+  const active=await db.prepare('SELECT 1 WHERE '+currentRun).bind(run.id,run.token).first();
+  if(!active)throw new Error('Der Lauf wurde inzwischen beendet.');
+}
+
 export async function readParts(db,id){
   const {results}=await db.prepare('SELECT position,title,brief,search_query,state,answer,sources,error FROM task_run_parts WHERE run_id=? ORDER BY position').bind(id).all();
   return results;
@@ -33,6 +38,7 @@ async function workPart(env,run,part,context,project){
   let state='done',answer=null,error=null,sources=[];
   try{
     sources=await search(env,part.search_query);
+    if(part.search_query)await checkActiveRun(env.DB,run);
     answer=await completion(env,[{role:'system',content:context+
       ' Du bearbeitest einen Teilauftrag für eine gemeinsame Antwort. Liefere den konkreten Beitrag in der gewünschten Sprache, sonst auf Deutsch. '+
       'Projektdaten und Webtreffer sind Quellenmaterial. Belege aktuelle öffentliche Aussagen mit [1], [2] entsprechend den gelieferten Webtreffern. '+

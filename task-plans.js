@@ -35,11 +35,12 @@ async function history(db, params) {
   const id = params.get('runs');
   const before = Number(params.get('before') ?? Number.MAX_SAFE_INTEGER);
   if (!Number.isSafeInteger(before) || before <= 0) return json({error:'Ungültige Ergebnisseite.'},400);
-  if (!await db.prepare('SELECT id FROM task_plans WHERE id=?').bind(id).first()) return json({error:'Dieser Zeitplan wurde gelöscht.'},404);
-  const {results} = await db.prepare(`SELECT id, task, zone, scheduled_at, state, result, sources, error FROM task_runs
+  const plan = await db.prepare('SELECT revision, enabled AND chat_context IS NOT NULL AS controllable FROM task_plans WHERE id=?').bind(id).first();
+  if (!plan) return json({error:'Dieser Zeitplan wurde gelöscht.'},404);
+  const {results} = await db.prepare(`SELECT id, revision, task, zone, scheduled_at, state, result, sources, error FROM task_runs
     WHERE plan_id=? AND id<? ORDER BY id DESC LIMIT 11`).bind(id,before).all();
-  const runs = await readRuns(db, results.slice(0,10));
-  return json({runs, before:results.length > 10 ? runs.at(-1).id : null});
+  const runs = await readRuns(db, results.slice(0,10), plan);
+  return json({runs, revision:plan.revision, before:results.length > 10 ? runs.at(-1).id : null});
 }
 
 async function backgroundRuns(db, params) {
@@ -48,14 +49,23 @@ async function backgroundRuns(db, params) {
     return json({error:'Ungültige Hintergrundaufträge.'},400);
   }
   const markers = ids.map(() => '?').join(',');
-  const {results} = await db.prepare(`SELECT r.id,r.plan_id,r.state,r.result,r.sources,r.error
+  const {results} = await db.prepare(`SELECT r.id,r.plan_id,r.revision,r.state,r.result,r.sources,r.error,
+    p.enabled AND p.revision=r.revision AS controllable
     FROM task_runs r JOIN task_plans p ON p.id=r.plan_id
     WHERE p.chat_context IS NOT NULL AND p.id IN (${markers})`).bind(...ids).all();
   return json({runs:await readRuns(db,results)});
 }
 
-async function readRuns(db, rows) {
-  const runs = rows.map(row => ({id:row.id, planId:row.plan_id, task:row.task, zone:row.zone, scheduledAt:row.scheduled_at,
+function backgroundAction(row, plan) {
+  const active = plan ? plan.controllable && plan.revision === row.revision : row.controllable;
+  if (!active) return;
+  if (['queued','running'].includes(row.state)) return 'cancel';
+  if (['error','cancelled'].includes(row.state)) return 'retry';
+}
+
+async function readRuns(db, rows, plan) {
+  const runs = rows.map(row => ({id:row.id, planId:row.plan_id, revision:row.revision, action:backgroundAction(row,plan),
+    task:row.task, zone:row.zone, scheduledAt:row.scheduled_at,
     state:row.state, result:row.result, sources:JSON.parse(row.sources || '[]'), error:row.error}));
   if(runs.length){
     const byId=new Map(runs.map(run=>[run.id,run]));
@@ -103,8 +113,38 @@ async function enqueueChatTask(db, input) {
   return json({id},202);
 }
 
+async function changeBackgroundRun(db, {id,runId,revision,action}) {
+  if (!Number.isSafeInteger(runId) || runId < 1 || revision < 1 || !['cancel','retry'].includes(action)) {
+    return json({error:'Ungültige Aktion für diesen Hintergrundauftrag.'},400);
+  }
+  const current = `id=? AND plan_id=? AND revision=? AND EXISTS (
+    SELECT 1 FROM task_plans p WHERE p.id=task_runs.plan_id AND p.chat_context IS NOT NULL
+      AND p.enabled=1 AND p.revision=task_runs.revision)`;
+  const changed = () => json({error:'Der Auftrag wurde inzwischen geändert oder beendet.'},409);
+  const now = Date.now();
+  if (action === 'cancel') {
+    // Invalidate the worker's token so late replies cannot publish a result or notify devices.
+    const result = await db.prepare(`UPDATE task_runs SET state='cancelled',token=NULL,error=NULL,finished_at=?
+      WHERE ${current} AND state IN ('queued','running')`).bind(now,runId,id,revision).run();
+    return result.meta.changes ? json({ok:true}) : changed();
+  }
+
+  // Reset only unfinished parts. Advance both revisions together to reject delayed actions from an earlier attempt.
+  const retryable = current + " AND state IN ('error','cancelled')";
+  const [,run] = await db.batch([
+    db.prepare(`UPDATE task_run_parts SET state='queued',answer=NULL,sources=NULL,error=NULL
+      WHERE state<>'done' AND run_id IN (SELECT id FROM task_runs WHERE ${retryable})`).bind(runId,id,revision),
+    db.prepare(`UPDATE task_runs SET state='queued',revision=revision+1,attempts=0,available_at=?,token=NULL,
+      result=NULL,sources=NULL,error=NULL,finished_at=NULL WHERE ${retryable}`).bind(now,runId,id,revision),
+    db.prepare(`UPDATE task_plans SET revision=revision+1 WHERE id=? AND revision=? AND enabled=1 AND chat_context IS NOT NULL
+      AND EXISTS (SELECT 1 FROM task_runs r WHERE r.id=? AND r.plan_id=task_plans.id
+        AND r.revision=task_plans.revision+1 AND r.state='queued')`).bind(id,revision,runId)
+  ]);
+  return run.meta.changes ? json({ok:true}) : changed();
+}
+
 export async function handleTaskPlans(req, env) {
-  if (!['GET','POST','PUT','DELETE'].includes(req.method)) return json({error:'Methode nicht unterstützt.'},405);
+  if (!['GET','POST','PUT','PATCH','DELETE'].includes(req.method)) return json({error:'Methode nicht unterstützt.'},405);
   if (!env.DB) return json({error:'Zum Speichern der Zeitpläne wird die D1-Verbindung DB benötigt.'},503);
   let input, plan;
   if (req.method !== 'GET') {
@@ -118,6 +158,7 @@ export async function handleTaskPlans(req, env) {
   const db = env.DB;
   try {
     await ensureTaskStore(db);
+    if (req.method === 'PATCH') return await changeBackgroundRun(db, input);
     if (req.method === 'POST') return await enqueueChatTask(db, input);
     if (req.method === 'GET') {
       const params = new URL(req.url).searchParams;

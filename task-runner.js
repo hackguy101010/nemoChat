@@ -1,5 +1,5 @@
 import { completion, search, retryable, isTransportError } from './task-model.js';
-import { delegationPrompt, readParts, planParts, executeParts } from './task-agents.js';
+import { checkActiveRun, delegationPrompt, readParts, planParts, executeParts } from './task-agents.js';
 import { nextOccurrence } from './task-clock.js';
 import { ensureTaskStore } from './task-store.js';
 
@@ -75,6 +75,7 @@ async function executeTask(env, run) {
   let parts=plan.use_agents?await readParts(env.DB,run.id):[];
   let query=null;
   if(!parts.length){
+    await checkActiveRun(env.DB,run);
     const format=plan.use_agents?delegationPrompt:'Antworte nur mit JSON: {"query":null} oder {"query":"präzise Websuchanfrage"}.';
     const route=await completion(env,[{role:'system',content:context+
       ' Entscheide, ob für den Auftrag öffentlich zugängliche Webquellen gebraucht werden. Für aktuelle Fakten, Nachrichten und Veranstaltungen recherchiere. Berücksichtige Ort und Zeitraum. Verwende nur öffentliche Suchbegriffe. Sende keine privaten Angaben oder Zugangsdaten an die Suche. '+format},searchTask],plan.use_agents?950:350);
@@ -89,7 +90,11 @@ async function executeTask(env, run) {
   }
   let sources,notes;
   if(parts.length)({sources,notes}=await executeParts(env,run,parts,context,project));
-  else sources=await search(env,query);
+  else {
+    if(query)await checkActiveRun(env.DB,run);
+    sources=await search(env,query);
+  }
+  await checkActiveRun(env.DB,run);
   const result = await completion(env,[{role:'system',content:context +
     ' Führe den gespeicherten Auftrag jetzt aus. Antworte auf Deutsch, sofern keine andere Sprache verlangt ist. ' +
     'Bei aktuellen öffentlichen Angaben stütze dich auf die gelieferten Webtreffer. Nenne fehlende Informationen offen. ' +

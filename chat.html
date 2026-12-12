@@ -178,7 +178,7 @@ main{container-type:inline-size}
 </head>
 <body>
 <div id="app">
-<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v14.1</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
+<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v14.2</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
 <main>
 <div id="top"><button id="menu" type="button" aria-label="Chatliste" aria-controls="side">☰</button><h2 id="ttl">Neuer Chat</h2><button id="current-project" type="button" title="Projektübersicht öffnen" hidden></button>
@@ -437,14 +437,46 @@ const jobLabels={
   cancelled:'Abgebrochen',error:'Fehlgeschlagen',missing:'Auftrag gelöscht',offline:'Status nicht abrufbar'
 };
 let jobWatch=null;
+const pendingJobChanges=new Set();
+async function changeChatJob(message,button){
+  const run=chatRuns.get(message),id=message.backgroundJob;
+  if(!run?.action||pendingJobChanges.has(id))return;
+  pendingJobChanges.add(id);
+  button.disabled=true;
+  const label=button.textContent;
+  button.textContent=run.action==='cancel'?'Bricht ab …':'Startet erneut …';
+  let error;
+  try{
+    const response=await fetch('/api/task-plans',{
+      method:'PATCH',signal:AbortSignal.timeout(15000),
+      headers:{'content-type':'application/json',authorization:'Bearer '+cfg.pw},
+      body:JSON.stringify({id,runId:run.id,revision:run.revision,action:run.action})
+    });
+    if(!response.ok){
+      const data=await response.json();
+      error=data.error||'Der Auftrag konnte nicht geändert werden.';
+    }
+  }catch{
+    error='Keine Bestätigung erhalten. Prüfe den aktuellen Status des Auftrags.';
+  }finally{
+    pendingJobChanges.delete(id);
+    button.disabled=false;
+    button.textContent=label;
+  }
+  if(displayedChat()?.msgs.some(m=>m.backgroundJob===id)){
+    watchChatJobs(true);
+    if(error)alert(error);
+  }
+}
 function jobHeader(message,run){
   const state=run?.state;
   const label=jobLabels[state]||'Status wird geladen …';
   const details=state==='missing'?'':'<a href="/aufgaben?plan='+encodeURIComponent(message.backgroundJob)+'">Details öffnen</a>';
   const refresh=['queued','running','offline'].includes(state)?'<button type="button" data-a="refresh-job">Aktualisieren</button>':'';
+  const action=run?.action?'<button type="button" data-a="change-job">'+(run.action==='cancel'?'Abbrechen':'Erneut starten')+'</button>':'';
   const note=state==='queued'&&run.error?'Neuer Versuch geplant. '+run.error:run?.error;
   const team=run?.parts?.length?chatTeamHtml({id:message.backgroundJob,parts:run.parts},true):'';
-  return '<div class="job-status"><strong role="status">Hintergrundauftrag · '+esc(label)+'</strong>'+details+refresh+'</div>'+
+  return '<div class="job-status"><strong role="status">Hintergrundauftrag · '+esc(label)+'</strong>'+details+refresh+action+'</div>'+
     (note?'<div class="'+(state==='error'?'err':'think')+'">'+esc(note)+'</div>':'')+team;
 }
 function updateJobRow(message,run){
@@ -1579,6 +1611,7 @@ $('#msgs').onclick=async e=>{
   if(b.classList.contains('cp')){navigator.clipboard.writeText(b.closest('.code').querySelector('pre').textContent);b.textContent='Kopiert';setTimeout(()=>b.textContent='Kopieren',1200);return}
   if(!m)return;
   if(b.dataset.a==='refresh-job'){watchChatJobs(true);return}
+  if(b.dataset.a==='change-job')return changeChatJob(m,b);
   if(b.dataset.a==='cp'){navigator.clipboard.writeText(split(m).c||mapAnswerText(m));return}
   if(b.dataset.a==='tts'){speak(split(m).c||mapAnswerText(m),b);return}
   if(busy)return;

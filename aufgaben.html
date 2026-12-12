@@ -264,9 +264,16 @@ function renderRun(run,open,openParts){
   }else{
     body.textContent=run.state==='queued'&&run.error?'Neuer Versuch geplant. '+run.error:
       run.error||({queued:'Nemo hat den Auftrag vorgemerkt.',running:'Nemo bearbeitet den Auftrag.',
-      cancelled:'Der Zeitplan wurde vor der Ausführung geändert oder pausiert.'}[run.state]||'');
+      cancelled:historyPlan.background?'Der Hintergrundauftrag wurde abgebrochen.':'Der Zeitplan wurde vor der Ausführung geändert oder pausiert.'}[run.state]||'');
   }
   details.append(body);
+  if(historyPlan.background&&run.action){
+    const button=document.createElement('button');
+    button.type='button';
+    button.textContent=run.action==='cancel'?'Abbrechen':'Erneut starten';
+    button.onclick=()=>changeBackgroundRun(historyPlan,run,button);
+    details.append(button);
+  }
   appendSources(details,run.sources);
   if(run.parts?.length){
     const heading=document.createElement('h3');
@@ -290,6 +297,28 @@ function renderRun(run,open,openParts){
   }
   li.append(details);return li;
 }
+async function changeBackgroundRun(plan,run,button){
+  clearTimeout(refreshTimer);
+  ++historyVersion;
+  button.disabled=true;
+  $('reload-runs').disabled=true;
+  $('remove-background').disabled=true;
+  status(run.action==='cancel'?'Auftrag wird abgebrochen …':'Auftrag wird erneut eingereiht …');
+  let error;
+  try{
+    await request('/api/task-plans','PATCH',{
+      id:plan.id,runId:run.id,revision:run.revision,action:run.action
+    },AbortSignal.timeout(15000));
+  }catch(e){error=e.message}
+  finally{
+    button.disabled=false;
+    $('remove-background').disabled=false;
+    $('reload-runs').disabled=false;
+  }
+  if(plan!==historyPlan)return;
+  await loadRuns();
+  if(error&&plan===historyPlan)status(error,true);
+}
 async function loadRuns(append=false){
   if(!historyPlan)return;
   clearTimeout(refreshTimer);
@@ -299,8 +328,9 @@ async function loadRuns(append=false){
     const params=new URLSearchParams({runs:historyPlan.id});
     if(append&&olderBefore)params.set('before',olderBefore);
     else if(linkedRun)params.set('before',String(linkedRun+1));
-    const {runs,before}=await request('/api/task-plans?'+params);
+    const {runs,before,revision}=await request('/api/task-plans?'+params);
     if(version!==historyVersion)return;
+    if(historyPlan.background)historyPlan.revision=revision;
     const hadRows=$('runs').childElementCount>0;
     const open=new Set([...$('runs').querySelectorAll('.run[open]')].map(el=>el.dataset.id));
     const openParts=new Set([...$('runs').querySelectorAll('[data-part][open]')].map(el=>el.dataset.part));
