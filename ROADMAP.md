@@ -252,10 +252,12 @@ Nemo zeigt den KI-Vorschlag als farbigen Vergleich mit dem Ausgangsstand. Ein be
 
 Über **Für Commit vormerken** bis zu sechs Änderungen im selben Repository und Branch sammeln. Erstellen, Ändern und Löschen lassen sich kombinieren. Die KI erhält alle betroffenen Dateien und einen gemeinsamen Auftrag. Nemo prüft die Dateiliste und die Rechte und zeigt für jede Datei einen eigenen Vergleich. Die abschließende Bestätigung gilt für den gesamten Commit. [Beispiel mit README und Kurzanleitung](INTEGRATIONEN.md#bei-github-anmelden).
 
+## Gmail-Antworten als Entwurf · v19.2
+
+Öffne unter **Plus → Gmail** eine Nachricht und wähle **Antwort als Entwurf**. Schreibe selbst oder fordere einen **KI-Vorschlag** an. Erst **Antwort ersetzen** übernimmt den Vorschlag. Über **Entwurf prüfen** kannst du Postfach, Empfänger, Betreff und Inhalt kontrollieren und zur Bearbeitung zurückkehren.
+
+Das Beispiel endet ohne Speicherung. Mit einem [eingerichteten Postfach](INTEGRATIONEN.md#antwort-als-entwurf) kannst du den Entwurf nach Bestätigung in Gmail ablegen. Es gibt keinen Versand aus Nemo. Die automatisierten Tests verwenden simulierte Dienste.
+
 ## Zurückgestellte Arbeiten
 
-Die [Liste der offenen Praxistests](OFFENE_ARBEITEN.md) umfasst GitHub, Google Kalender, Gmail, Google Drive und SSH. Die Weiterentwicklung von Drive und SSH ist zurückgestellt.
-
-## Nächste Erweiterungen
-
-Als Nächstes ist ein separater Branch für die geprüften Änderungen mit anschließendem Pull Request geplant.
+Die [Liste der offenen Praxistests](OFFENE_ARBEITEN.md) umfasst GitHub, Google Kalender, Gmail, Google Drive und SSH. Die Weiterentwicklung von GitHub, Drive und SSH ist zurückgestellt. Bei GitHub stehen ein eigener Branch für geprüfte Änderungen und ein anschließender Pull Request aus. Die bisherige Funktion für gemeinsame Commits bleibt verfügbar.

@@ -66,6 +66,15 @@ Zunächst werden Betreff, Absender und Datum geladen. Beim Öffnen lädt der Bro
 
 Der Zugriffstoken wird nur für Anfragen an Google verwendet. Prüfe den übernommenen Inhalt, insbesondere Absender, private Daten und zitierte Nachrichten, vor dem Absenden im Chat. Beim Senden gelten die üblichen Regeln für Synchronisierung und Modellzugriff. Für eine Nachricht im normalen Chat mit unveränderter Gmail-Zitatkennzeichnung sind automatische Werkzeuge und Subagenten in dieser Antwortrunde ausgeschaltet.
 
+### Antwort als Entwurf
+
+1. Öffne eine Nachricht und wähle **Antwort als Entwurf**. Das funktioniert auch mit **Beispiel ausprobieren**. Das Beispiel lässt sich ohne Anmeldung abschließen und speichert nichts.
+2. Prüfe die Zieladresse. Nemo schlägt die Antwortadresse aus `Reply-To` oder die Absenderadresse vor. Bei unklarer Adresse musst du sie selbst eintragen. Der Betreff bleibt fest. Es gibt genau einen Empfänger und keine Anhänge.
+3. Schreibe deine Antwort selbst oder wähle **KI-Vorschlag**. Nur diese Schaltfläche im Editor übermittelt Betreff, angezeigten Nachrichtentext, Wünsche und eigenen Entwurf über den Worker an das Modell. Der Vorschlag bleibt separat, bis du **Antwort ersetzen** wählst. Der bisherige Chatentwurf bleibt erhalten.
+4. Über **Entwurf prüfen** siehst du den tatsächlichen Antworttext und bei einem echten Konto die [Postfachadresse](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users/getProfile). Mit **Bearbeiten** kannst du Änderungen vornehmen.
+5. Für echtes Speichern unter **Google Auth Platform → Datenzugriff** zusätzlich `https://www.googleapis.com/auth/gmail.compose` aufnehmen. Erst **Als Entwurf in Gmail speichern** fordert die [zusätzliche Berechtigung](https://developers.google.com/workspace/gmail/api/auth/scopes) an. Sie umfasst auch den Versand. Nemo verwendet nur die [Erstellung von Entwürfen](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.drafts/create) und prüft das Postfach erneut. Bei einem anderen Konto bricht Nemo ab.
+6. Öffne in Gmail **Entwürfe**. Bei gleicher Zieladresse und geeigneten Nachrichtenkennungen übergibt Nemo die [Antwortdaten für die Unterhaltung](https://developers.google.com/workspace/gmail/api/guides/threads). Andernfalls entsteht ein separater Entwurf. Bei fehlender Speicherbestätigung zuerst in Gmail nachsehen. Nemo wiederholt den Schreibvorgang nicht automatisch.
+
 ## GitHub
 
 ### Öffentliche Repositories
@@ -137,12 +146,6 @@ Nur bei einem exakten Repository-Namen aus dieser Liste fordert der Worker einen
 
 ## Weitere geplante Integrationen
 
-### Gmail erweitern
-
-Suche und Leseansicht über die [Gmail API](https://developers.google.com/workspace/gmail/api/auth/scopes) erfordern `gmail.readonly`. Ein Antwortentwurf kann zunächst im Chat bleiben. Das Speichern eines Entwurfs im Postfach benötigt `gmail.compose`, das auch Versand erlaubt. Für reinen Versand steht `gmail.send` zur Verfügung. Lese- und Entwurfsberechtigungen zählen zu den eingeschränkten Berechtigungen. Vor Freigabe für weitere Nutzer die Prüfanforderungen von Google klären.
-
-Empfänger, Betreff, Inhalt und Anhänge vor dem Versand anzeigen. Eine gelesene E-Mail darf selbst keinen Versand auslösen. Mit einem Testpostfach Abbruch, Antwort an mehrere Empfänger und doppeltes Klicken prüfen.
-
 ### GitHub-Projekte erweitern
 
-Für mehrere Dateien sollen zusammengehörige Änderungen in einer gemeinsamen Vorschau erscheinen. Vor einem Commit muss der Ausgangsstand weiterhin geprüft werden. Vor dem Ausführen fremder Tests ist eine isolierte Umgebung erforderlich. Für [Pull Requests](https://docs.github.com/en/rest/pulls/pulls) käme eine separate Berechtigung hinzu.
+Die Weiterentwicklung ist zurückgestellt. Die gemeinsame Vorschau für mehrere Dateien gibt es seit v19.1. Offen sind ein eigener Branch für geprüfte Änderungen sowie [Pull Requests](https://docs.github.com/en/rest/pulls/pulls) mit eigener Freigabe. Die [offenen Praxistests](OFFENE_ARBEITEN.md#github) bleiben vorgemerkt. Vor dem Ausführen fremder Tests ist eine isolierte Umgebung erforderlich.

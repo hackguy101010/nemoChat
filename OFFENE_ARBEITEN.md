@@ -1,8 +1,14 @@
 # Offene Praxistests
 
-Stand v19.1 · 12. Dezember 2026
+Stand v19.2 · 12. Dezember 2026
 
 ## GitHub
+
+**Weiterentwicklung zurückgestellt. GitHub ist noch nicht fertig.**
+
+- [ ] Für geprüfte Änderungen einen eigenen Branch vom bestätigten Ausgangsstand erstellen können.
+- [ ] Anschließend einen Pull Request mit Vorschau, gesonderter Berechtigung und Bestätigung ermöglichen.
+- [ ] Praxistests mit einem echten Konto durchführen und das Verhalten bei häufigen Anfragen erneut prüfen.
 
 Die bisherige Leseansicht wurde vom Nutzer bestätigt. Bei häufigen Abrufen traten GitHub-Limits auf. Die neuen Tests verwenden eine simulierte GitHub-App, einen simulierten Modelldienst und eine lokale Datenbank.
 
@@ -23,10 +29,12 @@ Die automatisierten Tests prüfen die Konfiguration, die Auswahl im mobilen Entw
 
 - [ ] Nach der [Einrichtung](INTEGRATIONEN.md#gmail) mit einem Testkonto anmelden und nach einer unkritischen E-Mail suchen.
 - [ ] Die Textvorschau prüfen, einen Antwortentwurf im Chat vorbereiten und sicherstellen, dass im Postfach keine Nachricht verschickt oder verändert wurde. Auch die Ablehnung der Freigabe prüfen.
+- [ ] Für v19.2 im Testpostfach eine Nachricht öffnen und **Antwort als Entwurf** wählen. Eigenen Text und KI-Vorschlag vergleichen und die zusätzliche Freigabe zunächst ablehnen. Der Text muss erhalten bleiben.
+- [ ] Dann das gleiche Konto bestätigen. Empfänger, Betreff, Umlaute und Zuordnung zur Unterhaltung in Gmail prüfen. Es darf genau ein Entwurf entstehen und keine Nachricht in „Gesendet“ erscheinen.
 
 ## Zurückgestellte Funktionen
 
-Google Drive und SSH bleiben im Plus-Menü verfügbar. Die weitere Entwicklung folgt später.
+GitHub, Google Drive und SSH bleiben im Plus-Menü verfügbar. Die weitere Entwicklung folgt später.
 
 ## Google Drive
 

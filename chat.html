@@ -150,6 +150,17 @@ dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);bor
 #gmail-body{white-space:pre-wrap;overflow:auto;max-height:38dvh;background:var(--bg);border-radius:8px;padding:12px;margin:12px 0;user-select:text;font-size:15px}
 #gmail-back{margin-bottom:10px}
 #gmail-dialog [hidden]{display:none}
+#gmail-draft textarea{display:block;resize:vertical;min-height:64px;line-height:1.45}
+#gmail-draft input,#gmail-draft textarea{font-size:16px;margin-block:4px 10px}
+#gmail-draft .mail-paper{border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:12px;margin:10px 0}
+#gmail-draft .mail-text{white-space:pre-wrap;max-height:34dvh;overflow:auto;user-select:text}
+#gmail-draft .mail-row{margin:10px 0}
+#gmail-draft details summary{cursor:pointer;color:var(--accent)}
+#gmail-draft small{display:block}
+#gmail-draft-status{color:var(--accent);margin-top:8px}
+#gmail-draft-status[data-error]{color:var(--err)}
+#gmail-draft .mail-paper strong{display:block}
+#gmail-draft .mail-paper hr{border:0;border-top:1px solid var(--line);margin:10px 0}
 #calendar-dialog{width:min(520px,94vw);max-height:90dvh;overflow:auto;line-height:1.45}
 #calendar-dialog h3,#calendar-dialog p{margin:0}
 #calendar-dialog p,#calendar-dialog small{font-size:14px;color:var(--mute)}
@@ -285,7 +296,7 @@ main{container-type:inline-size}
 </head>
 <body>
 <div id="app">
-<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v19.1</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
+<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v19.2</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
 <main>
 <div id="top"><button id="menu" type="button" aria-label="Chatliste" aria-controls="side">☰</button><h2 id="ttl">Neuer Chat</h2><button id="current-project" type="button" title="Projektübersicht öffnen" hidden></button>
@@ -412,7 +423,7 @@ main{container-type:inline-size}
 <dialog id="gmail-dialog" aria-labelledby="gmail-heading">
   <div class="mail-row"><h3 id="gmail-heading">Gmail</h3><button type="button" id="gmail-close">Schließen</button></div>
   <div id="gmail-start">
-    <p>Nemo kann mit deiner Freigabe E-Mails lesen und durchsuchen. Dein Postfach bleibt unverändert. Nur der ausgewählte Text kommt in deinen Chatentwurf.</p>
+    <p>Nemo startet mit Lesezugriff. Erst beim Speichern eines Entwurfs fragt Nemo nach einer weiteren Freigabe. Nemo verschickt keine E-Mails.</p>
     <div class="mail-row">
       <button id="gmail-login" type="button" class="p" hidden>Mit Google anmelden</button>
       <button id="gmail-demo" type="button">Beispiel ausprobieren</button>
@@ -437,9 +448,47 @@ main{container-type:inline-size}
     <p>Prüfe Text, Absender und Betreff vor dem Senden an die KI. Die Übernahme wechselt zum normalen Chat. Es wird keine E-Mail verschickt.</p>
     <div class="mail-row">
       <button id="gmail-add" type="button">In Chatentwurf übernehmen</button>
-      <button id="gmail-reply" type="button" class="p">Antwort im Chat vorbereiten</button>
+      <button id="gmail-reply" type="button">Antwort im Chat vorbereiten</button>
+      <button id="gmail-compose" type="button" class="p">Antwort als Entwurf</button>
     </div>
   </div>
+  <section id="gmail-draft" aria-label="Antwortentwurf" hidden>
+    <div id="gmail-editor">
+      <div class="mail-row"><button type="button" id="gmail-discard">← Zur Nachricht</button><h4>Antwortentwurf</h4></div>
+      <details id="gmail-source">
+        <summary>Originalnachricht anzeigen</summary>
+        <div class="mail-paper"><strong id="gmail-original-from"></strong><div id="gmail-original" class="mail-text" dir="auto"></div></div>
+      </details>
+      <label>An<input id="gmail-to" type="email" autocomplete="off" maxlength="254" placeholder="Eine E-Mail-Adresse" required></label>
+      <small id="gmail-reply-hint"></small>
+      <p>Betreff · <strong id="gmail-draft-subject"></strong></p>
+      <label>Antwort<textarea id="gmail-text" rows="6" maxlength="30000" placeholder="Schreibe hier deine Antwort oder lass dir einen Vorschlag machen."></textarea></label>
+      <label>Wünsche an die KI (optional)<textarea id="gmail-instructions" rows="2" maxlength="1500" placeholder="Zum Beispiel kurz zusagen und nach dem Treffpunkt fragen"></textarea></label>
+      <small>Nur „KI-Vorschlag“ übermittelt den angezeigten Nachrichtentext, Betreff, deine Antwort und Wünsche an das ausgewählte Modell.</small>
+      <div class="mail-row"><button type="button" id="gmail-generate">KI-Vorschlag</button><button type="button" class="p" id="gmail-check">Entwurf prüfen</button></div>
+      <div id="gmail-candidate" class="mail-paper" hidden>
+        <strong>Vorschlag der KI</strong>
+        <div id="gmail-suggestion" class="mail-text" dir="auto"></div>
+        <div class="mail-row"><button type="button" id="gmail-use" class="p">Antwort ersetzen</button><button type="button" id="gmail-reject">Verwerfen</button></div>
+      </div>
+    </div>
+    <div id="gmail-review" hidden>
+      <h4>Entwurf prüfen</h4>
+      <div class="mail-paper">
+        <p>Postfach · <strong id="gmail-account"></strong></p>
+        <p>An · <strong id="gmail-recipient"></strong></p>
+        <strong id="gmail-review-subject"></strong>
+        <hr><div id="gmail-review-body" class="mail-text" dir="auto"></div>
+      </div>
+      <small id="gmail-review-note"></small>
+      <div class="mail-row">
+        <button id="gmail-revise" type="button">Bearbeiten</button>
+        <button id="gmail-save" type="button" class="p">Als Entwurf in Gmail speichern</button>
+        <button id="gmail-done" type="button" hidden>Zur Nachricht</button>
+      </div>
+    </div>
+    <div id="gmail-draft-status" role="status"></div>
+  </section>
 </dialog>
 <dialog id="calendar-dialog" aria-labelledby="calendar-title">
   <div class="cal-row"><h3 id="calendar-title">Google Kalender</h3><button type="button" id="calendar-close">Schließen</button></div>

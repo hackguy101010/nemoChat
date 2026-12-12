@@ -642,13 +642,13 @@ test('Calendar handles DST, all-day dates, recurring instances, pagination and c
   assert.ok(!requests.includes('/api/chat'));
 });
 
-async function gmailChat(t,{demo=false,deny=false,hold=false}={}){
+async function gmailChat(t,{demo=false,deny=false,hold=false,mode=""}={}){
   const rounds=[];
   const {page,requests}=await openChat(t,demo,(params,route)=>{
     rounds.push(params);
     return route.fulfill(answer({content:'Mein Antwortentwurf'}));
   });
-  const api=[],leaks=[],images=[];
+  const api=[],drafts=[],leaks=[],images=[];
   page.on('request',req=>{
     if(req.url().includes('tracker.invalid'))images.push(req.url());
     if(req.url().startsWith(base)&&JSON.stringify([req.headers(),req.url(),req.postData()]).includes('mail-test-token'))leaks.push(req.url());
@@ -659,17 +659,23 @@ async function gmailChat(t,{demo=false,deny=false,hold=false}={}){
   await page.route(base+'/api/gmail-config',async r=>r.fulfill({json:await (await config(demo?{APP_PASSWORD:'test'}:googleEnv)).json()}));
   await page.route('https://accounts.google.com/gsi/client',r=>r.fulfill({contentType:'text/javascript',body:`
     window.google={accounts:{oauth2:{
-      initTokenClient(o){window.grant=[o.scope,o.include_granted_scopes];return {requestAccessToken(){o.callback({access_token:'mail-test-token'})}}},
-      hasGrantedAllScopes(){return ${!deny}}
+      initTokenClient(o){window.grant=[o.scope,o.include_granted_scopes];return {requestAccessToken(){o.callback({access_token:'mail-test-token'+(o.scope.endsWith('compose')?'-compose':'')})}}},
+      hasGrantedAllScopes(r,s){return ${!deny}&&(!s.endsWith('compose')||${mode!=='denied'})}
     }}};
   `}));
   await page.route('https://gmail.googleapis.com/**',async route=>{
-    const req=route.request(),headers={'access-control-allow-origin':base,'access-control-allow-headers':'authorization'};
+    const req=route.request(),headers={'access-control-allow-origin':base,'access-control-allow-headers':'authorization,content-type','access-control-allow-methods':'GET,POST'};
     if(req.method()==='OPTIONS')return route.fulfill({headers,status:204});
     const url=new URL(req.url()),p=url.searchParams;
     api.push([req.method(),req.headers().authorization,p]);
     const id=url.pathname.split('/').pop();
     function send(json){return route.fulfill({headers,json})}
+    if(id==='profile')return send({emailAddress:mode==='mismatch'&&req.headers().authorization.endsWith('-compose')?'wrong@example.org':'me@example.org'});
+    if(id==='drafts'){
+      drafts.push(req.postDataJSON());
+      if(mode==='unknown')return route.abort();
+      return send({id:'draft1'});
+    }
     if(id==='messages'){
       if(p.get('q')==='leer')return send({});
       if(p.has('pageToken'))return send({messages:[{id:'three'}]});
@@ -681,7 +687,9 @@ async function gmailChat(t,{demo=false,deny=false,hold=false}={}){
     if(hold)return new Promise(resolve=>page.once('close',resolve));
     const part=(mimeType,s)=>({mimeType,body:{data:Buffer.from(s).toString('base64url')}});
     const html=part('text/html','<style>hidden</style><p>Hallo &amp; Willkommen!</p><img src="https://tracker.invalid/image"><script>window.injected=true</script>');
-    return send({payload:{mimeType:'multipart/mixed',parts:[
+    return send({threadId:'thread123',payload:{headers:[
+      {name:'Reply-To',value:'Antwort <reply@example.org>'},{name:'Message-ID',value:'<abc@example.org>'},
+      {name:'References',value:'<old@example.org>'}],mimeType:'multipart/mixed',parts:[
       {...part('text/plain','SECRET ATTACHMENT'),filename:'privat.txt'},
       {mimeType:'multipart/alternative',parts:id==='two'?[html]:[html,part('text/plain','Grüße aus Dresden!')]}
     ]}});
@@ -690,7 +698,102 @@ async function gmailChat(t,{demo=false,deny=false,hold=false}={}){
   await page.click('#toolsToggle');
   await page.click('#gmail-tool');
   await page.click(demo?'#gmail-demo':'#gmail-login');
-  return {page,requests,api,leaks,images,rounds};
+  return {page,requests,api,drafts,leaks,images,rounds};
+}
+
+async function openReply(page){
+  await page.locator('#gmail-list button').first().click();
+  await page.click('#gmail-compose');
+}
+
+test('Gmail mobile example reviews locally without touching chat or sending',async t=>{
+  const {page,api,requests}=await gmailChat(t,{demo:true});
+  await openReply(page);
+  assert.equal(await page.inputValue('#gmail-to'),'lea@example.org');
+  assert.ok(await page.locator('#gmail-dialog').evaluate(el=>el.scrollWidth<=el.clientWidth));
+  await page.fill('#gmail-text','Ich bin dabei.');
+  await page.click('#gmail-check');
+  await page.click('#gmail-save');
+  await page.getByText(/Beispiel abgeschlossen/).waitFor();
+  await page.click('#gmail-done');
+  assert.equal(await page.inputValue('#gmail-text'),'');
+  assert.equal(await page.inputValue('#t'),'Bitte kurz halten.');
+  assert.equal(api.length,0);
+  assert.ok(!requests.includes('/api/chat'));
+});
+
+test('Gmail single approved draft uses verified account, UTF-8 reply headers and no send',async t=>{
+  const {page,api,drafts,leaks}=await gmailChat(t);
+  const prompts=[];
+  await page.route(base+'/api/chat',route=>{
+    prompts.push(route.request().postDataJSON());
+    return route.fulfill({json:{choices:[{message:{content:'Danke!\nGrüße 👋'}}]}});
+  });
+  await openReply(page);
+  assert.equal(await page.inputValue('#gmail-to'),'reply@example.org');
+  await page.fill('#gmail-text','Mein Text');
+  await page.fill('#gmail-instructions','Kurz');
+  await page.click('#gmail-generate');
+  await page.waitForSelector('#gmail-use');
+  assert.equal(await page.inputValue('#gmail-text'),'Mein Text');
+  assert.equal(prompts.length,1);
+  assert.ok(!prompts[0].tools);
+  assert.deepEqual(JSON.parse(prompts[0].messages[1].content),{subject:'Termin one',text:'Grüße aus Dresden!',wishes:'Kurz',originalDraft:'Mein Text'});
+  await page.click('#gmail-use');
+  await page.click('#gmail-check');
+  await page.click('#gmail-revise');
+  assert.equal(await page.inputValue('#gmail-text'),'Danke!\nGrüße 👋');
+  await page.fill('#gmail-text','Danke!\nGrüße 👋 an alle');
+  await page.click('#gmail-check');
+  await page.waitForSelector('#gmail-save');
+  assert.equal(await page.textContent('#gmail-review-body'),'Danke!\nGrüße 👋 an alle');
+  assert.equal(drafts.length,0);
+  assert.match(await page.evaluate(()=>window.grant[0]),/readonly$/);
+  await page.locator('#gmail-save').evaluate(el=>{el.click();el.click()});
+  await page.waitForSelector('#gmail-done');
+  assert.match(await page.textContent('#gmail-draft-status'),/gespeichert/);
+  assert.deepEqual(await page.evaluate(()=>window.grant),['https://www.googleapis.com/auth/gmail.compose',false]);
+  assert.equal(api.filter(([method])=>method!=='GET').length,1);
+  assert.equal(api.at(-1)[1],'Bearer mail-test-token-compose');
+  assert.equal(drafts.length,1);
+  const {message}=drafts[0];
+  assert.equal(message.threadId,'thread123');
+  assert.match(message.raw,/^[a-zA-Z0-9_-]+$/);
+  const [headers,content]=Buffer.from(message.raw,'base64url').toString().split('\r\n\r\n');
+  assert.match(headers,/^From: me@example.org\r\nTo: reply@example.org\r\n/);
+  assert.match(headers,/In-Reply-To: <abc@example.org>\r\nReferences: <old@example.org>\r\n <abc@example.org>/);
+  assert.equal(Buffer.from(headers.match(/Subject: =\?UTF-8\?B\?(.+?)\?=/)[1],'base64').toString(),'Termin one');
+  assert.equal(Buffer.from(content,'base64').toString(),'Danke!\r\nGrüße 👋 an alle');
+  assert.deepEqual(leaks,[]);
+  assert.equal(await page.inputValue('#t'),'Bitte kurz halten.');
+});
+
+for(const mode of ['denied','mismatch','unknown']){
+  test('Gmail draft protects review on '+mode,async t=>{
+    const {page,drafts,leaks}=await gmailChat(t,{mode});
+    await openReply(page);
+    await page.fill('#gmail-to','a@example.org,b@example.org');
+    await page.fill('#gmail-text','Entwurf');
+    await page.click('#gmail-check');
+    assert.ok(await page.isHidden('#gmail-save'));
+    await page.fill('#gmail-to','other@example.org');
+    await page.click('#gmail-check');
+    await page.click('#gmail-save');
+    await page.waitForSelector('#gmail-draft-status[data-error]');
+    if(mode==='unknown'){
+      assert.equal(drafts.length,1);
+      assert.equal(drafts[0].message.threadId,undefined);
+      assert.doesNotMatch(Buffer.from(drafts[0].message.raw,'base64url').toString(),/In-Reply-To/);
+      assert.ok(await page.isHidden('#gmail-save'));
+      assert.match(await page.textContent('#gmail-draft-status'),/unbestätigt/);
+    }else{
+      assert.equal(drafts.length,0);
+      assert.match(await page.textContent('#gmail-draft-status'),mode==='denied'?/Keine Freigabe/:/Anderes Google-Konto/);
+      await page.click('#gmail-revise');
+      assert.equal(await page.inputValue('#gmail-text'),'Entwurf');
+    }
+    assert.deepEqual(leaks,[]);
+  });
 }
 
 test('Gmail demo on mobile searches and prepares an unsent reply',async t=>{
