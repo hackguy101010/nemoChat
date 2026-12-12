@@ -29,7 +29,13 @@ Die automatisierten Tests prüfen die Konfiguration, die Auswahl im mobilen Entw
 
 - [ ] Nach der [Einrichtung](INTEGRATIONEN.md#gmail) mit einem Testkonto anmelden und nach einer unkritischen E-Mail suchen.
 - [ ] Die Textvorschau prüfen, einen Antwortentwurf im Chat vorbereiten und sicherstellen, dass im Postfach keine Nachricht verschickt oder verändert wurde. Auch die Ablehnung der Freigabe prüfen.
-- [ ] Für v19.2 im Testpostfach eine Nachricht öffnen und **Antwort als Entwurf** wählen. Eigenen Text und KI-Vorschlag vergleichen und die zusätzliche Freigabe zunächst ablehnen. Der Text muss erhalten bleiben.
+
+### E-Mail-Entwürfe in Gmail noch testen (v19.2)
+
+Die automatisierten Tests verwenden simulierte Google-Antworten. Der Praxistest mit einem echten Testpostfach steht aus.
+
+- [ ] Im Testpostfach eine Nachricht öffnen und **Antwort als Entwurf** wählen. Eigenen Text und KI-Vorschlag vergleichen und die zusätzliche Freigabe zunächst ablehnen. Der Text muss erhalten bleiben.
+- [ ] Falls ein zweites Testkonto verfügbar ist, bei der Freigabe das andere Konto auswählen. In keinem der beiden Postfächer darf ein Entwurf entstehen.
 - [ ] Dann das gleiche Konto bestätigen. Empfänger, Betreff, Umlaute und Zuordnung zur Unterhaltung in Gmail prüfen. Es darf genau ein Entwurf entstehen und keine Nachricht in „Gesendet“ erscheinen.
 
 ## Zurückgestellte Funktionen
