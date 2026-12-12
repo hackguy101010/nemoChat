@@ -1,6 +1,6 @@
 # Nemo Chat lokal testen
 
-Benötigt werden Node.js ab 22 und npm. Im Projektordner einmal `npm install` und `npx playwright install chromium` ausführen. Alternativ kann `CHROMIUM_PATH` auf eine bereits installierte Chromium-Datei zeigen. Danach startet `npm test` die Tests.
+Benötigt werden Node.js ab 22.13 mit node:sqlite und npm. Im Projektordner einmal `npm install` und `npx playwright install chromium` ausführen. Alternativ kann `CHROMIUM_PATH` auf eine bereits installierte Chromium-Datei zeigen. Danach startet `npm test` die Tests.
 
 Der Test baut die Cloudflare-Dateien per Wrangler im Trockenlauf und lädt die erzeugte Oberfläche in Chromium. Chatantworten, Orte, Kartenkacheln und gespeicherte Daten kommen aus lokalen Testfällen. Die Tests brauchen kein Nemo-Passwort, veröffentlichen nichts und verwenden keine produktive Datenbank. Die mobile Ansicht ist eine Touch-Simulation.
 
@@ -15,3 +15,5 @@ Die Kalendertests verwenden Beispieldaten und eine simulierte Google-Anmeldung. 
 Die Gmail-Tests simulieren Google-Anmeldung, Suche, weitere Seiten und Nachrichteninhalte. Sie prüfen den mobilen Antwortentwurf, ausbleibende Werkzeugaufrufe, die sichere Textanzeige ohne externe Bilder, Ablehnung und Abbruch. Mit `node --test --test-name-pattern=Gmail tests/browser.test.mjs` läuft nur diese Gruppe. Die verbleibenden [Praxistests](../OFFENE_ARBEITEN.md) benötigen eigene Konten bzw. Geräte.
 
 Die GitHub-Tests prüfen die Worker-Routen, Signaturen mit temporären RSA-Schlüsseln, Leserechte, Fehlerfälle und die mobile und Desktop-Ansicht. Sie verwenden simulierte Antworten der GitHub-API. Mit `node --test --test-name-pattern=GitHub tests/browser.test.mjs` läuft nur diese Gruppe.
+
+Die Anmeldung wird mit einem simulierten OAuth-Server und einer lokalen SQLite-Datenbank für die D1-Abfragen getestet. Die GitHub-Tests prüfen die Sitzung, getrennte Berechtigungen, den Zwischenspeicher, die Vorschau, die Bestätigung und konkurrierende Branch-Änderungen. Sie schreiben keine echten GitHub-Commits.

@@ -76,9 +76,40 @@ Der Zugriffstoken wird nur für Anfragen an Google verwendet. Prüfe den überno
 - Der Link neben dem Branch öffnet den Ausgangscommit. Die [Ordner](https://docs.github.com/en/rest/git/trees#get-a-tree) und [Dateien](https://docs.github.com/en/rest/git/blobs#get-a-blob) werden über ihre Objekt-IDs aus diesem Stand geladen.
 - Wähle eine Datei aus der Liste und prüfe den Inhalt. Mit **Auswählen** merkst du sie vor. Wechsle über den Ordnerpfad zurück nach oben. Mit **×** entfernst du eine Auswahl.
 - **In Chatentwurf übernehmen** kopiert bis zu sechs ausgewählte Dateien als Textanhänge. Dein vorhandener Entwurf bleibt erhalten. Der normale Chat erhält nach dem Senden den Pfad, den vollständigen Ausgangscommit und den beigefügten Text. Für diese Antwortrunde bleiben automatische Werkzeuge und Subagenten aus. Prüfe vor dem Senden, ob die Dateien Zugangsdaten oder andere vertrauliche Informationen enthalten. Die üblichen Chat- und Synchronisierungsregeln gelten auch für diese Kopien.
-- Die Vorschau liest UTF-8-Text bis 512 KiB pro Datei. Für den Chat wird eine Datei bei 150.000 Zeichen mit einem Hinweis gekürzt. Symbolische Links und Submodule werden nicht geöffnet. Das Repository bleibt unverändert.
+- Die Vorschau liest UTF-8-Text bis 512 KiB pro Datei. Für den Chat wird eine Datei bei 150.000 Zeichen mit einem Hinweis gekürzt. Symbolische Links und Submodule werden nicht geöffnet. Die Vorschau verändert das Repository nicht.
 
-### Optionale GitHub App für eine Installation
+### Bei GitHub anmelden
+
+Die Anmeldung öffnet GitHub in einem neuen Tab. Gib deine E-Mail-Adresse, dein Passwort und gegebenenfalls den zweiten Faktor nur auf github.com ein. Bei einer bestehenden GitHub-Sitzung kann die Kontoauswahl oder Freigabe direkt erscheinen. Das Nemo-Passwort bleibt der Zugang zur eigenen Nemo-Installation.
+
+**Einmalig für den Betreiber**
+
+1. Öffne [GitHub Apps](https://github.com/settings/apps). Bearbeite die vorhandene App oder wähle **New GitHub App**. Eine persönliche Installation kann auf dein Konto beschränkt bleiben. Verwende als Homepage `https://nemo-chat.hackguy-101010.workers.dev/`.
+2. Trage bei **Callback URL** exakt `https://nemo-chat.hackguy-101010.workers.dev/api/github/callback` ein. Bei eigener Domain den Ursprung entsprechend anpassen. Ein Webhook ist für diese Funktion entbehrlich. Lasse die Ablaufzeit für Benutzer-Token aktiviert.
+3. Unter **Repository permissions → Contents** genügt zum Lesen **Read-only**. Für Dateiänderungen wähle **Read and write**. GitHub bündelt die Schreibrechte. Nemo trennt sie anschließend je Repository. Die App braucht keine Berechtigung für Workflows. Genehmige geänderte App-Rechte auch bei der bestehenden Installation.
+4. Über **Install App → Install → Only select repositories** zunächst nur ein unkritisches Testrepository mit vorhandenem Branch auswählen. Die [GitHub-Anleitung](https://docs.github.com/en/apps/using-github-apps/installing-your-own-github-app) beschreibt die Installation.
+5. Kopiere in den App-Einstellungen die **Client ID** und erzeuge mit **Generate a new client secret** ein Client-Secret. Unter **Cloudflare → Workers & Pages → nemo-chat → Settings → Variables and Secrets** die Client-ID als `GITHUB_CLIENT_ID` und das Client-Secret als **Secret** `GITHUB_CLIENT_SECRET` speichern und veröffentlichen. Die vorhandene D1-Bindung `DB` wird verwendet. Für diese Anmeldung braucht Nemo keinen privaten PEM-Schlüssel. Zugangsdaten gehören weder in den Chat noch ins Repository.
+6. Lade Nemo neu. Über **Plus → GitHub → Bei GitHub anmelden** die App autorisieren. Den neuen Tab schließen und bei Bedarf **Aktualisieren** drücken. Wenn der Anmeldeknopf fehlt, prüfe die beiden Variablen, die D1-Bindung und das Nemo-Passwort.
+
+**Zugriff pro Repository**
+
+1. **Repositories laden** zeigt die Repositories der für dieses Konto freigegebenen App-Installationen. Ein Eintrag allein erlaubt in Nemo noch keinen Zugriff.
+2. Repository auswählen, **Lesen** aktivieren und bei Bedarf **Ändern**, **Erstellen** und **Löschen** einzeln hinzufügen. **Rechte speichern** drücken. Zum Entziehen Lesen abwählen und speichern. Alle Schreibfunktionen benötigen Leserechte. Die GitHub-Berechtigungen des Kontos, der App und die Branch-Regeln gelten weiterhin.
+3. **Öffnen** lädt das Repository. Wähle zum Bearbeiten oder Löschen eine vorhandene Datei. Für eine neue Datei wähle **Datei erstellen** und gib den Pfad relativ zur Repository-Wurzel ein.
+4. Formuliere den Auftrag und drücke **Vorschlag erstellen**. Der ausgewählte Modelldienst erhält den Auftrag, den Dateipfad und bei vorhandenen Dateien deren vollständigen Text. Prüfe Dateien vorher auf Geheimnisse. Die Vorschau zeigt Ergänzungen mit Plus und Entfernungen mit Minus. **Verwerfen** bricht ab.
+5. Kontrolliere Repository, Branch, Ausgangscommit, Pfad und Änderungen. Erst der Speicherknopf und die anschließende Bestätigung schreiben einen Commit direkt auf den Branch. Dabei können automatische Deployments starten. Hat sich der Branch bewegt, öffne ihn neu und erstelle einen neuen Vorschlag. Bei unklarer Netzwerkmeldung zuerst den Commit-Verlauf auf GitHub prüfen.
+
+Pro Vorschlag ist eine UTF-8-Textdatei bis 256 KiB möglich. Die Vorschau gilt zehn Minuten. Für Bearbeitungen muss ein Branch geöffnet sein. GitHub-Workflows, symbolische Links und Submodule sind ausgenommen. Nemo führt den bearbeiteten Code nicht aus und startet vor dem Speichern keine Tests des fremden Projekts.
+
+**Sitzung und Anfragelimits**
+
+Der Worker verwendet den [GitHub-App-Anmeldefluss mit PKCE](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app). Das Zugriffstoken liegt verschlüsselt in D1. Der Browser erhält ein HttpOnly-Sitzungscookie. Nach spätestens acht Stunden ist eine erneute Anmeldung erforderlich. **Abmelden** beendet die Sitzung in Nemo und entfernt ihre Freigaben. Die App-Installation bei GitHub bleibt bestehen. Bereits in Chats gesendete Dateikopien bleiben Teil des Chatverlaufs. Das Nemo-Passwort schützt einen gemeinsamen Chatbestand. Getrennte GitHub-Sitzungen erzeugen keine getrennten Chatkonten.
+
+Ohne Anmeldung gilt für öffentliche Abrufe das [GitHub-Limit der ausgehenden IP-Adresse](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api). Angemeldete Abrufe werden dem GitHub-Konto zugerechnet. Auch dann können Limits greifen. Während der Dialog offen ist, verwendet Nemo bis zu 16 geladene Ordner und Dateien anhand ihrer unveränderlichen Git-IDs erneut. Bei einer Begrenzung berücksichtigt Nemo die von GitHub gemeldete Wartezeit. Fehlt sie, wartet Nemo eine Minute.
+
+### Bisherige Einrichtung mit privatem Schlüssel
+
+Die folgende ältere Variante gilt nur ohne `GITHUB_CLIENT_SECRET` und erlaubt ausschließlich Lesen. Sobald das Client-Secret gesetzt ist, ist der gemeinsame Installationszugriff deaktiviert. Für persönliche Freigaben verwende die Anmeldung oben.
 
 Alle Personen mit dem Nemo-Passwort können die freigegebenen Repositories lesen. Verwende private Repositories nur in einer entsprechend geschützten Nemo-Installation. Die Verbindung von GitHub mit ChatGPT ist davon unabhängig.
 
@@ -104,8 +135,6 @@ Suche und Leseansicht über die [Gmail API](https://developers.google.com/worksp
 
 Empfänger, Betreff, Inhalt und Anhänge vor dem Versand anzeigen. Eine gelesene E-Mail darf selbst keinen Versand auslösen. Mit einem Testpostfach Abbruch, Antwort an mehrere Empfänger und doppeltes Klicken prüfen.
 
-### GitHub-Projekte bearbeiten
+### GitHub-Projekte erweitern
 
-Eine auf ausgewählte Repositories beschränkte [GitHub App](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app) liefert dem Cloudflare Worker kurzlebige Installationstoken. Der private Schlüssel bleibt als Worker-Secret auf dem Server. Seit v18.0 zeigt Nemo mit Leserechten den Dateibaum und den Ausgangscommit. Später über die [Git-Datenbank](https://docs.github.com/en/rest/git/refs) mit `Contents: write` mehrere Dateien als gemeinsamen Commit speichern. Für [Pull Requests](https://docs.github.com/en/rest/pulls/pulls) kommt `Pull requests: write` hinzu.
-
-Vor dem Speichern Ziel-Branch und Änderungen zeigen, auf konkurrierende Änderungen prüfen und die Tests ausführen. Die Testausführung für fremden Projektcode braucht eine getrennte Umgebung, zum Beispiel die bestehende CI des ausgewählten Projekts. Für nemoChat löst ein Commit auf `main` die Veröffentlichung bei Cloudflare aus. Fehlerfälle zuerst in einem Testrepository prüfen, darunter geänderte Branch-Spitze, geschützter Branch und fehlende Rechte.
+Für mehrere Dateien sollen zusammengehörige Änderungen in einer gemeinsamen Vorschau erscheinen. Vor einem Commit muss der Ausgangsstand weiterhin geprüft werden. Vor dem Ausführen fremder Tests ist eine isolierte Umgebung erforderlich. Für [Pull Requests](https://docs.github.com/en/rest/pulls/pulls) käme eine separate Berechtigung hinzu.

@@ -5,6 +5,202 @@
   const path=$('#gh-path'),code=$('#gh-code'),file=$('#gh-file'),link=$('#gh-link');
   const pick=$('#gh-pick'),selection=$('#gh-selection'),add=$('#gh-add'),example=$('#gh-example');
   let session;
+  const login=$('#gh-login'),logout=$('#gh-logout'),user=$('#gh-user'),repos=$('#gh-repos');
+  const feedback=$('#gh-feedback'),access=$('#gh-access'),rights=$('#gh-permissions');
+  const checks={read:$('#gh-read'),edit:$('#gh-change'),create:$('#gh-create'),delete:$('#gh-delete')};
+  function announce(text,error=false){
+    feedback.textContent=text;feedback.toggleAttribute('data-error',error);
+  }
+  function resetView(s){
+    clearTree();s.cache.clear();s.chosen.clear();s.repo=null;s.stack=[];
+    $('#gh-result').hidden=true;$('#gh-result').removeAttribute('href');
+    repo.value=branch.value='';$('#gh-instruction').value='';
+    note('');
+  }
+  function accountUI(s,data){
+    if(s.login!==data.login)s.retryAt=0;
+    s.login=data.login;s.grants=data.grants||{};s.choices=[];
+    repos.replaceChildren();rights.hidden=true;
+    access.hidden=logout.hidden=!s.login;
+    login.hidden=!data.enabled||!!s.login;
+    user.textContent=s.login?'@'+s.login:'GitHub-Konto';
+    if(s.login){
+      listChoices(s);
+      announce('Angemeldet bis '+new Date(data.expires*1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+'.');
+    }else announce(data.enabled?'Anmeldung direkt bei GitHub. Ohne Anmeldung sind öffentliche Abrufe stärker begrenzt.':
+      'Anmeldung noch nicht eingerichtet. Öffentliche Repositories kannst du weiterhin öffnen.');
+  }
+  async function accountTask(fn){
+    const s=session;
+    if(!s||s.loading)return;
+    lock(true);
+    try{await fn(s)}
+    catch(e){if(session===s)announce(e.message,true)}
+    finally{if(session===s)lock(false)}
+  }
+  const accountCall=(s,action,options={})=>read(s,action,options,true);
+  async function statusCheck(s){
+    const data=await accountCall(s,'status');
+    if(s.login!==data.login||s.login)resetView(s);
+    accountUI(s,data);
+  }
+  $('#gh-refresh').onclick=()=>accountTask(statusCheck);
+  login.onclick=()=>{
+    if(session.loading)return;
+    const popup=window.open('about:blank','_blank');
+    if(!popup)return announce('Bitte erlaube ein neues Fenster für GitHub.',true);
+    popup.opener=null;
+    void accountTask(async s=>{
+      try{
+        const {url}=await accountCall(s,'login');
+        popup.location.replace(url);
+        announce('Melde dich bei GitHub an und schließe danach den neuen Tab. Bei Bedarf hier aktualisieren.');
+        clearInterval(s.poll);
+        const deadline=Date.now()+600000;
+        // GitHub may isolate its tab, so also refresh when the user returns to Nemo.
+        window.addEventListener('focus',()=>{
+          if(session===s&&!s.login&&!s.loading&&Date.now()<deadline)void accountTask(statusCheck);
+        },{once:true,signal:s.controller.signal});
+        s.poll=setInterval(()=>{
+          if(session!==s||s.login||Date.now()>deadline){clearInterval(s.poll);return}
+          if(popup.closed&&!s.loading){clearInterval(s.poll);void accountTask(statusCheck)}
+        },1000);
+      }catch(e){popup.close();throw e}
+    });
+  };
+  logout.onclick=()=>accountTask(async s=>{
+    await accountCall(s,'logout');resetView(s);accountUI(s,{enabled:true});announce('Von GitHub in Nemo abgemeldet.');
+  });
+
+  function listChoices(s,selected=''){
+    const choices=new Map(Object.values(s.grants).map(g=>[g.name.toLowerCase(),{name:g.name}]));
+    for(const entry of s.choices)choices.set(entry.name.toLowerCase(),entry);
+    repos.replaceChildren(new Option('Repository auswählen …',''));
+    for(const entry of [...choices.values()].sort((a,b)=>a.name.localeCompare(b.name))){
+      const allowed=s.grants[entry.name.toLowerCase()];
+      repos.add(new Option((allowed?'✓ ':'')+entry.name,entry.name));
+    }
+    repos.value=selected;
+    syncRights();
+  }
+  function syncRights(){
+    const name=repos.value;
+    rights.hidden=!name;
+    const entry=session.choices.find(e=>e.name===name);
+    const grant=session.grants[name.toLowerCase()];
+    for(const [key,box] of Object.entries(checks))box.checked=!!grant?.[key];
+    $('#gh-access-info').textContent=!name?'Lade die Repositories deiner GitHub App und vergib zuerst Leserechte.':
+      !entry?'Zum Erweitern der Rechte zuerst „Repositories laden“ wählen. Zum Entziehen Lesen abwählen.':
+      !entry.write?'GitHub erlaubt hier nur Lesezugriff.':'Schreibaktionen erfordern jeweils eine bestätigte Vorschau.';
+    updateRights();
+  }
+  function updateRights(){
+    const entry=session.choices.find(e=>e.name===repos.value);
+    for(const [key,box] of Object.entries(checks)){
+      if(key!=='read'){
+        box.disabled=session.loading||!checks.read.checked||!entry?.write;
+        if(!checks.read.checked)box.checked=false;
+      }
+    }
+    $('#gh-grant').disabled=session.loading||(!entry&&checks.read.checked);
+  }
+  checks.read.onchange=updateRights;
+  repos.onchange=()=>{repo.value=repos.value;branch.value='';syncRights()};
+  $('#gh-list-repos').onclick=()=>accountTask(async s=>{
+    announce('Lade Repositories …');
+    const data=await accountCall(s,'list');s.choices=data.repos;listChoices(s);
+    announce(data.repos.length?'Wähle ein Repository und speichere deine Rechte.':'Keine Installation gefunden. Installiere die GitHub App für die gewünschten Repositories.');
+  });
+  $('#gh-grant').onclick=()=>accountTask(async s=>{
+    const name=repos.value;
+    const entry=s.choices.find(e=>e.name===name);
+    const options=Object.fromEntries(Object.entries(checks).map(([k,b])=>[k,b.checked]));
+    const data=await accountCall(s,'grant',{name,write:entry?.write,ticket:entry?.ticket,...options});
+    s.grants=data.grants;
+    if(s.repo?.toLowerCase()===name.toLowerCase())resetView(s);
+    listChoices(s,options.read?name:'');
+    repo.value=options.read?name:'';
+    announce(options.read?'Rechte gespeichert. Öffne das Repository unten.':'Freigabe für diese Sitzung entfernt.');
+  });
+
+  const editor=$('#gh-edit'),operation=$('#gh-operation'),target=$('#gh-target'),instruction=$('#gh-instruction');
+  const review=$('#gh-review'),diff=$('#gh-diff'),save=$('#gh-save'),error=$('#gh-write-status');
+  const labels={edit:'Datei ändern',create:'Datei erstellen',delete:'Datei löschen'};
+  function discard(){
+    if(session)session.pending=null;
+    review.hidden=true;diff.replaceChildren();error.textContent='';
+    $('#gh-review-title').textContent=$('#gh-reason').textContent='';
+  }
+  function changeMode(){
+    discard();
+    const create=operation.value==='create';
+    target.readOnly=!create;
+    target.value=create?session.stack.slice(1).map(folder=>folder.name+'/').join(''):session.current?.path||'';
+    $('#gh-disclosure').textContent='An die KI gehen der Auftrag und der Pfad'+(create?'.':' sowie der vollständige Text der geöffneten Datei.')+' Die Vorschau verändert das Repository noch nicht.';
+  }
+  function editorUI(){
+    discard();editor.hidden=true;operation.replaceChildren();target.value='';instruction.value='';
+    const s=session,grant=s?.grants?.[s.repo?.toLowerCase()];
+    if(!grant||browser.hidden)return;
+    for(const key of ['edit','create','delete']){
+      if(grant[key]&&(key==='create'||s.current))operation.add(new Option(labels[key],key));
+    }
+    editor.hidden=!operation.options.length;
+    if(!editor.hidden)changeMode();
+  }
+  operation.onchange=changeMode;
+  target.oninput=instruction.oninput=discard;
+  $('#gh-discard').onclick=discard;
+  function showDiff(data){
+    const p=session.pending=data.proposal;
+    $('#gh-review-title').textContent=labels[p.operation]+' · '+p.path+'\n'+p.repo+' · '+p.branch+' · '+p.commit.slice(0,12);
+    $('#gh-reason').textContent=data.reason||'− Entfernt · + Hinzugefügt';
+    diff.replaceChildren();
+    function line(value,kind){
+      const span=document.createElement('span');span.className=kind;span.textContent=value;diff.append(span);
+    }
+    for(const hunk of data.hunks){
+      line('@@ −'+hunk.oldStart+' +'+hunk.newStart+' @@','range');
+      let group='',text='';
+      for(const row of hunk.lines){
+        const kind=row.startsWith('+')?'plus':row.startsWith('-')?'minus':'context';
+        if(group&&group!==kind){line(text,group);text=''}
+        group=kind;text+=row+'\n';
+      }
+      if(text)line(text,group);
+    }
+    if(!data.hunks.length)line('Leere Datei wird gelöscht.','minus');
+    save.toggleAttribute('data-delete',p.operation==='delete');
+    save.textContent=p.operation==='delete'?'Löschung auf GitHub bestätigen':'Auf GitHub speichern';
+    review.hidden=false;diff.scrollTop=0;review.scrollIntoView({block:'nearest'});
+  }
+  async function editTask(fn){
+    const s=session;
+    if(!s||s.loading)return;
+    lock(true);
+    try{await fn(s)}
+    catch(e){if(session===s)error.textContent=e.name==='TimeoutError'?'Zeitüberschreitung. Prüfe vor dem Wiederholen den Stand auf GitHub.':e.message}
+    finally{if(session===s)lock(false)}
+  }
+  $('#gh-propose').onclick=()=>editTask(async s=>{
+    discard();
+    if(!target.value.trim()||!instruction.value.trim())throw new Error('Gib einen Dateipfad und einen Auftrag ein.');
+    error.textContent='Prüfe die Datei und erstelle den Vorschlag …';
+    const data=await read(s,'propose',{repo:s.repo,branch:s.ref,commit:s.commit,path:target.value,
+      operation:operation.value,instruction:instruction.value,model:cfg.model});
+    error.textContent='';showDiff(data);
+  });
+  save.onclick=()=>editTask(async s=>{
+    const p=s.pending;
+    if(!p||!confirm(labels[p.operation]+' auf GitHub?\n'+p.repo+' · '+p.branch+'\n'+p.path+'\nDieser Commit kann eine Veröffentlichung auslösen.'))return;
+    error.textContent='Speichere Commit …';
+    const {oid}=await read(s,'commit',{...p,confirmed:true});
+    const result=$('#gh-result');
+    resetView(s);repo.value=p.repo;branch.value=p.branch;
+    result.href='https://github.com/'+p.repo+'/commit/'+oid;result.textContent='Gespeichert · Commit '+oid.slice(0,12)+' auf GitHub ansehen';
+    result.hidden=false;note('Öffne das Repository erneut für den aktualisierten Stand.');
+  });
+
 
   function note(message,error=false){
     status.textContent=message;
@@ -20,6 +216,7 @@
     code.textContent='';code.hidden=pick.hidden=link.hidden=true;
     link.removeAttribute('href');
     if(session)session.current=null;
+    editorUI();
   }
   function clearTree(){
     info.hidden=browser.hidden=true;
@@ -29,7 +226,10 @@
     add.disabled=true;add.textContent='In Chatentwurf übernehmen';
   }
   function close(){
+    clearInterval(session?.poll);
     session?.controller.abort();session=null;
+    repos.replaceChildren();rights.hidden=access.hidden=true;user.textContent='GitHub-Konto';announce('');
+    login.hidden=logout.hidden=$('#gh-result').hidden=true;$('#gh-result').removeAttribute('href');
     clearTree();note('');repo.value=branch.value='';
     dialog.close();$('#toolsToggle').focus();
   }
@@ -37,11 +237,12 @@
   dialog.oncancel=e=>{e.preventDefault();close()};
   $('#github-tool').onclick=()=>{
     showTools(false);
-    session={owner:curId,destination:docs,controller:new AbortController(),chosen:new Map()};
+    session={owner:curId,destination:docs,controller:new AbortController(),chosen:new Map(),cache:new Map(),choices:[],grants:{}};
     for(const control of form.elements)control.disabled=false;
     example.disabled=false;
     note('Öffne ein Repository oder probiere es mit dem Quellcode von Nemo Chat aus.');
     dialog.showModal();repo.focus();
+    announce('Prüfe GitHub-Anmeldung …');void accountTask(statusCheck);
   };
 
   function update(){
@@ -64,7 +265,8 @@
   function lock(value){
     session.loading=value;
     for(const el of [...form.elements,example,...browser.querySelectorAll('button:not([data-link])')])el.disabled=value;
-    update();
+    for(const el of dialog.querySelectorAll('#gh-account button,#gh-account select,#gh-account input,#gh-edit button,#gh-edit input,#gh-edit textarea,#gh-edit select'))el.disabled=value;
+    updateRights();update();
   }
   async function run(label,fn){
     const s=session;
@@ -75,13 +277,23 @@
       if(session===s)note(error.name==='TimeoutError'?'Der Abruf dauert zu lange. Bitte erneut versuchen.':error.message,true);
     }finally{if(session===s)lock(false)}
   }
-  async function read(s,action,options){
-    const res=await fetch('/api/github',{method:'POST',headers:{'Content-Type':'application/json',authorization:'Bearer '+cfg.pw},
-      signal:AbortSignal.any([s.controller.signal,AbortSignal.timeout(30000)]),body:JSON.stringify({action,...options})});
+  async function read(s,action,options,isAccount=false){
+    const cacheKey=['file','tree'].includes(action)?[options.repo,action,options.oid].join(':'):null;
+    if(cacheKey&&s.cache.has(cacheKey))return s.cache.get(cacheKey);
+    if(!isAccount&&s.retryAt>Date.now())throw new Error('GitHub-Pause bis '+new Date(s.retryAt).toLocaleTimeString('de-DE')+'.');
+    const res=await fetch('/api/github'+(isAccount?'/account':''),{method:'POST',headers:{'Content-Type':'application/json',authorization:'Bearer '+cfg.pw},
+      signal:AbortSignal.any([s.controller.signal,AbortSignal.timeout(action==='propose'?155000:30000)]),
+      body:JSON.stringify({...options,action,connected:!!s.login})});
     if(res.status===401)throw new Error('Prüfe dein Nemo-Passwort in den Einstellungen.');
     const data=await res.json();
     s.controller.signal.throwIfAborted();
+    if(data.retryAt)s.retryAt=data.retryAt;
+    if(data.retryAt)throw new Error(data.error+' Erneut versuchen ab '+new Date(data.retryAt).toLocaleTimeString('de-DE')+'.'+(!s.login?' Eine GitHub-Anmeldung kann helfen.':''));
     if(!res.ok)throw new Error(data.error||'Abruf fehlgeschlagen.');
+    if(cacheKey){
+      if(s.cache.size>=16)s.cache.delete(s.cache.keys().next().value);
+      s.cache.set(cacheKey,data);
+    }
     return data;
   }
 
@@ -129,10 +341,10 @@
     link.href='https://github.com/'+s.repo+'/blob/'+s.commit+'/'+parts.map(encodeURIComponent).join('/');
     link.hidden=false;
     if(entry.size>512*1024)return note('Dateien über 512 KiB kannst du direkt auf GitHub ansehen.');
-    if(entry.size===0)return note('Die Datei ist leer.');
+    if(entry.size===0){s.current={path:name,text:''};editorUI();return note('Die Datei ist leer.')}
     return run('Lade Vorschau …',async current=>{
       const {text}=current.chosen.get(name)||await read(current,'file',{repo:current.repo,oid:entry.oid});
-      current.current={path:name,text};
+      current.current={path:name,text};editorUI();
       code.textContent=text;code.hidden=pick.hidden=false;code.scrollTop=0;
       note(text.length>CAP?'Für den Chat werden nur die ersten '+CAP.toLocaleString('de-DE')+' Zeichen übernommen.':'Textvorschau · '+text.length.toLocaleString('de-DE')+' Zeichen');
     });
@@ -141,11 +353,13 @@
     e.preventDefault();
     const name=repositoryName(repo.value),ref=branch.value.trim();
     if(!name)return note('Gib Besitzer/Repository oder den vollständigen GitHub-Link zur Projektstartseite ein.',true);
+    if(session.login&&!session.grants[name.toLowerCase()]?.read)return note('Wähle das Repository oben aus und speichere zuerst die Leserechte.',true);
     if(session.chosen.size&&!confirm('Beim Öffnen eines neuen Stands wird die Dateiauswahl verworfen. Fortfahren?'))return;
     void run('Lade Ausgangscommit und Dateibaum …',async s=>{
       const root=await read(s,'open',{repo:name,branch:ref});
       clearTree();s.chosen.clear();
-      s.repo=name;s.commit=root.commit;s.stack=[{...root,name:'Start'}];
+      $('#gh-result').hidden=true;
+      s.repo=name;s.commit=root.commit;s.ref=root.ref;s.stack=[{...root,name:'Start'}];
       $('#gh-label').textContent=name+' · '+root.ref;
       const anchor=$('#gh-commit');
       anchor.textContent=root.commit.slice(0,12);anchor.title=root.commit;

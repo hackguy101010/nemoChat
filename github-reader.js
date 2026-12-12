@@ -1,9 +1,9 @@
+import { account, apiHeaders, issue, json, limitError, requireGrant } from './github-account.js';
+import { change } from './github-changes.js';
 import { validRepository } from './docs-mcp.js';
 
 const maxFile = 512 * 1024;
 const sha = value => typeof value === 'string' && /^[a-f0-9]{40}$/.test(value);
-const json = (data,status=200) => Response.json(data,{status,headers:{'cache-control':'no-store'}});
-const issue = (status,error) => json({error},status);
 const encode = value => new TextEncoder().encode(value);
 const base64url = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 
@@ -45,22 +45,23 @@ async function bounded(response,limit){
   return out;
 }
 
-// Only called after the Nemo password check. No arbitrary API paths, redirects or write operations.
+// OAuth sessions have a per-repository policy. Legacy installation tokens remain read-only.
 export async function readGitHub(req,env){
   const input=await req.json().catch(()=>null);
   const {repo,action,oid,branch=''}=input||{};
-  if(!validRepository(repo)||!['open','tree','file'].includes(action)||
-    (action!=='open'&&!sha(oid))||typeof branch!=='string'||branch.length>255||/[\x00-\x20\x7f]/.test(branch))
+  const changing=action==='propose'||action==='commit';
+  if(!validRepository(repo)||!changing&&!['open','tree','file'].includes(action)||
+    (!changing&&action!=='open'&&!sha(oid))||typeof branch!=='string'||branch.length>255||/[\x00-\x20\x7f]/.test(branch))
     return issue(400,'Prüfe Repository und Branch.');
-  const signal=AbortSignal.any([req.signal,AbortSignal.timeout(25000)]);
-  const headers={'User-Agent':'NemoChat','Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2026-03-10'};
-  const signed=String(env.GITHUB_REPOSITORIES||'').split(',').some(name=>name.trim().toLowerCase()===repo.toLowerCase());
+  const signal=AbortSignal.any([req.signal,AbortSignal.timeout(action==='propose'?150000:25000)]);
+  const headers=apiHeaders();
+  const signed=!env.GITHUB_CLIENT_SECRET&&String(env.GITHUB_REPOSITORIES||'').split(',').some(name=>name.trim().toLowerCase()===repo.toLowerCase());
   const base='https://api.github.com/repos/'+repo;
   async function get(suffix,raw=false){
     const res=await fetch(base+suffix,{redirect:'manual',signal,headers:raw?{...headers,Accept:'application/vnd.github.raw+json'}:headers});
     if(!res.ok){
       await res.body?.cancel();
-      if(res.status===429||res.headers.get('x-ratelimit-remaining')==='0')throw issue(429,'GitHub begrenzt die Anfragen. Versuche es später erneut.');
+      if(res.status===429||res.headers.get('x-ratelimit-remaining')==='0'||res.status===403&&res.headers.has('retry-after'))throw limitError(res);
       if(res.status===404)throw issue(404,'Repository, Branch oder Datei nicht gefunden. Prüfe bei privaten Repositories auch die Freigabe.');
       if(res.status===409)throw issue(409,'Dieses Repository enthält noch keinen lesbaren Commit.');
       if(res.status===401||res.status===403)throw issue(403,'GitHub verweigert den Lesezugriff. Prüfe die App-Freigabe.');
@@ -72,6 +73,14 @@ export async function readGitHub(req,env){
     return JSON.parse(new TextDecoder().decode(bytes));
   }
   try{
+    const user=await account(req,env);
+    if(user){
+      requireGrant(user,repo);
+      headers.Authorization='Bearer '+user.token;
+    }else if(changing||input.connected){
+      return issue(403,'Die Sitzung fehlt oder ist abgelaufen. Melde dich erneut bei GitHub an.');
+    }
+    if(changing)return await change(input,user,env,get,signal);
     if(signed){
       const installation=env.GITHUB_INSTALLATION_ID;
       if(!/^[1-9]\d*$/.test(installation)||!env.GITHUB_CLIENT_ID||!env.GITHUB_PRIVATE_KEY)
@@ -82,7 +91,11 @@ export async function readGitHub(req,env){
         method:'POST',redirect:'manual',signal,headers:{...headers,Authorization:'Bearer '+jwt,'Content-Type':'application/json'},
         body:JSON.stringify({repositories:[repo.split('/')[1]],permissions:{contents:'read'}})
       });
-      if(!res.ok){await res.body?.cancel();return issue(403,'Prüfe Installation und Repository-Freigabe der GitHub App.')}
+      if(!res.ok){
+        await res.body?.cancel();
+        if(res.status===429||res.headers.get('x-ratelimit-remaining')==='0'||res.headers.has('retry-after'))return limitError(res);
+        return issue(403,'Prüfe Installation und Repository-Freigabe der GitHub App.');
+      }
       const {token}=await res.json();
       if(!token)return issue(502,'GitHub hat keinen Zugriff gewährt.');
       headers.Authorization='Bearer '+token;

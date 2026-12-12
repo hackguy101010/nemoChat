@@ -1,3 +1,5 @@
+import {DatabaseSync} from "node:sqlite";
+import {createHash} from "node:crypto";
 import {generateKeyPairSync,timingSafeEqual,verify} from 'node:crypto';
 import {after, before, test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -896,4 +898,180 @@ test('GitHub on mobile skips oversized files, clears selections on close and pre
   assert.equal(await page.locator('#chips .chip').count(),0);
   assert.equal(await page.textContent('#gh-code'),'');
   assert.equal(await page.textContent('#gh-list'),'');
+});
+
+function connectedGitHub(t){
+  const db=new DatabaseSync(':memory:');
+  t.after(()=>db.close());
+  const env={APP_PASSWORD:'test',GITHUB_CLIENT_ID:'nemo-app',GITHUB_CLIENT_SECRET:'test-secret',NVIDIA_API_KEY:'model-test',
+    DB:{prepare(sql){
+      const stmt=db.prepare(sql);
+      return {run:()=>({meta:stmt.run()}),bind(...args){return {first:()=>stmt.get(...args),run:()=>({meta:stmt.run(...args)})}}};
+    }}};
+  const calls=[],writes=[],errors=[];
+  const opts={changed:false,readOnly:false,conflict:false};
+  const token='ghu_test_only';
+  let verifier;
+  t.mock.method(globalThis,'fetch',async(url,init)=>{
+    const u=new URL(url),p=u.pathname;
+    calls.push(p);
+    if(u.hostname==='github.com'&&p==='/login/oauth/access_token'){
+      verifier=init.body.get('code_verifier');
+      assert.equal(init.body.get('client_secret'),env.GITHUB_CLIENT_SECRET);
+      return Response.json({access_token:token,expires_in:28800});
+    }
+    if(u.hostname==='integrate.api.nvidia.com'){
+      const model=JSON.parse(init.body);
+      const data=JSON.parse(model.messages[1].content);
+      const result=data.operation==='create'?{content:'Grüße\n'}:data.operation==='delete'?{delete:true,reason:'Test'}:
+        {edits:[{before:'alt',after:'neu'}]};
+      return Response.json({choices:[{message:{content:JSON.stringify(result)}}]});
+    }
+    if(u.origin!=='https://api.github.com'||init.headers.Authorization!=='Bearer '+token)errors.push(url);
+    if(p==='/user')return Response.json({login:'nemo-tester'});
+    if(p==='/user/installations')return Response.json({installations:[{id:7,permissions:{contents:opts.readOnly?'read':'write'}}]});
+    if(p==='/user/installations/7/repositories')return Response.json({repositories:[{full_name:'org/Demo'}]});
+    if(p==='/repos/org/Demo')return Response.json({default_branch:'main'});
+    const commit={sha:ghCommit,commit:{tree:{sha:ghRoot},message:'Test'}};
+    if(p.endsWith('/commits'))return Response.json([commit]);
+    if(p.endsWith('/branches/main'))return Response.json({name:'main',commit:opts.changed?{...commit,sha:ghFolder}:commit});
+    if(p.endsWith('/git/trees/'+ghRoot))return Response.json({sha:ghRoot,tree:[ghEntry('README.md',ghText)]});
+    if(p.endsWith('/git/blobs/'+ghText))return new Response('alt\n');
+    if(p==='/graphql'){
+      const {variables}=JSON.parse(init.body);
+      if(opts.conflict)return Response.json({errors:[{message:'Expected head oid did not match'}]});
+      writes.push(variables.input);return Response.json({data:{createCommitOnBranch:{commit:{oid:ghFolder}}}});
+    }
+    throw new Error('Unexpected request '+url);
+  });
+  t.after(()=>assert.deepEqual(errors,[]));
+  let cookie='';
+  function call(body,endpoint=''){
+    return worker.fetch(new Request(base+'/api/github'+endpoint,{method:'POST',
+      headers:{authorization:'Bearer test',cookie,'content-type':'application/json'},body:JSON.stringify(body)}),env);
+  }
+  const account=body=>call(body,'/account');
+  async function connect(){
+    const init=await account({action:'login'});
+    const auth=new URL((await init.json()).url);
+    assert.equal(auth.origin,'https://github.com');
+    assert.equal(auth.searchParams.get('code_challenge_method'),'S256');
+    const flow=init.headers.get('set-cookie').split(';')[0];
+    const callback=state=>worker.fetch(new Request(auth.searchParams.get('redirect_uri')+'?code=x&state='+state,{headers:{cookie:flow}}),env);
+    assert.equal((await callback('invalid')).status,400);
+    const res=await callback(auth.searchParams.get('state'));
+    assert.equal(res.status,200);
+    const session=res.headers.getSetCookie().find(s=>s.startsWith('__Host-nemo-gh='));
+    assert.match(session,/Secure; HttpOnly; SameSite=Lax/);
+    cookie=session.split(';')[0];
+    assert.equal(createHash('sha256').update(verifier).digest('base64url'),auth.searchParams.get('code_challenge'));
+    assert.ok(!JSON.stringify(db.prepare('select * from github_sessions').all()).includes(token));
+    const status=await (await account({action:'status'})).json();
+    assert.equal(status.login,'nemo-tester');
+    assert.ok(!JSON.stringify(status).includes(token));
+  }
+  async function grant(rights){
+    const {repos}=await (await account({action:'list'})).json();
+    return account({action:'grant',...repos[0],read:true,...rights});
+  }
+  return {env,connect,grant,account,call,calls,writes,opts};
+}
+
+const target19={repo:'org/Demo',branch:'main',path:'README.md',commit:ghCommit,instruction:'Test'};
+test('GitHub login checks state and PKCE, grants only selected rights and invalidates logout',async t=>{
+  const {connect,grant,account,call,opts}=connectedGitHub(t);
+  await connect();
+  const open={repo:'org/Demo',action:'open'};
+  assert.equal((await call(open)).status,403);
+  const forged=await account({action:'grant',name:'org/Demo',ticket:'fake',write:true,read:true});
+  assert.equal(forged.status,403);
+  opts.readOnly=true;
+  const {grants}=await (await grant({edit:true})).json();
+  assert.equal(grants['org/demo'].edit,false);
+  assert.equal((await call(open)).status,200);
+  assert.equal((await call({...open,repo:'org/Other'})).status,403);
+  assert.equal((await call({...target19,action:'propose',operation:'edit'})).status,403);
+  await grant({read:false});
+  assert.equal((await call(open)).status,403);
+  await account({action:'logout'});
+  assert.equal((await call({...open,connected:true})).status,403);
+});
+
+test('GitHub distinguishes creating from overwriting, checks signed diffs and handles concurrent changes',async t=>{
+  const {connect,grant,call,writes,opts}=connectedGitHub(t);
+  await connect();await grant({create:true});
+  const propose=(op,path='README.md')=>call({...target19,action:'propose',operation:op,path});
+  assert.equal((await propose('create')).status,409);
+  assert.equal((await propose('create','../wrong')).status,400);
+  assert.equal((await propose('delete')).status,403);
+  const {proposal}=await (await propose('create','new.txt')).json();
+  assert.equal(writes.length,0);
+  const save={action:'commit',...proposal,confirmed:true};
+  assert.equal((await call({...save,text:'changed'})).status,403);
+  assert.equal((await call({...save,confirmed:false})).status,403);
+  assert.equal((await call({...save,operation:'edit'})).status,403);
+  opts.conflict=true;
+  assert.equal((await call(save)).status,409);
+  opts.conflict=false;
+  assert.equal((await call(save)).status,200);
+  assert.equal(writes[0].expectedHeadOid,ghCommit);
+  assert.equal(Buffer.from(writes[0].fileChanges.additions[0].contents,'base64').toString(),'Grüße\n');
+  await grant({delete:true});
+  assert.equal((await call(save)).status,403);
+  opts.changed=true;assert.equal((await propose('delete')).status,409);
+  opts.changed=false;
+  const del=await (await propose('delete')).json();
+  assert.equal((await call({action:'commit',...del.proposal,confirmed:true})).status,200);
+  assert.deepEqual(writes[1].fileChanges,{deletions:[{path:'README.md'}]});
+});
+
+test('GitHub mobile login, grant, cached read, review, cancel and confirm one change',async t=>{
+  const {page}=await openChat(t,true);
+  const {env,calls,writes}=connectedGitHub(t);
+  const context=page.context();
+  const routeWorker=async route=>{
+    const req=route.request(),headers=await req.allHeaders();
+    const res=await worker.fetch(new Request(req.url(),{method:req.method(),headers,body:req.postData()||undefined}),env);
+    const out=Object.fromEntries(res.headers);
+    if(res.headers.has('set-cookie'))out['set-cookie']=res.headers.getSetCookie().join('\n');
+    return route.fulfill({status:res.status,headers:out,body:await res.text()});
+  };
+  await page.route(base+'/api/github**',routeWorker);
+  await context.route(base+'/api/github/callback**',routeWorker);
+  await context.route('https://github.com/login/oauth/authorize**',async r=>{
+    const q=new URL(r.request().url()).searchParams;
+    return r.fulfill({contentType:'text/html',body:'<a href="'+q.get('redirect_uri')+'?code=x&amp;state='+q.get('state')+'">Authorize</a>'});
+  });
+  await page.tap('#toolsToggle');await page.tap('#github-tool');
+  const opened=context.waitForEvent('page');
+  await page.tap('#gh-login');
+  const popup=await opened;
+  popup.setDefaultTimeout(5000);
+  await popup.getByText('Authorize').click();
+  await popup.getByText(/Du bist angemeldet/).waitFor();
+  await popup.close();
+  await page.getByText('@nemo-tester').waitFor();
+  await page.tap('#gh-list-repos');
+  await page.selectOption('#gh-repos','org/Demo');
+  await page.check('#gh-read');await page.check('#gh-change');await page.tap('#gh-grant');
+  await page.tap('#gh-form button');
+  const row=page.locator('#gh-list button').first();
+  await row.tap();await page.locator('#gh-code').waitFor();
+  await row.tap();await page.locator('#gh-code').waitFor();
+  assert.equal(calls.filter(p=>p.includes('/git/blobs/')).length,1);
+  assert.equal(await page.locator('#gh-operation option').count(),1);
+  await page.fill('#gh-instruction','Ersetze alt durch neu.');
+  await page.tap('#gh-propose');
+  await page.locator('#gh-review').waitFor();
+  assert.match(await page.textContent('#gh-diff .plus'),/\+neu/);
+  assert.match(await page.textContent('#gh-diff .minus'),/-alt/);
+  assert.equal(writes.length,0);
+  assert.ok(await page.locator('#github-dialog').evaluate(d=>d.scrollWidth<=d.clientWidth+1));
+  page.once('dialog',d=>d.dismiss());await page.tap('#gh-save');
+  assert.equal(writes.length,0);
+  page.once('dialog',d=>d.accept());await page.tap('#gh-save');
+  await page.locator('#gh-result').waitFor();
+  assert.equal(writes.length,1);
+  assert.equal(await page.getAttribute('#gh-result','href'),'https://github.com/org/Demo/commit/'+ghFolder);
+  await page.tap('#gh-logout');await page.locator('#gh-login').waitFor();
 });

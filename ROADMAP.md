@@ -242,10 +242,16 @@ Mit [eingerichtetem Gmail-Zugriff](INTEGRATIONEN.md#gmail) kannst du dein Postfa
 
 Der angezeigte Commit ist verlinkt. Beim Navigieren und Lesen bleibt dieser Stand erhalten. Erst erneutes Öffnen aktualisiert ihn. [Die Anleitung](INTEGRATIONEN.md#github) erklärt die optionale GitHub App für private Repositories.
 
+## GitHub-Anmeldung und Dateibearbeitung · v19.0
+
+Über **Plus → GitHub** direkt bei GitHub anmelden, Repositories laden und den Zugriff für die Sitzung pro Repository speichern. Die Rechte für Lesen, Ändern, Erstellen und Löschen lassen sich einzeln begrenzen. [Einrichtung und Test](INTEGRATIONEN.md#bei-github-anmelden) beschreiben die GitHub App und die beiden Cloudflare-Variablen.
+
+Nemo zeigt den KI-Vorschlag als farbigen Vergleich mit dem Ausgangsstand. Ein bestätigter Vorschlag erzeugt einen Commit für eine Datei auf dem angezeigten Branch. Der Worker prüft die Freigabe und bindet den Vorschlag an den Ausgangscommit. GitHub muss den erwarteten Branch-Stand beim Speichern bestätigen. Geladene Dateien und Unterordner werden im Dialog wiederverwendet.
+
 ## Zurückgestellte Arbeiten
 
 Die [Liste der offenen Praxistests](OFFENE_ARBEITEN.md) umfasst GitHub, Google Kalender, Gmail, Google Drive und SSH. Die Weiterentwicklung von Drive und SSH ist zurückgestellt.
 
 ## Nächste Erweiterungen
 
-Als Nächstes sollen Änderungsvorschläge für ausgewählte GitHub-Dateien als Diff zum Ausgangscommit prüfbar sein. Für die spätere Bearbeitung sind [Schnittstellen, Anmeldung und Testfälle](INTEGRATIONEN.md#weitere-geplante-integrationen) beschrieben. Weitere Erweiterungen folgen danach.
+Als Nächstes können Vorschläge für mehrere Dateien gemeinsam geprüft und in einem Commit gespeichert werden. Eine spätere Erweiterung wäre ein separater Branch mit Pull Request.

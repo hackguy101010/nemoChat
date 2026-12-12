@@ -8,6 +8,7 @@ import serviceWorker from './sw.client.js';
 import { handleTaskPush, sendTaskNotifications } from './task-push.js';
 import markdownBrowser from './node_modules/markdown-it/dist/browser/markdown-it.umd.min.js';
 import mathPlugin from './node_modules/markdown-it-texmath/texmath.js';
+import { finishGitHub, manageAccount } from './github-account.js';
 import { readGitHub } from './github-reader.js';
 import githubClient from './github.client.js';
 import gmailClient from './gmail.client.js';
@@ -62,8 +63,13 @@ export default {
     if (!pathname.startsWith('/api/')) return asset(pathname);
     if (pathname === '/api/ssh-agent') return helperSshCommands(req, env.DB);
     if (pathname === '/api/ssh-report') return receiveSshReport(req, env.DB);
+    if (pathname === '/api/github/callback' && req.method === 'GET') return finishGitHub(req,env);
     if (!(await authed(req, env))) return J({ error: 'Passwort fehlt oder ist falsch.' }, 401);
-    if (pathname === '/api/github' && req.method === 'POST') return readGitHub(req,env);
+    if (pathname === '/api/github' || pathname === '/api/github/account') {
+      if (req.method !== 'POST' || (req.headers.has('origin') && req.headers.get('origin')!==new URL(req.url).origin))
+        return J({error:'Ungültige Anfrage.'},403);
+      return pathname === '/api/github' ? readGitHub(req,env) : manageAccount(req,env);
+    }
     if ((pathname === '/api/calendar-config' || pathname === '/api/gmail-config') && req.method === 'GET') {
       const clientId=env.GOOGLE_CLIENT_ID;
       if (!clientId) return J({enabled:false});

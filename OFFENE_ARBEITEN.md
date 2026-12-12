@@ -1,13 +1,14 @@
 # Offene Praxistests
 
-Stand v18.0 · 12. Dezember 2026
+Stand v19.0 · 12. Dezember 2026
 
 ## GitHub
 
-Die automatisierten Tests verwenden simulierte GitHub-Antworten und temporäre Testschlüssel. Die [Einrichtung](INTEGRATIONEN.md#github) erklärt den Zugriff auf private Repositories.
+Die bisherige Leseansicht wurde vom Nutzer bestätigt. Bei häufigen Abrufen traten GitHub-Limits auf. Die neuen Tests verwenden eine simulierte GitHub-App, einen simulierten Modelldienst und eine lokale Datenbank.
 
-- [ ] **Plus → GitHub → Nemo Chat öffnen** auf der veröffentlichten Website prüfen. Den verlinkten Commit mit GitHub vergleichen, zwei Dateien aus unterschiedlichen Ordnern auswählen und in einen Entwurf übernehmen.
-- [ ] Falls private Projekte benötigt werden, eine eingeschränkte GitHub App mit einem Testrepository prüfen. Ein privates Repository ohne Freigabe muss unzugänglich bleiben.
+- [ ] [Anmeldung einrichten](INTEGRATIONEN.md#bei-github-anmelden), ein Testrepository wählen und Leserechte speichern. Wiederholte Abrufe und das Verhalten bei GitHub-Limits prüfen.
+- [ ] Auf einem Testbranch Erstellen, Ändern und Löschen einzeln erlauben. Eine Vorschau verwerfen, dann eine Testdatei anlegen, bearbeiten und wieder entfernen. Jeden Commit auf GitHub prüfen.
+- [ ] Rechte entziehen, abmelden und den Zugriff auf ein nicht freigegebenes privates Repository prüfen.
 
 ## Google Kalender
 

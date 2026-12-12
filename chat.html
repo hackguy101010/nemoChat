@@ -77,6 +77,24 @@ dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);bor
 #github-dialog button:disabled{opacity:.55;cursor:default}
 #github-dialog #gh-form{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:10px;align-items:end;margin:12px 0}
 #gh-form label{margin:0}
+#gh-account,#gh-edit{margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:10px}
+#gh-account .gh-row+.gh-row,#gh-account small,#gh-edit .gh-row,#gh-edit small{margin-top:8px}
+#gh-account small,#gh-edit small{display:block}
+#gh-user{margin-right:auto}
+#gh-account select,#gh-edit select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;max-width:100%;min-width:0}
+#gh-repos{flex:1 1 200px}
+#gh-permissions label{display:flex;align-items:center;gap:6px;margin:0;padding:4px;color:var(--ink)}
+#gh-permissions input{width:18px;height:18px;accent-color:var(--accent)}
+#gh-edit textarea{min-height:62px;resize:vertical}
+#gh-diff{max-height:36dvh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 monospace;background:var(--bg);border-radius:8px}
+#gh-diff span{display:block;padding:0 6px}
+#gh-diff .plus{background:#1b9f4d24;color:light-dark(#116a34,#96ecb9)}
+#gh-diff .minus{background:#d92d3224;color:light-dark(#922325,#ffb5ad)}
+#gh-diff .range{color:var(--accent);padding-block:5px}
+#gh-save[data-delete]{background:var(--err);border-color:var(--err)}
+#gh-feedback[data-error]{color:var(--err)}
+#gh-edit strong{display:block;white-space:pre-wrap}
+#gh-write-status{margin:6px 0;color:var(--err)}
 #gh-form input{margin-top:4px}
 #gh-status{padding:9px 0}
 #gh-status[data-error]{color:var(--err)}
@@ -259,7 +277,7 @@ main{container-type:inline-size}
 </head>
 <body>
 <div id="app">
-<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v18.0</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
+<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v19.0</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
 <main>
 <div id="top"><button id="menu" type="button" aria-label="Chatliste" aria-controls="side">☰</button><h2 id="ttl">Neuer Chat</h2><button id="current-project" type="button" title="Projektübersicht öffnen" hidden></button>
@@ -317,12 +335,34 @@ main{container-type:inline-size}
 </div>
 <dialog id="github-dialog" aria-labelledby="github-heading">
   <div class="gh-row"><h3 id="github-heading">GitHub</h3><button type="button" id="gh-close">Schließen</button></div>
+  <section id="gh-account" aria-label="GitHub-Konto">
+    <div class="gh-row"><strong id="gh-user">GitHub-Konto</strong>
+      <button id="gh-login" type="button" class="p" hidden>Bei GitHub anmelden</button>
+      <button id="gh-refresh" type="button">Aktualisieren</button>
+      <button id="gh-logout" type="button" hidden>Abmelden</button>
+    </div>
+    <div id="gh-access" hidden>
+      <div class="gh-row"><select id="gh-repos" aria-label="Freigegebenes Repository"></select>
+        <button id="gh-list-repos" type="button">Repositories laden</button>
+      </div>
+      <div id="gh-permissions" class="gh-row" hidden>
+        <label><input id="gh-read" type="checkbox">Lesen</label>
+        <label><input id="gh-change" type="checkbox">Ändern</label>
+        <label><input id="gh-create" type="checkbox">Erstellen</label>
+        <label><input id="gh-delete" type="checkbox">Löschen</label>
+        <button type="button" id="gh-grant">Rechte speichern</button>
+      </div>
+      <small id="gh-access-info"></small>
+      <small><a href="https://github.com/settings/installations" target="_blank" rel="noopener noreferrer">Auswahl auf GitHub verwalten</a> · Rechte gelten für diese Sitzung.</small>
+    </div>
+    <small id="gh-feedback" role="status"></small>
+  </section>
   <form id="gh-form">
     <label>Repository<input id="gh-repo" placeholder="Besitzer/Repository oder GitHub-Link" required maxlength="200" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
     <label>Branch oder Commit<input id="gh-branch" placeholder="Standardbranch" maxlength="255" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
     <button class="p" type="submit">Öffnen</button>
   </form>
-  <div class="gh-row"><button type="button" id="gh-example">Nemo Chat öffnen</button><small>Nur Lesezugriff · <a href="https://github.com/hackguy101010/nemoChat/blob/main/INTEGRATIONEN.md#github" target="_blank" rel="noopener noreferrer">Private Repositories einrichten</a></small></div>
+  <div class="gh-row"><button type="button" id="gh-example">Nemo Chat öffnen</button><small>Nur Lesezugriff · <a href="https://github.com/hackguy101010/nemoChat/blob/main/INTEGRATIONEN.md#github" target="_blank" rel="noopener noreferrer">Anmeldung einrichten</a></small></div>
   <div id="gh-info" hidden><div class="gh-row"><strong id="gh-label"></strong><a id="gh-commit" target="_blank" rel="noopener noreferrer"></a></div><p id="gh-title"></p></div>
   <div id="gh-status" role="status"></div>
   <section id="gh-browser" hidden aria-label="Dateibaum und Vorschau">
@@ -333,6 +373,22 @@ main{container-type:inline-size}
       <button id="gh-pick" type="button" hidden>Auswählen</button>
     </div>
   </section>
+  <section id="gh-edit" aria-label="KI-Änderung" hidden>
+    <div class="gh-row"><strong>KI-Änderung</strong><select id="gh-operation" aria-label="Art der Änderung"></select></div>
+    <label>Dateipfad im Repository<input id="gh-target" maxlength="500" spellcheck="false" autocomplete="off"></label>
+    <label>Auftrag an die KI<textarea id="gh-instruction" rows="2" maxlength="3000" placeholder="Was soll die KI an dieser Datei ändern?"></textarea></label>
+    <small id="gh-disclosure"></small>
+    <div class="gh-row"><button type="button" id="gh-propose" class="p">Vorschlag erstellen</button></div>
+    <div id="gh-write-status" role="status"></div>
+    <div id="gh-review" hidden>
+      <strong id="gh-review-title"></strong>
+      <small id="gh-reason"></small>
+      <pre id="gh-diff" tabindex="0" aria-label="Änderungen"></pre>
+      <small>Bestätigung speichert sofort einen Commit auf diesem Branch. Automatische Veröffentlichungen können starten.</small>
+      <div class="gh-row"><button type="button" id="gh-save" class="p">Auf GitHub speichern</button><button type="button" id="gh-discard">Verwerfen</button></div>
+    </div>
+  </section>
+  <a id="gh-result" target="_blank" rel="noopener noreferrer" hidden></a>
   <div id="gh-selection" class="gh-row"></div>
   <div id="gh-foot" class="gh-row"><small>Nur ausgewählte Dateien kommen als Textkopien in den Entwurf. Prüfe sie vor dem Senden auf vertrauliche Daten.</small><button type="button" id="gh-add" class="p" disabled>In Chatentwurf übernehmen</button></div>
 </dialog>
