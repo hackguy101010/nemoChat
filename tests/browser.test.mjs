@@ -73,10 +73,138 @@ async function openChat(t,mobile=false,reply,timezoneId){
     const response=await worker.fetch(new Request(url),{});
     return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
   });
-  await page.addInitScript(()=>localStorage.setItem('nc.cfg',JSON.stringify({pw:'test'})));
+  await page.addInitScript(()=>{
+    if(!localStorage.getItem('nc.cfg'))localStorage.setItem('nc.cfg',JSON.stringify({pw:'test'}));
+  });
   await page.goto(base);
   return {page,queries,requests};
 }
+
+async function dialogChat(t,mobile=false){
+  const {page}=await openChat(t,mobile);
+  const projects=[{id:'one',revision:1,name:'Reise <Berlin>',facts:'',shareHistory:false}];
+  await page.route(base+'/api/projects',r=>r.fulfill({json:{projects}}));
+  await page.evaluate(rows=>{
+    localStorage.setItem('nc.projects',JSON.stringify(rows));
+    localStorage.setItem('nc.chats',JSON.stringify([{id:'demo',ts:42,title:'Reise & Hotel',
+      msgs:[{role:'user',content:'Welche Hotels gibt es in Berlin?'}]}]));
+  },projects);
+  await page.reload();
+  if(mobile)await page.tap('#menu');
+  return page;
+}
+
+test('Nemo dialogs keep chat edits, project selection and deletion inside the app',async t=>{
+  const page=await dialogChat(t);
+  await page.emulateMedia({colorScheme:'dark'});
+  await page.click('.chat-options');
+  await page.fill('#chat-name','  ');
+  await page.press('#chat-name','Enter');
+  await page.waitForSelector('#chat-name[aria-invalid=true]');
+  await page.click('#suggest-title');
+  await page.waitForFunction(()=>document.querySelector('#chat-name').value==='Testantwort');
+  await page.fill('#chat-name','Städtetrip');
+  await page.click('#chat-project');
+  await page.keyboard.press('Escape');
+  assert.ok(await page.isVisible('#chat-settings'));
+  assert.ok(await page.isHidden('#project-choices'));
+  await page.press('#chat-project','ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  assert.equal(await page.textContent('#chat-project-name'),'Reise <Berlin>');
+  await page.click('label[for=pin-chat]');
+  await page.click('#chat-details button[type=submit]');
+  await page.waitForSelector('.project-group .chat-pin');
+  assert.equal(await page.textContent('.chat-name .label'),'Städtetrip');
+  await page.click('.chat-options');
+  await page.click('#chat-project');
+  await page.click('#delete-chat');
+  await page.waitForSelector('#remove-dialog');
+  assert.match(await page.textContent('#remove-info'),/Städtetrip/);
+  assert.equal(await page.locator('#remove-dialog :focus').textContent(),'Abbrechen');
+  await page.keyboard.press('Escape');
+  await page.click('#cancel-chat');
+  await page.waitForSelector('.chat-options:focus');
+  await page.click('.chat-options');
+  await page.click('#delete-chat');
+  await page.click('#remove-confirm');
+  await page.waitForSelector('#chat-settings',{state:'hidden'});
+  assert.equal(await page.locator('.chat-options').count(),0);
+  assert.equal(await page.locator('.project-open').count(),1);
+});
+
+test('Nemo dialogs validate both settings tabs, preserve values and support keyboard navigation',async t=>{
+  const {page}=await openChat(t);
+  await page.route(base+'/api/ping',r=>r.fulfill({json:{nvidiaKey:true,sync:true}}));
+  await page.click('#cfgb');
+  await page.waitForSelector('#model-tab:focus');
+  await page.fill('#sy','Kurz und auf Deutsch');
+  await page.fill('#md','moonshotai/kimi-k3.1-pro');
+  await page.press('#tp','ArrowRight');
+  assert.equal(await page.textContent('#tv'),'1,05');
+  await page.click('#tl');
+  await page.press('#model-tab','ArrowRight');
+  assert.equal(await page.textContent('#model-wait-label'),'Kimi K3.1 Pro');
+  await page.click('#ts');
+  await page.waitForSelector('#st[data-state=ok]');
+  await page.fill('#chat-wait','0');
+  await page.fill('#model-wait','120');
+  await page.click('#model-tab');
+  await page.click('#sv');
+  await page.waitForSelector('#chat-wait[aria-invalid=true]');
+  assert.ok(await page.isVisible('#wait-error'));
+  await page.fill('#chat-wait','20');
+  await page.click('#sv');
+  await page.waitForSelector('#dg',{state:'hidden'});
+  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('nc.cfg')));
+  assert.equal(saved.sys,'Kurz und auf Deutsch');
+  assert.equal(saved.temp,1.05);
+  assert.equal(saved.tools,false);
+  assert.equal(saved.waitSeconds,20);
+  assert.equal(saved.modelWaits['moonshotai/kimi-k3.1-pro'],120);
+  await page.selectOption('#chat-model',':edit:');
+  await page.waitForSelector('#md:focus');
+  await page.fill('#md','');
+  await page.click('#dg .sheet-x');
+  await page.click('#cfgb');
+  assert.equal(await page.inputValue('#md'),'moonshotai/kimi-k3.1-pro');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#dg',{state:'hidden'});
+});
+
+test('Nemo dialogs fit narrow screens, cancel destructive actions and guide first login',async t=>{
+  const page=await dialogChat(t,true);
+  await page.setViewportSize({width:320,height:500});
+  async function checkWidth(id){
+    const fits=await page.locator(id).evaluate(el=>{
+      const rect=el.getBoundingClientRect();
+      return rect.left>=0&&rect.right<=innerWidth&&rect.top>=0&&rect.bottom<=innerHeight&&
+        [...el.querySelectorAll('.sheet-body,.sheet-foot,.settings-tabs')].every(part=>part.scrollWidth<=part.clientWidth);
+    });
+    assert.ok(fits,id);
+  }
+  await page.tap('.chat-options');
+  await checkWidth('#chat-settings');
+  await page.tap('#chat-project');
+  await page.tap('#project-choices button:last-child');
+  await page.tap('#cancel-chat');
+  assert.ok(await page.isVisible('#list>.ci'));
+  await page.tap('.project-open');
+  await page.tap('#project-remove');
+  await checkWidth('#remove-dialog');
+  await page.tap('#remove-dialog [value=cancel]');
+  await page.tap('#project-cancel');
+  await page.tap('#cfgb');
+  await checkWidth('#dg');
+  await page.tap('#connection-tab');
+  await checkWidth('#dg');
+  await page.fill('#pw','');
+  await page.tap('#sv');
+  await page.reload();
+  await page.waitForSelector('#connection-tab[aria-selected=true]');
+  assert.ok(await page.isVisible('#pw'));
+  assert.match(await page.textContent('#st'),/Passwort/);
+});
 
 async function search(page,query){
   await page.click('#toolsToggle');

@@ -258,6 +258,12 @@ Nemo zeigt den KI-Vorschlag als farbigen Vergleich mit dem Ausgangsstand. Ein be
 
 Das Beispiel endet ohne Speicherung. Mit einem [eingerichteten Postfach](INTEGRATIONEN.md#antwort-als-entwurf) kannst du den Entwurf nach Bestätigung in Gmail ablegen. Es gibt keinen Versand aus Nemo. Die automatisierten Tests verwenden simulierte Dienste.
 
+## Chatverwaltung und Einstellungen · v19.3
+
+Über **⋯ → Chat verwalten** lässt sich der Titel ändern oder vorschlagen, ein Projekt auswählen und der Chat anpinnen. Beim Löschen eines Chats und beim Auflösen eines Projekts öffnet Nemo eine eigene Bestätigung. **Abbrechen** führt zur Bearbeitung zurück.
+
+In **Einstellungen → Modell & Antworten** stehen Modell-ID, Temperatur, eigene Anweisungen und der Schalter für die automatische Werkzeugwahl. Unter **Verbindung & Limits** findest du Passwort, Verbindungstest und die Wartezeiten für alle Modelle oder ein einzelnes Modell. **Speichern** übernimmt beide Bereiche. Ohne gespeichertes Passwort startet Nemo im Verbindungsbereich.
+
 ## Zurückgestellte Arbeiten
 
 Die [Liste der offenen Praxistests](OFFENE_ARBEITEN.md) umfasst GitHub, Google Kalender, Gmail, Google Drive und SSH. Die Weiterentwicklung von GitHub, Drive und SSH ist zurückgestellt. Bei GitHub stehen ein eigener Branch für geprüfte Änderungen und ein anschließender Pull Request aus. Die bisherige Funktion für gemeinsame Commits bleibt verfügbar.

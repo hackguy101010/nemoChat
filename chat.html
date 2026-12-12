@@ -29,13 +29,10 @@ body{background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,"Segoe UI",R
 .chat-options{flex:none;min-width:34px;padding:5px;color:var(--mute);font-weight:700}
 .chat-options:hover,.chat-options:focus-visible{background:var(--panel);color:var(--ink)}
 .chat-pin{font-size:12px}
-#chat-settings h3{margin:0}
-#chat-settings .pin-option{display:flex;align-items:center;gap:8px;color:var(--ink)}
-#chat-settings .pin-option input{width:auto}
+
 .chat-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:16px}
 .chat-actions .delete-chat{margin-right:auto;color:var(--err)}
-#suggest-title{font-size:13px;margin-top:6px}
-#title-feedback:not(:empty){display:block;margin:6px 0;color:var(--mute);font-size:13px}
+
 .task-link{display:flex;align-items:center;gap:8px;margin:0 8px 8px;padding:7px 8px;color:var(--ink);text-decoration:none;border-radius:8px;font-size:14px}
 .task-link:hover,.task-link:focus-visible{background:var(--bg)}.task-link span{font-size:18px;line-height:1}
 #side footer{padding:10px;border-top:1px solid var(--line)}
@@ -184,10 +181,10 @@ dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);bor
 #drive-dialog button:not([hidden]){display:block;margin-top:12px;width:100%}
 #drive-dialog a{color:var(--accent)}
 #ssh-dialog{max-height:88dvh;overflow:auto}#ssh-dialog pre,#ssh-dialog code{white-space:pre-wrap;overflow-wrap:anywhere}#ssh-dialog li+li{margin-top:.6em}
-dialog::backdrop{background:#0008}
+
 dialog label{display:block;margin:12px 0 4px;font-size:14px;color:var(--mute)}
 dialog input,dialog textarea{width:100%;font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px}
-#st{font-size:13px;margin-top:10px;min-height:1.2em}
+
 @media(max-width:760px){#side{position:fixed;inset:0 auto 0 0;z-index:5;transform:translateX(-100%);transition:transform .2s;width:min(300px,85vw);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}#side.open{transform:none}#menu{display:inline-block}}
 @media(prefers-reduced-motion:reduce){#side{transition:none}}
 #chips{max-width:760px;margin:0 auto;width:100%;padding:0 14px;display:flex;flex-wrap:wrap;gap:6px}
@@ -268,7 +265,7 @@ main{container-type:inline-size}
 .chat-section-label,.project-hint,#project-count,#project-feedback{font-size:13px;color:var(--mute)}
 .chat-section-label{margin:12px 6px 4px}#project-dialog h3{margin:0}#project-facts{resize:vertical}
 #project-dialog .project-check{display:flex;align-items:center;gap:8px;color:var(--ink)}#project-share{width:auto}
-#project-count:empty,#project-feedback:empty{display:none}#chat-project{width:100%;font:inherit;background:var(--bg);color:var(--ink);padding:8px;border:1px solid var(--line);border-radius:8px}
+#project-count:empty,#project-feedback:empty{display:none}
 #current-project{max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--accent);font-size:13px}
 #project-dialog{width:min(700px,94vw);max-height:90dvh;overflow:auto}
 #project-library{border-top:1px solid var(--line);margin-top:16px;padding-top:16px}
@@ -292,11 +289,194 @@ main{container-type:inline-size}
 .job-status a{color:var(--accent)}.job-status button{font:inherit;padding:4px 8px}
 .chat-team{margin:8px 0}.chat-team .think{margin:4px 0}.chat-team small{display:block;color:var(--mute)}
 .agent-answer{margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+/* Layering, navigation and Nemo dialogs */
+:root{--wash:color-mix(in srgb,var(--accent) 10%,var(--panel));--edge:color-mix(in srgb,var(--ink) 12%,var(--line));--subtle:color-mix(in srgb,var(--mute) 75%,var(--ink));--lift:0 12px 36px #07162b23,0 3px 8px #07162b0d}
+.ui-icon{display:inline-block;width:18px;height:18px;vertical-align:middle;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+#side header,#side footer{flex-wrap:wrap;gap:6px;align-items:center}
+#side header{padding:14px 12px}
+#side footer{display:flex;padding:10px 12px}
+#nw,#cfgb{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:600;white-space:nowrap;padding:9px 10px;border-radius:10px}
+#cfgb{margin-right:auto;background:var(--bg)}
+#ss{margin:0;border:0;padding:4px 0}
+#side .ver{margin-left:0;white-space:nowrap}
+#ss:empty{display:none}
+#list{border-top:1px solid var(--line);padding-block:6px}
+.chat-section-label{font-weight:600;letter-spacing:.04em}
+#side .ci.on{background:var(--wash);box-shadow:inset 3px 0 var(--accent)}
+.ci.on .chat-name{font-weight:600}
+.ci.on .chat-options,.chat-pin,#cfgb .ui-icon{color:var(--accent)}
+.chat-pin{width:15px;height:15px}
+.chat-options{border-radius:9px;font-size:17px;line-height:1.35;min-height:36px}
+.ci:is(:hover,:focus-within,.on) .chat-options{background:var(--panel)}
+@media(max-width:760px){#side.open{box-shadow:0 12px 40px #0003,0 0 0 100vmax #0812224d}}
+.chat-options:is(:hover,:focus-visible),#cfgb:hover,#ss:hover{color:var(--accent)}
+.project-open .ui-icon,.task-link .ui-icon,#new-project .ui-icon{color:var(--subtle)}
+#top{background:var(--panel);box-shadow:0 2px 6px #09152805}
+#chat-model,#th,#menu,#toolsToggle,#mic{border-color:var(--edge);border-radius:10px}
+#chat-model,#menu{background:var(--bg)}
+#t{border-color:var(--edge);box-shadow:0 2px 6px #09152809}
+#toolsPanel,dialog{border:1px solid var(--edge);border-radius:18px;box-shadow:var(--lift)}
+#toolsPanel{padding:7px;border-radius:15px}
+#toolsPanel button:hover{background:var(--wash)}
+dialog{accent-color:var(--accent)}
+dialog::backdrop{background:rgba(7,15,28,.48);backdrop-filter:blur(4px)}
+@media(prefers-color-scheme:dark){dialog::backdrop{background:#02060b9c}}
+.nemo-sheet{
+  --gutter:24px;
+  --ceiling:calc(100dvh - 36px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  width:min(464px,94vw);max-width:94vw;max-height:var(--ceiling);padding:0;
+  box-shadow:0 26px 88px #0308164d,0 6px 24px #03081620;border-radius:20px;
+  overflow:auto;overscroll-behavior:contain;color:var(--ink);font:inherit;font-size:14px;line-height:1.45
+}
+.nemo-sheet [hidden]{display:none}
+.sheet-layout{display:flex;flex-direction:column;max-height:calc(var(--ceiling) - 2px);margin:0}
+.sheet-head,.sheet-foot,.field-line,.password-line,.wait-line{display:flex;align-items:center;gap:8px}
+.sheet-head,.sheet-foot,.settings-tabs{flex:none}
+.sheet-head{padding:18px var(--gutter);gap:12px;border-bottom:1px solid var(--line)}
+.sheet-head h3{margin:0;font-size:19px;line-height:1.25;letter-spacing:-.02em}
+.sheet-mark{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:12px;background:var(--wash);color:var(--accent)}
+.sheet-mark .ui-icon{width:22px;height:22px}
+.nemo-sheet button{min-height:40px;padding:8px 14px;border-radius:10px;font-weight:600;display:inline-flex;gap:7px;align-items:center;justify-content:center}
+.nemo-sheet button:not(.p):hover{background:var(--bg);border-color:var(--edge)}
+.nemo-sheet .sheet-x{margin-left:auto;min-height:34px;width:34px;padding:0;color:var(--subtle);border-color:transparent}
+.nemo-sheet button:disabled{opacity:.55;cursor:default}
+.sheet-body{padding:20px var(--gutter);display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:18px;min-height:0;overflow:auto;overscroll-behavior:contain;scroll-padding:14px}
+.nemo-sheet label,.sheet-body h4{font-size:14px;font-weight:600;color:var(--ink);margin:0 0 7px}
+.nemo-sheet small,.scale{color:var(--subtle);font-size:13px;font-weight:400;line-height:1.4}
+.nemo-sheet small{display:block;margin-top:5px}
+.nemo-sheet input:not([type=checkbox],[type=range]),.nemo-sheet textarea,#chat-project{
+  display:block;width:100%;min-width:0;background:var(--bg);border:1px solid var(--edge);border-radius:10px;
+  padding:10px 12px;color:var(--ink);font:inherit;font-size:15px;min-height:44px
+}
+.nemo-sheet textarea{resize:vertical;min-height:75px}
+.nemo-sheet :is(input,textarea)::placeholder{color:var(--mute);opacity:1}
+.nemo-sheet :is(input,textarea):not([type=checkbox],[type=range]):focus,#chat-project[aria-expanded=true]{
+  outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--wash);background:var(--panel)
+}
+#dg input[aria-invalid=true],#chat-settings input[aria-invalid=true]{border-color:var(--err);box-shadow:0 0 0 3px color-mix(in srgb,var(--err) 12%,transparent)}
+.nemo-sheet .sheet-option{display:flex;align-items:center;gap:10px;margin:0;padding:13px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);cursor:pointer}
+.sheet-option .ui-icon{color:var(--subtle)}
+.nemo-sheet .sheet-option:has(:checked){background:var(--wash);border-color:color-mix(in srgb,var(--accent) 28%,var(--panel))}
+.sheet-option:has(:checked) .ui-icon{color:var(--accent)}
+.sheet-option small{margin-top:3px}
+.nemo-sheet .sheet-switch{appearance:none;display:flex;align-items:center;flex:none;margin:0 0 0 auto;padding:3px;width:42px;height:24px;border:0;border-radius:14px;background:var(--mute);cursor:pointer}
+.sheet-switch:before{content:"";width:18px;height:18px;border-radius:50%;background:white;box-shadow:0 1px 3px #0003}
+.nemo-sheet .sheet-switch:checked{background:var(--accent)}
+.sheet-switch:checked:before{transform:translateX(18px);background:var(--on)}
+.sheet-foot{padding:15px var(--gutter);justify-content:flex-end;border-top:1px solid var(--line);background:color-mix(in srgb,var(--bg) 68%,var(--panel));flex-wrap:wrap}
+.sheet-foot button:not(.p){background:var(--panel);border-color:var(--edge)}
+.sheet-foot .p{padding-inline:19px}
+button.p:hover{filter:brightness(1.09)}
+.field-line,.wait-line{justify-content:space-between}
+.field-line{margin-bottom:7px}
+.field-line label{margin:0}
+#suggest-title,#delete-chat{background:none;border-color:transparent;padding:4px 6px;min-height:32px}
+#suggest-title{font-size:13px;color:var(--accent);margin-right:-6px}
+#suggest-title .ui-icon{height:16px;width:16px}
+#suggest-title:hover{background:var(--wash)}
+#title-feedback:not(:empty),#wait-error:not(:empty){display:block;font-size:13px;margin-top:7px;color:var(--subtle)}
+#title-feedback[data-error],#wait-error:not(:empty){color:var(--err)}
+#delete-chat{color:var(--err);margin-right:auto;margin-left:-6px;min-height:40px}
+#remove-dialog .sheet-mark,#delete-chat:hover{background:color-mix(in srgb,var(--err) 10%,var(--panel));color:var(--err)}
+#remove-info{white-space:pre-line;overflow-wrap:anywhere;line-height:1.6;font-size:15px}
+#remove-confirm{background:#bb312b;color:white;border-color:transparent}
+#remove-confirm:hover{background:#a0241f}
+#chat-project{display:flex;justify-content:flex-start;font-weight:400}
+#chat-project .ui-icon{color:var(--subtle)}
+#chat-project-name{margin-right:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#chat-project[aria-expanded=true] .ui-icon:last-child{transform:rotate(180deg)}
+#project-choices{border:1px solid var(--edge);border-radius:12px;padding:6px;max-height:min(188px,32dvh);overflow:auto;margin-top:6px;box-shadow:0 4px 12px #07162b0c}
+#project-choices button{border:0;width:100%;justify-content:space-between;text-align:left;font-weight:400;overflow-wrap:anywhere}
+#project-choices button[aria-pressed=true]{color:var(--accent);background:var(--wash);font-weight:600}
+#project-choices button[aria-pressed=true]::after{content:"";height:11px;width:6px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);flex:none}
+#dg{width:min(552px,94vw)}
+#dg .sheet-layout{height:min(656px,calc(var(--ceiling) - 2px))}
+#dg .sheet-body{flex:1}
+.nemo-sheet ::selection{background:color-mix(in srgb,var(--accent) 32%,transparent);color:var(--ink)}
+#dg .sheet-head{border-bottom:0;padding-bottom:14px}
+.settings-tabs{margin:0 var(--gutter);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;background:var(--bg);border:1px solid var(--line);border-radius:13px}
+.settings-tabs button[role=tab]{padding:6px;min-height:38px;border-color:transparent;color:var(--subtle)}
+.settings-tabs button[role=tab][aria-selected=true]{background:var(--panel);color:var(--accent);box-shadow:0 1px 4px #07162b21;border:1px solid var(--line)}
+#tv{color:var(--accent);background:var(--wash);font-weight:650;font-variant-numeric:tabular-nums;padding:2px 8px;border-radius:7px}
+#tp{appearance:none;display:block;height:20px;margin:0;cursor:pointer;padding:0;border:none;background:linear-gradient(to right,var(--accent) var(--fill),var(--edge) var(--fill)) center / 100% 5px no-repeat}
+#tp::-webkit-slider-thumb{appearance:none;height:17px;width:17px;border-radius:50%;background:var(--accent);border:2px solid var(--panel);box-shadow:0 1px 4px #0004}
+#tp::-moz-range-thumb{height:13px;width:13px;border-radius:50%;background:var(--accent);border:2px solid var(--panel);box-shadow:0 1px 4px #0004}
+.scale{margin:2px 0 0;font-size:12px}
+#ts{color:var(--accent);background:var(--wash);min-height:44px}
+#st:empty{display:none}
+#st:not(:empty){font-size:13px;margin-top:10px;color:var(--subtle);overflow-wrap:anywhere}
+#st[data-state=error]{color:var(--err)}
+#st[data-state=ok]{color:var(--accent)}
+.wait-box{padding:15px;border:1px solid var(--line);border-radius:12px}
+.wait-box h4{display:flex;gap:7px;align-items:center;font-size:15px}
+.wait-box h4 .ui-icon{color:var(--accent)}
+.wait-line{margin-top:13px;padding-top:13px;border-top:1px solid var(--line);gap:16px}
+.wait-line label{margin:0;overflow-wrap:anywhere}
+.wait-line>span{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--subtle);flex:none}
+#dg .wait-line input[type=number]{width:88px;padding:8px;text-align:right;font-size:15px}
+@media(max-width:520px){
+  .nemo-sheet{--gutter:16px;--ceiling:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));border-radius:17px}
+  .sheet-head{padding-block:13px;gap:10px}.sheet-head h3{font-size:18px}
+  .sheet-body{padding-block:16px;gap:15px}
+  .sheet-foot{padding-block:12px;gap:6px}.sheet-foot button{padding:8px 10px;font-size:13px}
+  .nemo-sheet input:not([type=checkbox],[type=range]),.nemo-sheet textarea,#chat-project{font-size:16px}
+  .settings-tabs button[role=tab]{font-size:13px;padding:5px 1px}
+  .settings-tabs .ui-icon{display:none}
+  .nemo-sheet .sheet-option{padding:12px;gap:8px}
+  .wait-line{gap:8px}.wait-box{padding:12px}
+}
+@media(max-width:365px){
+  #delete-chat .ui-icon,#ts .ui-icon,.sheet-option .ui-icon{display:none}
+  .sheet-foot button{padding-inline:7px}
+  #suggest-title{gap:3px}
+}
+@media(max-height:460px){
+  .nemo-sheet{--ceiling:96dvh}
+  .sheet-head,.sheet-foot,#dg .sheet-head{padding-block:7px}
+  .sheet-mark{width:30px;height:30px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .sheet-switch:before{transition:transform .15s ease}
+  .nemo-sheet[open]{animation:sheet-in .16s ease-out}
+  @keyframes sheet-in{from{opacity:0;transform:translateY(6px)}}
+}
+@media(forced-colors:active){
+  .nemo-sheet .sheet-switch,#tp{appearance:auto}
+  .sheet-switch:before{display:none}
+  .settings-tabs button[role=tab][aria-selected=true]{border:2px solid Highlight}
+}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <g id="ui-settings"><path d="m9.5 4 .6-2h3.8l.6 2 2.3 1.3 2-.4 1.9 3.3-1.4 1.6v3.9l1.4 1.8-1.9 3.3-2.1-.4-2.2 1.3-.6 2.3h-3.8l-.6-2.3-2.2-1.3-2.1.4-1.9-3.3 1.4-1.8V9.8L3.3 8.2l1.9-3.3 2 .4z"/><circle cx="12" cy="12" r="3.3"/></g>
+    <path id="ui-x" d="m6 6 12 12M6 18 18 6"/>
+    <path id="ui-chat" d="M7 17.5 3 21V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v6.5a4 4 0 0 1-4 4zM8 8.5h8M8 12.5h5"/>
+    <path id="ui-pin" d="m15 3 6 6m-5-5-7 6-4 .5L4 12l8 8 1.5-1 .5-4 6-7M8 16l-5 5"/>
+    <path id="ui-folder" d="M3 7a2 2 0 0 1 2-2h4l2.5 2.5H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+    <path id="ui-down" d="m6 9 6 6 6-6"/>
+    <path id="ui-trash" d="M3 6h18M9 6V3h6v3m-10 0 1 13a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-13m-9 4v7m4-7v7"/>
+    <path id="ui-stars" d="m10 4 2.1 6.4L18 13l-5.9 2.2L10 22l-2.3-6.8L2 13l5.7-2.6zM19 2v6m-3-3h6"/>
+    <g id="ui-sliders"><path d="M4 7h3m5 0h8M4 17h8m5 0h3"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></g>
+    <path id="ui-plug" d="M8 3v5m8-5v5M5 8h14M6 8v3a6 6 0 0 0 12 0V8m-6 9v4"/>
+    <g id="ui-clock"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></g>
+    <path id="ui-plus" d="M12 5v14M5 12h14"/>
+    <path id="ui-pulse" d="M2 12h5l3-9 4 18 3-9h5"/>
+    <path id="ui-tool" d="M20 3.8a6 6 0 0 0-7.9 7.8L3.7 20a1.8 1.8 0 0 0 2.6 2.5l8.4-8.4A6 6 0 0 0 22 6.2l-4.1 4-2.6-2.6z" transform="translate(-1 -1)"/>
+  </defs>
+</svg>
 <div id="app">
-<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v19.2</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
+<aside id="side">
+  <header><button id="close-sidebar" type="button" aria-label="Chatliste schließen"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-x"/></svg></button><h1>Nemo Chat</h1><button id="nw" class="p"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-plus"/></svg>Neuer Chat</button></header>
+  <a class="task-link" href="/aufgaben"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-clock"/></svg>Geplante Aufgaben</a>
+  <button type="button" id="new-project"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-folder"/></svg>Neues Projekt</button>
+  <div id="list"></div>
+  <footer>
+    <button id="cfgb" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-settings"/></svg>Einstellungen</button>
+    <span class="ver">v19.3</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
+  </footer>
+</aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
 <main>
 <div id="top"><button id="menu" type="button" aria-label="Chatliste" aria-controls="side">☰</button><h2 id="ttl">Neuer Chat</h2><button id="current-project" type="button" title="Projektübersicht öffnen" hidden></button>
@@ -627,38 +807,106 @@ main{container-type:inline-size}
     <button type="button" id="ssh-close">Schließen</button>
   </div>
 </dialog>
-<dialog id="chat-settings" aria-labelledby="chat-settings-heading">
-  <form id="chat-details">
-    <h3 id="chat-settings-heading">Chat verwalten</h3>
-    <label for="chat-name">Chatname</label>
-    <input id="chat-name" type="text" maxlength="80" required autocomplete="off">
-    <button id="suggest-title" type="button">Thementitel vorschlagen</button>
-    <span id="title-feedback" role="status"></span>
-    <label for="chat-project">Projekt</label>
-    <select id="chat-project"></select>
-    <label class="pin-option"><input id="pin-chat" type="checkbox">Oben anpinnen</label>
-    <div class="chat-actions">
-      <button class="delete-chat" id="delete-chat" type="button">Löschen</button>
+<dialog id="chat-settings" class="nemo-sheet" aria-labelledby="chat-settings-heading">
+  <form id="chat-details" class="sheet-layout" novalidate>
+    <header class="sheet-head">
+      <span class="sheet-mark"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-chat"/></svg></span><h3 id="chat-settings-heading">Chat verwalten</h3>
+      <button class="sheet-x" type="button" aria-label="Chatverwaltung schließen"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-x"/></svg></button>
+    </header>
+    <div class="sheet-body">
+      <div>
+        <div class="field-line">
+          <label for="chat-name">Chatname</label>
+          <button id="suggest-title" type="button" title="Thementitel vorschlagen"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-stars"/></svg>Titel vorschlagen</button>
+        </div>
+        <input id="chat-name" type="text" maxlength="80" required autocomplete="off" aria-describedby="title-feedback">
+        <span id="title-feedback" role="status"></span>
+      </div>
+      <div id="project-picker">
+        <label id="chat-project-label" for="chat-project">Projekt</label>
+        <button type="button" id="chat-project" aria-labelledby="chat-project-label chat-project-name" aria-controls="project-choices" aria-expanded="false">
+          <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-folder"/></svg><span id="chat-project-name"></span><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-down"/></svg>
+        </button>
+        <div id="project-choices" role="group" aria-labelledby="chat-project-label" hidden></div>
+      </div>
+      <label class="sheet-option" for="pin-chat"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-pin"/></svg><span>Oben anpinnen</span><input id="pin-chat" type="checkbox" class="sheet-switch"></label>
+    </div>
+    <footer class="sheet-foot">
+      <button id="delete-chat" type="button"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-trash"/></svg>Löschen</button>
       <button id="cancel-chat" type="button">Abbrechen</button>
       <button class="p" type="submit">Speichern</button>
-    </div>
+    </footer>
   </form>
 </dialog>
-<dialog id="dg">
-<h3 style="margin:0">Einstellungen</h3>
-<label for="pw">Passwort der App</label><input id="pw" type="password" autocomplete="current-password">
-<label for="md">Modell-ID (leer = Nemotron 3 Ultra)</label><input id="md" placeholder="nvidia/nemotron-3-ultra-550b-a55b">
-<label for="chat-wait">Wartelimit für alle Chatmodelle (Sekunden)</label>
-<input id="chat-wait" type="number" min="1" max="3600" step="1" required aria-describedby="chat-wait-help">
-<small id="chat-wait-help">Standard: 10 Sekunden bis zur ersten Modellausgabe. Danach darf die Antwort weiterlaufen, solange innerhalb von 60 Sekunden neuer Denktext, Antworttext oder ein Teil eines Werkzeugaufrufs eintrifft.</small>
-<label for="model-wait" id="model-wait-label">Eigenes Wartelimit für dieses Modell (Sekunden)</label>
-<input id="model-wait" type="number" min="1" max="3600" step="1" aria-describedby="model-wait-help">
-<small id="model-wait-help">Leer lassen, um das gemeinsame Wartelimit zu verwenden.</small>
-<label for="tp">Temperatur: <span id="tv"></span></label><input id="tp" type="range" min="0" max="1.5" step="0.05">
-<label for="sy">Eigene Anweisungen</label><textarea id="sy" rows="3" placeholder="z. B. Antworte kurz und auf Deutsch."></textarea>
-<label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input id="tl" type="checkbox" style="width:auto"> Modell darf Werkzeuge selbst nutzen (Python, Websuche, Browser-Recherche, Kartensuche, Microsoft Learn, Cloudflare Docs, DeepWiki, Bilder, Subagenten)</label>
-<div id="st"></div>
-<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button id="ts">Verbindung testen</button><button id="cx">Abbrechen</button><button id="sv" class="p">Speichern</button></div>
+<dialog id="dg" class="nemo-sheet" aria-labelledby="settings-heading">
+  <div class="sheet-layout">
+    <header class="sheet-head">
+      <span class="sheet-mark"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-settings"/></svg></span><h3 id="settings-heading">Einstellungen</h3>
+      <button class="sheet-x" type="button" aria-label="Einstellungen schließen"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-x"/></svg></button>
+    </header>
+    <div class="settings-tabs" role="tablist" aria-label="Einstellungsbereich">
+      <button role="tab" id="model-tab" aria-controls="model-pane" aria-selected="true"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-sliders"/></svg>Modell &amp; Antworten</button>
+      <button role="tab" id="connection-tab" aria-controls="connection-pane" aria-selected="false" tabindex="-1"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-plug"/></svg>Verbindung &amp; Limits</button>
+    </div>
+    <section class="sheet-body" id="model-pane" role="tabpanel" aria-labelledby="model-tab">
+      <div>
+        <label for="md">Modell-ID</label>
+        <input id="md" placeholder="nvidia/nemotron-3-ultra-550b-a55b" autocomplete="off" spellcheck="false" aria-describedby="model-hint">
+        <small id="model-hint">Leer lassen für Nemotron 3 Ultra.</small>
+      </div>
+      <div>
+        <div class="field-line"><label for="tp">Temperatur</label><output id="tv" for="tp"></output></div>
+        <input id="tp" type="range" min="0" max="1.5" step="0.05">
+        <div class="field-line scale"><span>Präzise</span><span>Kreativ</span></div>
+      </div>
+      <div>
+        <label for="sy">Eigene Anweisungen</label>
+        <textarea id="sy" rows="3" placeholder="Antworte kurz und auf Deutsch."></textarea>
+      </div>
+      <label class="sheet-option" for="tl">
+        <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-tool"/></svg><span>Werkzeuge automatisch nutzen<small>Die KI darf z. B. im Web suchen, Python ausführen, Bilder erstellen und Subagenten einsetzen.</small></span>
+        <input id="tl" type="checkbox" class="sheet-switch">
+      </label>
+    </section>
+    <section class="sheet-body" id="connection-pane" role="tabpanel" aria-labelledby="connection-tab" hidden>
+      <div>
+        <label for="pw">Passwort der App</label>
+        <div class="password-line">
+          <input id="pw" type="password" autocomplete="current-password">
+          <button id="ts" type="button" aria-label="Verbindung testen" title="Verbindung testen"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-pulse"/></svg>Testen</button>
+        </div>
+        <div id="st" role="status"></div>
+      </div>
+      <div class="wait-box">
+        <h4><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-clock"/></svg>Wartelimit</h4>
+        <small id="chat-wait-help">Nemo wartet standardmäßig 10 Sekunden auf die erste Ausgabe.</small>
+        <div class="wait-line">
+          <label for="chat-wait">Alle Modelle</label>
+          <span><input id="chat-wait" type="number" min="1" max="3600" step="1" required aria-describedby="chat-wait-help wait-error"> Sek.</span>
+        </div>
+        <div class="wait-line">
+          <label for="model-wait">Nur für <span id="model-wait-label"></span><small id="model-wait-help">Leer lassen für das allgemeine Limit.</small></label>
+          <span><input id="model-wait" type="number" min="1" max="3600" step="1" aria-describedby="model-wait-help wait-error"> Sek.</span>
+        </div>
+        <div id="wait-error" role="alert"></div>
+      </div>
+      <small>Nach dem Start gilt ein separates Limit von 60 Sekunden ohne neue Modelldaten.</small>
+    </section>
+    <footer class="sheet-foot">
+      <button id="cx" type="button">Abbrechen</button>
+      <button id="sv" class="p" type="button">Speichern</button>
+    </footer>
+  </div>
+</dialog>
+<dialog id="remove-dialog" class="nemo-sheet" aria-labelledby="remove-heading" aria-describedby="remove-info">
+  <form method="dialog" class="sheet-layout">
+    <header class="sheet-head"><span class="sheet-mark"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-trash"/></svg></span><h3 id="remove-heading"></h3></header>
+    <div class="sheet-body" id="remove-info"></div>
+    <footer class="sheet-foot">
+      <button autofocus value="cancel">Abbrechen</button>
+      <button id="remove-confirm" value="remove"></button>
+    </footer>
+  </form>
 </dialog>
 <script>
 const $=s=>document.querySelector(s),L=localStorage;
@@ -1006,7 +1254,7 @@ function includeProject(messages,context){
 function side(){
   const ordered=[...chats].sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned)||(b.activity??b.ts)-(a.activity??a.ts));
   function chatRow(c){
-    const title=esc(c.title),pin=c.pinned?'<span class="chat-pin" aria-hidden="true">📌</span>':'';
+    const title=esc(c.title),pin=c.pinned?'<svg class="ui-icon chat-pin" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-pin"/></svg>':'';
     return '<div class="ci'+(c.id===curId?' on':'')+'" data-id="'+esc(c.id)+'">'
       +'<button class="chat-name" type="button" title="'+title+'" aria-label="'+(c.pinned?'Angepinnt: ':'')+title+'">'+pin+'<span class="label">'+title+'</span></button>'
       +'<button class="chat-options" type="button" aria-haspopup="dialog" title="Chat verwalten" aria-label="Chat verwalten: '+title+'">⋯</button></div>';
@@ -1014,7 +1262,7 @@ function side(){
   const groups=new Map(projects.map(p=>[p.id,[]])),outside=[];
   for(const c of ordered)(groups.get(c.projectId)||outside).push(chatRow(c));
   $('#list').innerHTML=sortProjects().map(p=>'<section class="project-group"><div class="project-row">'
-    +'<button type="button" class="project-open" data-project="'+esc(p.id)+'" aria-haspopup="dialog" title="Projektübersicht öffnen"><span aria-hidden="true">📁</span><span>'+esc(p.name)+'</span></button>'
+    +'<button type="button" class="project-open" data-project="'+esc(p.id)+'" aria-haspopup="dialog" title="Projektübersicht öffnen"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-folder"/></svg><span>'+esc(p.name)+'</span></button>'
     +'<button type="button" class="project-start" data-start-project="'+esc(p.id)+'" aria-label="Neuer Chat im Projekt '+esc(p.name)+'" title="Chat im Projekt starten">＋</button></div>'
     +groups.get(p.id).join('')+'</section>').join('')
     +(projects.length&&outside.length?'<p class="chat-section-label">Chats</p>':'')+outside.join('');
@@ -2015,10 +2263,25 @@ $('#project-reload').onclick=async()=>{
     else projectError(error);
   }finally{setProjectBusy(false)}
 };
+// Share the confirmation sheet without discarding changes in the underlying dialog.
+function confirmRemoval(title,info,action){
+  const dialog=$('#remove-dialog');
+  if(dialog.open)return Promise.resolve(false);
+  $('#remove-heading').textContent=title;
+  $('#remove-info').textContent=info;
+  $('#remove-confirm').textContent=action;
+  dialog.returnValue='';
+  return new Promise(resolve=>{
+    dialog.addEventListener('close',()=>resolve(dialog.returnValue==='remove'),{once:true});
+    dialog.showModal();
+  });
+}
+
 $('#project-remove').onclick=async()=>{
   if(writingProject||!projectEdit?.revision)return;
   const p=projectEdit;
-  if(!confirm('Projekt „'+p.name+'“ mit seinen Fakten und gemeinsamen Projektdateien löschen? Die Projektzeitpläne werden pausiert. Die Chats bleiben unter „Chats“ erhalten.'))return;
+  if(!await confirmRemoval('Projekt auflösen?','„'+p.name+'“ wird mit seinen Fakten und gemeinsamen Dateien gelöscht. Die Projektzeitpläne werden pausiert. Alle Chats bleiben erhalten.','Projekt auflösen'))return;
+  if(!projectDialog.open||projectEdit!==p)return;
   setProjectBusy(true);
   try{
     await projectRequest('DELETE',{id:p.id,revision:p.revision});
@@ -2030,38 +2293,82 @@ $('#new-project').onclick=()=>openProject();
 
 const chatDialog=$('#chat-settings'),nameInput=$('#chat-name'),pinInput=$('#pin-chat');
 let editingChat=null;
+const projectButton=$('#chat-project'),choices=$('#project-choices'),projectPicker=$('#project-picker');
+function toggleChoices(show){
+  choices.hidden=!show;projectButton.setAttribute('aria-expanded',String(show));
+  if(show){
+    const current=choices.querySelector('[aria-pressed=true]');
+    current?.focus({preventScroll:true});
+    current?.scrollIntoView({block:'nearest'});
+  }
+}
+function selectProject(id){
+  projectButton.value=id;
+  $('#chat-project-name').textContent=projectById(id)?.name||'Ohne Projekt';
+  for(const entry of choices.children)entry.setAttribute('aria-pressed',String(entry.value===id));
+  toggleChoices(false);
+}
+projectButton.onclick=()=>toggleChoices(choices.hidden);
+choices.onclick=e=>{
+  const entry=e.target.closest('button');
+  if(entry){selectProject(entry.value);projectButton.focus()}
+};
+projectPicker.onkeydown=e=>{
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+    e.preventDefault();
+    if(choices.hidden)return toggleChoices(true);
+    const target=e.key==='ArrowDown'?e.target.nextElementSibling:e.target.previousElementSibling;
+    target?.focus();
+  }
+};
+chatDialog.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!choices.hidden){
+    e.preventDefault();toggleChoices(false);projectButton.focus();
+  }
+});
+chatDialog.addEventListener('click',e=>{if(!projectPicker.contains(e.target))toggleChoices(false)});
+function titleNote(text,error=false){
+  const el=$('#title-feedback');
+  el.textContent=text;el.toggleAttribute('data-error',error);
+  if(error)nameInput.setAttribute('aria-invalid','true');
+  else nameInput.removeAttribute('aria-invalid');
+}
+
 function openChatSettings(c){
   const projectId=projectById(c.projectId)?.id||'';
   editingChat={id:c.id,initialTitle:c.title,initialPin:!!c.pinned,initialProject:projectId,revision:0};
-  const select=$('#chat-project');
-  select.replaceChildren(new Option('Ohne Projekt',''),...sortProjects().map(p=>new Option(p.name,p.id)));
-  select.value=projectId;
-  nameInput.value=c.title;nameInput.setCustomValidity('');pinInput.checked=!!c.pinned;
-  $('#title-feedback').textContent='';$('#suggest-title').disabled=false;
-  chatDialog.showModal();nameInput.focus();nameInput.select();
+  choices.replaceChildren();
+  for(const p of [{id:'',name:'Ohne Projekt'},...sortProjects()]){
+    const button=document.createElement('button');button.type='button';
+    button.value=p.id;button.textContent=p.name;choices.append(button);
+  }
+  selectProject(projectId);
+  nameInput.value=c.title;pinInput.checked=!!c.pinned;
+  titleNote('');$('#suggest-title').disabled=false;
+  chatDialog.showModal();chatDialog.querySelector('.sheet-body').scrollTop=0;
+  if(!smallScreen.matches){nameInput.focus();nameInput.select()}
 }
 nameInput.oninput=()=>{
   if(editingChat)editingChat.revision++;
-  nameInput.setCustomValidity('');
+  titleNote('');
 };
 $('#suggest-title').onclick=async()=>{
   const edit=editingChat,c=chats.find(item=>item.id===edit?.id);
   if(!c)return;
-  const revision=edit.revision,feedback=$('#title-feedback'),suggest=$('#suggest-title');
-  suggest.disabled=true;feedback.textContent='Titel wird vorgeschlagen …';
+  const revision=edit.revision,suggest=$('#suggest-title');
+  suggest.disabled=true;titleNote('Titel wird vorgeschlagen …');
   try{
     const title=await topicTitle(c);
     if(editingChat!==edit||!chatDialog.open)return;
-    if(edit.revision===revision){nameInput.value=title;nameInput.setCustomValidity('');feedback.textContent='Vorschlag zum Speichern bereit.'}
-    else feedback.textContent='';
+    if(edit.revision===revision){nameInput.value=title;titleNote('Vorschlag zum Speichern bereit.')}
   }catch{
-    if(editingChat===edit&&chatDialog.open)feedback.textContent='Kein Vorschlag verfügbar. Du kannst den Titel selbst eingeben.';
+    if(editingChat===edit&&chatDialog.open&&edit.revision===revision)titleNote('Kein Vorschlag verfügbar. Du kannst den Titel selbst eingeben.');
   }finally{if(editingChat===edit)suggest.disabled=false}
 };
 $('#chat-details').onsubmit=e=>{
   e.preventDefault();
   const title=nameInput.value.trim();
-  if(!title){nameInput.setCustomValidity('Gib einen Chatnamen ein.');nameInput.reportValidity();return}
+  if(!title){titleNote('Gib einen Chatnamen ein.',true);nameInput.focus();return}
   const edit=editingChat,c=chats.find(item=>item.id===edit?.id);
   if(c){
     const rename=title!==edit.initialTitle,pinChanged=pinInput.checked!==edit.initialPin;
@@ -2078,11 +2385,12 @@ chatDialog.onclose=()=>{
   if(chatDialog.open)return;
   const id=editingChat?.id;editingChat=null;
   const options=[...$('#list').querySelectorAll('.chat-options')].find(b=>b.closest('.ci').dataset.id===id);
-  if(options)options.focus();
+  (options||$('#nw')).focus();
 };
-$('#delete-chat').onclick=()=>{
-  const c=chats.find(item=>item.id===editingChat?.id);
-  if(!c||!confirm('Chat „'+c.title+'“ löschen?'))return;
+$('#delete-chat').onclick=async()=>{
+  const edit=editingChat,c=chats.find(item=>item.id===edit?.id);
+  if(!c||!await confirmRemoval('Chat löschen?','„'+c.title+'“ und alle Nachrichten in diesem Chat werden dauerhaft gelöscht.','Chat löschen'))return;
+  if(!chatDialog.open||editingChat!==edit||!chats.includes(c))return;
   releasePython(c.msgs);composerDrafts.delete(c.id);
   chats=chats.filter(item=>item!==c);addTomb(c.id,c.ts);
   if(curId===c.id){curId=null;docs=[];$('#t').value='';grow();chips()}
@@ -2191,26 +2499,94 @@ $('#chat-model').onchange=e=>{
 };
 refreshModelPicker();
 $('#th').value=cfg.think;$('#th').onchange=e=>{cfg.think=e.target.value;save()};
+const settings=$('#dg'),tabs=[...settings.querySelectorAll('[role=tab]')];
+function settingsTab(current){
+  for(const tab of tabs){
+    const selected=tab===current;
+    tab.setAttribute('aria-selected',String(selected));tab.tabIndex=selected?0:-1;
+    document.getElementById(tab.getAttribute('aria-controls')).hidden=!selected;
+  }
+}
+for(const tab of tabs){
+  tab.onclick=()=>settingsTab(tab);
+  tab.onkeydown=e=>{
+    if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+    e.preventDefault();
+    const next=e.key==='Home'?tabs[0]:e.key==='End'?tabs.at(-1):tabs.find(t=>t!==tab);
+    settingsTab(next);next.focus();
+  };
+}
+for(const x of document.querySelectorAll('.sheet-x'))x.onclick=()=>x.closest('dialog').close();
 function showModelWait(){
   const id=$('#md').value.trim()||ULTRA;
   const value=cfg.modelWaits?.[id];
-  $('#model-wait-label').textContent='Eigenes Wartelimit für '+(modelNames.get(id)||id)+' (Sekunden)';
+  $('#model-wait-label').textContent=modelNames.get(id)||id;
   $('#model-wait').value=validWait(value)?value:'';
+  $('#model-wait').placeholder=$('#chat-wait').value;
 }
-$('#md').oninput=showModelWait;
-function openCfg(msg){$('#chat-wait').value=defaultWait(cfg);$('#pw').value=cfg.pw;$('#md').value=cfg.model;showModelWait();$('#tp').value=cfg.temp;$('#tv').textContent=cfg.temp;$('#sy').value=cfg.sys;$('#tl').checked=cfg.tools!==false;$('#st').textContent=msg||'';if(!$('#dg').open)$('#dg').showModal()}
-$('#cfgb').onclick=()=>openCfg();$('#cx').onclick=()=>$('#dg').close();
-$('#tp').oninput=e=>$('#tv').textContent=e.target.value;
+function showTemperature(){
+  const slider=$('#tp');
+  $('#tv').textContent=slider.valueAsNumber.toLocaleString('de-DE',{minimumFractionDigits:1});
+  slider.style.setProperty('--fill',100*slider.valueAsNumber/slider.max+'%');
+}
+function resetWaitError(){
+  $('#wait-error').textContent='';
+  for(const field of settings.querySelectorAll('input[type=number]'))field.removeAttribute('aria-invalid');
+  $('#model-wait').placeholder=$('#chat-wait').value;
+}
+let pingController;
+function connectionStatus(text='',state=''){
+  $('#st').textContent=text;$('#st').dataset.state=state;
+}
+function resetConnection(){
+  pingController?.abort();pingController=null;$('#ts').disabled=false;connectionStatus();
+}
+$('#pw').oninput=resetConnection;
+settings.addEventListener('close',()=>{if(!settings.open)resetConnection()});
+$('#md').oninput=()=>{showModelWait();resetWaitError()};
+$('#chat-wait').oninput=$('#model-wait').oninput=resetWaitError;
+$('#tp').oninput=showTemperature;
+function openCfg(msg){
+  $('#chat-wait').value=defaultWait(cfg);$('#pw').value=cfg.pw;$('#md').value=cfg.model;
+  showModelWait();resetWaitError();resetConnection();
+  $('#tp').value=cfg.temp;showTemperature();$('#sy').value=cfg.sys;$('#tl').checked=cfg.tools!==false;
+  if(msg)connectionStatus(msg,cfg.pw?'error':'');
+  const tab=msg?$('#connection-tab'):$('#model-tab');
+  settingsTab(tab);
+  if(!settings.open)settings.showModal();
+  for(const pane of settings.querySelectorAll('[role=tabpanel]'))pane.scrollTop=0;
+  (msg?$('#pw'):tab).focus({preventScroll:true});
+}
+$('#cfgb').onclick=()=>openCfg();$('#cx').onclick=()=>settings.close();
 $('#sv').onclick=()=>{
   const wait=$('#chat-wait'),override=$('#model-wait'),id=$('#md').value.trim()||ULTRA;
-  if(!wait.reportValidity()||!override.reportValidity())return;
+  const invalid=[wait,override].find(field=>!field.validity.valid);
+  if(invalid){
+    settingsTab($('#connection-tab'));
+    invalid.setAttribute('aria-invalid','true');
+    $('#wait-error').textContent='Gib eine ganze Zahl zwischen 1 und 3600 Sekunden ein.';
+    invalid.focus();$('#wait-error').scrollIntoView({block:'nearest'});return;
+  }
   const modelWaits={...cfg.modelWaits,[id]:override.valueAsNumber};
   if(override.value==='')delete modelWaits[id];
-  cfg={...cfg,modelWaits,waitSeconds:wait.valueAsNumber,pw:$('#pw').value,temp:+$('#tp').value,sys:$('#sy').value,tools:$('#tl').checked};selectChatModel($('#md').value.trim());watchChatJobs(true);setTimeout(loadCap,100);$('#dg').close()};
-$('#ts').onclick=async()=>{const s=$('#st');s.textContent='Teste …';
-  try{const r=await fetch('/api/ping',{headers:{authorization:'Bearer '+$('#pw').value}}),j=await r.json();
-    s.textContent=!r.ok?(j.error||'Fehler '+r.status):j.nvidiaKey?'Verbindung ok, NVIDIA-Key ist gesetzt.'+(j.sync?' Sync aktiv.':' Sync noch nicht eingerichtet.'):'Passwort ok, aber NVIDIA_API_KEY fehlt in Cloudflare.'}
-  catch(e){s.textContent='Keine Verbindung: '+e.message}};
+  cfg={...cfg,modelWaits,waitSeconds:wait.valueAsNumber,pw:$('#pw').value,temp:+$('#tp').value,sys:$('#sy').value,tools:$('#tl').checked};
+  selectChatModel($('#md').value.trim());watchChatJobs(true);setTimeout(loadCap,100);settings.close();
+};
+$('#ts').onclick=async()=>{
+  const request=pingController=new AbortController();
+  $('#ts').disabled=true;connectionStatus('Verbindung wird geprüft …');
+  try{
+    const r=await fetch('/api/ping',{headers:{authorization:'Bearer '+$('#pw').value},
+      signal:AbortSignal.any([request.signal,AbortSignal.timeout(15000)])});
+    const j=await r.json();
+    if(pingController!==request)return;
+    if(!r.ok)connectionStatus(j.error||'Fehler '+r.status,'error');
+    else if(j.nvidiaKey)connectionStatus('Verbindung erfolgreich. '+(j.sync?'Sync aktiv.':'Sync noch nicht eingerichtet.'),'ok');
+    else connectionStatus('Passwort korrekt. NVIDIA_API_KEY fehlt in Cloudflare.','error');
+  }catch(e){
+    if(pingController===request)connectionStatus(e.name==='TimeoutError'?'Zeitlimit für den Verbindungstest erreicht.':'Verbindung fehlgeschlagen. '+e.message,'error');
+  }finally{if(pingController===request)$('#ts').disabled=false}
+};
 function requestText(m){
   return [m.content,...(m.remarks||[]).map(text=>'Nachträglicher Hinweis: '+text)].join('\n\n');
 }
