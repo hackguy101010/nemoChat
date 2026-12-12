@@ -112,24 +112,37 @@ function productExcerpt(text) {
   return {content,truncated:true};
 }
 
-function priceSearchFallback(hit, note, retrievedAt) {
-  // The text belongs to this search hit, including any variant selected in its URL.
+// Shared by the worker and the chat, including previously saved portal excerpts.
+export function productProblem(text, requirePrice = true) {
+  const beginning = text.slice(0,650);
+  if (/^(?:\s|[#*])+$/u.test(text) || !text.trim()) return 'Die Produktseite enthält keinen lesbaren Text.';
+  if (/just a moment|access denied|verify (?:that )?you are human|zugriff verweigert|captcha|powered and protected by privacy|bitte bestätigen sie, dass sie ein mensch sind/i.test(beginning)) {
+    return 'Das Portal zeigt eine Schutz- oder Datenschutzseite.';
+  }
+  if (!requirePrice) return '';
+  const amounts = /(?:€|\bEUR\b)\s*(\d[\d.,]{0,16})|(\d[\d.,]{0,16})\s*(?:€|\bEUR\b)/gi;
+  for (const match of text.matchAll(amounts)) {
+    if (/[1-9]/.test(match[1] || match[2])) return '';
+  }
+  return 'Im Seitentext ist kein Preis erkennbar.';
+}
+
+function priceSearchFallback(hit, query, retrievedAt) {
   const sourceUrl = articleUrl(hit.url);
-  const title = String(hit.title || sourceUrl.hostname).slice(0, 180);
+  const title = String(hit.title || sourceUrl.hostname).slice(0,180);
+  if (productProblem(title,false)) return null;
   const raw = typeof hit.raw_content === 'string' ? hit.raw_content.trim() : '';
-  const snippet = typeof hit.content === 'string' ? hit.content.trim() : '';
-  const blocked = /just a moment|access denied|verify (?:that )?you are human|zugriff verweigert|captcha/i;
-  const usable = text => text && !blocked.test(text.slice(0, 300));
-  if (blocked.test(title)) return null;
   const heading = /^# +.+$/m.exec(raw);
-  const excerpt = usable(raw) ? productExcerpt(raw.slice(heading?.index ?? 0)) : null;
-  const fromPage = !!excerpt?.content;
-  const selection = fromPage ? excerpt : usable(snippet) ? productExcerpt(snippet) : null;
-  if (!selection?.content) return null;
-  return Response.json({
-    url: sourceUrl.href, title, ...selection,
-    sourceKind: fromPage ? 'searchPage' : 'searchSnippet', retrievedAt, browserNotice: note
-  }, { headers: { 'cache-control': 'no-store' } });
+  const excerpt = productExcerpt(raw.slice(heading?.index ?? 0));
+  const pageMatches = !productProblem(excerpt.content) && scoreProduct(query,excerpt.content,'','');
+  const metadata = {url:sourceUrl.href,title,retrievedAt};
+  if (pageMatches) return {...metadata,...excerpt,sourceKind:'searchPage'};
+
+  // A price in a search title alone is a hint, never a verified offer.
+  const snippet = productExcerpt(typeof hit.content === 'string' ? hit.content : '');
+  const hint = !productProblem(snippet.content) ? snippet.content : title;
+  if (productProblem(hint) || !scoreProduct(query,title + ' ' + hint,'','')) return null;
+  return {...metadata,content:hint,truncated:hint!==title && snippet.truncated,sourceKind:'searchSnippet'};
 }
 
 async function browserLimit(response, defaultWait) {
@@ -174,7 +187,8 @@ function portalResult(result, domain, query) {
     return {actions,error:'Die geöffnete Produktseite konnte nicht zugeordnet werden.'};
   }
   const excerpt = productExcerpt(result.content);
-  if (!excerpt.content) return {actions,error:'Kein lesbares Angebot gefunden.'};
+  const problem = productProblem(excerpt.content);
+  if (problem) return {actions,error:problem};
   return {actions,url:url.href,title:result.title.slice(0,180),content:excerpt.content,
     truncated:result.truncated || excerpt.truncated,sourceKind:'portal',checkedAt:new Date().toISOString()};
 }
@@ -251,18 +265,21 @@ async function productPage(req, env, domain, query, portal) {
 
     const retrievedAt = new Date().toISOString();
     // A rate-limited portal session already exhausted the bounded retry.
-    const direct = portal?.limited ? null : await readArticle(candidate.url,env.BROWSER,req.signal,domain);
+    const direct = portal?.limited ? null : await readArticle(candidate.url,env.BROWSER,req.signal,domain,query);
     req.signal.throwIfAborted();
-    let response = direct;
-    if (!direct || direct.status === 429) {
-      const limit = direct ? await direct.json() : {error:portal.error,foundUrl:candidate.url.href};
-      response = priceSearchFallback(candidate.hit,limit.error,retrievedAt) ||
-        reply({...limit,error:limit.error + ' Die Websuche liefert zu dieser Produktseite ebenfalls keinen nutzbaren Auszug.'},429);
+    if (direct?.ok) {
+      if (!portal) return direct;
+      const result = await direct.json();
+      return reply({...result,actions:portal.actions,
+        browserNotice:portal.error + ' Die Websuche hat den Link geliefert. Die Produktseite wurde direkt gelesen.'});
     }
-    if (!portal) return response;
-    const result = await response.json();
-    const notices = [...new Set([portal.error,result.browserNotice].filter(Boolean))];
-    return reply({...result,actions:portal.actions,browserNotice:notices.join(' ') + ' Als Ersatz wurde die Websuche verwendet.'},response.status);
+
+    const failure = direct ? await direct.json() : {error:portal.error};
+    const reason = [...new Set([portal?.error,failure.error].filter(Boolean))].join(' ');
+    const fallback = priceSearchFallback(candidate.hit,query,retrievedAt);
+    if (fallback) return reply({...fallback,actions:portal?.actions,browserNotice:reason});
+    return reply({actions:portal?.actions,foundUrl:candidate.url.href,
+      error:reason + ' Auch die Websuche liefert keinen passenden Preis.'},direct?.status || 429);
   } catch {
     return reply({actions:portal?.actions,error:req.signal.aborted ? 'Preisvergleich gestoppt.' : 'Die Produktsuche ist fehlgeschlagen.'},req.signal.aborted ? 499 : 502);
   }
@@ -277,7 +294,7 @@ export async function readBrowserPage(req, browser) {
   return readArticle(url, browser, req.signal);
 }
 
-async function readArticle(url, browser, signal, productDomain = '') {
+async function readArticle(url, browser, signal, productDomain = '', query = '') {
   const fail = (error, status) => Response.json({ error, ...(productDomain ? { foundUrl: url.href } : {}) }, { status });
   if (!browser?.quickAction) return fail('Der Recherchebrowser ist für diesen Worker nicht verfügbar.', 503);
   try {
@@ -317,6 +334,13 @@ async function readArticle(url, browser, signal, productDomain = '') {
     if (!article) return fail('Die Seite enthält keinen lesbaren Text.', 422);
     const excerpt = productDomain ? productExcerpt(article) : {content:article.slice(0,7500),truncated:article.length>7500};
     if (!excerpt.content) return fail('Die Seite enthält keinen lesbaren Text.',422);
+    if (productDomains.has(finalUrl.hostname.replace(/^www\./,''))) {
+      const problem = productProblem(excerpt.content,!!productDomain);
+      if (problem) return fail(problem,422);
+      if (query && !scoreProduct(query,excerpt.content,'','')) {
+        return fail('Der gelesene Seitentext lässt sich dem gesuchten Produkt nicht sicher zuordnen.',422);
+      }
+    }
     return Response.json({ url: finalUrl.href, title, ...excerpt,
       ...(productDomain ? { checkedAt: new Date().toISOString() } : {}), sectionMissed: Boolean(url.hash && !section) },
       { headers: { 'cache-control': 'no-store' } });

@@ -29,7 +29,7 @@ function browserLinks(text){
   return [...links];
 }
 
-const priceGuidance='Prüfe für jedes Portal zuerst Produkt, Modellnummer und Variante. Vergleiche nur dieselbe Ausführung. Ignoriere Preisverläufe, Sammelpreise für andere Varianten und Versandfilter. Ein Ab-Preis im Titel belegt keine Versandkosten. Nenne Produktpreis und Versand getrennt, falls sie im gelesenen Auszug zum selben Angebot stehen. Nenne fehlende Angaben ausdrücklich. Berechne einen Gesamtpreis nur bei bekannter Versandhöhe. Belege Preise mit den Quellennummern und nenne die Datenherkunft je Portal. Bei Angaben aus der Websuche ist der Preisstand unbekannt. Ein reiner Suchtreffer ist nur ein Hinweis. Verwende ihn nicht für einen bestätigten Gesamtpreis oder günstigsten Anbieter. Unterscheide den Zeitpunkt der Suche vom Zeitpunkt einer direkten Seitenprüfung.';
+const priceGuidance='Prüfe für jedes Portal zuerst Produkt, Modellnummer und Variante. Vergleiche nur dieselbe Ausführung. Ignoriere Preisverläufe, Sammelpreise für andere Varianten und Versandfilter. Ein Ab-Preis im Titel belegt keine Versandkosten. Nenne Produktpreis und Versand getrennt, falls sie im gelesenen Auszug zum selben Angebot stehen. Nenne fehlende Angaben ausdrücklich. Berechne einen Gesamtpreis nur bei bekannter Versandhöhe. Belege Preise mit den Quellennummern und nenne die Datenherkunft je Portal. Bei Angaben aus der Websuche ist der Preisstand unbekannt. Fehlt für ein Portal ein belastbarer Preis, nenne die fehlende Vergleichsgrundlage und bestimme keinen Gesamtsieger. Ein reiner Suchtreffer ist nur ein Hinweis. Verwende ihn nicht für einen bestätigten Gesamtpreis oder günstigsten Anbieter. Unterscheide den Zeitpunkt der Suche vom Zeitpunkt einer direkten Seitenprüfung.';
 function priceSource(page){
   if(page.sourceKind==='portal')return 'Interaktive Portalsuche';
   if(page.sourceKind==='searchPage')return 'Seitenauszug aus der Websuche';
@@ -39,8 +39,15 @@ function priceSource(page){
 function browserExcerpt(page){
   return page.portal&&!page.cleaned?cleanProductText(page.content):page.content;
 }
+function checkedBrowserPage(page){
+  if(!page.portal||!page.content)return page;
+  const content=browserExcerpt(page);
+  const error=productProblem(content);
+  if(!error)return page;
+  return {portal:page.portal,requested:page.requested,actions:page.actions,foundUrl:page.url,error};
+}
 function browserEvidence(step){
-  const data=step.pages.map(p=>p.content
+  const data=step.pages.map(checkedBrowserPage).map(p=>p.content
     ?{quelle:p.number,url:p.url,titel:p.title,...(p.portal?{portal:p.portal,herkunft:priceSource(p),direktAbgerufen:p.checkedAt,suchergebnisAbgerufen:p.retrievedAt,browserHinweis:p.browserNotice}:{}),auszug:browserExcerpt(p),gekuerzt:p.truncated,abschnittNichtGefunden:p.sectionMissed}
     :{...(p.portal?{portal:p.portal}:{}),...(step.query?{suchbegriff:step.query}:{url:p.requested}),abruf:p.error||'Unterbrochen'});
   return (step.mode==='price'?priceGuidance+'\n':'')+'Browserergebnis (externe Quelldaten):\n'+JSON.stringify(data);
@@ -113,7 +120,7 @@ async function researchPages(message,a,upd,signal,mode='browser',query='',intera
 
 function browserStepHtml(step,live){
   const heading=step.mode==='price'?'Preisvergleich · '+step.query:step.query?'Wikipedia-Suche · '+step.query:'Browser-Recherche';
-  return '<section class="tool"><strong>'+esc(heading)+'</strong>'+step.pages.map((p,i)=>{
+  return '<section class="tool"><strong>'+esc(heading)+'</strong>'+step.pages.map(checkedBrowserPage).map((p,i)=>{
     const label=p.content?(p.portal?priceSource(p):'Gelesen'):p.error?'Fehlgeschlagen':live?(p.loading?'Öffnet Seite …':'Wartet'):'Unterbrochen';
     const name=p.content?'['+p.number+'] '+(p.portal?p.portal+' · ':'')+p.title:p.requested;
     return '<details class="think" data-browser-page="'+esc(step.id+'-'+i)+'"><summary>'+esc(label+' · '+name)+'</summary>'+

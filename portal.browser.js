@@ -22,10 +22,19 @@ async function searchPortals({ page }, domains, query, scoreProduct) {
           !['image','media','font'].includes(type);
         return allowed ? route.continue() : route.abort();
       });
-      const first = await page.goto(home, {waitUntil:'domcontentloaded'});
-      if (!first?.ok() || !isPortal(new URL(page.url()))) {
-        return {actions,error:'Die Startseite von ' + domain + ' ist nicht erreichbar.'};
+      let first = await page.goto(home, {waitUntil:'domcontentloaded'});
+      if (first && isPortal(new URL(page.url())) && [408,502,503,504].includes(first.status())) {
+        const retryAfter = first.headers()['retry-after'];
+        const delay = retryAfter == null ? 1 : Number(retryAfter);
+        if (Number.isFinite(delay) && delay >= 0 && delay <= 5) {
+          actions.push('Startseite meldete HTTP ' + first.status() + '. Zweiter Versuch');
+          await page.waitForTimeout(Math.max(1000,delay*1000));
+          first = await page.goto(home, {waitUntil:'domcontentloaded'});
+        }
       }
+      if (!first) return {actions,error:'Die Startseite von ' + domain + ' hat keine Antwort geliefert.'};
+      if (!isPortal(new URL(page.url()))) return {actions,error:'Die Startseite von ' + domain + ' hat auf ein anderes Ziel weitergeleitet.'};
+      if (!first.ok()) return {actions,error:'Die Startseite von ' + domain + ' meldet HTTP ' + first.status() + '.'};
       actions.push('Startseite von ' + domain + ' geöffnet');
       stage = 'Suchfeld bedienen';
       const field = page.locator('input[placeholder*="suche" i]:visible, input[type="search"]:visible, input[name="fs"]:visible, input[name="q"]:visible').first();

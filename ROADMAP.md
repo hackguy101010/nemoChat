@@ -186,6 +186,10 @@ Die direkte Suche öffnet Geizhals und idealo in zwei Tabs derselben Browsersitz
 
 Vor dem Kürzen der Auszüge entfernt Nemo Bildadressen, Weiterleitungslinks, ungültige Platzhalter und Preise für ganze Variantengruppen. Zusammenhängende Textabschnitte halten die Angebotsdaten beieinander. Bereits gespeicherte Auszüge werden beim Anzeigen und bei Rückfragen ebenfalls bereinigt.
 
+### Preisvergleich bei Schutzseiten · v14.3.2
+
+Nemo prüft den gelesenen Produkttext auf Schutzseiten, Preisangaben und Bezug zur Anfrage. Wenn der direkte Abruf keine verwertbaren Preisdaten liefert, prüft Nemo den Seitenauszug und den Suchtreffer aus der Websuche. Ein Preis allein im Titel gilt als unbestätigter Hinweis. Fehlen verwertbare Angaben, zeigt Nemo den Grund und den gefundenen Produktlink. Bei Problemen mit der Startseite unterscheidet der Browser HTTP-Fehler, fehlende Antworten und Weiterleitungen.
+
 ## Weitere offene Wünsche
 
 | Bereich | Umfang |
