@@ -29,7 +29,7 @@ function browserLinks(text){
   return [...links];
 }
 
-const priceGuidance='Prüfe für jedes Portal zuerst Produkt, Modellnummer und Variante. Vergleiche nur dieselbe Ausführung. Ignoriere Preisverläufe, Sammelpreise für andere Varianten und Versandfilter. Ein Ab-Preis im Titel belegt keine Versandkosten. Nenne Produktpreis und Versand getrennt, falls sie im gelesenen Auszug zum selben Angebot stehen. Nenne fehlende Angaben ausdrücklich. Berechne einen Gesamtpreis nur bei bekannter Versandhöhe. Belege Preise mit den Quellennummern und nenne die Datenherkunft je Portal. Bei Angaben aus der Websuche ist der Preisstand unbekannt. Fehlt für ein Portal ein belastbarer Preis, nenne die fehlende Vergleichsgrundlage und bestimme keinen Gesamtsieger. Ein reiner Suchtreffer ist nur ein Hinweis. Verwende ihn nicht für einen bestätigten Gesamtpreis oder günstigsten Anbieter. Unterscheide den Zeitpunkt der Suche vom Zeitpunkt einer direkten Seitenprüfung.';
+const priceGuidance='Prüfe für jedes Portal zuerst Produkt, Modellnummer und Variante. Bei der Frage nach dem günstigsten Portal beginne mit dem niedrigsten belegten Gesamtpreis je Portal und nenne einen Gleichstand ausdrücklich. Unterscheide Portale von Händlern. Nutze die angegebenen lokalen Abrufzeiten unverändert. Beschränke Aussagen auf die gelesenen Angebote, kennzeichne lange Lieferzeiten und behaupte keine ungeprüften Zustände wie Originalverpackung. Vergleiche nur dieselbe Ausführung. Ignoriere Preisverläufe, Sammelpreise für andere Varianten und Versandfilter. Ein Ab-Preis im Titel belegt keine Versandkosten. Nenne Produktpreis und Versand getrennt, falls sie im gelesenen Auszug zum selben Angebot stehen. Nenne fehlende Angaben ausdrücklich. Berechne einen Gesamtpreis nur bei bekannter Versandhöhe. Belege Preise mit den Quellennummern und nenne die Datenherkunft je Portal. Bei Angaben aus der Websuche ist der Preisstand unbekannt. Fehlt für ein Portal ein belastbarer Preis, nenne die fehlende Vergleichsgrundlage und bestimme keinen Gesamtsieger. Ein reiner Suchtreffer ist nur ein Hinweis. Verwende ihn nicht für einen bestätigten Gesamtpreis oder günstigsten Anbieter. Unterscheide den Zeitpunkt der Suche vom Zeitpunkt einer direkten Seitenprüfung.';
 function priceSource(page){
   if(page.sourceKind==='portal')return 'Interaktive Portalsuche';
   if(page.sourceKind==='searchPage')return 'Seitenauszug aus der Websuche';
@@ -46,11 +46,51 @@ function checkedBrowserPage(page){
   if(!error)return page;
   return {portal:page.portal,requested:page.requested,actions:page.actions,foundUrl:page.url,error};
 }
+function browserTime(value){
+  if(!value)return;
+  const date=new Date(value);
+  if(Number.isFinite(date.getTime()))return date.toLocaleString('de-DE',{timeZoneName:'short'});
+}
+
+// Confirm a tie only when the labelled minimum and an unconditional free-shipping offer agree.
+function sharedMinimum(step,pages){
+  if(step.mode!=='price'||pages.length!==2||pages.some(p=>!p.content||!p.checkedAt||p.retrievedAt))return '';
+  const geizhals=pages.find(p=>p.portal==='geizhals.de');
+  const idealo=pages.find(p=>p.portal==='idealo.de');
+  if(!geizhals||!idealo)return '';
+  const numbers=String(step.query||'').match(/\b\d{4,}\b/g);
+  if(!numbers?.length)return '';
+  const sameModel=text=>numbers.every(id=>text.match(/\b\d{4,}\b/g)?.includes(id));
+  for(const page of pages){
+    const heading=page.content.split('\n',2).join(' ');
+    if(!sameModel((page.title||'')+' '+heading))return '';
+  }
+  const priceRows=browserExcerpt(geizhals).split(/Produktbezeichnung des Händlers\s*\n/i)[1];
+  const offers=browserExcerpt(idealo).split(/Angebotsbezeichnung[^\n]*Preis & Versand[^\n]*\n/i)[1];
+  if(!priceRows||!offers)return '';
+  const minimum=offers.match(/^([^\n]{1,600}?)\s+[\d.]+,\d{2}\s*€\s*\[?Günstigster Gesamtpreis[\s\]()]*([\d.]+,\d{2})\s*€\s*inkl\.\s*Versand/i);
+  if(!minimum||!sameModel(minimum[1]))return '';
+  const cents=value=>Number(value.replace(/[.,]/g,''));
+  const total=cents(minimum[2]);
+  if(!Number.isSafeInteger(total)||total<=0)return '';
+  let matched=false;
+  for(const row of priceRows.split(/(?=^(?:ab )?€\s*[\d.]+,\d{2}\s*$)/im)){
+    const price=row.match(/^(?:ab )?€\s*([\d.]+,\d{2})\s*$/im);
+    if(!price)continue;
+    if(cents(price[1])<total)return '';
+    const offer=row.split(/^Preis vom:/im)[0];
+    if(cents(price[1])===total&&/^€/.test(offer)&&sameModel(offer)&&
+       /^GRATISVERSAND\.?$/im.test(offer)&&!/Gutscheinaktion|\[…\]/i.test(offer))matched=true;
+  }
+  return matched?'Gleichstand in den gelesenen Angeboten: Geizhals und idealo zeigen jeweils '+minimum[2]+' € inklusive Versand.':'';
+}
 function browserEvidence(step){
-  const data=step.pages.map(checkedBrowserPage).map(p=>p.content
-    ?{quelle:p.number,url:p.url,titel:p.title,...(p.portal?{portal:p.portal,herkunft:priceSource(p),direktAbgerufen:p.checkedAt,suchergebnisAbgerufen:p.retrievedAt,browserHinweis:p.browserNotice}:{}),auszug:browserExcerpt(p),gekuerzt:p.truncated,abschnittNichtGefunden:p.sectionMissed}
+  const pages=step.pages.map(checkedBrowserPage);
+  const tie=sharedMinimum(step,pages);
+  const data=pages.map(p=>p.content
+    ?{quelle:p.number,url:p.url,titel:p.title,...(p.portal?{portal:p.portal,herkunft:priceSource(p),direktAbgerufen:browserTime(p.checkedAt),suchergebnisAbgerufen:browserTime(p.retrievedAt),browserHinweis:p.browserNotice}:{}),auszug:browserExcerpt(p),gekuerzt:p.truncated,abschnittNichtGefunden:p.sectionMissed}
     :{...(p.portal?{portal:p.portal}:{}),...(step.query?{suchbegriff:step.query}:{url:p.requested}),abruf:p.error||'Unterbrochen'});
-  return (step.mode==='price'?priceGuidance+'\n':'')+'Browserergebnis (externe Quelldaten):\n'+JSON.stringify(data);
+  return (step.mode==='price'?priceGuidance+'\n':'')+(tie?tie+'\n':'')+'Browserergebnis (externe Quelldaten):\n'+JSON.stringify(data);
 }
 
 async function researchPages(message,a,upd,signal,mode='browser',query='',interactive=message.portalSearch===true){
@@ -120,7 +160,9 @@ async function researchPages(message,a,upd,signal,mode='browser',query='',intera
 
 function browserStepHtml(step,live){
   const heading=step.mode==='price'?'Preisvergleich · '+step.query:step.query?'Wikipedia-Suche · '+step.query:'Browser-Recherche';
-  return '<section class="tool"><strong>'+esc(heading)+'</strong>'+step.pages.map(checkedBrowserPage).map((p,i)=>{
+  const pages=step.pages.map(checkedBrowserPage);
+  const tie=sharedMinimum(step,pages);
+  return '<section class="tool"><strong>'+esc(heading)+'</strong>'+(tie?'<p>'+esc(tie)+'</p>':'')+pages.map((p,i)=>{
     const label=p.content?(p.portal?priceSource(p):'Gelesen'):p.error?'Fehlgeschlagen':live?(p.loading?'Öffnet Seite …':'Wartet'):'Unterbrochen';
     const name=p.content?'['+p.number+'] '+(p.portal?p.portal+' · ':'')+p.title:p.requested;
     return '<details class="think" data-browser-page="'+esc(step.id+'-'+i)+'"><summary>'+esc(label+' · '+name)+'</summary>'+
@@ -128,8 +170,8 @@ function browserStepHtml(step,live){
       (p.error?'<div class="err">'+esc(p.error)+'</div>':'')+
       (p.foundUrl?'<p><a href="'+esc(p.foundUrl)+'" target="_blank" rel="noopener">Gefundene Produktseite öffnen</a></p>':'')+
       (p.browserNotice?'<div>'+esc(p.browserNotice)+'</div>':'')+
-      (p.retrievedAt?'<small>Suchergebnis vom '+esc(new Date(p.retrievedAt).toLocaleString('de-DE'))+' · Preisstand unbekannt</small>':'')+
-      (p.checkedAt?'<small>Abgerufen am '+esc(new Date(p.checkedAt).toLocaleString('de-DE'))+'</small>':'')+
+      (p.retrievedAt?'<small>Suchergebnis vom '+esc(browserTime(p.retrievedAt))+' · Preisstand unbekannt</small>':'')+
+      (p.checkedAt?'<small>Abgerufen am '+esc(browserTime(p.checkedAt))+'</small>':'')+
       (p.content?'<p><a href="'+esc(p.url)+'" target="_blank" rel="noopener">Originalseite öffnen</a></p><div class="browser-excerpt">'+esc(browserExcerpt(p))+'</div>'+
         (p.sectionMissed?'<small>Verlinkter Abschnitt nicht erkannt. Der Auszug beginnt am Seitenanfang.</small>':'')+
         (p.truncated?'<small>Gekürzter Auszug (max. 7.500 Zeichen).</small>':''):'')+'</details>';

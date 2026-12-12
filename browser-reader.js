@@ -93,7 +93,8 @@ export function cleanProductText(text) {
 }
 
 function productExcerpt(text) {
-  const cleaned = cleanProductText(text);
+  // Recommendation carousels can include much cheaper, unrelated models.
+  const cleaned = cleanProductText(text).replace(/^(?:Top 10 Produkte[^\n]*|Zurzeit beliebt auf idealo)\n[\s\S]*?(?=^(?:Produktdetails|Preisvergleich|Angebotsbezeichnung[^\n]*)$)/im,'');
   if (cleaned.length <= 7500) return {content:cleaned,truncated:false};
   // Keep contiguous rows so that a shipping fee stays with its own offer.
   const offers = /^(?:[\d.]+\s+Angebote\b|Angebotsbezeichnung|Preis (?:exkl|inkl)\.?\s*Versand|Angebote für\b)/im.exec(cleaned);
@@ -183,12 +184,12 @@ function portalResult(result, domain, query) {
   const actions = Array.isArray(result.actions) ? result.actions.slice(0,6) : [];
   if (result.error) return {actions,error:result.error};
   const url = productUrl(result.url,domain);
-  if (!url || !result.title || !result.content || !scoreProduct(query,result.title,url.pathname,'')) {
+  if (!url || !result.title || typeof result.content !== 'string' || !scoreProduct(query,result.title,url.pathname,'')) {
     return {actions,error:'Die geöffnete Produktseite konnte nicht zugeordnet werden.'};
   }
   const excerpt = productExcerpt(result.content);
   const problem = productProblem(excerpt.content);
-  if (problem) return {actions,error:problem};
+  if (problem) return {actions,error:problem,foundUrl:url.href};
   return {actions,url:url.href,title:result.title.slice(0,180),content:excerpt.content,
     truncated:result.truncated || excerpt.truncated,sourceKind:'portal',checkedAt:new Date().toISOString()};
 }
@@ -245,10 +246,21 @@ export async function compareProductPage(req, env) {
   }
 }
 
+async function readSelectedProduct(req, env, domain, query, portal) {
+  const selected = productUrl(portal.foundUrl,domain);
+  if (!selected) return portal;
+  const response = await readArticle(selected,env.BROWSER,req.signal,domain,query);
+  req.signal.throwIfAborted();
+  const data = await response.json();
+  if (!response.ok) return {...portal,error:data.error,limited:response.status===429};
+  return {...data,actions:[...portal.actions,'Preisangaben auf der ausgewählten Produktseite nachgelesen']};
+}
+
 async function productPage(req, env, domain, query, portal) {
   const reply = (value, status = 200) => Response.json(value, {status,headers:{'cache-control':'no-store'}});
   try {
     req.signal.throwIfAborted();
+    if (portal?.foundUrl) portal = await readSelectedProduct(req,env,domain,query,portal);
     if (portal?.content) return reply(portal);
     if (!env.TAVILY_API_KEY) return reply(portal,portal.limited ? 429 : 422);
     const search = await postSearch(env,query,req.signal,domain);
@@ -257,6 +269,7 @@ async function productPage(req, env, domain, query, portal) {
     if (!candidate) {
       if (!portal) {
         [portal] = await searchPortals(env.BROWSER,[domain],query,req.signal);
+        if (portal.foundUrl) portal = await readSelectedProduct(req,env,domain,query,portal);
         if (portal.content) return reply(portal);
       }
       const reason = search.ok ? 'Die Websuche hat keine passende Produktseite gefunden.' : 'Die Produktsuche meldet HTTP ' + search.status + '.';
@@ -264,14 +277,14 @@ async function productPage(req, env, domain, query, portal) {
     }
 
     const retrievedAt = new Date().toISOString();
-    // A rate-limited portal session already exhausted the bounded retry.
-    const direct = portal?.limited ? null : await readArticle(candidate.url,env.BROWSER,req.signal,domain,query);
+    const alreadyRead = portal?.foundUrl === candidate.url.href;
+    const direct = portal?.limited || alreadyRead ? null : await readArticle(candidate.url,env.BROWSER,req.signal,domain,query);
     req.signal.throwIfAborted();
     if (direct?.ok) {
       if (!portal) return direct;
       const result = await direct.json();
-      return reply({...result,actions:portal.actions,
-        browserNotice:portal.error + ' Die Websuche hat den Link geliefert. Die Produktseite wurde direkt gelesen.'});
+      return reply({...result,actions:[...(portal.actions||[]),portal.error,
+        'Produktlink über die Websuche gefunden und Produktseite direkt gelesen']});
     }
 
     const failure = direct ? await direct.json() : {error:portal.error};
@@ -279,7 +292,7 @@ async function productPage(req, env, domain, query, portal) {
     const fallback = priceSearchFallback(candidate.hit,query,retrievedAt);
     if (fallback) return reply({...fallback,actions:portal?.actions,browserNotice:reason});
     return reply({actions:portal?.actions,foundUrl:candidate.url.href,
-      error:reason + ' Auch die Websuche liefert keinen passenden Preis.'},direct?.status || 429);
+      error:reason + ' Auch die Websuche liefert keinen passenden Preis.'},direct?.status || (portal?.limited ? 429 : 422));
   } catch {
     return reply({actions:portal?.actions,error:req.signal.aborted ? 'Preisvergleich gestoppt.' : 'Die Produktsuche ist fehlgeschlagen.'},req.signal.aborted ? 499 : 502);
   }

@@ -190,6 +190,12 @@ Vor dem Kürzen der Auszüge entfernt Nemo Bildadressen, Weiterleitungslinks, un
 
 Nemo prüft den gelesenen Produkttext auf Schutzseiten, Preisangaben und Bezug zur Anfrage. Wenn der direkte Abruf keine verwertbaren Preisdaten liefert, prüft Nemo den Seitenauszug und den Suchtreffer aus der Websuche. Ein Preis allein im Titel gilt als unbestätigter Hinweis. Fehlen verwertbare Angaben, zeigt Nemo den Grund und den gefundenen Produktlink. Bei Problemen mit der Startseite unterscheidet der Browser HTTP-Fehler, fehlende Antworten und Weiterleitungen.
 
+### Portalvergleich und lokale Abrufzeit · v14.3.3
+
+Wenn der Browser ein Produkt auf dem Portal gefunden hat und im ersten Auszug der Preis fehlt, liest Nemo die geprüfte Produktadresse nochmals direkt. Bei erfolgreichem Ersatzabruf steht der Verlauf in den aufklappbaren Schritten. Die Antwort erhält dieselbe lokale Abrufzeit mit Zeitzone wie die Quellenansicht.
+
+Bei einem passenden Modell mit numerischer Kennung kann der Chat einen Gleichstand direkt anzeigen. Dafür müssen ein ausdrücklich als günstigster Gesamtpreis ausgewiesenes idealo-Angebot und ein gleich günstiges Geizhals-Angebot mit eindeutigem Gratisversand vorliegen. Die Auswertung bezieht sich auf die gelesenen Angebote.
+
 ## Weitere offene Wünsche
 
 | Bereich | Umfang |

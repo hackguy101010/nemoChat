@@ -101,7 +101,10 @@ async function searchPortals({ page }, domains, query, scoreProduct) {
         return new RegExp(pattern,'i').test(text);
       },price.source,{timeout:6500,polling:350}).catch(() => {});
       const content = await page.locator('body').innerText();
-      if (!price.test(content)) return {actions,error:'Auf der Produktseite war keine Preisangabe lesbar.'};
+      if (!price.test(content)) {
+        actions.push('Produktseite zugeordnet, im ersten Auszug fehlt der Preis');
+        return {actions,url:url.href,title,content:''};
+      }
       actions.push('Produkttitel geprüft und Seitentext gelesen');
       return {actions,url:url.href,title,content:content.slice(0,60000),truncated:content.length>60000};
     } catch {
