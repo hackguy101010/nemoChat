@@ -1,6 +1,13 @@
 # Offene Praxistests
 
-Stand v17.0 · 12. Dezember 2026
+Stand v18.0 · 12. Dezember 2026
+
+## GitHub
+
+Die automatisierten Tests verwenden simulierte GitHub-Antworten und temporäre Testschlüssel. Die [Einrichtung](INTEGRATIONEN.md#github) erklärt den Zugriff auf private Repositories.
+
+- [ ] **Plus → GitHub → Nemo Chat öffnen** auf der veröffentlichten Website prüfen. Den verlinkten Commit mit GitHub vergleichen, zwei Dateien aus unterschiedlichen Ordnern auswählen und in einen Entwurf übernehmen.
+- [ ] Falls private Projekte benötigt werden, eine eingeschränkte GitHub App mit einem Testrepository prüfen. Ein privates Repository ohne Freigabe muss unzugänglich bleiben.
 
 ## Google Kalender
 

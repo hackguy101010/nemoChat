@@ -1,4 +1,4 @@
-import {timingSafeEqual} from 'node:crypto';
+import {generateKeyPairSync,timingSafeEqual,verify} from 'node:crypto';
 import {after, before, test} from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
@@ -761,4 +761,139 @@ test('Gmail closes during a pending preview without copying or retaining message
   assert.equal(await page.inputValue('#t'),'Bitte kurz halten.');
   assert.equal(await page.textContent('#gmail-list'),'');
   assert.equal(await page.textContent('#gmail-body'),'');
+});
+
+const ghCommit='a'.repeat(40),ghRoot='b'.repeat(40),ghFolder='c'.repeat(40),ghFile='d'.repeat(40),ghText='e'.repeat(40);
+const ghEntry=(path,sha,type='blob',size=50)=>({path,sha,type,size,mode:type==='tree'?'040000':'100644'});
+const ghEnv={APP_PASSWORD:'test'};
+function ghRequest(body,password='test'){
+  return new Request(base+'/api/github',{method:'POST',headers:{authorization:'Bearer '+password,'content-type':'application/json'},body:JSON.stringify(body)});
+}
+function ghService(t){
+  const calls=[];
+  t.mock.method(globalThis,'fetch',async(url,init)=>{
+    const u=new URL(url);
+    calls.push({url,init});
+    assert.equal(u.origin,'https://api.github.com');
+    if(u.pathname.endsWith('/access_tokens'))return Response.json({token:'installation-test-token'});
+    if(u.pathname.includes('/limit/'))return new Response('',{status:403,headers:{'x-ratelimit-remaining':'0'}});
+    if(u.pathname.includes('/denied/'))return new Response('private details',{status:404});
+    if(u.pathname.endsWith('/commits'))return Response.json([{sha:ghCommit,commit:{tree:{sha:ghRoot},message:'Demo Build\ndetails'}}]);
+    if(u.pathname.endsWith('/git/trees/'+ghRoot))return Response.json({sha:ghRoot,tree:[
+      ghEntry('README.md',ghText),ghEntry('src',ghFolder,'tree'),ghEntry('archive.bin','f'.repeat(40),'blob',600000),
+      {...ghEntry('symlink',ghFile),mode:'120000'}
+    ]});
+    if(u.pathname.endsWith('/git/trees/'+ghFolder))return Response.json({sha:ghFolder,tree:[ghEntry('hello.html',ghFile)]});
+    if(u.pathname.endsWith('/git/blobs/'+ghFile))return new Response('<script>window.injected=true</script> Grüße');
+    if(u.pathname.endsWith('/git/blobs/'+ghText))return new Response('# Read me');
+    if(u.pathname.includes('/git/blobs/'))return new Response(new Uint8Array([0,5,222]));
+    if(u.pathname.endsWith('/Demo'))return Response.json({default_branch:'main'});
+    return new Response('unexpected',{status:500});
+  });
+  return calls;
+}
+
+test('GitHub validates requests, limits access and reports binary files and quota errors',async t=>{
+  const calls=ghService(t);
+  const read=(params,password)=>worker.fetch(ghRequest({repo:'org/Demo',action:'open',...params},password),ghEnv);
+  assert.equal((await read({},'wrong')).status,401);
+  for(const params of [{repo:'bad/..'},{action:'write'},{action:'tree',oid:'../other'},{branch:'one two'}]){
+    assert.equal((await read(params)).status,400);
+  }
+  assert.equal(calls.length,0);
+  assert.equal((await read({action:'file',oid:'1'.repeat(40)})).status,415);
+  assert.equal((await read({repo:'limit/Demo'})).status,429);
+  const denied=await read({repo:'denied/Demo'});
+  assert.equal(denied.status,404);
+  assert.doesNotMatch(await denied.text(),/private details/);
+  const opened=await read({branch:'feature/ui'});
+  assert.equal(opened.status,200);
+  assert.equal(new URL(calls.at(-2).url).searchParams.get('sha'),'feature/ui');
+  assert.ok(calls.every(({init})=>!init.headers.Authorization&&init.redirect==='manual'&&!init.method));
+});
+
+test('GitHub App signs the request and limits the token to one allowed repository and read access',async t=>{
+  const calls=ghService(t);
+  const {privateKey,publicKey}=generateKeyPairSync('rsa',{modulusLength:2048});
+  for(const type of ['pkcs1','pkcs8']){
+    calls.length=0;
+    const env={...ghEnv,GITHUB_CLIENT_ID:'test-client',GITHUB_INSTALLATION_ID:'123',
+      GITHUB_REPOSITORIES:'org/Demo',GITHUB_PRIVATE_KEY:privateKey.export({format:'pem',type})};
+    const res=await worker.fetch(ghRequest({repo:'org/Demo',action:'open'}),env);
+    assert.equal(res.status,200);
+    assert.doesNotMatch(await res.text(),/installation-test-token|PRIVATE KEY/);
+    const signed=calls[0];
+    assert.equal(signed.url,'https://api.github.com/app/installations/123/access_tokens');
+    assert.equal(signed.init.method,'POST');
+    assert.deepEqual(JSON.parse(signed.init.body),{repositories:['Demo'],permissions:{contents:'read'}});
+    const [header,data,sig]=signed.init.headers.Authorization.slice(7).split('.');
+    assert.ok(verify('RSA-SHA256',Buffer.from(header+'.'+data),publicKey,Buffer.from(sig,'base64url')));
+    assert.equal(JSON.parse(Buffer.from(data,'base64url')).iss,'test-client');
+    assert.ok(calls.slice(1).every(({init})=>init.headers.Authorization==='Bearer installation-test-token'&&!init.method));
+    calls.length=0;
+    await worker.fetch(ghRequest({repo:'other/Demo',action:'open'}),env);
+    assert.ok(calls.length>0&&calls.every(({init})=>!init.headers.Authorization));
+  }
+});
+
+async function githubChat(t,mobile=false){
+  const rounds=[];
+  const {page,requests}=await openChat(t,mobile,(params,route)=>{
+    rounds.push(params);return route.fulfill(answer({content:'Analyse abgeschlossen.'}));
+  });
+  const calls=ghService(t);
+  await page.route(base+'/api/github',async r=>{
+    const req=r.request();
+    const res=await worker.fetch(new Request(req.url(),{method:req.method(),headers:req.headers(),body:req.postData()}),ghEnv);
+    await r.fulfill({status:res.status,json:await res.json()});
+  });
+  await page.fill('#t','Erkläre die Dateien.');
+  await page.click('#toolsToggle');await page.click('#github-tool');
+  await page.fill('#gh-repo','https://github.com/org/Demo.git');
+  await page.click('#gh-form button');
+  await page.locator('#gh-browser').waitFor();
+  return {page,requests,calls,rounds};
+}
+
+test('GitHub pins the commit, navigates folders and imports only selected text into a draft',async t=>{
+  const {page,requests,calls,rounds}=await githubChat(t);
+  assert.equal(await page.textContent('#gh-label'),'org/Demo · main');
+  assert.equal(await page.getAttribute('#gh-commit','href'),'https://github.com/org/Demo/commit/'+ghCommit);
+  const row=name=>page.locator('#gh-list button').filter({hasText:name});
+  assert.equal(await row('symlink').isDisabled(),true);
+  await row('src').click();await row('hello.html').click();
+  await page.locator('#gh-pick').waitFor();
+  assert.match(await page.textContent('#gh-code'),/<script>/);
+  assert.equal(await page.evaluate(()=>window.injected),undefined);
+  assert.equal(await page.getAttribute('#gh-link','href'),'https://github.com/org/Demo/blob/'+ghCommit+'/src/hello.html');
+  await page.click('#gh-pick');await page.getByRole('button',{name:'Start',exact:true}).click();
+  await row('README.md').click();await page.click('#gh-pick');
+  assert.equal(await page.locator('#gh-selection button').count(),2);
+  assert.equal(calls.filter(c=>c.url.includes('/commits?')).length,1);
+  assert.ok(calls.some(c=>c.url.endsWith('/git/trees/'+ghFolder)));
+  await page.click('#gh-add');
+  assert.equal(await page.inputValue('#t'),'Erkläre die Dateien.');
+  assert.equal(await page.locator('#chips .chip').count(),2);
+  assert.ok(!requests.includes('/api/chat'));
+  await page.click('#sd');await page.getByText('Analyse abgeschlossen.',{exact:true}).waitFor();
+  assert.equal(rounds.length,1);assert.ok(!rounds[0].tools?.length);
+  const sent=JSON.stringify(rounds[0].messages);
+  assert.ok(sent.includes('org/Demo@'+ghCommit+'/src/hello.html'));
+  assert.ok(sent.includes('Grüße')&&sent.includes('# Read me'));
+  assert.ok(!sent.includes('archive.bin'));
+});
+
+test('GitHub on mobile skips oversized files, clears selections on close and preserves the draft',async t=>{
+  const {page,calls}=await githubChat(t,true);
+  const count=calls.length;
+  await page.getByText('archive.bin',{exact:true}).tap();
+  assert.match(await page.textContent('#gh-status'),/512 KiB/);
+  assert.equal(calls.length,count);
+  await page.getByText('README.md',{exact:true}).tap();await page.tap('#gh-pick');
+  assert.ok(await page.locator('#github-dialog').evaluate(d=>d.scrollWidth<=d.clientWidth+1));
+  await page.tap('#gh-close');
+  assert.equal(await page.inputValue('#t'),'Erkläre die Dateien.');
+  assert.equal(await page.locator('#chips .chip').count(),0);
+  assert.equal(await page.textContent('#gh-code'),'');
+  assert.equal(await page.textContent('#gh-list'),'');
 });

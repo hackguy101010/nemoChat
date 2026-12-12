@@ -236,10 +236,16 @@ Der Test mit einem echten Kalender steht aus. Terminänderungen und Hintergrundz
 
 Mit [eingerichtetem Gmail-Zugriff](INTEGRATIONEN.md#gmail) kannst du dein Postfach durchsuchen. Nemo zeigt zunächst sechs Treffer und lädt beim Öffnen die Nachricht. Der Zugriff ist lesend. Der Test mit einem echten Konto steht aus.
 
+## GitHub · v18.0
+
+Über **Plus → GitHub** einen GitHub-Link zur Projektstartseite oder `Besitzer/Repository` eingeben. Ein leerer Branch öffnet den Standardbranch. Die Schaltfläche **Nemo Chat öffnen** lädt den aktuellen Quellcode dieser App. Öffne beispielsweise `README.md`, wähle die Datei aus und navigiere zu `tests/README.md`. Nach der Übernahme liegen beide Textkopien im Entwurf. Eine mögliche Frage lautet „Welche Tests sollte ich vor dem Veröffentlichen ausführen?“
+
+Der angezeigte Commit ist verlinkt. Beim Navigieren und Lesen bleibt dieser Stand erhalten. Erst erneutes Öffnen aktualisiert ihn. [Die Anleitung](INTEGRATIONEN.md#github) erklärt die optionale GitHub App für private Repositories.
+
 ## Zurückgestellte Arbeiten
 
-Die [Liste der offenen Praxistests](OFFENE_ARBEITEN.md) umfasst Google Kalender, Gmail, Google Drive und SSH. Die Weiterentwicklung von Drive und SSH ist zurückgestellt.
+Die [Liste der offenen Praxistests](OFFENE_ARBEITEN.md) umfasst GitHub, Google Kalender, Gmail, Google Drive und SSH. Die Weiterentwicklung von Drive und SSH ist zurückgestellt.
 
 ## Nächste Erweiterungen
 
-Als Nächstes folgt die GitHub-Projektansicht mit Lesezugriff auf Dateibaum und Ausgangscommit. Für die spätere Bearbeitung sind [Schnittstellen, Anmeldung und Testfälle](INTEGRATIONEN.md#weitere-geplante-integrationen) beschrieben. Weitere Erweiterungen folgen danach.
+Als Nächstes sollen Änderungsvorschläge für ausgewählte GitHub-Dateien als Diff zum Ausgangscommit prüfbar sein. Für die spätere Bearbeitung sind [Schnittstellen, Anmeldung und Testfälle](INTEGRATIONEN.md#weitere-geplante-integrationen) beschrieben. Weitere Erweiterungen folgen danach.

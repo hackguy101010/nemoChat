@@ -4,6 +4,7 @@ Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) e
 
 ## Ausprobieren
 
+- Unter **Plus → GitHub → Nemo Chat öffnen** den aktuellen Commit ansehen, `README.md` auswählen und die Textkopie in den Chatentwurf übernehmen. [Anleitung und private Repositories](INTEGRATIONEN.md#github).
 - Unter **Plus → Kartensuche** zum Beispiel `Semperoper Dresden → Frauenkirche Dresden` eingeben, beide Orte öffnen und **Messen → Weg messen** wählen. Für fünf Teilstrecken vier Zwischenpunkte antippen.
 - Unter **Plus → Gmail → Beispiel ausprobieren** nach „Workshop“ suchen, die E-Mail öffnen und eine Antwort im Chat vorbereiten. [Gmail einrichten](INTEGRATIONEN.md#gmail).
 - Unter **Plus → Google Kalender → Beispiel ausprobieren** Termine auswählen und in den Entwurf übernehmen. Für den [eigenen Hauptkalender](INTEGRATIONEN.md#google-kalender) ist eine Google-Anmeldung erforderlich.

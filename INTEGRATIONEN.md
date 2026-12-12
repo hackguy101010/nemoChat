@@ -1,4 +1,4 @@
-# Google Drive, Kalender und Gmail in Nemo Chat einrichten
+# Integrationen in Nemo Chat einrichten
 
 ## Eine Datei anhängen
 
@@ -66,6 +66,36 @@ Zunächst werden Betreff, Absender und Datum geladen. Beim Öffnen lädt der Bro
 
 Der Zugriffstoken wird nur für Anfragen an Google verwendet. Prüfe den übernommenen Inhalt, insbesondere Absender, private Daten und zitierte Nachrichten, vor dem Absenden im Chat. Beim Senden gelten die üblichen Regeln für Synchronisierung und Modellzugriff. Für eine Nachricht im normalen Chat mit unveränderter Gmail-Zitatkennzeichnung sind automatische Werkzeuge und Subagenten in dieser Antwortrunde ausgeschaltet.
 
+## GitHub
+
+### Öffentliche Repositories
+
+Öffne **Plus → GitHub → Nemo Chat öffnen** oder gib eine Projektadresse wie `https://github.com/hackguy101010/nemoChat` ein. Für öffentliche Projekte genügt das Nemo-Passwort. Zum Lesen nutzt der Worker die GitHub-API. Wenn GitHub die Anfragen begrenzt, versuche es später erneut oder richte die GitHub App für dieses Projekt ein.
+
+- Lass **Branch oder Commit** leer für den Standardbranch. Alternativ gib z. B. `main`, einen Branch wie `feature/ui` oder eine Commit-ID ein.
+- Der Link neben dem Branch öffnet den Ausgangscommit. Die [Ordner](https://docs.github.com/en/rest/git/trees#get-a-tree) und [Dateien](https://docs.github.com/en/rest/git/blobs#get-a-blob) werden über ihre Objekt-IDs aus diesem Stand geladen.
+- Wähle eine Datei aus der Liste und prüfe den Inhalt. Mit **Auswählen** merkst du sie vor. Wechsle über den Ordnerpfad zurück nach oben. Mit **×** entfernst du eine Auswahl.
+- **In Chatentwurf übernehmen** kopiert bis zu sechs ausgewählte Dateien als Textanhänge. Dein vorhandener Entwurf bleibt erhalten. Der normale Chat erhält nach dem Senden den Pfad, den vollständigen Ausgangscommit und den beigefügten Text. Für diese Antwortrunde bleiben automatische Werkzeuge und Subagenten aus. Prüfe vor dem Senden, ob die Dateien Zugangsdaten oder andere vertrauliche Informationen enthalten. Die üblichen Chat- und Synchronisierungsregeln gelten auch für diese Kopien.
+- Die Vorschau liest UTF-8-Text bis 512 KiB pro Datei. Für den Chat wird eine Datei bei 150.000 Zeichen mit einem Hinweis gekürzt. Symbolische Links und Submodule werden nicht geöffnet. Das Repository bleibt unverändert.
+
+### Optionale GitHub App für eine Installation
+
+Alle Personen mit dem Nemo-Passwort können die freigegebenen Repositories lesen. Verwende private Repositories nur in einer entsprechend geschützten Nemo-Installation. Die Verbindung von GitHub mit ChatGPT ist davon unabhängig.
+
+1. [Registriere eine GitHub App](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/registering-a-github-app). Verwende die Nemo-Adresse als Homepage. Webhooks und eine Benutzeranmeldung sind für den Lesezugriff entbehrlich. Unter **Repository permissions** genügt **Contents → Read-only** mit den erforderlichen Metadaten.
+2. [Installiere die App](https://docs.github.com/en/apps/using-github-apps/installing-your-own-github-app) mit **Only select repositories** zunächst für ein Testprojekt. Notiere die Client-ID der App und die numerische Installations-ID aus der Adresse der Installationsverwaltung.
+3. Erzeuge in den App-Einstellungen einen [privaten Schlüssel](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/managing-private-keys-for-github-apps). Hinterlege ihn ausschließlich als Cloudflare-Secret. Schicke ihn weder an den Chat noch an GitHub.
+4. Trage unter **Workers & Pages → nemo-chat → Settings → Variables and Secrets** die folgenden Werte ein und veröffentliche die Einstellungen.
+
+| Name | Wert |
+|---|---|
+| `GITHUB_CLIENT_ID` | Client-ID der GitHub App |
+| `GITHUB_INSTALLATION_ID` | Numerische ID der Installation |
+| `GITHUB_PRIVATE_KEY` | Secret mit dem gesamten PEM-Schlüssel einschließlich Anfangs- und Endzeile |
+| `GITHUB_REPOSITORIES` | Kommagetrennte Namen derselben Installation, z. B. `besitzer/testprojekt,besitzer/weiteres-projekt` |
+
+Nur bei einem exakten Repository-Namen aus dieser Liste fordert der Worker einen [kurzlebigen Installationstoken](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app) für dieses einzelne Repository mit Lesezugriff an. Die Schlüssel und Token bleiben im Worker. Andere Repositories werden ohne GitHub-Anmeldung abgefragt.
+
 ## Weitere geplante Integrationen
 
 ### Gmail erweitern
@@ -76,6 +106,6 @@ Empfänger, Betreff, Inhalt und Anhänge vor dem Versand anzeigen. Eine gelesene
 
 ### GitHub-Projekte bearbeiten
 
-Eine auf ausgewählte Repositories beschränkte [GitHub App](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app) liefert dem Cloudflare Worker kurzlebige Installationstoken. Der private Schlüssel bleibt als Worker-Secret auf dem Server. Zunächst mit Leserechten den Dateibaum und den Ausgangscommit anzeigen. Später über die [Git-Datenbank](https://docs.github.com/en/rest/git/refs) mit `Contents: write` mehrere Dateien als gemeinsamen Commit speichern. Für [Pull Requests](https://docs.github.com/en/rest/pulls/pulls) kommt `Pull requests: write` hinzu.
+Eine auf ausgewählte Repositories beschränkte [GitHub App](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app) liefert dem Cloudflare Worker kurzlebige Installationstoken. Der private Schlüssel bleibt als Worker-Secret auf dem Server. Seit v18.0 zeigt Nemo mit Leserechten den Dateibaum und den Ausgangscommit. Später über die [Git-Datenbank](https://docs.github.com/en/rest/git/refs) mit `Contents: write` mehrere Dateien als gemeinsamen Commit speichern. Für [Pull Requests](https://docs.github.com/en/rest/pulls/pulls) kommt `Pull requests: write` hinzu.
 
 Vor dem Speichern Ziel-Branch und Änderungen zeigen, auf konkurrierende Änderungen prüfen und die Tests ausführen. Die Testausführung für fremden Projektcode braucht eine getrennte Umgebung, zum Beispiel die bestehende CI des ausgewählten Projekts. Für nemoChat löst ein Commit auf `main` die Veröffentlichung bei Cloudflare aus. Fehlerfälle zuerst in einem Testrepository prüfen, darunter geänderte Branch-Spitze, geschützter Branch und fehlende Rechte.
