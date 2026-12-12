@@ -65,7 +65,7 @@ function renderMap(){
     Number.isFinite(p.lat)&&Math.abs(p.lat)<=90&&Number.isFinite(p.lon)&&Math.abs(p.lon)<=180))throw new Error();
 
   const root=byId('map'),fit=byId('fit'),measure=byId('measure'),panel=byId('measure-panel');
-  const map=L.map(root,{minZoom:1,maxZoom:19,zoomControl:false,zoomAnimation:false});
+  const map=L.map(root,{minZoom:1,maxZoom:19,zoomControl:false,zoomAnimation:false,trackResize:false});
   L.control.zoom({zoomInTitle:'Vergrößern',zoomOutTitle:'Verkleinern'}).addTo(map);
   L.control.scale({imperial:false}).addTo(map);
   map.attributionControl.setPrefix(false);
@@ -79,13 +79,22 @@ function renderMap(){
   if(b)points.push(L.latLng(b.lat,a.lon+((b.lon-a.lon+540)%360-180)));
   const together=b&&points[0].equals(points[1]);
   const focusMap=()=>root.focus({preventScroll:true});
+  // Leaflet normally pans by whole pixels at unchanged zoom. Keep exact geographic targets.
+  const exactView={animate:false,reset:true};
+  function resizeMap(){
+    const size=map.getSize();
+    if(size.x===root.clientWidth&&size.y===root.clientHeight)return;
+    const center=map.getCenter();
+    map.invalidateSize({animate:false,pan:false});
+    map.setView(center,map.getZoom(),exactView);
+  }
   function locate(i){
-    map.setView(points[i],places[i].area?13:17,{animate:false});
+    map.setView(points[i],places[i].area?13:17,exactView);
     focusMap();
   }
   function overview(){
     if(!b)return locate(0);
-    map.fitBounds(points,{padding:[28,28],maxZoom:17,animate:false});
+    map.fitBounds(points,{padding:[28,28],maxZoom:17,...exactView});
     focusMap();
   }
   places.forEach((place,i)=>{
@@ -134,7 +143,7 @@ function renderMap(){
     byId('help').textContent=panel.hidden?help:
       'Ziel antippen oder die Karte unter dem Fadenkreuz verschieben. M beendet die Messung.';
     lines.clearLayers();
-    map.invalidateSize({animate:false});updateMeasurement();focusMap();
+    resizeMap();updateMeasurement();focusMap();
   }
   measure.onclick=toggleMeasurement;
   // Only view changes are exposed to Nemo. Sharing a point requires a separate user click.
@@ -152,7 +161,7 @@ function renderMap(){
     return true;
   };
   map.on('moveend',updateMeasurement);
-  map.on('click',event=>{if(!panel.hidden)map.panTo(event.latlng,{animate:false})});
+  map.on('click',event=>{if(!panel.hidden)map.setView(event.latlng,map.getZoom(),exactView)});
   const send=byId('copy-point');
   send.hidden=window.parent===window;
   send.onclick=()=>{
@@ -173,7 +182,7 @@ function renderMap(){
     event.preventDefault();
   });
   overview();
-  new ResizeObserver(()=>map.invalidateSize({animate:false})).observe(root);
+  new ResizeObserver(resizeMap).observe(root);
 }
 try{renderMap()}catch{report('Die Kartenansicht konnte nicht geöffnet werden.')}
 </script>

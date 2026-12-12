@@ -206,6 +206,10 @@ Wenn Karte und Chat nebeneinander sichtbar sind, kann Nemo mit automatischer Wer
 
 Die [Browsertests](tests/README.md) lassen sich mit `npm test` wiederholen.
 
+### Genaue Kartenpunkte · v14.4.1
+
+Beim Wechsel zwischen A und B und beim Einblenden der Messung behält Nemo die exakten Koordinaten bei. Dadurch zeigt das Fadenkreuz am ausgewählten Ort auch auf großen Bildschirmen 0 m an. Die Messung bleibt beim Ändern der Fenstergröße erhalten.
+
 ## Nächste Erweiterungen
 
 Die Reihenfolge ist Google Drive, Google Kalender, Gmail und GitHub mit Projektbearbeitung. [Schnittstellen, Anmeldung und Testfälle](INTEGRATIONEN.md) sind für alle vier geprüft und als Plan beschrieben. Weitere Erweiterungen folgen danach. Die nächsten SSH-Aktionen sind auf Wunsch zurückgestellt.

@@ -253,3 +253,19 @@ test('Date line and invalid map coordinates',async t=>{
   await page.getByText('Die Kartenansicht konnte nicht geöffnet werden.').waitFor();
   assert.equal(await page.locator('#measure').isDisabled(),true);
 });
+
+test('Wide map keeps exact coordinates when switching between nearby points at the same zoom',async t=>{
+  const {page}=await openChat(t);
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto(base+'/place-map/#'+encodeURIComponent(JSON.stringify(places)));
+  await page.locator('#measure').click();
+  const reading=page.locator('#reading');
+  await page.keyboard.press('a');
+  assert.match(await reading.innerText(),/A · 0 m \/ B · 527 m\s+51\.05450, 13\.73520/);
+  await page.keyboard.press('b');
+  assert.match(await reading.innerText(),/A · 527 m \/ B · 0 m\s+51\.05190, 13\.74150/);
+  await page.setViewportSize({width:985,height:701});
+  await page.keyboard.press('m');
+  await page.keyboard.press('m');
+  assert.match(await reading.innerText(),/A · 527 m \/ B · 0 m\s+51\.05190, 13\.74150/);
+});
