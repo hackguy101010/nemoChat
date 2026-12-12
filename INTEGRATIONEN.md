@@ -1,4 +1,4 @@
-# Google Drive in Nemo Chat einrichten
+# Google Drive und Kalender in Nemo Chat einrichten
 
 ## Eine Datei anhängen
 
@@ -32,13 +32,26 @@ Der [Google Picker](https://developers.google.com/workspace/drive/picker/guides/
 
 Pro direktem Import sind bis zu 8 MiB möglich. Google-Dokumente und Präsentationen werden als Text, Tabellen mit ihrem ersten Blatt als CSV und Zeichnungen als PDF [exportiert](https://developers.google.com/workspace/drive/api/guides/ref-export-formats). Andere herunterladbare Dateien übernimmt Nemo im ursprünglichen Format. Bei Tabellen mit mehreren Blättern kannst du stattdessen eine lokal exportierte Datei anhängen.
 
+## Google Kalender
+
+**Ohne Konto ausprobieren** – Öffne **Plus → Google Kalender → Beispiel ausprobieren**. Die drei fiktiven Termine liegen am ersten gewählten Tag. Markiere einen davon und übernimm ihn in einen begonnenen Entwurf. Prüfe, dass nur der gewählte Eintrag mit dem Hinweis „Beispieltermine“ unter deinem Text erscheint. Schließen verwirft die Auswahl.
+
+### Eigenen Hauptkalender verbinden
+
+1. Aktiviere im Google-Projekt die [Google Calendar API](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com). Die Web-Client-ID aus der Drive-Einrichtung lässt sich wiederverwenden. Für den Kalender allein brauchst du weder die Picker API noch einen Picker-Schlüssel.
+2. Füge bei der Google Auth Platform unter **Datenzugriff** den [Lesebereich](https://developers.google.com/workspace/calendar/api/auth) `https://www.googleapis.com/auth/calendar.events.owned.readonly` hinzu. Im externen Testmodus das verwendete Google-Konto als Testnutzer eintragen.
+3. Verwende einen OAuth-Client vom Typ **Webanwendung** mit `https://nemo-chat.hackguy-101010.workers.dev` als autorisierter JavaScript-Quelle. Hinterlege die öffentliche Client-ID als `GOOGLE_CLIENT_ID` im Worker, sofern sie dort noch fehlt. Bei einem eigenen Host die Quelle anpassen. Kein Client-Secret eintragen.
+4. Öffne in Nemo **Plus → Google Kalender**. Wähle bis zu 31 Tage einschließlich Enddatum und klicke **Mit Google anmelden und laden**. Erlaube das Anmeldefenster und wähle dein Konto. Beim ersten Test einen unkritischen Termin verwenden.
+
+Nemo fragt über [Events.list](https://developers.google.com/workspace/calendar/api/v3/reference/events/list) ausschließlich den Hauptkalender ab. Die Berechtigung gilt für eigene Kalender. Anfang und Ende des Zeitraums richten sich nach dem Gerät. Terminserien erscheinen als einzelne Vorkommen. Ganztägige Termine behalten ihr Kalenderdatum. Nach vier Ergebnisseiten weist Nemo auf eine unvollständige Liste hin, falls weitere Termine existieren.
+
+Der Browser fragt bei Google Titel, Zeiten, Status und Serienzugehörigkeit ab. Der Zugriffstoken geht direkt an Google und wird von Nemo nicht gespeichert. Nur markierte Titel und Zeitangaben einschließlich Serienhinweis werden in den Entwurf kopiert. Prüfe den Text vor dem Senden, insbesondere bei fremden Einladungen. Dann gelten die üblichen Regeln für Chatverlauf, Synchronisierung und Modellzugriff. Der Kalender bleibt unverändert.
+
+### Spätere Kalenderfunktionen
+
+Für das Erstellen und Bearbeiten eigener Termine erst bei Bedarf `calendar.events.owned` anfordern. Vor Änderungen Datum, Ortszeit, Zeitzone, Wiederholung und Gäste anzeigen und bestätigen lassen. Die autonome Terminüberwachung wäre ein eigener Schritt mit serverseitiger Anmeldung.
+
 ## Weitere geplante Integrationen
-
-### Google Kalender
-
-Zuerst über die [Calendar API](https://developers.google.com/workspace/calendar/api/auth) eigene Termine für einen angegebenen Zeitraum anzeigen. Dazu reicht `calendar.events.owned.readonly`. Für fremde geteilte Kalender wäre `calendar.events.readonly` weiter gefasst. Zum Erstellen und Bearbeiten eigener Termine erst bei Bedarf `calendar.events.owned` anfordern. Vor Änderungen Datum, Ortszeit, Zeitzone, Wiederholung und Gäste anzeigen und bestätigen lassen.
-
-Testfälle umfassen ganztägige Termine, Sommerzeitwechsel, Terminserien und einen Abbruch vor dem Speichern. Die autonome Terminüberwachung wäre ein eigener Schritt mit serverseitiger Anmeldung.
 
 ### Gmail
 

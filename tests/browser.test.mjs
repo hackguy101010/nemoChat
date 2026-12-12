@@ -35,9 +35,9 @@ before(async()=>{
 
 after(async()=>browser?.close());
 
-async function openChat(t,mobile=false,reply){
+async function openChat(t,mobile=false,reply,timezoneId){
   const page=await browser.newPage({serviceWorkers:'block',viewport:mobile?{width:390,height:800}:{width:1280,height:800},
-    hasTouch:mobile,isMobile:mobile,locale:'de-DE'});
+    hasTouch:mobile,isMobile:mobile,timezoneId,locale:'de-DE'});
   const errors=[],queries=[],requests=[];
   page.setDefaultTimeout(4500);
   page.on('pageerror',e=>errors.push(e.message));
@@ -559,4 +559,83 @@ test('Five sections remain connected after panning, zooming and fitting on a sma
   await frame.locator('#path-clear').tap();
   assert.match(await reading.innerText(),/527 m · 1 Teilstrecke$/);
   assert.equal(await frame.locator('#path-legs li').count(),1);
+});
+
+test('Calendar config needs only a public client ID and Nemo authentication',async()=>{
+  const read=(password,env)=>worker.fetch(new Request(base+'/api/calendar-config',
+    {headers:{authorization:'Bearer '+password}}),{APP_PASSWORD:'test',...env});
+  assert.equal((await read('wrong',googleEnv)).status,401);
+  assert.deepEqual(await (await read('test',{})).json(),{enabled:false});
+  assert.equal((await read('test',{GOOGLE_CLIENT_ID:'invalid'})).status,400);
+  const config=await read('test',{GOOGLE_CLIENT_ID:googleEnv.GOOGLE_CLIENT_ID,GOOGLE_CLIENT_SECRET:'never-return'});
+  assert.deepEqual(await config.json(),{enabled:true,clientId:googleEnv.GOOGLE_CLIENT_ID});
+});
+
+test('Calendar demo on mobile keeps the existing draft and requires a selection',async t=>{
+  const {page,requests}=await openChat(t,true);
+  await page.route(base+'/api/calendar-config',r=>r.fulfill({json:{enabled:false}}));
+  await page.fill('#t','Plane meinen Tag');
+  await page.tap('#toolsToggle');
+  await page.tap('#calendar-tool');
+  await page.tap('#calendar-demo');
+  assert.equal(await page.isDisabled('#calendar-add'),true);
+  await page.locator('#calendar-events label').filter({hasText:'Sport'}).tap();
+  await page.tap('#calendar-add');
+  const draft=await page.inputValue('#t');
+  assert.ok(draft.startsWith('Plane meinen Tag'));
+  assert.match(draft,/Beispieltermine/);
+  assert.match(draft,/Sport/);
+  assert.doesNotMatch(draft,/Projekttag|Teambesprechung/);
+  assert.ok(!requests.includes('/api/chat'));
+});
+
+test('Calendar handles DST, all-day dates, recurring instances, pagination and cancellation',async t=>{
+  const {page,requests}=await openChat(t,false,undefined,'Europe/Berlin');
+  const pages=[];
+  await page.route(base+'/api/calendar-config',r=>r.fulfill({json:{enabled:true,clientId:googleEnv.GOOGLE_CLIENT_ID}}));
+  await page.route('https://accounts.google.com/gsi/client',r=>r.fulfill({contentType:'text/javascript',body:`
+    window.google={accounts:{oauth2:{
+      initTokenClient(o){window.grant=[o.scope,o.include_granted_scopes];return {requestAccessToken(){o.callback({access_token:'test-only'})}}},
+      hasGrantedAllScopes(){return true}
+    }}};
+  `}));
+  await page.route('https://www.googleapis.com/calendar/v3/calendars/primary/events**',route=>{
+    const req=route.request(),headers={'access-control-allow-origin':base,'access-control-allow-headers':'authorization'};
+    if(req.method()==='OPTIONS')return route.fulfill({headers,status:204});
+    const p=new URL(req.url()).searchParams;
+    pages.push(p);
+    return route.fulfill({headers,json:p.has('pageToken')?{items:[
+      {summary:'Serie A',recurringEventId:'r',start:{dateTime:'2026-03-29T08:00:00Z'},end:{dateTime:'2026-03-29T09:00:00Z'}},
+      {status:'cancelled',summary:'Entfällt',start:{date:'2026-03-29'},end:{date:'2026-03-30'}}
+    ]}:{nextPageToken:'two',items:[
+      {summary:'<b>Frei</b>',start:{date:'2026-03-29'},end:{date:'2026-03-30'}}
+    ]}});
+  });
+  await page.fill('#t','Mein Plan');
+  await page.click('#toolsToggle');
+  await page.click('#calendar-tool');
+  await page.fill('#calendar-from','2026-03-29');
+  await page.fill('#calendar-to','2026-03-29');
+  await page.click('#calendar-load');
+  await page.locator('#calendar-events label').nth(1).waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.grant),['https://www.googleapis.com/auth/calendar.events.owned.readonly',false]);
+  assert.equal(pages[0].get('timeMin'),'2026-03-28T23:00:00.000Z');
+  assert.equal(pages[0].get('timeMax'),'2026-03-29T22:00:00.000Z');
+  assert.equal(pages[0].get('singleEvents'),'true');
+  assert.equal(pages[1].get('pageToken'),'two');
+  assert.equal(await page.locator('#calendar-events b').count(),0);
+  const text=await page.textContent('#calendar-events');
+  assert.match(text,/<b>Frei<\/b>/);
+  assert.match(text,/ganztägig/);
+  assert.match(text,/10:00.*Serie/);
+  assert.doesNotMatch(text,/30\.03|Entfällt/);
+  await page.locator('#calendar-events input').first().check();
+  await page.fill('#calendar-to','2026-04-30');
+  assert.equal(await page.isVisible('#calendar-add'),false);
+  await page.click('#calendar-load');
+  assert.match(await page.textContent('#calendar-status'),/31 Tage/);
+  assert.equal(pages.length,2);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.inputValue('#t'),'Mein Plan');
+  assert.ok(!requests.includes('/api/chat'));
 });

@@ -1,0 +1,210 @@
+// Read primary-calendar events in the browser. Keep Google credentials out of Nemo requests.
+;(()=>{
+  const dialog=$('#calendar-dialog'),status=$('#calendar-status'),list=$('#calendar-events');
+  const from=$('#calendar-from'),to=$('#calendar-to'),load=$('#calendar-load');
+  const demo=$('#calendar-demo'),add=$('#calendar-add');
+  const scope='https://www.googleapis.com/auth/calendar.events.owned.readonly';
+  const zone=Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const day=new Intl.DateTimeFormat('de-DE',{dateStyle:'medium',timeZone:'UTC'});
+  const time=new Intl.DateTimeFormat('de-DE',{dateStyle:'medium',timeStyle:'short',timeZone:zone});
+  const pad=n=>String(n).padStart(2,'0');
+  const localDate=d=>[d.getFullYear(),pad(d.getMonth()+1),pad(d.getDate())].join('-');
+  let session;
+
+  function message(text,error=false){
+    status.textContent=text;
+    status.toggleAttribute('data-error',error);
+  }
+  function clear(){
+    list.replaceChildren();
+    add.hidden=add.disabled=true;
+  }
+  function lock(value){
+    from.disabled=to.disabled=load.disabled=demo.disabled=value;
+  }
+  function close(){
+    session?.controller.abort();
+    session=null;
+    clear();message('');
+    if(dialog.open)dialog.close();
+    $('#toolsToggle').focus();
+  }
+  $('#calendar-close').onclick=close;
+  dialog.oncancel=e=>{e.preventDefault();close()};
+  from.oninput=to.oninput=()=>{
+    clear();
+    if(session)session.source='';
+    message(session?.hint||'');
+  };
+
+  function range(){
+    const a=from.value,b=to.value;
+    if(!a||!b||b<a||a.length!==10||b.length!==10||b==='9999-12-31')
+      throw new Error('Wähle ein gültiges Anfangs- und Enddatum in dieser Reihenfolge.');
+    if((Date.parse(b)-Date.parse(a))/86400000>=31)
+      throw new Error('Wähle höchstens 31 Tage einschließlich des Enddatums.');
+    // Local midnights can be 23 or 25 hours apart. Advance by a calendar day.
+    const start=new Date(a+'T00:00:00'),end=new Date(b+'T00:00:00');
+    end.setDate(end.getDate()+1);
+    return {start,end};
+  }
+  function interval(event){
+    if(event.start?.date){
+      // A date-only event has an exclusive end date and no clock or UTC offset.
+      const first=Date.parse(event.start.date),last=Date.parse(event.end?.date)-86400000;
+      if(!Number.isFinite(first)||!Number.isFinite(last)||last<first)return '';
+      return day.format(first)+(last>first?' – '+day.format(last):'')+' · ganztägig';
+    }
+    const a=new Date(event.start?.dateTime),b=new Date(event.end?.dateTime);
+    if(!Number.isFinite(a.getTime())||!Number.isFinite(b.getTime())||b<a)return '';
+    return time.format(a)+' – '+time.format(b);
+  }
+  function render(events,example,more=false){
+    clear();
+    const prefix=example?'Beispieltermine':'Google Kalender';
+    let count=0;
+    for(const event of events){
+      if(!event||event.status==='cancelled')continue;
+      const when=interval(event);
+      if(!when)continue;
+      const title=String(event.summary||'Ohne Titel').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ').trim().slice(0,250)||'Ohne Titel';
+      const row=document.createElement('label'),check=document.createElement('input');
+      const name=document.createElement('span'),detail=document.createElement('small');
+      name.textContent=title;
+      detail.textContent=when+(event.recurringEventId?' · Serie':'');
+      check.type='checkbox';
+      check.value='• '+detail.textContent+' — '+title;
+      name.append(detail);row.append(check,name);list.append(row);
+      count++;
+    }
+    session.source=prefix;
+    message(prefix+' · '+(more?'Unvollständige Liste. Bitte schränke den Zeitraum ein.':
+      count===0?'Keine Termine im Zeitraum.':count===1?'Ein Termin':count+' Termine'));
+    add.hidden=!count;
+    list.scrollTop=0;
+    list.onchange();
+  }
+  list.onchange=()=>{
+    const n=list.querySelectorAll(':checked').length;
+    add.disabled=!n;
+    add.textContent=n?'In Chatentwurf übernehmen ('+n+')':'In Chatentwurf übernehmen';
+  };
+  add.onclick=()=>{
+    if(!session||session.owner!==curId||session.destination!==docs)
+      return message('Der Chat hat gewechselt. Öffne den Kalender im gewünschten Chat erneut.',true);
+    const lines=Array.from(list.querySelectorAll(':checked'),box=>box.value);
+    if(!lines.length)return;
+    const input=$('#t');
+    input.value+=(input.value?'\n\n':'')+session.source+' ('+zone+')\n'+lines.join('\n');
+    close();grow();setBtn();input.focus();input.setSelectionRange(input.value.length,input.value.length);
+  };
+
+  demo.onclick=()=>{
+    clear();
+    try{
+      const {start}=range();
+      const at=h=>{const d=new Date(start);d.setHours(h);return d.toISOString()};
+      const next=new Date(start);next.setDate(next.getDate()+1);
+      render([
+        {summary:'Projekttag',start:{date:localDate(start)},end:{date:localDate(next)}},
+        {summary:'Teambesprechung',start:{dateTime:at(9)},end:{dateTime:at(10)},recurringEventId:'demo'},
+        {summary:'Sport',start:{dateTime:at(17)},end:{dateTime:at(18)}}
+      ],true);
+    }catch(error){message(error.message,true)}
+  };
+
+  async function read(current,token,{start,end}){
+    const params=new URLSearchParams({
+      timeMin:start.toISOString(),timeMax:end.toISOString(),timeZone:zone,
+      orderBy:'startTime',singleEvents:'true',showDeleted:'false',maxResults:'250',
+      fields:'nextPageToken,items(status,summary,start(date,dateTime),end(date,dateTime),recurringEventId)'
+    });
+    const signal=AbortSignal.any([current.controller.signal,AbortSignal.timeout(30000)]);
+    const items=[];
+    let next;
+    for(let page=0;page<4;page++){
+      const res=await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events?'+params,{
+        headers:{authorization:'Bearer '+token},signal,credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer'
+      });
+      if(res.status===401)throw new Error('Google-Anmeldung abgelaufen. Bitte erneut anmelden.');
+      if(res.status===403)throw new Error('Zugriff verweigert. Prüfe die Calendar API und die Kalenderfreigabe.');
+      if(res.status===429)throw new Error('Google begrenzt die Anfragen. Versuche es später erneut.');
+      if(!res.ok)throw new Error('Der Kalender konnte nicht geladen werden.');
+      const data=await res.json();
+      items.push(...(data.items||[]));
+      next=data.nextPageToken;
+      if(!next)break;
+      params.set('pageToken',next);
+    }
+    if(session===current)render(items,false,!!next);
+  }
+
+  load.onclick=()=>{
+    const current=session;
+    if(!current?.clientId||load.disabled)return;
+    clear();
+    let period;
+    try{period=range()}catch(error){message(error.message,true);return}
+    lock(true);message('Bitte wähle dein Google-Konto aus.');
+    const failed=text=>{if(session===current){lock(false);message(text,true)}};
+    try{
+      const auth=google.accounts.oauth2;
+      const client=auth.initTokenClient({
+        client_id:current.clientId,scope,include_granted_scopes:false,
+        error_callback:()=>failed('Anmeldung abgebrochen oder Pop-up blockiert.'),
+        callback:async response=>{
+          if(session!==current)return;
+          try{
+            if(response.error||!response.access_token||!auth.hasGrantedAllScopes(response,scope))
+              return failed('Kalenderzugriff wurde nicht freigegeben.');
+            message('Termine werden geladen …');
+            await read(current,response.access_token,period);
+          }catch(error){
+            failed(error.name==='TimeoutError'?'Das Laden dauert zu lange. Bitte erneut versuchen.':error.message);
+          }finally{if(session===current)lock(false)}
+        }
+      });
+      client.requestAccessToken({prompt:'select_account'});
+    }catch{failed('Anmeldung konnte nicht gestartet werden. Bitte öffne den Kalender erneut.')}
+  };
+
+  function loadLogin(){
+    if(window.google?.accounts?.oauth2)return;
+    return new Promise((resolve,reject)=>{
+      const tag=document.createElement('script');
+      const fail=()=>{clearTimeout(timer);tag.remove();reject(new Error('Google-Anmeldung konnte nicht geladen werden.'))};
+      const timer=setTimeout(fail,15000);
+      tag.src='https://accounts.google.com/gsi/client';tag.async=true;
+      tag.onload=()=>{clearTimeout(timer);resolve()};tag.onerror=fail;
+      document.head.append(tag);
+    });
+  }
+  $('#calendar-tool').onclick=async()=>{
+    showTools(false);
+    const current=session={owner:curId,destination:docs,controller:new AbortController()};
+    const now=new Date();
+    from.value=localDate(now);
+    now.setDate(now.getDate()+6);to.value=localDate(now);
+    $('#calendar-zone').textContent=zone+' · maximal 31 Tage';
+    clear();lock(false);load.hidden=true;
+    message('Kalenderzugriff wird geprüft …');dialog.showModal();
+    try{
+      const res=await fetch('/api/calendar-config',{headers:{authorization:'Bearer '+cfg.pw},
+        signal:AbortSignal.any([current.controller.signal,AbortSignal.timeout(10000)])});
+      if(!res.ok)throw new Error(res.status===401?'Prüfe dein Nemo-Passwort in den Einstellungen.':'Prüfe die Google-Client-ID in Cloudflare.');
+      const config=await res.json();
+      if(session!==current)return;
+      if(config.enabled){
+        await loadLogin();
+        if(session!==current)return;
+        current.clientId=config.clientId;
+        load.hidden=false;
+        current.hint='Wähle den Zeitraum und melde dich mit Google an.';
+      }else current.hint='Google ist noch nicht eingerichtet. Du kannst die Auswahl mit Beispielen ausprobieren.';
+    }catch(error){
+      if(session!==current)return;
+      current.hint=error.name==='TimeoutError'?'Die Prüfung dauert zu lange. Bitte erneut öffnen.':error.message;
+    }
+    if(!current.source)message(current.hint);
+  };
+})();

@@ -67,6 +67,23 @@ main{flex:1;display:flex;flex-direction:column;min-width:0}
 #input-icon{position:absolute;top:12px;left:10px;line-height:1.45;font-size:15px;pointer-events:none}
 #t{display:block;width:100%;min-width:0;resize:none;max-height:200px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:11px 12px 11px 37px;font:inherit}
 dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px;width:min(440px,92vw);padding:18px}
+#calendar-dialog{width:min(520px,94vw);max-height:90dvh;overflow:auto;line-height:1.45}
+#calendar-dialog h3,#calendar-dialog p{margin:0}
+#calendar-dialog p,#calendar-dialog small{font-size:14px;color:var(--mute)}
+#calendar-dialog a{color:var(--accent)}
+#calendar-dialog button:disabled{opacity:.55;cursor:default}
+#calendar-dialog .cal-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#calendar-dialog .cal-dates{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr));gap:8px}
+#calendar-dialog input[type=date]{display:block;min-width:0;margin-top:3px}
+#calendar-dialog .cal-actions{margin:12px 0}
+#calendar-status{margin:12px 0;overflow-wrap:anywhere}
+#calendar-status[data-error]{color:var(--err)}
+#calendar-events{max-height:34dvh;overflow:auto;overscroll-behavior:contain}
+#calendar-events label{display:flex;align-items:flex-start;gap:10px;padding:10px;margin:0;color:var(--ink);border-top:1px solid var(--line);cursor:pointer;overflow-wrap:anywhere}
+#calendar-events label:has(:checked){background:var(--user)}
+#calendar-events input{width:18px;height:18px;flex:none;accent-color:var(--accent)}
+#calendar-events small{display:block}
+#calendar-add{width:100%;margin-top:12px}
 #drive-dialog{max-height:90dvh;overflow:auto;line-height:1.45}
 #drive-dialog h3{margin:0}#drive-dialog p{font-size:14px}
 #drive-dialog small{display:block;color:var(--mute)}
@@ -185,7 +202,7 @@ main{container-type:inline-size}
 </head>
 <body>
 <div id="app">
-<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v15.1</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
+<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v16.0</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
 <main>
 <div id="top"><button id="menu" type="button" aria-label="Chatliste" aria-controls="side">☰</button><h2 id="ttl">Neuer Chat</h2><button id="current-project" type="button" title="Projektübersicht öffnen" hidden></button>
@@ -212,6 +229,7 @@ main{container-type:inline-size}
     <button type="button" id="toolsToggle" aria-label="Werkzeuge" title="Werkzeuge" aria-controls="toolsPanel" aria-expanded="false">+</button>
     <div id="toolsPanel" role="group" aria-label="Werkzeuge" hidden>
       <button type="button" id="at"><span class="tool-icon" aria-hidden="true">📎</span><span>Datei anhängen</span></button>
+      <button type="button" id="calendar-tool" aria-haspopup="dialog"><span class="tool-icon" aria-hidden="true">📅</span><span>Google Kalender</span></button>
       <button type="button" id="drive-tool" aria-haspopup="dialog"><span class="tool-icon" aria-hidden="true">📁</span><span>Google Drive</span></button>
       <button type="button" id="wb" aria-pressed="false"><span class="tool-icon" aria-hidden="true">🌐</span><span>Websuche</span></button>
       <button type="button" id="map-tool" aria-pressed="false" title="Ortsnamen oder Adresse auf der Karte suchen"><span class="tool-icon" aria-hidden="true">🗺️</span><span>Kartensuche</span></button>
@@ -238,6 +256,23 @@ main{container-type:inline-size}
 <header><h2 id="preview-name">Dateivorschau</h2><a id="preview-download" hidden>Herunterladen</a><button type="button" id="close-preview" aria-label="Vorschau schließen" title="Schließen">×</button></header>
 <div id="preview-content"></div></aside>
 </div>
+<dialog id="calendar-dialog" aria-labelledby="calendar-title">
+  <div class="cal-row"><h3 id="calendar-title">Google Kalender</h3><button type="button" id="calendar-close">Schließen</button></div>
+  <div class="cal-dates">
+    <label>Von<input id="calendar-from" type="date" required></label>
+    <label>Bis einschließlich<input id="calendar-to" type="date" required></label>
+  </div>
+  <p id="calendar-zone"></p>
+  <div class="cal-row cal-actions">
+    <button id="calendar-load" class="p" type="button" hidden>Mit Google anmelden und laden</button>
+    <button id="calendar-demo" type="button">Beispiel ausprobieren</button>
+    <a href="https://github.com/hackguy101010/nemoChat/blob/main/INTEGRATIONEN.md#google-kalender" target="_blank" rel="noopener noreferrer">Einrichtung</a>
+  </div>
+  <p>Nur Lesezugriff auf deinen Hauptkalender. Wähle aus, welche Titel und Zeiten du in den Entwurf übernehmen möchtest. Erst beim Senden erhält die KI diese Angaben.</p>
+  <div id="calendar-status" role="status"></div>
+  <div id="calendar-events" role="group" aria-label="Termine auswählen"></div>
+  <button id="calendar-add" type="button" class="p" hidden disabled>In Chatentwurf übernehmen</button>
+</dialog>
 <dialog id="drive-dialog" aria-labelledby="drive-heading">
   <h3 id="drive-heading">Google Drive</h3>
   <p>Wähle eine Datei als Anhang für deinen Entwurf. Du kannst sie vor dem Senden prüfen und entfernen.</p>
@@ -1016,6 +1051,7 @@ async function* modelEvents(response){
 /* CHAT AGENTS */
 /* SSH RESOURCE */
 /* GOOGLE DRIVE */
+/* GOOGLE CALENDAR */
 /* BROWSER RESEARCH */
 function repositoryName(value){
   let path=value.trim();

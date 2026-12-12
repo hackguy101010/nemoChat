@@ -224,10 +224,16 @@ Zum Korrigieren einen nummerierten Punkt verschieben. **Rückgängig** entfernt 
 
 Ein Klick auf die Gesamtlänge zeigt die einzelnen Abschnitte. Nemo addiert die direkten Entfernungen zwischen aufeinanderfolgenden Punkten. Setze an Kurven mehr Punkte, damit die Linie dem tatsächlichen Weg folgt. Die Summe wird vor dem Runden berechnet. **Weg in Chatentwurf übernehmen** ergänzt die Koordinaten, die Teilstrecken und die Gesamtlänge. Beim Wechsel zur Luftlinie bleiben die Punkte erhalten, bis die Kartenansicht geschlossen wird.
 
+## Google Kalender · v16.0
+
+Unter **Plus → Google Kalender** einen Zeitraum wählen und mit **Beispiel ausprobieren** die Auswahl ohne Anmeldung testen. Bei [eingerichtetem Google-Zugang](INTEGRATIONEN.md#google-kalender) lädt Nemo auf Wunsch Termine aus dem Hauptkalender. Die ersten sieben Tage ab heute sind voreingestellt. Nur angekreuzte Termine werden an den aktuellen Entwurf angefügt. Ein Wechsel des Zeitraums entfernt die bisherige Auswahl.
+
+Der Test mit einem echten Kalender steht aus. Terminänderungen und Hintergrundzugriff sind spätere Schritte.
+
 ## Zurückgestellte Arbeiten
 
 Die [Übergabe zu Google Drive und SSH](OFFENE_ARBEITEN.md) dokumentiert den begonnenen Funktionsumfang und die ausstehenden Tests. Beide Themen werden auf Wunsch des Nutzers später fortgesetzt.
 
 ## Nächste Erweiterungen
 
-Für Google Kalender, Gmail und GitHub mit Projektbearbeitung sind [Schnittstellen, Anmeldung und Testfälle](INTEGRATIONEN.md#weitere-geplante-integrationen) beschrieben. Weitere Erweiterungen folgen danach.
+Für weitere Kalenderfunktionen, Gmail und GitHub mit Projektbearbeitung sind [Schnittstellen, Anmeldung und Testfälle](INTEGRATIONEN.md#weitere-geplante-integrationen) beschrieben. Weitere Erweiterungen folgen danach.
