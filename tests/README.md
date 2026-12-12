@@ -1,0 +1,7 @@
+# Nemo Chat lokal testen
+
+Benötigt werden Node.js ab 22 und npm. Im Projektordner einmal `npm install` und `npx playwright install chromium` ausführen. Alternativ kann `CHROMIUM_PATH` auf eine bereits installierte Chromium-Datei zeigen. Danach startet `npm test` die Tests.
+
+Der Test baut die Cloudflare-Dateien per Wrangler im Trockenlauf und lädt die erzeugte Oberfläche in Chromium. Chatantworten, Orte, Kartenkacheln und gespeicherte Daten kommen aus lokalen Testfällen. Die Tests brauchen kein Nemo-Passwort, veröffentlichen nichts und verwenden keine produktive Datenbank. Die mobile Ansicht ist eine Touch-Simulation.
+
+Nach einer Veröffentlichung zusätzlich die Versionsnummer in der Seitenleiste prüfen. Für einen angemeldeten Funktionstest unter **Plus → Kartensuche** etwa `Semperoper Dresden → Frauenkirche Dresden` suchen, beide Orte öffnen und auf **Messen** tippen. Prüfe, ob die reale Karte lädt und ob **In Chatentwurf übernehmen** den begonnenen Text ergänzt. Ein Test mit dem konfigurierten Modell lässt sich bei geöffneter Karte und automatischer Werkzeugwahl durch „Zeig mir Punkt B auf der Karte“ starten.

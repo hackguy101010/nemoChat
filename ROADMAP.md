@@ -196,9 +196,16 @@ Wenn der Browser ein Produkt auf dem Portal gefunden hat und im ersten Auszug de
 
 Bei einem passenden Modell mit numerischer Kennung kann der Chat einen Gleichstand direkt anzeigen. Dafür müssen ein ausdrücklich als günstigster Gesamtpreis ausgewiesenes idealo-Angebot und ein gleich günstiges Geizhals-Angebot mit eindeutigem Gratisversand vorliegen. Die Auswertung bezieht sich auf die gelesenen Angebote.
 
-## Weitere offene Wünsche
+### Interaktive Karten steuern und messen · v14.4
 
-| Bereich | Umfang |
-|---|---|
-| Externe Integrationen | Für gewünschte ChatGPT- und Claude-Erweiterungen einzeln prüfen, welche Schnittstelle und Anmeldung Nemo nutzen kann. |
-| Eigene Rechner und Browser | Weitere beauftragte Aktionen auf dem angebundenen SSH-Rechner ergänzen. Die Browserbedienung mit Maus und Tastatur für interaktive Karten erweitern. |
+Unter **Plus → Kartensuche** einen Ort eingeben oder zwei Orte mit einem Pfeil trennen, etwa `Semperoper Dresden → Frauenkirche Dresden`. Den Treffer oder **Beide Orte auf der Karte zeigen** öffnen. Findet Nemo nur einen der beiden Orte, öffnet sich auf Wunsch dessen Einzelkarte.
+
+Die Karte lässt sich mit Maus, Touch und Pfeiltasten verschieben. **+** und **−** zoomen, **A** und **B** zentrieren die Orte und **Pos1** zeigt die Übersicht. **Messen** oder **M** startet die Messung. Tippe auf das Ziel oder verschiebe die Karte unter dem Fadenkreuz. Angezeigt wird die ungefähre Luftlinie zu den markierten Orten. **In Chatentwurf übernehmen** ergänzt die Koordinaten und Entfernungen unter dem vorhandenen Text. Erst beim Senden geht der Entwurf an Nemo. **Esc** beendet zuerst die Messung und schließt anschließend die Karte.
+
+Wenn Karte und Chat nebeneinander sichtbar sind, kann Nemo mit automatischer Werkzeugwahl die angezeigte Karte bedienen. Beispiele sind „Zeig mir Punkt B auf der Karte“, „Vergrößere die Karte“ und „Starte die Messung“. Eine Nachricht steuert höchstens eine Ansichtsfunktion. Schließt oder wechselst du die Karte, verfällt der Auftrag. Die Steuerung übermittelt keine Bildschirmbilder und übernimmt keine Messpunkte. Rückfragen bei geöffneter Vorschau funktionieren auch in Chats ohne Projekt.
+
+Die [Browsertests](tests/README.md) lassen sich mit `npm test` wiederholen.
+
+## Nächste Erweiterungen
+
+Die Reihenfolge ist Google Drive, Google Kalender, Gmail und GitHub mit Projektbearbeitung. [Schnittstellen, Anmeldung und Testfälle](INTEGRATIONEN.md) sind für alle vier geprüft und als Plan beschrieben. Weitere Erweiterungen folgen danach. Die nächsten SSH-Aktionen sind auf Wunsch zurückgestellt.

@@ -1,0 +1,8 @@
+node_modules/
+.wrangler/
+.dev.vars
+.env
+__pycache__/
+office/public/pdfjs/
+office/public/place-map/
+office/public/nemo-ssh-status.py

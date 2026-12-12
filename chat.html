@@ -180,7 +180,7 @@ main{container-type:inline-size}
 </head>
 <body>
 <div id="app">
-<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v14.3.3</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
+<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v14.4</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
 <main>
 <div id="top"><button id="menu" type="button" aria-label="Chatliste" aria-controls="side">☰</button><h2 id="ttl">Neuer Chat</h2><button id="current-project" type="button" title="Projektübersicht öffnen" hidden></button>
@@ -194,7 +194,7 @@ main{container-type:inline-size}
 <div id="remark-state" role="status"></div>
 <div id="chips"></div>
 <div id="attachState" role="status"></div>
-<div id="map-help" hidden><small>Für einen Vergleich trenne zwei Ortsnamen mit → oder -&gt;.</small> <button type="button" id="map-separator">Zweiten Ort ergänzen</button></div>
+<div id="map-help" hidden><small>Suche einen Ort oder vergleiche zwei Orte mit →. Öffne die Karte zum Messen.</small> <button type="button" id="map-separator">Zweiten Ort ergänzen</button></div>
 <small id="background-help" hidden>Einmaliger Text- oder Rechercheauftrag mit dem Aufgabenmodell. Nemo kann Teilaufgaben verteilen. Nach der Bestätigung kannst du den Tab schließen.</small>
 <small id="price-help" hidden>Erste Zeile: Produkt und genaue Variante (max. 160 Zeichen). Darunter kannst du deine Frage ergänzen.
   <label><input id="price-portal" type="checkbox">Direkt in den Portalen suchen</label>
@@ -662,8 +662,8 @@ function forgetProject(id){
 }
 async function contextForChat(chat,signal,withFiles=true,onPdf){
   const id=chat.projectId;
-  const openFile=preview?.owner===chat.id&&preview.projectFile?.project===id?preview.projectFile.id:null;
   if(!id)return null;
+  const openFile=preview?.owner===chat.id&&preview.projectFile?.project===id?preview.projectFile.id:null;
   let p;
   try{
     ({project:p}=await projectRequest('GET',null,id,signal));
@@ -862,6 +862,7 @@ const preparingTool=new Map([
   ['compare_product_prices','Bereitet Preisvergleich vor …'],
   ['search_places','Bereitet Kartensuche vor …'],
   ['compare_places','Vergleicht zwei Orte …'],
+  ['control_map','Passt den Kartenausschnitt an …'],
   ...Object.values(docPlugins).map(plugin=>[plugin.tool,'Bereitet Suche in '+plugin.label+' vor …']),
   ['generate_image','Schreibt Bildbeschreibung …'],
   ['run_python','Schreibt Python-Code …'],
@@ -1023,6 +1024,7 @@ function decisionPrompt(names,sshCatalog){
   if(names.has('search_wikipedia'))formats.push('{"tool":"search_wikipedia","query":"kurzer öffentlicher Suchbegriff für die deutsche Wikipedia"}');
   if(names.has('read_linked_pages'))formats.push('{"tool":"read_linked_pages"}');
   if(names.has('compare_places'))formats.push('{"tool":"compare_places","from":"erster öffentlicher Ort mit Stadt","to":"zweiter öffentlicher Ort mit Stadt"}');
+  if(names.has('control_map'))formats.push('{"tool":"control_map","action":"focus_a"} nur zur Bedienung der geöffneten Karte. Erlaubte Aktionen: '+Object.keys(mapActions).join(', '));
   if(names.has('search_places'))formats.push('{"tool":"search_places","query":"Ortsname oder öffentliche Adresse mit Stadt"}');
   for(const plugin of Object.values(docPlugins)){
     if(names.has(plugin.tool))formats.push(JSON.stringify({tool:plugin.tool,query:'Kurze öffentliche Frage zu '+plugin.topics}));
@@ -1036,6 +1038,10 @@ function parseToolDecision(text,names,sshCatalog){
   try{choice=JSON.parse(split({content:text}).c.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i,'$1'))}catch{return []}
   const name=choice?.tool;
   if(!names.has(name))return [];
+  if(name==='control_map'){
+    if(typeof choice.action!=='string'||!Object.hasOwn(mapActions,choice.action))return [];
+    return [{id:'call_'+crypto.randomUUID(),type:'function',function:{name,arguments:JSON.stringify({action:choice.action})}}];
+  }
   if(name==='read_linked_pages')return [{id:'call_'+crypto.randomUUID(),type:'function',function:{name,arguments:'{}'}}];
   if(name==='ssh_program'){
     if(!Object.hasOwn(sshActions(sshCatalog),choice.action)||typeof (choice.input??'')!=='string')return [];
@@ -1089,6 +1095,7 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null,continuing=fal
   const docTools=Object.hasOwn(docPlugins,guide?.message?.mode)?[]:documentationTools.filter(tool=>tool.function.name!=='ask_deepwiki'||canAskRepository);
   const webAvailable=automatic&&!wantsSsh&&!guide?.chooseSearch&&await loadCap();
   const browseTools=[];
+  if(canBrowse&&guide.mapControl&&guide.mapControl===preview?.mapControl)browseTools.push(T_MAP_CONTROL);
   if(canBrowse&&!links.length){
     browseTools.push(T_WIKIPEDIA);
     browseTools.push(T_PRICES);
@@ -1414,6 +1421,7 @@ async function generateReply(source,mode,replacement=null,retrying=false){
   const message=c.msgs[messageIndex],start=message.remarks?.length||0;
   if(mode==='background')message.backgroundId??=crypto.randomUUID();
   const guide=(mode==='image'||mode==='map'||mode==='background')?null:{message,start,initial:start,sent:start,model:prior?.model||cfg.model||'',think:cfg.think,waitSettings:{waitSeconds:cfg.waitSeconds,modelWaits:cfg.modelWaits}};
+  if(mode==='chat'&&preview?.owner===c.id&&cfg.tools!==false)guide.mapControl=preview.mapControl;
   const a=prior||{role:'assistant',content:''},t0=Date.now(),previousDuration=prior?.dur||0;
   if(resuming){a.canContinue=true;delete a.err}
   else c.msgs.push(a);
@@ -1592,6 +1600,10 @@ $('#msgs').onclick=async e=>{
   if(b.hasAttribute('data-place-pair')){
     const pair=m?.steps?.find(s=>s.kind==='placePair'&&s.id===b.dataset.placePair);
     if(pair?.ends.length===2&&pair.ends.every(end=>end.place))showPreview({name:'Ortsvergleich · '+pairDistanceLabel(pair),mapPair:pair.ends.map(end=>end.place)},b);
+    else{
+      const place=pair?.ends.find(end=>end.place)?.place;
+      if(place)showPreview({name:place.title,mapPlace:place},b);
+    }
     return;
   }
   if(b.hasAttribute('data-map-hit')){
@@ -2121,6 +2133,7 @@ function closePreview(restoreFocus=true){
   if(!preview)return;
   const previous=preview;preview=null;
   previous.stopOffice?.();
+  previous.stopMap?.();
   $('#preview-content').replaceChildren();
   if(previous.task)previous.task.destroy().catch(()=>{});
   if(previous.ownedURL)URL.revokeObjectURL(previous.ownedURL);
@@ -2135,22 +2148,28 @@ function showPreview(file,trigger){
   viewer.hidden=false;dismissChatDrawer();$('#preview-name').textContent=file.name;
   const body=$('#preview-content'),download=$('#preview-download');
   $('#close-preview').focus();
-  if(file.mapPair){
-    const points=file.mapPair.map(({title,lat,lon})=>({title,lat,lon}));
+  if(file.mapPair||file.mapPlace){
+    const points=(file.mapPair||[file.mapPlace]).map(({title,lat,lon,area})=>({title,lat,lon,area:!!area}));
     const frame=document.createElement('iframe');
     frame.title=file.name;frame.src='/place-map/#'+encodeURIComponent(JSON.stringify(points));
-    body.append(frame);return;
-  }
-  if(file.mapPlace){
-    const {lat,lon,area}=file.mapPlace;
-    const dy=area?0.065:0.004,dx=dy/Math.max(0.1,Math.cos(lat*Math.PI/180));
-    const box=[lon-dx,Math.max(-90,lat-dy),lon+dx,Math.min(90,lat+dy)];
-    const frame=document.createElement('iframe');
-    const url=new URL('https://www.openstreetmap.org/export/embed.html');
-    url.search=new URLSearchParams({bbox:box.join(','),layer:'mapnik',marker:lat+','+lon}).toString();
-    frame.title='Karte für '+file.name;frame.src=url.href;
-    frame.referrerPolicy='strict-origin-when-cross-origin';
-    frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-popups');
+    state.mapControl=action=>frame.contentWindow?.nemoMapControl?.(action);
+    function onMapMessage(event){
+      if(event.origin!==location.origin||event.source!==frame.contentWindow||preview!==state||curId!==state.owner)return;
+      if(event.data?.type==='nemo-map-close'){closePreview();return}
+      if(event.data?.type!=='nemo-map-point')return;
+      const {lat,lon}=event.data;
+      if(!Number.isFinite(lat)||Math.abs(lat)>90||!Number.isFinite(lon)||Math.abs(lon)>180)return;
+      if(busy){alert('Warte mit der Übernahme, bis die laufende Antwort fertig ist.');return}
+      const input=$('#t');
+      const distances=points.map(p=>p.title+': '+pairDistanceLabel({metres:placeDistance(p,{lat,lon})}));
+      const text='Kartenpunkt: '+lat.toFixed(5)+', '+lon.toFixed(5)+'\n'+distances.join('\n');
+      closePreview(false);
+      selectTool('chat');
+      input.value=[input.value,text].filter(Boolean).join('\n\n');
+      grow();setBtn();input.focus();
+    }
+    window.addEventListener('message',onMapMessage);
+    state.stopMap=()=>window.removeEventListener('message',onMapMessage);
     body.append(frame);return;
   }
   function htmlFrame(source){
@@ -2390,6 +2409,18 @@ async function execTool(t,a,upd,sig,c,guide,extra){
     return runSshAction(args,a,upd,sig,guide?.sshCatalog);
   }
   if(targetsSsh(guide?.message))return 'Für diesen Auftrag ist der SSH-Rechner ausgewählt.';
+  if(t.function.name==='control_map'){
+    if(!guide?.mapControl||guide.mapControl!==preview?.mapControl||preview.owner!==c.id||cfg.tools===false)
+      return 'Die ursprüngliche Karte ist nicht mehr steuerbar.';
+    const action=args?.action;
+    if(typeof action!=='string'||!Object.hasOwn(mapActions,action))return 'Unbekannte Kartenaktion.';
+    const control=guide.mapControl;
+    delete guide.mapControl;
+    if(!control(action))return 'Diese Aktion ist in der aktuellen Ansicht nicht möglich.';
+    (a.steps??=[]).push({kind:'mapControl',action});
+    upd();
+    return 'Karte · '+mapActions[action]+'. Die Ansicht wurde angepasst. Du erhältst keine Bilddaten oder Messwerte.';
+  }
   if(t.function.name==='delegate_work')return runChatTeam(args,c,a,upd,sig,guide,extra);
   if(['search_wikipedia','compare_product_prices'].includes(t.function.name)){
     const query=typeof args.query==='string'?args.query.trim():'';
@@ -2418,6 +2449,14 @@ async function execTool(t,a,upd,sig,c,guide,extra){
   st.run=false;st.out=(r.out||'').slice(0,20000);st.err=r.err||'';st.names=(r.files||[]).map(f=>f.n);MEM[st.id]={imgs:r.imgs,html:r.html,files:r.files};collectPythonFiles(a,st.id,r);delete a.status;upd();
   if(sig.aborted)throw new DOMException('abort','AbortError');
   return[st.out?'Ausgabe:\n'+st.out.slice(0,6000):'(keine Textausgabe)',st.err?'Fehler:\n'+st.err:'',(r.imgs||[]).length?(r.imgs.length+' Diagramm(e) erzeugt und dem Nutzer angezeigt.'):'',st.names.length?'Gespeicherte Dateien (dem Nutzer zum Download angeboten): '+st.names.join(', '):''].filter(Boolean).join('\n\n')}
+const mapActions={
+  focus_a:'Punkt A zentriert',focus_b:'Punkt B zentriert',overview:'Übersicht geöffnet',
+  zoom_in:'Vergrößert',zoom_out:'Verkleinert',north:'Nach Norden verschoben',south:'Nach Süden verschoben',
+  east:'Nach Osten verschoben',west:'Nach Westen verschoben',measure:'Messmodus aktiviert',end_measure:'Messmodus beendet'
+};
+const T_MAP_CONTROL={type:'function',function:{name:'control_map',
+  description:'Bedient die geöffnete Karte auf ausdrücklichen Wunsch. Wähle genau eine Aktion. focus_b ist nur bei zwei Orten möglich. Du siehst keine Kartendaten. Der Nutzer kann einen Messpunkt selbst in den Chat übernehmen.',
+  parameters:{type:'object',properties:{action:{type:'string',enum:Object.keys(mapActions)}},required:['action'],additionalProperties:false}}};
 function validPlacePair(from,to){
   return [from,to].every(q=>typeof q==='string'&&q.trim().length>0&&q.trim().length<=400);
 }
@@ -2435,7 +2474,7 @@ function placeDistance(a,b){
 }
 function pairDistanceLabel(step){
   if(!Number.isFinite(step.metres))return '';
-  const value=step.metres<1000?Math.round(step.metres)+' m':(step.metres/1000).toLocaleString('de-DE',{maximumFractionDigits:1})+' km';
+  const value=step.metres<1000?Math.round(step.metres)+' m':(step.metres/1000).toLocaleString('de-DE',{maximumFractionDigits:2})+' km';
   return 'Luftlinie ca. '+value;
 }
 function placePairText(step){
@@ -2475,7 +2514,8 @@ function placePairHtml(step,live){
     return '<div><strong>'+esc(label)+'</strong><br><small>'+esc(value)+'</small></div>';
   }).join('');
   const distance=pairDistanceLabel(step);
-  const action=distance?'<strong>'+esc(distance)+'</strong><button type="button" class="map-hit" data-place-pair="'+esc(step.id)+'">Beide Orte auf der Karte zeigen</button>':'';
+  const canShow=distance||(!live&&step.ends.some(end=>end.place));
+  const action=canShow?(distance?'<strong>'+esc(distance)+'</strong>':'')+'<button type="button" class="map-hit" data-place-pair="'+esc(step.id)+'">'+(distance?'Beide Orte auf der Karte zeigen':'Gefundenen Ort auf der Karte zeigen')+'</button>':'';
   return '<section class="tool map-hits"><strong>Ortsvergleich</strong>'+rows+action+
     (step.ends.some(end=>end.multiple)?'<small>Bei mehreren Treffern ist jeweils der erste angezeigt.</small>':'')+
     '<small>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a></small></section>';
@@ -2489,6 +2529,7 @@ function mapStepHtml(step){
 const stepHtml=(s,live=false)=>{if(s.kind==='browser')return browserStepHtml(s,live);
   if(s.kind==='ssh')return sshJobHtml(s);
   if(s.kind==='placePair')return placePairHtml(s,live);
+  if(s.kind==='mapControl'&&Object.hasOwn(mapActions,s.action))return '<div class="tool">Karte · '+esc(mapActions[s.action])+'</div>';
   if(s.kind==='search'&&s.provider==='map')return mapStepHtml(s);
   if(s.kind==='search'){
     const links=(s.results||[]).map(result=>{

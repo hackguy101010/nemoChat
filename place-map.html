@@ -4,53 +4,178 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<title>Zwei Orte auf der Karte</title>
+<title>Interaktive Karte · Nemo Chat</title>
 <link rel="stylesheet" href="./leaflet.css">
 <style>
-*{box-sizing:border-box}html,body{height:100%;margin:0}body{display:flex;flex-direction:column;background:#141922;color:#e6edf3;font:15px/1.45 system-ui,sans-serif}
-#map{flex:1;min-height:110px;background:#d8e1de}.pin{display:grid;place-items:center;border:2px solid white;border-radius:50%;box-shadow:0 1px 5px #0009;background:#136378;color:white;font:bold 13px system-ui}.pin.b{background:#83401a}
-footer{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;padding:8px 12px}#places{flex:1;margin:0;padding:0;list-style:none}button{padding:7px 10px;color:inherit;background:transparent;border:1px solid #72818d;border-radius:6px;cursor:pointer}button:focus-visible{outline:2px solid #4bc4d1}#status{margin:0;padding:6px 12px}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+:root{color-scheme:light dark;--bg:#fff;--ink:#151a22;--line:#c1cbd4;--accent:#0b6e78;--muted:#526171}
+@media(prefers-color-scheme:dark){:root{--bg:#151b23;--ink:#e7eaf0;--line:#475764;--accent:#39c3c4;--muted:#b2bdca}}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,sans-serif}
+#map{flex:1;min-height:110px;background:#d8e1de}
+#map:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
+.pin,.letter{display:grid;place-items:center;border:2px solid white;border-radius:50%;background:#136378;color:white;font:bold 13px system-ui}
+.pin{box-shadow:0 1px 5px #0009}
+.letter{width:26px;height:26px;flex:none}
+.b{background:#90421c}
+footer{padding:10px;display:grid;gap:8px;max-height:55%;overflow:auto}
+nav,#places{display:flex;gap:6px;min-width:0}
+nav{flex-wrap:wrap}
+button{display:flex;justify-content:center;align-items:center;gap:6px;min-height:40px;padding:5px 10px;font:inherit;font-weight:550;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button[aria-pressed=true]{color:var(--bg);background:var(--accent);border-color:transparent}
+#places button{flex:1;min-width:0;padding:4px 6px;justify-content:start}
+.name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#help,#status{font-size:13px;color:var(--muted);margin:0}
+#reading{font-variant-numeric:tabular-nums;font-weight:600;overflow-wrap:anywhere;white-space:pre-line}
+#measure-panel:not([hidden]){display:grid;gap:6px}
+#copy-point{color:var(--accent)}
+#map.measuring{cursor:crosshair}
+.measuring::after{content:"";position:absolute;top:50%;left:50%;z-index:500;transform:translate(-50%,-50%);width:18px;height:18px;border:2px solid #fff;box-shadow:0 0 0 2px #151b23,0 1px 6px #0008;border-radius:50%;pointer-events:none;background:radial-gradient(circle,#151b23 2px,#fff 3px,transparent 4px)}
+@media(max-height:390px){footer{padding:5px;gap:4px}button{min-height:34px}}
 </style>
 </head>
 <body>
-<div id="map" aria-label="Karte mit den beiden Orten"></div>
-<p id="status" role="status" hidden></p>
-<footer><ul id="places" aria-label="Gefundene Orte"></ul><button id="fit" type="button" disabled>Beide Orte zeigen</button></footer>
+<div id="map" role="region" aria-label="Interaktive Karte" aria-describedby="help" tabindex="0"></div>
+<footer>
+  <div id="places" role="group" aria-label="Ort zentrieren"></div>
+  <nav aria-label="Kartenansicht">
+    <button id="fit" type="button" aria-keyshortcuts="Home" disabled>Übersicht</button>
+    <button id="measure" type="button" aria-pressed="false" aria-keyshortcuts="M" disabled>Messen</button>
+  </nav>
+  <section id="measure-panel" hidden>
+    <output id="reading" aria-live="polite"></output>
+    <button id="copy-point" type="button">In Chatentwurf übernehmen</button>
+  </section>
+  <p id="help"></p>
+  <p id="status" role="status" hidden></p>
+</footer>
 <script src="./leaflet.js"></script>
 <script>
+const byId=id=>document.getElementById(id);
+function report(text){
+  byId('status').textContent=text;
+  byId('status').hidden=!text;
+}
+
 function renderMap(){
   const places=JSON.parse(decodeURIComponent(location.hash.slice(1)));
-  if(!Array.isArray(places)||places.length!==2||!places.every(p=>p&&typeof p.title==='string'&&Number.isFinite(p.lat)&&Math.abs(p.lat)<=90&&Number.isFinite(p.lon)&&Math.abs(p.lon)<=180))throw new Error();
-  const map=L.map('map',{minZoom:1,maxZoom:19});
+  if(!Array.isArray(places)||![1,2].includes(places.length)||!places.every(p=>p&&typeof p.title==='string'&&
+    Number.isFinite(p.lat)&&Math.abs(p.lat)<=90&&Number.isFinite(p.lon)&&Math.abs(p.lon)<=180))throw new Error();
+
+  const root=byId('map'),fit=byId('fit'),measure=byId('measure'),panel=byId('measure-panel');
+  const map=L.map(root,{minZoom:1,maxZoom:19,zoomControl:false,zoomAnimation:false});
+  L.control.zoom({zoomInTitle:'Vergrößern',zoomOutTitle:'Verkleinern'}).addTo(map);
+  L.control.scale({imperial:false}).addTo(map);
   map.attributionControl.setPrefix(false);
-  const tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,
-    attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a>'}).addTo(map);
-  // Keep the shorter longitude interval when the points straddle the date line.
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,
+    attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a>'
+  }).on('tileerror',()=>report('Ein Teil der Hintergrundkarte konnte nicht geladen werden.')).addTo(map);
+
+  // Show the shorter interval across the date line. Wrap coordinates again before sharing them.
   const [a,b]=places;
-  const points=[[a.lat,a.lon],[b.lat,a.lon+((b.lon-a.lon+540)%360-180)]];
-  const together=points[0][0]===points[1][0] && Math.abs(points[0][1]-points[1][1])<1e-10;
+  const points=[L.latLng(a.lat,a.lon)];
+  if(b)points.push(L.latLng(b.lat,a.lon+((b.lon-a.lon+540)%360-180)));
+  const together=b&&points[0].equals(points[1]);
+  const focusMap=()=>root.focus({preventScroll:true});
+  function locate(i){
+    map.setView(points[i],places[i].area?13:17,{animate:false});
+    focusMap();
+  }
+  function overview(){
+    if(!b)return locate(0);
+    map.fitBounds(points,{padding:[28,28],maxZoom:17,animate:false});
+    focusMap();
+  }
   places.forEach((place,i)=>{
     const letter=i?'B':'A';
-    const name=letter+' · '+place.title;
-    const row=document.createElement('li');
-    row.textContent=name;document.querySelector('#places').append(row);
+    const button=document.createElement('button');
+    button.type='button';
+    button.title=letter+' · '+place.title;
+    button.setAttribute('aria-keyshortcuts',letter);
+    const badge=document.createElement('span'),name=document.createElement('span');
+    badge.className='letter'+(i?' b':'');badge.textContent=letter;
+    name.className='name';name.textContent=place.title;
+    button.append(badge,name);button.onclick=()=>locate(i);
+    byId('places').append(button);
     if(together&&i)return;
-    const label=together?'A/B':letter;
-    const icon=L.divIcon({className:'pin'+(i?' b':''),html:label,iconSize:[30,30],iconAnchor:[15,15]});
+    const icon=L.divIcon({className:'pin'+(i?' b':''),html:together?'A/B':letter,iconSize:[30,30],iconAnchor:[15,15]});
     const tip=document.createElement('span');
-    tip.textContent=together?a.title+' / '+b.title:name;
-    L.marker(points[i],{icon,title:tip.textContent}).addTo(map).bindTooltip(tip);
+    tip.textContent=together?a.title+' / '+b.title:button.title;
+    L.marker(points[i],{icon,title:tip.textContent,keyboard:false}).addTo(map).bindTooltip(tip).on('click',()=>locate(i));
   });
-  const fit=()=>map.fitBounds(points,{padding:[28,28],maxZoom:17,animate:false});
-  fit();
-  const button=document.querySelector('#fit');button.disabled=false;button.onclick=fit;
-  const status=document.querySelector('#status');
-  tiles.on('tileerror',()=>{status.textContent='Ein Teil der Hintergrundkarte konnte nicht geladen werden.';status.hidden=false});
-  new ResizeObserver(()=>map.invalidateSize({animate:false})).observe(document.querySelector('#map'));
+  const help=(b?'A oder B zentriert den Ort. Pos1 zeigt beide.':'A zentriert den Ort.')+
+    ' Pfeiltasten verschieben, + und − zoomen. M startet die Messung.';
+  byId('help').textContent=help;
+  if(b)fit.textContent='Beide Orte zeigen';
+  fit.disabled=measure.disabled=false;
+  fit.onclick=overview;
+  const lines=L.layerGroup().addTo(map);
+  function updateMeasurement(){
+    if(panel.hidden)return;
+    const center=map.getCenter(),point=center.wrap();
+    lines.clearLayers();
+    const readings=points.map((p,i)=>{
+      const near=L.latLng(p.lat,center.lng+L.Util.wrapNum(p.lng-center.lng,[-180,180]));
+      L.polyline([center,near],{color:i?'#90421c':'#136378',weight:3,dashArray:'6 5',interactive:false}).addTo(lines);
+      // Match the mean Earth radius used by placeDistance in the chat.
+      const metres=map.distance(center,near)*(6371008.8/6371000);
+      const value=metres<1000?Math.round(metres)+' m':(metres/1000).toLocaleString('de-DE',{maximumFractionDigits:2})+' km';
+      return (i?'B':'A')+' · '+value;
+    });
+    byId('reading').textContent='Luftlinie zum Fadenkreuz: '+readings.join(' / ')+'\n'+point.lat.toFixed(5)+', '+point.lng.toFixed(5);
+  }
+  function toggleMeasurement(){
+    panel.hidden=!panel.hidden;
+    root.classList.toggle('measuring',!panel.hidden);
+    measure.textContent=panel.hidden?'Messen':'Messung beenden';
+    measure.setAttribute('aria-pressed',String(!panel.hidden));
+    byId('help').textContent=panel.hidden?help:
+      'Ziel antippen oder die Karte unter dem Fadenkreuz verschieben. M beendet die Messung.';
+    lines.clearLayers();
+    map.invalidateSize({animate:false});updateMeasurement();focusMap();
+  }
+  measure.onclick=toggleMeasurement;
+  // Only view changes are exposed to Nemo. Sharing a point requires a separate user click.
+  window.nemoMapControl=action=>{
+    const offsets={north:[0,-80],south:[0,80],east:[80,0],west:[-80,0]};
+    if(action==='focus_a')locate(0);
+    else if(action==='focus_b'&&b)locate(1);
+    else if(action==='overview')overview();
+    else if(action==='zoom_in'&&map.getZoom()<map.getMaxZoom())map.zoomIn();
+    else if(action==='zoom_out'&&map.getZoom()>map.getMinZoom())map.zoomOut();
+    else if(Object.hasOwn(offsets,action))map.panBy(offsets[action],{animate:false});
+    else if(action==='measure'||action==='end_measure'){
+      if(panel.hidden===(action==='measure'))toggleMeasurement();
+    }else return false;
+    return true;
+  };
+  map.on('moveend',updateMeasurement);
+  map.on('click',event=>{if(!panel.hidden)map.panTo(event.latlng,{animate:false})});
+  const send=byId('copy-point');
+  send.hidden=window.parent===window;
+  send.onclick=()=>{
+    const point=map.getCenter().wrap();
+    window.parent.postMessage({type:'nemo-map-point',lat:point.lat,lon:point.lng},location.origin);
+  };
+  document.addEventListener('keydown',event=>{
+    if(event.altKey||event.ctrlKey||event.metaKey||event.defaultPrevented)return;
+    const key=event.key.toLowerCase();
+    if(key==='escape'){
+      if(!panel.hidden)toggleMeasurement();
+      else if(window.parent!==window)window.parent.postMessage({type:'nemo-map-close'},location.origin);
+    }else if(key==='home')overview();
+    else if(key==='a')locate(0);
+    else if(key==='b'&&b)locate(1);
+    else if(key==='m'){if(!event.repeat)toggleMeasurement()}
+    else return;
+    event.preventDefault();
+  });
+  overview();
+  new ResizeObserver(()=>map.invalidateSize({animate:false})).observe(root);
 }
-try{renderMap()}catch{
-  const status=document.querySelector('#status');status.textContent='Die Kartenansicht konnte nicht geöffnet werden.';status.hidden=false;
-}
+try{renderMap()}catch{report('Die Kartenansicht konnte nicht geöffnet werden.')}
 </script>
 </body>
 </html>

@@ -1,4 +1,24 @@
-{ "name": "nemo-chat", "private": true, "version": "0.1.0",
-  "scripts": { "dev": "wrangler dev", "deploy": "wrangler deploy" },
-  "dependencies": { "leaflet": "1.9.4", "@modelcontextprotocol/client": "2.4.0", "@block65/webcrypto-web-push": "2.0.0", "markdown-it": "15.0.3", "markdown-it-texmath": "1.0.0" },
-  "devDependencies": { "@p10node/office-engine": "0.18.0", "esbuild": "0.25.12", "pdfjs-dist": "4.10.38", "wrangler": "^4" } }
+{
+  "name": "nemo-chat",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@block65/webcrypto-web-push": "2.0.0",
+    "@modelcontextprotocol/client": "2.4.0",
+    "leaflet": "1.9.4",
+    "markdown-it": "15.0.3",
+    "markdown-it-texmath": "1.0.0"
+  },
+  "devDependencies": {
+    "@p10node/office-engine": "0.18.0",
+    "esbuild": "0.25.12",
+    "pdfjs-dist": "4.10.38",
+    "playwright": "1.66.0",
+    "wrangler": "^4"
+  }
+}
