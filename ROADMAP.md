@@ -230,10 +230,16 @@ Unter **Plus → Google Kalender** einen Zeitraum wählen und mit **Beispiel aus
 
 Der Test mit einem echten Kalender steht aus. Terminänderungen und Hintergrundzugriff sind spätere Schritte.
 
+## Gmail · v17.0
+
+Öffne **Plus → Gmail → Beispiel ausprobieren**, suche nach „Workshop“ und öffne die Nachricht. Mit **Antwort im Chat vorbereiten** ergänzt Nemo deinen Entwurf um die Bitte, eine Antwort zu formulieren, und den zitierten Mailtext. Du kannst den Text vor dem Senden bearbeiten. Alternativ übernimmt **In Chatentwurf übernehmen** nur das Zitat mit Betreff und Absender.
+
+Mit [eingerichtetem Gmail-Zugriff](INTEGRATIONEN.md#gmail) kannst du dein Postfach durchsuchen. Nemo zeigt zunächst sechs Treffer und lädt beim Öffnen die Nachricht. Der Zugriff ist lesend. Der Test mit einem echten Konto steht aus.
+
 ## Zurückgestellte Arbeiten
 
-Die [Übergabe zu Google Drive und SSH](OFFENE_ARBEITEN.md) dokumentiert den begonnenen Funktionsumfang und die ausstehenden Tests. Beide Themen werden auf Wunsch des Nutzers später fortgesetzt.
+Die [Liste der offenen Praxistests](OFFENE_ARBEITEN.md) umfasst Google Kalender, Gmail, Google Drive und SSH. Die Weiterentwicklung von Drive und SSH ist zurückgestellt.
 
 ## Nächste Erweiterungen
 
-Für weitere Kalenderfunktionen, Gmail und GitHub mit Projektbearbeitung sind [Schnittstellen, Anmeldung und Testfälle](INTEGRATIONEN.md#weitere-geplante-integrationen) beschrieben. Weitere Erweiterungen folgen danach.
+Als Nächstes folgt die GitHub-Projektansicht mit Lesezugriff auf Dateibaum und Ausgangscommit. Für die spätere Bearbeitung sind [Schnittstellen, Anmeldung und Testfälle](INTEGRATIONEN.md#weitere-geplante-integrationen) beschrieben. Weitere Erweiterungen folgen danach.

@@ -1,8 +1,23 @@
-# Übergabe zu Google Drive und SSH
+# Offene Praxistests
 
-Stand v15.1 · 12. Dezember 2026
+Stand v17.0 · 12. Dezember 2026
 
-Beide Funktionen sind begonnen und auf Wunsch des Nutzers zurückgestellt. Sie bleiben im Plus-Menü verfügbar. Die Einrichtung, die Tests mit echten Konten und Geräten sowie die weitere Entwicklung folgen später.
+## Google Kalender
+
+Die automatisierten Tests prüfen die Konfiguration, die Auswahl im mobilen Entwurf, ganztägige Termine, Serien, den Sommerzeitwechsel, mehrere Ergebnisseiten und das Schließen des Dialogs. Die Anmeldung und die Google-Antworten sind simuliert.
+
+- [ ] Nach der [Einrichtung](INTEGRATIONEN.md#google-kalender) mit dem eigenen Konto anmelden und den Hauptkalender laden.
+- [ ] Einen Zeitraum mit einem ganztägigen Termin und einer Serie wählen. Titel, lokale Uhrzeit und Enddatum mit Google Kalender vergleichen.
+- [ ] Nur einen Eintrag in einen begonnenen Entwurf übernehmen. Beim nächsten Versuch abbrechen und prüfen, dass der Entwurf unverändert bleibt.
+
+## Gmail
+
+- [ ] Nach der [Einrichtung](INTEGRATIONEN.md#gmail) mit einem Testkonto anmelden und nach einer unkritischen E-Mail suchen.
+- [ ] Die Textvorschau prüfen, einen Antwortentwurf im Chat vorbereiten und sicherstellen, dass im Postfach keine Nachricht verschickt oder verändert wurde. Auch die Ablehnung der Freigabe prüfen.
+
+## Zurückgestellte Funktionen
+
+Google Drive und SSH bleiben im Plus-Menü verfügbar. Die weitere Entwicklung folgt später.
 
 ## Google Drive
 
@@ -31,12 +46,13 @@ Unter **Plus → SSH-Rechner** sind die Kopplung eines eigenen Rechners, ein lok
 
 **Teststand**
 
-**Der Ablauf mit einem echten SSH-Rechner des Nutzers ist noch ungetestet.** Die vorhandenen Karten- und Drive-Tests decken SSH nicht ab. Die praktische Erprobung ist derzeit aufwendig. Die Funktion muss noch getestet und weiterentwickelt werden.
+Der Nutzer hat die SSH-Verbindung bestätigt. Offen sind die weiterführenden Programmtests. Die vorhandenen Karten- und Drive-Tests decken SSH nicht ab. Die praktische Erprobung ist derzeit aufwendig. Die Funktion muss noch getestet und weiterentwickelt werden.
 
 **Beim Fortsetzen**
 
 - [ ] Auf einem eigenen Testrechner die Kopplung, den Empfang eines Statusberichts und die Übernahme in einen Entwurf prüfen.
-- [ ] Mit einer einfachen Versionsabfrage prüfen, ob der Auftrag auf dem vorgesehenen Rechner ankommt und die Ausgabe im Chat erscheint.
+- [ ] Die Python-Berechnung `sqrt(81) + 2**5` prüfen. Erwartet werden 41 bzw. 41.0 und Exit-Code 0.
+- [ ] Das eigene Programm `zeitzone` am Terminal bestätigen und die zurückgegebene Zeitzone prüfen.
 - [ ] Lokale Bestätigung und Ablehnung eines eigenen Programms prüfen. Auch einen ausgeschalteten Helfer, Zeitüberschreitung und Abbruch testen.
 - [ ] Prüfen, ob sich der Befehlszugang separat widerrufen und die Kopplung vollständig trennen lässt.
 - [ ] Testergebnisse dokumentieren, Fehler beheben, automatisierte Tests ergänzen und danach die nächsten gewünschten Aktionen mit dem Nutzer festlegen.

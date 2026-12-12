@@ -639,3 +639,126 @@ test('Calendar handles DST, all-day dates, recurring instances, pagination and c
   assert.equal(await page.inputValue('#t'),'Mein Plan');
   assert.ok(!requests.includes('/api/chat'));
 });
+
+async function gmailChat(t,{demo=false,deny=false,hold=false}={}){
+  const rounds=[];
+  const {page,requests}=await openChat(t,demo,(params,route)=>{
+    rounds.push(params);
+    return route.fulfill(answer({content:'Mein Antwortentwurf'}));
+  });
+  const api=[],leaks=[],images=[];
+  page.on('request',req=>{
+    if(req.url().includes('tracker.invalid'))images.push(req.url());
+    if(req.url().startsWith(base)&&JSON.stringify([req.headers(),req.url(),req.postData()]).includes('mail-test-token'))leaks.push(req.url());
+  });
+  const config=env=>worker.fetch(new Request(base+'/api/gmail-config',{headers:{authorization:'Bearer test'}}),env);
+  assert.equal((await worker.fetch(new Request(base+'/api/gmail-config'),googleEnv)).status,401);
+  assert.deepEqual(await (await config(googleEnv)).json(),{enabled:true,clientId:googleEnv.GOOGLE_CLIENT_ID});
+  await page.route(base+'/api/gmail-config',async r=>r.fulfill({json:await (await config(demo?{APP_PASSWORD:'test'}:googleEnv)).json()}));
+  await page.route('https://accounts.google.com/gsi/client',r=>r.fulfill({contentType:'text/javascript',body:`
+    window.google={accounts:{oauth2:{
+      initTokenClient(o){window.grant=[o.scope,o.include_granted_scopes];return {requestAccessToken(){o.callback({access_token:'mail-test-token'})}}},
+      hasGrantedAllScopes(){return ${!deny}}
+    }}};
+  `}));
+  await page.route('https://gmail.googleapis.com/**',async route=>{
+    const req=route.request(),headers={'access-control-allow-origin':base,'access-control-allow-headers':'authorization'};
+    if(req.method()==='OPTIONS')return route.fulfill({headers,status:204});
+    const url=new URL(req.url()),p=url.searchParams;
+    api.push([req.method(),req.headers().authorization,p]);
+    const id=url.pathname.split('/').pop();
+    function send(json){return route.fulfill({headers,json})}
+    if(id==='messages'){
+      if(p.get('q')==='leer')return send({});
+      if(p.has('pageToken'))return send({messages:[{id:'three'}]});
+      return send({messages:[{id:'one'},{id:'two'}],nextPageToken:'next'});
+    }
+    if(p.get('format')==='metadata')return send({id,internalDate:'1701000000000',payload:{headers:[
+      {name:'From',value:'Team <team@example.org>'},{name:'Subject',value:'Termin '+id}
+    ]}});
+    if(hold)return new Promise(resolve=>page.once('close',resolve));
+    const part=(mimeType,s)=>({mimeType,body:{data:Buffer.from(s).toString('base64url')}});
+    const html=part('text/html','<style>hidden</style><p>Hallo &amp; Willkommen!</p><img src="https://tracker.invalid/image"><script>window.injected=true</script>');
+    return send({payload:{mimeType:'multipart/mixed',parts:[
+      {...part('text/plain','SECRET ATTACHMENT'),filename:'privat.txt'},
+      {mimeType:'multipart/alternative',parts:id==='two'?[html]:[html,part('text/plain','Grüße aus Dresden!')]}
+    ]}});
+  });
+  await page.fill('#t','Bitte kurz halten.');
+  await page.click('#toolsToggle');
+  await page.click('#gmail-tool');
+  await page.click(demo?'#gmail-demo':'#gmail-login');
+  return {page,requests,api,leaks,images,rounds};
+}
+
+test('Gmail demo on mobile searches and prepares an unsent reply',async t=>{
+  const {page,requests,api,rounds}=await gmailChat(t,{demo:true});
+  await page.fill('#gmail-query','Workshop');
+  await page.press('#gmail-query','Enter');
+  assert.equal(await page.locator('#gmail-list button').count(),1);
+  await page.tap('#gmail-list button');
+  await page.tap('#gmail-reply');
+  const draft=await page.inputValue('#t');
+  assert.ok(draft.startsWith('Bitte kurz halten.'));
+  assert.match(draft,/Antwortentwurf/);
+  assert.match(draft,/Beispiel-E-Mail/);
+  assert.match(draft,/> Workshop in Dresden/);
+  assert.doesNotMatch(draft,/Agenda/);
+  assert.equal(api.length,0);
+  assert.ok(!requests.includes('/api/chat'));
+  await page.click('#sd');
+  await page.getByText('Mein Antwortentwurf',{exact:true}).waitFor();
+  assert.equal(rounds.length,1);
+  assert.ok(!rounds[0].tools?.length);
+});
+
+test('Gmail reads headers first, paginates, searches and imports only previewed text',async t=>{
+  const {page,api,requests,leaks,images}=await gmailChat(t);
+  const rows=page.locator('#gmail-list button');
+  await rows.nth(1).waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.grant),['https://www.googleapis.com/auth/gmail.readonly',false]);
+  assert.equal(api[0][2].get('q'),'in:inbox');
+  assert.equal(api[1][2].get('format'),'metadata');
+  assert.deepEqual(api[1][2].getAll('metadataHeaders'),['From','Subject']);
+  await page.click('#gmail-more');
+  await rows.nth(2).waitFor();
+  assert.equal(api[3][2].get('pageToken'),'next');
+  await page.fill('#gmail-query','leer');
+  await page.press('#gmail-query','Enter');
+  await page.getByText('Keine Treffer',{exact:true}).waitFor();
+  await page.fill('#gmail-query','from:team@example.org');
+  await page.press('#gmail-query','Enter');
+  await rows.nth(1).click();
+  await page.locator('#gmail-body').waitFor();
+  assert.equal(api[6][2].get('q'),'from:team@example.org');
+  assert.equal((await page.textContent('#gmail-body')).trim(),'Hallo & Willkommen!');
+  assert.equal(await page.locator('#gmail-body *').count(),0);
+  await page.click('#gmail-back');
+  await rows.first().click();
+  await page.click('#gmail-add');
+  const draft=await page.inputValue('#t');
+  assert.match(draft,/Grüße aus Dresden!/);
+  assert.doesNotMatch(draft,/SECRET|Willkommen|mail-test-token/);
+  assert.ok(api.every(([method,auth])=>method==='GET'&&auth==='Bearer mail-test-token'));
+  assert.deepEqual(images,[]);assert.deepEqual(leaks,[]);
+  assert.equal(await page.evaluate(()=>window.injected),undefined);
+  assert.ok(!requests.includes('/api/chat'));
+});
+
+test('Gmail denial leaves a draft untouched and blocks mailbox access',async t=>{
+  const {page,api}=await gmailChat(t,{deny:true});
+  await page.locator('#gmail-status[data-error]').waitFor();
+  await page.keyboard.press('Escape');
+  assert.equal(api.length,0);
+  assert.equal(await page.inputValue('#t'),'Bitte kurz halten.');
+});
+
+test('Gmail closes during a pending preview without copying or retaining messages',async t=>{
+  const {page}=await gmailChat(t,{hold:true});
+  await page.locator('#gmail-list button').first().click();
+  await page.getByText('Nachricht wird geladen …',{exact:true}).waitFor();
+  await page.click('#gmail-close');
+  assert.equal(await page.inputValue('#t'),'Bitte kurz halten.');
+  assert.equal(await page.textContent('#gmail-list'),'');
+  assert.equal(await page.textContent('#gmail-body'),'');
+});

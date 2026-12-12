@@ -1,10 +1,11 @@
 # Nemo Chat
 
-Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) enthält den aktuellen Stand, die Bedienung der einzelnen Funktionen und die nächsten Entwicklungsschritte. Die [Übergabe zu Google Drive und SSH](OFFENE_ARBEITEN.md) hält fest, was noch zu testen und weiterzuentwickeln ist.
+Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) enthält den aktuellen Stand, die Bedienung der einzelnen Funktionen und die nächsten Entwicklungsschritte. Die [Liste der offenen Praxistests](OFFENE_ARBEITEN.md) hält fest, was noch zu testen und weiterzuentwickeln ist.
 
 ## Ausprobieren
 
 - Unter **Plus → Kartensuche** zum Beispiel `Semperoper Dresden → Frauenkirche Dresden` eingeben, beide Orte öffnen und **Messen → Weg messen** wählen. Für fünf Teilstrecken vier Zwischenpunkte antippen.
+- Unter **Plus → Gmail → Beispiel ausprobieren** nach „Workshop“ suchen, die E-Mail öffnen und eine Antwort im Chat vorbereiten. [Gmail einrichten](INTEGRATIONEN.md#gmail).
 - Unter **Plus → Google Kalender → Beispiel ausprobieren** Termine auswählen und in den Entwurf übernehmen. Für den [eigenen Hauptkalender](INTEGRATIONEN.md#google-kalender) ist eine Google-Anmeldung erforderlich.
 - Unter **Plus → Google Drive** eine Datei über das Gerät auswählen. Die [Einrichtung des direkten Google-Zugriffs](INTEGRATIONEN.md) ist optional.
 - Unter **Geplante Aufgaben** stehen Zeitpläne und die Ergebnisse von Hintergrundaufträgen.

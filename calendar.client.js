@@ -168,17 +168,6 @@
     }catch{failed('Anmeldung konnte nicht gestartet werden. Bitte öffne den Kalender erneut.')}
   };
 
-  function loadLogin(){
-    if(window.google?.accounts?.oauth2)return;
-    return new Promise((resolve,reject)=>{
-      const tag=document.createElement('script');
-      const fail=()=>{clearTimeout(timer);tag.remove();reject(new Error('Google-Anmeldung konnte nicht geladen werden.'))};
-      const timer=setTimeout(fail,15000);
-      tag.src='https://accounts.google.com/gsi/client';tag.async=true;
-      tag.onload=()=>{clearTimeout(timer);resolve()};tag.onerror=fail;
-      document.head.append(tag);
-    });
-  }
   $('#calendar-tool').onclick=async()=>{
     showTools(false);
     const current=session={owner:curId,destination:docs,controller:new AbortController()};
@@ -195,7 +184,7 @@
       const config=await res.json();
       if(session!==current)return;
       if(config.enabled){
-        await loadLogin();
+        await loadGoogleLogin();
         if(session!==current)return;
         current.clientId=config.clientId;
         load.hidden=false;

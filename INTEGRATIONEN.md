@@ -1,4 +1,4 @@
-# Google Drive und Kalender in Nemo Chat einrichten
+# Google Drive, Kalender und Gmail in Nemo Chat einrichten
 
 ## Eine Datei anhängen
 
@@ -51,9 +51,24 @@ Der Browser fragt bei Google Titel, Zeiten, Status und Serienzugehörigkeit ab. 
 
 Für das Erstellen und Bearbeiten eigener Termine erst bei Bedarf `calendar.events.owned` anfordern. Vor Änderungen Datum, Ortszeit, Zeitzone, Wiederholung und Gäste anzeigen und bestätigen lassen. Die autonome Terminüberwachung wäre ein eigener Schritt mit serverseitiger Anmeldung.
 
+## Gmail
+
+**Ohne Konto testen** – Unter **Plus → Gmail → Beispiel ausprobieren** nach „Workshop“ suchen. Öffne den Treffer und wähle **Antwort im Chat vorbereiten**. Das Zitat erscheint mit einer Bitte um einen Antwortentwurf unter deinem bisherigen Text. Erst **Senden** übermittelt den Entwurf an Nemo und die KI. Es wird keine E-Mail verschickt und kein Entwurf in Gmail gespeichert.
+
+### Postfach einrichten
+
+1. Im Google-Projekt die [Gmail API](https://console.cloud.google.com/apis/library/gmail.googleapis.com) aktivieren.
+2. Unter **Google Auth Platform → Datenzugriff** den eingeschränkten [Lesebereich](https://developers.google.com/workspace/gmail/api/auth/scopes) `https://www.googleapis.com/auth/gmail.readonly` hinzufügen. Im externen Testmodus das verwendete Konto als Testnutzer eintragen. Vor einer öffentlichen Freigabe die Prüfanforderungen für eingeschränkte Berechtigungen klären.
+3. Den Web-Client aus der [Kalendereinrichtung](#eigenen-hauptkalender-verbinden) mit der passenden JavaScript-Quelle und der Worker-Variable `GOOGLE_CLIENT_ID` verwenden. Für Gmail allein genügen diese Client-ID, die Gmail API und die passende Freigabe. Kein Client-Secret eintragen.
+4. Über **Plus → Gmail → Mit Google anmelden** ein Konto auswählen. Die Berechtigung ermöglicht Lesezugriff auf das Postfach. Der Browser fragt den [Posteingang oder Suchtreffer](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/list) in Gruppen von sechs ab, beispielsweise mit `is:unread` oder `from:team@example.org`. Ein leeres Suchfeld führt zurück zum Posteingang.
+
+Zunächst werden Betreff, Absender und Datum geladen. Beim Öffnen lädt der Browser die [Nachricht](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/get) von Google. Nemo zeigt den ersten lesbaren Textteil, ersatzweise aus HTML gewonnenen Text oder einen gekennzeichneten Kurzauszug. Die Vorschau umfasst bis zu 12.000 Zeichen. Bilder und Anhänge werden nicht angezeigt. Schließen verwirft die lokale Sitzung. Die Freigabe bei Google bleibt bestehen.
+
+Der Zugriffstoken wird nur für Anfragen an Google verwendet. Prüfe den übernommenen Inhalt, insbesondere Absender, private Daten und zitierte Nachrichten, vor dem Absenden im Chat. Beim Senden gelten die üblichen Regeln für Synchronisierung und Modellzugriff. Für eine Nachricht im normalen Chat mit unveränderter Gmail-Zitatkennzeichnung sind automatische Werkzeuge und Subagenten in dieser Antwortrunde ausgeschaltet.
+
 ## Weitere geplante Integrationen
 
-### Gmail
+### Gmail erweitern
 
 Suche und Leseansicht über die [Gmail API](https://developers.google.com/workspace/gmail/api/auth/scopes) erfordern `gmail.readonly`. Ein Antwortentwurf kann zunächst im Chat bleiben. Das Speichern eines Entwurfs im Postfach benötigt `gmail.compose`, das auch Versand erlaubt. Für reinen Versand steht `gmail.send` zur Verfügung. Lese- und Entwurfsberechtigungen zählen zu den eingeschränkten Berechtigungen. Vor Freigabe für weitere Nutzer die Prüfanforderungen von Google klären.
 
