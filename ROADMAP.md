@@ -174,9 +174,15 @@ Im Chat und in der Detailansicht unter „Geplante Aufgaben“ lässt sich ein w
 
 „Erneut starten“ stellt einen abgebrochenen oder fehlgeschlagenen Auftrag mit seinem gespeicherten Gesprächskontext wieder in die Warteschlange. Fertige Teilbeiträge werden übernommen. Nemo führt offene und fehlgeschlagene Teile erneut aus und erstellt die gemeinsame Antwort. Der ursprüngliche Link führt auch nach dem Neustart zum Auftrag.
 
+### Interaktive Suche auf Vergleichsportalen · v14.3
+
+Unter **Plus → Preisvergleich** gilt „Direkt in den Portalen suchen“ für eine Nachricht. Die erste Zeile enthält den Produktnamen und die Variante, die weiteren Zeilen die Frage. Der Recherchebrowser öffnet Geizhals.de und idealo.de nacheinander, gibt den Suchbegriff ein und öffnet einen passenden Produkttreffer. Das Portal kann auch direkt zur Produktseite weiterleiten. Im Chat zeigt der aufklappbare Schritt den Ablauf je Portal und die Herkunft der Preisangaben.
+
+Scheitert die direkte Suche, kann Nemo mit der eingerichteten Websuche eine Produktseite finden. Wenn die Websuche keinen passenden Treffer liefert oder kein Schlüssel eingerichtet ist, kann Nemo die Portalsuche auch automatisch versuchen. Der Preisvergleich nutzt nur die öffentliche Produktbezeichnung. Bei Rückfragen stehen die Auszüge im Gespräch zur Verfügung.
+
 ## Weitere offene Wünsche
 
 | Bereich | Umfang |
 |---|---|
 | Externe Integrationen | Für gewünschte ChatGPT- und Claude-Erweiterungen einzeln prüfen, welche Schnittstelle und Anmeldung Nemo nutzen kann. |
-| Eigene Rechner und Browser | Weitere beauftragte Aktionen auf dem angebundenen SSH-Rechner ergänzen. Browserbedienung mit Maus und Tastatur anhand von Karten und Vergleichsportalen testen. |
+| Eigene Rechner und Browser | Weitere beauftragte Aktionen auf dem angebundenen SSH-Rechner ergänzen. Die Browserbedienung mit Maus und Tastatur für interaktive Karten erweitern. |

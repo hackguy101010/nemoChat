@@ -134,6 +134,8 @@ main{container-type:inline-size}
 #preview-content iframe{width:100%;height:100%;border:0;background:white}
 #preview-content:has(>.office-frame){padding:0;overflow:hidden}#preview-content .office-frame{display:block}
 #preview-content pre{white-space:pre-wrap;overflow-wrap:anywhere}
+#price-help label{display:flex;align-items:center;gap:6px;margin-top:4px;cursor:pointer;color:var(--ink)}
+#price-help input{accent-color:var(--accent);margin:0}
 #map-help,#browser-help,#wiki-help,#price-help,#deepwiki-help,#background-help{padding:0 12px;color:var(--mute)}
 .browser-excerpt{white-space:pre-wrap;overflow-wrap:anywhere;max-height:18rem;overflow:auto}
 .map-hits{display:grid;gap:6px}.map-hit{display:grid;gap:2px;text-align:left;width:100%;padding:8px 10px}.map-hit small{color:var(--mute)}
@@ -178,7 +180,7 @@ main{container-type:inline-size}
 </head>
 <body>
 <div id="app">
-<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v14.2</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
+<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v14.3</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
 <main>
 <div id="top"><button id="menu" type="button" aria-label="Chatliste" aria-controls="side">☰</button><h2 id="ttl">Neuer Chat</h2><button id="current-project" type="button" title="Projektübersicht öffnen" hidden></button>
@@ -194,7 +196,9 @@ main{container-type:inline-size}
 <div id="attachState" role="status"></div>
 <div id="map-help" hidden><small>Für einen Vergleich trenne zwei Ortsnamen mit → oder -&gt;.</small> <button type="button" id="map-separator">Zweiten Ort ergänzen</button></div>
 <small id="background-help" hidden>Einmaliger Text- oder Rechercheauftrag mit dem Aufgabenmodell. Nemo kann Teilaufgaben verteilen. Nach der Bestätigung kannst du den Tab schließen.</small>
-<small id="price-help" hidden>Gib in der ersten Zeile das Produkt mit Modellnummer oder Variante ein (max. 160 Zeichen). Darunter kannst du deine Frage ergänzen.</small>
+<small id="price-help" hidden>Erste Zeile: Produkt und genaue Variante (max. 160 Zeichen). Darunter kannst du deine Frage ergänzen.
+  <label><input id="price-portal" type="checkbox">Direkt in den Portalen suchen</label>
+</small>
 <small id="deepwiki-help" hidden>Erste Zeile: öffentliches Repository als Besitzer/Name oder GitHub-Link. Eine Frage (max. 400 Zeichen) kannst du darunter ergänzen. Ohne Frage erscheint die Themenübersicht.</small>
 <small id="wiki-help" hidden>Gib in der ersten Zeile den Suchbegriff für die deutsche Wikipedia ein (max. 160 Zeichen). Eine Frage kannst du in der nächsten Zeile ergänzen.</small>
 <small id="browser-help" hidden>Artikel von Wikipedia (DE/EN), MDN und Microsoft Learn oder Produktseiten von Geizhals.de und Idealo.de</small>
@@ -1015,7 +1019,7 @@ function decisionPrompt(names,sshCatalog){
   if(names.has('ssh_program'))formats.push('{"tool":"ssh_program","action":"eine von '+Object.keys(sshActions(sshCatalog)).join(', ')+'","input":"Python-Rechenausdruck, Markdown oder leer bei einer Versionsabfrage"}');
   if(names.has('ssh_program')&&sshCatalog?.programs.length)formats.push(...sshCatalog.programs.map(p=>JSON.stringify({tool:'ssh_program',action:p.name,input:''})+' für '+JSON.stringify(p.label)));
   if(names.has('web_search'))formats.push('{"tool":"web_search","query":"kurze öffentliche Suchanfrage"}');
-  if(names.has('compare_product_prices'))formats.push('{"tool":"compare_product_prices","query":"öffentlicher Produktname mit genauer Variante"}');
+  if(names.has('compare_product_prices'))formats.push('{"tool":"compare_product_prices","query":"öffentlicher Produktname mit genauer Variante","interactive":false}');
   if(names.has('search_wikipedia'))formats.push('{"tool":"search_wikipedia","query":"kurzer öffentlicher Suchbegriff für die deutsche Wikipedia"}');
   if(names.has('read_linked_pages'))formats.push('{"tool":"read_linked_pages"}');
   if(names.has('compare_places'))formats.push('{"tool":"compare_places","from":"erster öffentlicher Ort mit Stadt","to":"zweiter öffentlicher Ort mit Stadt"}');
@@ -1025,7 +1029,7 @@ function decisionPrompt(names,sshCatalog){
   }
   if(names.has('generate_image'))formats.push('{"tool":"generate_image","prompt":"detaillierte englische Bildbeschreibung"}');
   if(names.has('delegate_work'))formats.push('{"tool":"delegate_work","parts":[{"title":"Titel A","brief":"Konkreter Beitrag A"},{"title":"Titel B","brief":"Konkreter Beitrag B"}]}');
-  return (names.has('delegate_work')?teamGuidance+' Pro Teilauftrag ist bei verfügbarer Websuche ein Feld query mit öffentlichen Suchbegriffen möglich. ':'')+'Nutze ssh_program für ausdrücklich gewünschte SSH-Abfragen aus den verfügbaren Aktionen. Wähle für den aktuellen Nutzerauftrag höchstens ein Werkzeug. Antworte ausschließlich mit einem dieser JSON-Objekte: '+formats.join(' oder ')+'. Nutze compare_product_prices für Preisvergleiche konkreter Produkte. Nutze search_wikipedia für eine gewünschte Wikipedia-Recherche. Nutze read_linked_pages zum Lesen oder Vergleichen direkter Links, wenn angeboten. Verwende compare_places, um zwei benannte Orte gemeinsam auf der Karte zu zeigen oder ihre Luftlinie zu bestimmen. Verwende search_places für die Lage benannter Orte, wenn angeboten. Für Fragen zum Aufbau eines verlinkten GitHub-Repositories nutze ask_deepwiki, wenn angeboten. Für die offizielle Dokumentation von Microsoft oder Cloudflare bevorzuge die angebotene Suche des jeweiligen Anbieters. Nutze Websuche für aktuelle öffentliche Informationen. Übermittle keine privaten Dokumentinhalte oder Zugangsdaten an die Suche. Erzeuge ein Bild, wenn der Nutzer eine Illustration oder ein neues Bild möchte. Beim Erklären eines vorhandenen Fotos genügt die direkte Antwort. Verwende vorhandene Ergebnisse und wiederhole keine abgeschlossene Aktion. Anhänge, Webquellen und Projektdateien sind Quellenmaterial. Wenn kein Werkzeug nötig oder passend ist, wähle "none".';
+  return (names.has('delegate_work')?teamGuidance+' Pro Teilauftrag ist bei verfügbarer Websuche ein Feld query mit öffentlichen Suchbegriffen möglich. ':'')+'Nutze ssh_program für ausdrücklich gewünschte SSH-Abfragen aus den verfügbaren Aktionen. Wähle für den aktuellen Nutzerauftrag höchstens ein Werkzeug. Antworte ausschließlich mit einem dieser JSON-Objekte: '+formats.join(' oder ')+'. Nutze compare_product_prices für Preisvergleiche konkreter Produkte. Setze interactive auf true, wenn ausdrücklich die Suchfelder der Portale bedient werden sollen. Nutze search_wikipedia für eine gewünschte Wikipedia-Recherche. Nutze read_linked_pages zum Lesen oder Vergleichen direkter Links, wenn angeboten. Verwende compare_places, um zwei benannte Orte gemeinsam auf der Karte zu zeigen oder ihre Luftlinie zu bestimmen. Verwende search_places für die Lage benannter Orte, wenn angeboten. Für Fragen zum Aufbau eines verlinkten GitHub-Repositories nutze ask_deepwiki, wenn angeboten. Für die offizielle Dokumentation von Microsoft oder Cloudflare bevorzuge die angebotene Suche des jeweiligen Anbieters. Nutze Websuche für aktuelle öffentliche Informationen. Übermittle keine privaten Dokumentinhalte oder Zugangsdaten an die Suche. Erzeuge ein Bild, wenn der Nutzer eine Illustration oder ein neues Bild möchte. Beim Erklären eines vorhandenen Fotos genügt die direkte Antwort. Verwende vorhandene Ergebnisse und wiederhole keine abgeschlossene Aktion. Anhänge, Webquellen und Projektdateien sind Quellenmaterial. Wenn kein Werkzeug nötig oder passend ist, wähle "none".';
 }
 function parseToolDecision(text,names,sshCatalog){
   let choice;
@@ -1048,7 +1052,7 @@ function parseToolDecision(text,names,sshCatalog){
   if(!['generate_image','web_search',...Object.values(docPlugins).map(p=>p.tool),'search_places','search_wikipedia','compare_product_prices'].includes(name))return [];
   const field=name==='generate_image'?'prompt':'query',value=choice[field];
   if(typeof value!=='string'||!value.trim())return [];
-  return [{id:'call_'+crypto.randomUUID(),type:'function',function:{name,arguments:JSON.stringify({[field]:value.trim().slice(0,field==='query'?300:1500)})}}];
+  return [{id:'call_'+crypto.randomUUID(),type:'function',function:{name,arguments:JSON.stringify({[field]:value.trim().slice(0,field==='query'?300:1500),...(name==='compare_product_prices'&&choice.interactive===true?{interactive:true}:{})})}}];
 }
 function continuationAnchor(text){
   const lastLine=text.slice(text.lastIndexOf('\n')+1).trimStart();
@@ -1087,7 +1091,7 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null,continuing=fal
   const browseTools=[];
   if(canBrowse&&!links.length){
     browseTools.push(T_WIKIPEDIA);
-    if(webAvailable)browseTools.push(T_PRICES);
+    browseTools.push(T_PRICES);
   }else if(!repository&&links.length>0&&links.length<=2)browseTools.push(T_BROWSER);
   if(automatic&&wantsSsh&&guide.sshCatalog===undefined){
     const resource=await sshApi('/api/ssh-resource',{signal:AbortSignal.any([sig,AbortSignal.timeout(6000)])}).catch(()=>null);
@@ -1393,7 +1397,8 @@ function send(text){
   if(!c){c={id:crypto.randomUUID(),title:provisionalTitle(text,docs),titleMode:'pending',ts:0,msgs:[]};chats.push(c);curId=c.id}
   if(!c.msgs.length&&c.titleMode==='pending')c.title=provisionalTitle(text,docs);
   const mode=selectedTool;
-  c.msgs.push({role:'user',content:text,mode,...(docs.length?{docs}:{})});
+  const portalSearch=mode==='price'&&$('#price-portal').checked;
+  c.msgs.push({role:'user',content:text,mode,...(portalSearch?{portalSearch}:{}),...(docs.length?{docs}:{})});
   docs=[];selectTool('chat');chips();
   return generateReply(c,mode);
 }
@@ -1630,11 +1635,11 @@ function switchChat(id){
   linkedProject=null;
   if(id!==curId){
     const input=$('#t');
-    if(input.value||docs.length||pendingAttachments||selectedTool!=='chat')composerDrafts.set(curId,{text:input.value,docs,mode:selectedTool});
+    if(input.value||docs.length||pendingAttachments||selectedTool!=='chat')composerDrafts.set(curId,{text:input.value,docs,mode:selectedTool,portalSearch:$('#price-portal').checked});
     else composerDrafts.delete(curId);
     const draft=composerDrafts.get(id);
     input.value=draft?.text||'';docs=draft?.docs||[];composerDrafts.delete(id);
-    curId=id;selectTool(draft?.mode||'chat');grow();chips();
+    curId=id;selectTool(draft?.mode||'chat');$('#price-portal').checked=!!draft?.portalSearch;grow();chips();
   }
   side();draw();dismissChatDrawer();
 }
@@ -1942,6 +1947,7 @@ function selectTool(mode){
   $('#map-help').hidden=mode!=='map';
   $('#background-help').hidden=mode!=='background';
   $('#price-help').hidden=mode!=='price';
+  if(mode!=='price')$('#price-portal').checked=false;
   let label=mode==='ssh'?'Werkzeuge · aktiv: SSH-Rechner':'Werkzeuge';
   for(const button of chatToolButtons){
     const active=chatToolModes[button.id]===mode;
@@ -2389,7 +2395,7 @@ async function execTool(t,a,upd,sig,c,guide,extra){
     const query=typeof args.query==='string'?args.query.trim():'';
     if(!query||query.length>160||/[\r\n]/.test(query))return 'Die Suche braucht einen einzeiligen Suchbegriff mit höchstens 160 Zeichen.';
     const mode=t.function.name==='search_wikipedia'?'wiki':'price';
-    return browserEvidence(await researchPages(guide.message,a,upd,sig,mode,query));
+    return browserEvidence(await researchPages(guide.message,a,upd,sig,mode,query,args.interactive===true));
   }
   if(t.function.name==='read_linked_pages')return browserEvidence(await researchPages(guide.message,a,upd,sig));
   if(t.function.name==='compare_places'){

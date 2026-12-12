@@ -1,3 +1,4 @@
+import portalSearch from './portal.browser.js';
 import wikipediaSearch from './wikipedia.browser.js';
 import { postSearch } from './providers.js';
 
@@ -38,26 +39,32 @@ function productUrl(value, domain) {
   return url;
 }
 
+// Standalone because the same scoring function runs in the isolated portal browser.
+function scoreProduct(query, title, path, snippet) {
+  let slug;
+  try { slug = decodeURIComponent(path.split('/').pop()); } catch { return 0; }
+  const terms = new Set(query.toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '').match(/[\p{L}\p{N}]+/gu) || []);
+  const tokens = new Set((title + ' ' + slug).toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '').match(/[\p{L}\p{N}]+/gu) || []);
+  const numbers = new Set(String(snippet).match(/\b\d{4,}\b/g) || []);
+  let score = 0, matched = 0;
+  for (const term of terms) {
+    if (!tokens.has(term)) {
+      if (!/^\d{4,}$/.test(term)) continue;
+      if (!numbers.has(term)) return 0;
+    }
+    matched++;
+    score += /\d/.test(term) ? 3 : 1;
+  }
+  return matched >= Math.ceil(terms.size * 0.6) ? score : 0;
+}
+
 function productCandidate(results, domain, query) {
-  const words = text => String(text).toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '').match(/[\p{L}\p{N}]+/gu) || [];
-  const terms = [...new Set(words(query))];
-  if (!terms.length) return null;
-  const modelNumbers = terms.filter(term => /^\d{4,}$/.test(term));
   let best = null, bestScore = 0;
   for (const hit of results) {
     const url = productUrl(hit?.url, domain);
     if (!url) continue;
-    const tokens = new Set(words((hit.title || '') + ' ' + decodeURIComponent(url.pathname.split('/').pop())));
-    const snippetNumbers = modelNumbers.length ? new Set(words(hit.content || '')) : null;
-    for (const number of modelNumbers) if (snippetNumbers.has(number)) tokens.add(number);
-    if (modelNumbers.some(number => !tokens.has(number))) continue;
-    let score = 0, matched = 0;
-    for (const term of terms) {
-      if (!tokens.has(term)) continue;
-      matched++;
-      score += /\d/.test(term) ? 3 : 1;
-    }
-    if (matched >= Math.ceil(terms.length * 0.6) && score > bestScore) { best = { url, hit }; bestScore = score; }
+    const score = scoreProduct(query, hit.title || '', url.pathname, hit.content || '');
+    if (score > bestScore) { best = { url, hit }; bestScore = score; }
   }
   return best;
 }
@@ -125,6 +132,49 @@ function waitForBrowser(ms, signal) {
   });
 }
 
+async function openBrowser(open, signal, retry) {
+  let response = await open();
+  if (response.status !== 429) return {response};
+  const limit = await browserLimit(response);
+  if (!retry || limit.waitMs === null || limit.waitMs > 15000) return {limit};
+  await waitForBrowser(limit.waitMs + 250,signal);
+  signal.throwIfAborted();
+  response = await open();
+  return response.status === 429 ? {limit:await browserLimit(response)} : {response};
+}
+
+async function searchPortal(browser, domain, query, signal) {
+  if (!browser?.script) return {error:'Die interaktive Browsersuche ist nicht verfügbar.'};
+  const code = 'async session => (' + portalSearch + ')(session,' + JSON.stringify(domain) + ',' +
+    JSON.stringify(query) + ',(' + scoreProduct.toString() + '))';
+  let session;
+  try {
+    signal.throwIfAborted();
+    const open = () => browser.script(code, {library:'playwright',timeout:50000,keepAlive:10000});
+    const {response,limit} = await openBrowser(open,signal,true);
+    if (limit) return {error:limit.message,limited:true};
+    session = response.headers.get('cf-browser-session-id');
+    signal.throwIfAborted();
+    if (!response.ok) return {error:'Der Recherchebrowser meldet HTTP ' + response.status + '.'};
+    const data = await response.json();
+    const result = data.result;
+    if (!data.success || !result) return {error:'Der Recherchebrowser hat kein Ergebnis geliefert.'};
+    const actions = Array.isArray(result.actions) ? result.actions.slice(0,6) : [];
+    if (result.error) return {actions,error:result.error};
+    const url = productUrl(result.url,domain);
+    if (!url || !result.title || !result.content || !scoreProduct(query,result.title,url.pathname,'')) {
+      return {actions,error:'Die geöffnete Produktseite konnte nicht zugeordnet werden.'};
+    }
+    return {actions,url:url.href,title:result.title.slice(0,180),content:productExcerpt(result.content),
+      truncated:result.truncated || result.content.length>7500,sourceKind:'portal',checkedAt:new Date().toISOString()};
+  } catch {
+    signal.throwIfAborted();
+    return {error:'Die Verbindung zum interaktiven Recherchebrowser ist fehlgeschlagen.'};
+  } finally {
+    if (session) await browser.closeSession(session).catch(() => {});
+  }
+}
+
 export async function compareProductPage(req, env) {
   const fail = (error, status) => Response.json({ error }, { status });
   let input;
@@ -133,24 +183,44 @@ export async function compareProductPage(req, env) {
   const query = typeof input?.query === 'string' ? input.query.trim() : '';
   if (!productDomains.has(domain) || !query || query.length > 160 || /[\u0000-\u001f\u007f]/u.test(query))
     return fail('Gib ein unterstütztes Portal und eine einzeilige Produktbezeichnung mit höchstens 160 Zeichen an.', 400);
-  if (!env.TAVILY_API_KEY) return fail('Für die Produktsuche fehlt der Tavily-Schlüssel der Websuche.', 503);
-  if (!env.BROWSER?.quickAction) return fail('Der Recherchebrowser ist für diesen Worker nicht verfügbar.', 503);
+  const reply = (value, status = 200) => Response.json(value, {status,headers:{'cache-control':'no-store'}});
+  let portal;
   try {
-    const search = await postSearch(env, query, req.signal, domain);
-    if (!search.ok) return fail('Die Produktsuche meldet HTTP ' + search.status + '.', search.status === 429 ? 429 : 502);
-    const data = await search.json();
-    const candidate = productCandidate(Array.isArray(data.results) ? data.results : [], domain, query);
-    if (!candidate) return fail('Keine passende Produktseite auf ' + domain + ' gefunden.', 404);
+    if (input.interactive === true || !env.TAVILY_API_KEY) {
+      portal = await searchPortal(env.BROWSER,domain,query,req.signal);
+      req.signal.throwIfAborted();
+      if (portal.content) return reply(portal);
+      if (!env.TAVILY_API_KEY) return reply(portal,portal.limited ? 429 : 422);
+    }
+
+    const search = await postSearch(env,query,req.signal,domain);
+    const data = search.ok ? await search.json() : null;
+    const candidate = productCandidate(Array.isArray(data?.results) ? data.results : [],domain,query);
+    if (!candidate) {
+      if (!portal) {
+        portal = await searchPortal(env.BROWSER,domain,query,req.signal);
+        if (portal.content) return reply(portal);
+      }
+      const reason = search.ok ? 'Die Websuche hat keine passende Produktseite gefunden.' : 'Die Produktsuche meldet HTTP ' + search.status + '.';
+      return reply({actions:portal.actions,error:portal.error + ' ' + reason},portal.limited ? 429 : 422);
+    }
+
     const retrievedAt = new Date().toISOString();
-    const direct = await readArticle(candidate.url, env.BROWSER, req.signal, domain);
+    // A rate-limited portal session already exhausted the bounded retry.
+    const direct = portal?.limited ? null : await readArticle(candidate.url,env.BROWSER,req.signal,domain);
     req.signal.throwIfAborted();
-    if (direct.status !== 429) return direct;
-    const limit = await direct.json();
-    return priceSearchFallback(candidate.hit, limit.error, retrievedAt) ||
-      Response.json({ ...limit, error: limit.error + ' Die Websuche liefert zu dieser Produktseite ebenfalls keinen nutzbaren Auszug.' },
-        { status: 429, headers: { 'cache-control': 'no-store' } });
+    let response = direct;
+    if (!direct || direct.status === 429) {
+      const limit = direct ? await direct.json() : {error:portal.error,foundUrl:candidate.url.href};
+      response = priceSearchFallback(candidate.hit,limit.error,retrievedAt) ||
+        reply({...limit,error:limit.error + ' Die Websuche liefert zu dieser Produktseite ebenfalls keinen nutzbaren Auszug.'},429);
+    }
+    if (!portal) return response;
+    const result = await response.json();
+    const notices = [...new Set([portal.error,result.browserNotice].filter(Boolean))];
+    return reply({...result,actions:portal.actions,browserNotice:notices.join(' ') + ' Als Ersatz wurde die Websuche verwendet.'},response.status);
   } catch {
-    return fail(req.signal.aborted ? 'Preisvergleich gestoppt.' : 'Die Produktsuche ist fehlgeschlagen.', req.signal.aborted ? 499 : 502);
+    return reply({actions:portal?.actions,error:req.signal.aborted ? 'Preisvergleich gestoppt.' : 'Die Produktsuche ist fehlgeschlagen.'},req.signal.aborted ? 499 : 502);
   }
 }
 
@@ -175,17 +245,8 @@ async function readArticle(url, browser, signal, productDomain = '') {
       allowRequestPattern: ['^https://(?:' + allowedOrigins + ')/'],
       rejectResourceTypes: ['image', 'media', 'font']
     });
-    let response = await open();
-    if (response.status === 429) {
-      let limit = await browserLimit(response);
-      if (productDomain && limit.waitMs !== null && limit.waitMs <= 15000) {
-        await waitForBrowser(limit.waitMs + 250, signal);
-        signal.throwIfAborted();
-        response = await open();
-        if (response.status === 429) limit = await browserLimit(response);
-      }
-      if (response.status === 429) return fail(limit.message, 429);
-    }
+    const {response,limit} = await openBrowser(open,signal,!!productDomain);
+    if (limit) return fail(limit.message,429);
     signal.throwIfAborted();
     if (!response.ok) return fail('Der Browserdienst meldet HTTP ' + response.status + '.', 502);
     const data = await response.json();

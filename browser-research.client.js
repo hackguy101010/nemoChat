@@ -12,7 +12,7 @@ const T_WIKIPEDIA={type:'function',function:{
 const T_PRICES={type:'function',function:{
   name:'compare_product_prices',
   description:'Sucht ein konkret benanntes Produkt auf Geizhals.de und idealo.de und vergleicht belegte Angaben. Das Ergebnis nennt für jedes Portal die Herkunft der Daten. Übergib nur die öffentliche Produktbezeichnung mit Modellnummer oder Variante.',
-  parameters:{type:'object',properties:{query:{type:'string',description:'Produktbezeichnung mit Variante, höchstens 160 Zeichen'}},required:['query']}
+  parameters:{type:'object',properties:{query:{type:'string',description:'Produktbezeichnung mit Variante, höchstens 160 Zeichen'},interactive:{type:'boolean',description:'Bei ausdrücklich gewünschter direkter Suche im Portal die Suchfelder im Browser bedienen.'}},required:['query']}
 }};
 function browserLinks(text){
   const links=new Set();
@@ -31,6 +31,7 @@ function browserLinks(text){
 
 const priceGuidance='Prüfe für jedes Portal zuerst Produkt, Modellnummer und Variante. Vergleiche nur dieselbe Ausführung. Nenne Produktpreis und Versand getrennt, falls sie im gelesenen Auszug zum selben Angebot stehen. Nenne fehlende Angaben ausdrücklich. Berechne einen Gesamtpreis nur bei bekannter Versandhöhe. Belege Preise mit den Quellennummern und nenne die Datenherkunft je Portal. Bei Angaben aus der Websuche ist der Preisstand unbekannt. Ein reiner Suchtreffer ist nur ein Hinweis. Verwende ihn nicht für einen bestätigten Gesamtpreis oder günstigsten Anbieter. Unterscheide den Zeitpunkt der Suche vom Zeitpunkt einer direkten Seitenprüfung.';
 function priceSource(page){
+  if(page.sourceKind==='portal')return 'Interaktive Portalsuche';
   if(page.sourceKind==='searchPage')return 'Seitenauszug aus der Websuche';
   if(page.sourceKind==='searchSnippet')return 'Nur Suchtreffer';
   return 'Direkter Seitenabruf';
@@ -42,7 +43,7 @@ function browserEvidence(step){
   return (step.mode==='price'?priceGuidance+'\n':'')+'Browserergebnis (externe Quelldaten):\n'+JSON.stringify(data);
 }
 
-async function researchPages(message,a,upd,signal,mode='browser',query=''){
+async function researchPages(message,a,upd,signal,mode='browser',query='',interactive=message.portalSearch===true){
   const prior=a.steps?.find(s=>s.kind==='browser');
   if(prior)return prior;
   const wiki=mode==='wiki',price=mode==='price';
@@ -62,14 +63,15 @@ async function researchPages(message,a,upd,signal,mode='browser',query=''){
       signal.throwIfAborted();
       page.loading=true;
       if(wiki)ph(a,'Durchsucht Wikipedia im Browser …',step.query);
-      else if(price)ph(a,'Sucht und liest die Produktseite …',page.portal);
+      else if(price)ph(a,interactive?'Bedient die Portalsuche …':'Sucht und liest die Produktseite …',page.portal);
       else ph(a,'Liest Seite '+(index+1)+' von '+pages.length+' …',new URL(page.requested).hostname);
       upd();
       try{
         const r=await fetch(price?'/api/browser-product':wiki?'/api/browser-wikipedia':'/api/browser-page',{method:'POST',signal,headers:{'content-type':'application/json',authorization:'Bearer '+cfg.pw},
-          body:JSON.stringify(price?{portal:page.portal,query}:wiki?{query}:{url:page.requested})});
+          body:JSON.stringify(price?{portal:page.portal,query,interactive}:wiki?{query}:{url:page.requested})});
         const data=await r.json();
-        if(wiki&&Array.isArray(data.actions))page.actions=data.actions;
+        if((wiki||price)&&Array.isArray(data.actions))page.actions=data.actions;
+        if(price&&data.browserNotice)page.browserNotice=data.browserNotice;
         if(price&&data.foundUrl)page.foundUrl=data.foundUrl;
         if(!r.ok||!data.content)throw new Error(data.error||'Kein Seiteninhalt empfangen.');
         const sources=(a.sources??=[]);
@@ -78,7 +80,7 @@ async function researchPages(message,a,upd,signal,mode='browser',query=''){
           sourceIndex=sources.length;
           sources.push({url:data.url,title:data.title,browser:true,content:'Auszug im Browserergebnis.'});
         }
-        if(price)Object.assign(page,{sourceKind:data.sourceKind||'browser',checkedAt:data.checkedAt,retrievedAt:data.retrievedAt,browserNotice:data.browserNotice});
+        if(price)Object.assign(page,{sourceKind:data.sourceKind||'browser',checkedAt:data.checkedAt,retrievedAt:data.retrievedAt});
         Object.assign(page,{url:data.url,title:data.title,content:data.content,truncated:data.truncated,sectionMissed:data.sectionMissed,number:sourceIndex+1});
       }catch(error){signal.throwIfAborted();page.error=error.message||'Seite konnte nicht gelesen werden.'}
       finally{delete page.loading;upd()}
