@@ -1,11 +1,21 @@
-# Nemo Chat (Etappe 1)
+# Nemo Chat
 
-Dieses Paket besteht aus nur 5 Dateien ohne Ordner. Die Oberfläche steckt in `worker.js`.
+Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) enthält den aktuellen Stand, die Bedienung der einzelnen Funktionen und die nächsten Entwicklungsschritte.
 
-1. Neues **öffentliches** GitHub-Repository anlegen und diese 5 Dateien hochladen (Add file → Upload files).
-2. Öffne `https://deploy.workers.cloudflare.com/?url=https://github.com/DEIN-NAME/DEIN-REPO` und folge den Schritten.
-3. Trage `NVIDIA_API_KEY` und `APP_PASSWORD` ein und starte das Deployment.
-4. Öffne die `…workers.dev`-Adresse, gib in den Einstellungen das Passwort ein und teste die Verbindung.
+## Ausprobieren
 
-Installieren: Windows über das Installieren-Symbol in Edge/Chrome, Android über Chrome-Menü → „App installieren“.
-Updates: neue `worker.js` im Repo hochladen, die alte wird überschrieben.
+- Unter **Plus → Kartensuche** zum Beispiel `Semperoper Dresden → Frauenkirche Dresden` eingeben, beide Orte öffnen und **Messen** wählen.
+- Unter **Plus → Google Drive** eine Datei über das Gerät auswählen. Die [Einrichtung des direkten Google-Zugriffs](INTEGRATIONEN.md) ist optional.
+- Unter **Geplante Aufgaben** stehen Zeitpläne und die Ergebnisse von Hintergrundaufträgen.
+
+Die Version steht unten in der Seitenleiste. Unter Windows lässt sich die App über das Installieren-Symbol von Edge oder Chrome installieren. Auf Android bietet das Chrome-Menü **App installieren** an.
+
+## Entwicklung und Veröffentlichung
+
+Die Oberfläche liegt in `chat.html`, der Worker in `worker.js`. Die Aufgabenansicht, Werkzeuge und Vorschauen haben eigene Dateien. Beim Build erstellt `office/build.mjs` die statischen Assets. Verwende für Änderungen das vollständige Repository.
+
+1. Abhängigkeiten mit `npm install` und Chromium mit `npx playwright install chromium` installieren.
+2. Mit `npm test` die [lokalen Tests](tests/README.md) einschließlich Wrangler-Build ausführen. Für lokale Entwicklung mit `npm run dev` die Werte aus `.dev.vars.example` in einer lokalen `.dev.vars` setzen.
+3. Die bestehende Cloudflare-Installation veröffentlicht Änderungen an `main` automatisch. Nach dem Build die Seite neu laden, die Version und die geänderten Funktionen prüfen.
+
+Eine eigene Installation benötigt die Bindungen aus `wrangler.jsonc`, darunter eine D1-Datenbank als `DB` und Browser Rendering als `BROWSER`. `NVIDIA_API_KEY` und `APP_PASSWORD` in Cloudflare hinterlegen. Beim ersten Öffnen das App-Passwort in **Einstellungen** eingeben und die Verbindung testen.

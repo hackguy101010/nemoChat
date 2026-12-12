@@ -210,6 +210,12 @@ Die [Browsertests](tests/README.md) lassen sich mit `npm test` wiederholen.
 
 Beim Wechsel zwischen A und B und beim Einblenden der Messung behält Nemo die exakten Koordinaten bei. Dadurch zeigt das Fadenkreuz am ausgewählten Ort auch auf großen Bildschirmen 0 m an. Die Messung bleibt beim Ändern der Fenstergröße erhalten.
 
+## Google Drive · v15.0
+
+**Plus → Google Drive** bietet die Dateiauswahl des Geräts und optional die direkte Anmeldung mit Google an. [Einrichtung, Formate und Test mit einer eigenen Datei](INTEGRATIONEN.md) beschreiben beide Wege. Der Direktzugriff braucht die drei Google-Einstellungen in Cloudflare. Dateien werden an den aktuellen Entwurf angehängt. Textdateien lassen sich jetzt auch direkt aus dem Entwurf heraus öffnen.
+
+Die automatischen Tests verwenden simulierte Antworten für die Google-Anmeldung, die Dateiauswahl und den Download. Offen bleibt der Test mit einem echten Google-Konto nach Einrichtung des Direktzugriffs.
+
 ## Nächste Erweiterungen
 
-Die Reihenfolge ist Google Drive, Google Kalender, Gmail und GitHub mit Projektbearbeitung. [Schnittstellen, Anmeldung und Testfälle](INTEGRATIONEN.md) sind für alle vier geprüft und als Plan beschrieben. Weitere Erweiterungen folgen danach. Die nächsten SSH-Aktionen sind auf Wunsch zurückgestellt.
+Nach dem Test der Drive-Anmeldung folgen Google Kalender, Gmail und GitHub mit Projektbearbeitung. [Schnittstellen, Anmeldung und Testfälle](INTEGRATIONEN.md#weitere-geplante-integrationen) sind für alle drei beschrieben. Weitere Erweiterungen folgen danach. Die nächsten SSH-Aktionen sind auf Wunsch zurückgestellt.

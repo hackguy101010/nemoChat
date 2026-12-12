@@ -1,26 +1,52 @@
-# Geplante Verbindungen für Nemo Chat
+# Google Drive in Nemo Chat einrichten
 
-Die Anmeldungen erfolgen in Nemo selbst. Wer in einer anderen Anwendung Google oder GitHub verbunden hat, gibt Nemo dadurch keinen Zugriff. Alle vier Anbindungen sind hier als Plan beschrieben. Die bisherige SSH-Anbindung bleibt unverändert.
+## Eine Datei anhängen
 
-## 1. Google Drive
+Öffne **Plus → Google Drive → Über das Gerät auswählen**. Wenn Drive in der Dateiauswahl deines Handys oder PCs auftaucht, kannst du sofort eine dort gespeicherte Datei wählen. Für diesen Weg genügt der bestehende Gerätezugriff.
 
-Als erster Schritt soll **Plus → Google Drive** eine ausgewählte Datei an den Entwurf anhängen. Die Auswahl erfolgt über den [Google Picker](https://developers.google.com/workspace/drive/picker/guides/web-picker-sample). Der Browser holt bei Bedarf über [Google Identity Services](https://developers.google.com/identity/oauth2/web/guides/use-token-model) einen kurzlebigen Zugriffstoken. Für die Webanwendung werden eine OAuth-Client-ID, die Google-Cloud-Projektnummer und ein auf die Website und Picker API beschränkter API-Schlüssel benötigt. Drive API und Picker API im gleichen Projekt aktivieren und die genaue Webadresse als JavaScript-Ursprung eintragen.
+Für die Google-Auswahl direkt im Browser richtest du einmalig die folgenden Werte ein. Die Verbindung von Google Drive mit ChatGPT ist davon unabhängig.
 
-Die Berechtigung [drive.file](https://developers.google.com/workspace/drive/api/guides/api-specific-auth) beschränkt den Zugriff auf für die App freigegebene oder mit ihr erstellte Dateien. Sie erlaubt auch Änderungen. Die erste Version soll ausschließlich ausgewählte Inhalte lesen. Der Entwurf bleibt bis zum Senden bearbeitbar. Bei Abbruch, abgelaufener Anmeldung, zu großer Datei oder fehlender Freigabe müssen bestehende Anhänge und der Text erhalten bleiben.
+## Direktzugriff für den eigenen Cloudflare Worker
 
-## 2. Google Kalender
+1. Öffne in der [Google Cloud Console](https://console.cloud.google.com/) ein eigenes Projekt für Nemo. Notiere die **numerische Projektnummer**. Aktiviere im gleichen Projekt die [Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com) und die [Google Picker API](https://console.cloud.google.com/apis/library/picker.googleapis.com).
+2. Richte auf der [Google Auth Platform](https://developers.google.com/workspace/guides/configure-oauth-consent) den Zustimmungsbildschirm ein. Bei privater Nutzung im externen Testmodus füge dein Google-Konto unter **Zielgruppe** als Testnutzer hinzu. Unter **Datenzugriff** wähle den Bereich `https://www.googleapis.com/auth/drive.file`.
+3. Erstelle einen [OAuth-Client für eine Webanwendung](https://developers.google.com/workspace/guides/create-credentials). Trage unter **Autorisierte JavaScript-Quellen** den Ursprung ein, den du für Nemo verwendest, hier `https://nemo-chat.hackguy-101010.workers.dev`. Kopiere die Client-ID. Nemo benötigt kein Client-Secret.
+4. Erstelle einen separaten [Browser-API-Schlüssel für den Picker](https://developers.google.com/workspace/drive/picker/guides/web-picker-sample). Beschränke ihn unter **Websites** auf `https://nemo-chat.hackguy-101010.workers.dev/*` und unter **API-Einschränkungen** auf die Google Picker API. Passe die Adresse bei einer eigenen Domain an.
+5. Öffne in [Cloudflare](https://developers.cloudflare.com/workers/configuration/environment-variables/) **Workers & Pages → nemo-chat → Settings → Variables and Secrets**. Ergänze die drei Werte aus demselben Google-Projekt und veröffentliche die Einstellungen mit **Deploy**. Die App liefert diese Browser-Konfiguration nach Anmeldung mit dem Nemo-Passwort an den Browser. Verwende ausschließlich den eingeschränkten Browser-Schlüssel und keine privaten Schlüssel. Trage die Werte weder in GitHub noch in eine Chatnachricht ein.
+
+| Cloudflare-Variable | Wert |
+|---|---|
+| `GOOGLE_CLIENT_ID` | OAuth-Client-ID mit der Endung `.apps.googleusercontent.com` |
+| `GOOGLE_PROJECT_NUMBER` | Numerische Projektnummer |
+| `GOOGLE_PICKER_API_KEY` | Auf die Website und die Picker API beschränkter Browser-Schlüssel |
+
+## Die Verbindung ausprobieren
+
+Lade Nemo neu. Schreibe „Fasse das Dokument zusammen“ in einen neuen Entwurf. Öffne **Plus → Google Drive → Mit Google anmelden und Datei wählen**. Wähle dein Konto und ein kleines Testdokument ohne vertrauliche Daten. Der Dateiname erscheint als Anhang. Klicke für eine Textvorschau darauf. Mit **×** entfernst du den Anhang. Erst **Senden** fügt ihn der Unterhaltung hinzu. Danach gelten dieselben Regeln für Synchronisation und Modellzugriff wie bei anderen Chat-Anhängen.
+
+Bei Problemen prüfe zuerst das App-Passwort, deine Testnutzer-Adresse, den genauen Ursprung und die Pop-up-Freigabe für Nemo. Solange mindestens eine der drei Variablen fehlt, zeigt Nemo nur die Geräteauswahl an.
+
+## Was wird übertragen?
+
+Der [Google Picker](https://developers.google.com/workspace/drive/picker/guides/overview) und die [Google-Anmeldung](https://developers.google.com/identity/oauth2/web/guides/use-token-model) laden erst beim Öffnen des eingerichteten Drive-Dialogs. Der Browser verwendet für die Auswahl einen kurzlebigen Zugriffstoken. Nemo speichert ihn nicht im Chat oder beim Worker. Die Berechtigung [drive.file](https://developers.google.com/workspace/drive/api/guides/api-specific-auth) kann für die App freigegebene Dateien auch ändern. Die Importfunktion nutzt ausschließlich Lesezugriffe. Der Anhang ist eine Kopie. Spätere Änderungen in Drive aktualisieren ihn nicht.
+
+Pro direktem Import sind bis zu 8 MiB möglich. Google-Dokumente und Präsentationen werden als Text, Tabellen mit ihrem ersten Blatt als CSV und Zeichnungen als PDF [exportiert](https://developers.google.com/workspace/drive/api/guides/ref-export-formats). Andere herunterladbare Dateien übernimmt Nemo im ursprünglichen Format. Bei Tabellen mit mehreren Blättern kannst du stattdessen eine lokal exportierte Datei anhängen.
+
+## Weitere geplante Integrationen
+
+### Google Kalender
 
 Zuerst über die [Calendar API](https://developers.google.com/workspace/calendar/api/auth) eigene Termine für einen angegebenen Zeitraum anzeigen. Dazu reicht `calendar.events.owned.readonly`. Für fremde geteilte Kalender wäre `calendar.events.readonly` weiter gefasst. Zum Erstellen und Bearbeiten eigener Termine erst bei Bedarf `calendar.events.owned` anfordern. Vor Änderungen Datum, Ortszeit, Zeitzone, Wiederholung und Gäste anzeigen und bestätigen lassen.
 
 Testfälle umfassen ganztägige Termine, Sommerzeitwechsel, Terminserien und einen Abbruch vor dem Speichern. Die autonome Terminüberwachung wäre ein eigener Schritt mit serverseitiger Anmeldung.
 
-## 3. Gmail
+### Gmail
 
 Suche und Leseansicht über die [Gmail API](https://developers.google.com/workspace/gmail/api/auth/scopes) erfordern `gmail.readonly`. Ein Antwortentwurf kann zunächst im Chat bleiben. Das Speichern eines Entwurfs im Postfach benötigt `gmail.compose`, das auch Versand erlaubt. Für reinen Versand steht `gmail.send` zur Verfügung. Lese- und Entwurfsberechtigungen zählen zu den eingeschränkten Berechtigungen. Vor Freigabe für weitere Nutzer die Prüfanforderungen von Google klären.
 
 Empfänger, Betreff, Inhalt und Anhänge vor dem Versand anzeigen. Eine gelesene E-Mail darf selbst keinen Versand auslösen. Mit einem Testpostfach Abbruch, Antwort an mehrere Empfänger und doppeltes Klicken prüfen.
 
-## 4. GitHub-Projekte bearbeiten
+### GitHub-Projekte bearbeiten
 
 Eine auf ausgewählte Repositories beschränkte [GitHub App](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app) liefert dem Cloudflare Worker kurzlebige Installationstoken. Der private Schlüssel bleibt als Worker-Secret auf dem Server. Zunächst mit Leserechten den Dateibaum und den Ausgangscommit anzeigen. Später über die [Git-Datenbank](https://docs.github.com/en/rest/git/refs) mit `Contents: write` mehrere Dateien als gemeinsamen Commit speichern. Für [Pull Requests](https://docs.github.com/en/rest/pulls/pulls) kommt `Pull requests: write` hinzu.
 

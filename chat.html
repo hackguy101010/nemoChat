@@ -67,6 +67,11 @@ main{flex:1;display:flex;flex-direction:column;min-width:0}
 #input-icon{position:absolute;top:12px;left:10px;line-height:1.45;font-size:15px;pointer-events:none}
 #t{display:block;width:100%;min-width:0;resize:none;max-height:200px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:11px 12px 11px 37px;font:inherit}
 dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px;width:min(440px,92vw);padding:18px}
+#drive-dialog{max-height:90dvh;overflow:auto;line-height:1.45}
+#drive-dialog h3{margin:0}#drive-dialog p{font-size:14px}
+#drive-dialog small{display:block;color:var(--mute)}
+#drive-dialog button:not([hidden]){display:block;margin-top:12px;width:100%}
+#drive-dialog a{color:var(--accent)}
 #ssh-dialog{max-height:88dvh;overflow:auto}#ssh-dialog pre,#ssh-dialog code{white-space:pre-wrap;overflow-wrap:anywhere}#ssh-dialog li+li{margin-top:.6em}
 dialog::backdrop{background:#0008}
 dialog label{display:block;margin:12px 0 4px;font-size:14px;color:var(--mute)}
@@ -180,7 +185,7 @@ main{container-type:inline-size}
 </head>
 <body>
 <div id="app">
-<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v14.4.1</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
+<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v15.0</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
 <main>
 <div id="top"><button id="menu" type="button" aria-label="Chatliste" aria-controls="side">☰</button><h2 id="ttl">Neuer Chat</h2><button id="current-project" type="button" title="Projektübersicht öffnen" hidden></button>
@@ -207,6 +212,7 @@ main{container-type:inline-size}
     <button type="button" id="toolsToggle" aria-label="Werkzeuge" title="Werkzeuge" aria-controls="toolsPanel" aria-expanded="false">+</button>
     <div id="toolsPanel" role="group" aria-label="Werkzeuge" hidden>
       <button type="button" id="at"><span class="tool-icon" aria-hidden="true">📎</span><span>Datei anhängen</span></button>
+      <button type="button" id="drive-tool" aria-haspopup="dialog"><span class="tool-icon" aria-hidden="true">📁</span><span>Google Drive</span></button>
       <button type="button" id="wb" aria-pressed="false"><span class="tool-icon" aria-hidden="true">🌐</span><span>Websuche</span></button>
       <button type="button" id="map-tool" aria-pressed="false" title="Ortsnamen oder Adresse auf der Karte suchen"><span class="tool-icon" aria-hidden="true">🗺️</span><span>Kartensuche</span></button>
       <button type="button" id="price-tool" aria-pressed="false" title="Produktseiten von Geizhals und idealo vergleichen"><span class="tool-icon" aria-hidden="true">🏷️</span><span>Preisvergleich</span></button>
@@ -232,6 +238,21 @@ main{container-type:inline-size}
 <header><h2 id="preview-name">Dateivorschau</h2><a id="preview-download" hidden>Herunterladen</a><button type="button" id="close-preview" aria-label="Vorschau schließen" title="Schließen">×</button></header>
 <div id="preview-content"></div></aside>
 </div>
+<dialog id="drive-dialog" aria-labelledby="drive-heading">
+  <h3 id="drive-heading">Google Drive</h3>
+  <p>Wähle eine Datei als Anhang für deinen Entwurf. Du kannst sie vor dem Senden prüfen und entfernen.</p>
+  <p id="drive-status" role="status"></p>
+  <div id="drive-direct" hidden>
+    <small>Die Google-Freigabe erlaubt auch Änderungen. Nemo liest nur die ausgewählte Datei (bis 8 MiB). Docs und Präsentationen werden als Text übernommen, bei Tabellen nur das erste Blatt als CSV.</small>
+    <button id="drive-pick" class="p" type="button">Mit Google anmelden und Datei wählen</button>
+  </div>
+  <div id="drive-options">
+    <button id="drive-local" type="button">Über das Gerät auswählen</button>
+    <p>Wähle im Dateifenster „Drive“, falls Google Drive dort eingerichtet ist.</p>
+    <a id="drive-setup" href="https://github.com/hackguy101010/nemoChat/blob/main/INTEGRATIONEN.md" target="_blank" rel="noopener noreferrer">Direktzugriff einrichten</a>
+  </div>
+  <button id="drive-cancel" type="button">Schließen</button>
+</dialog>
 <dialog id="edit-message" aria-labelledby="edit-heading">
   <form id="edit-form">
     <h3 id="edit-heading">Nachricht bearbeiten</h3>
@@ -994,6 +1015,7 @@ async function* modelEvents(response){
 }
 /* CHAT AGENTS */
 /* SSH RESOURCE */
+/* GOOGLE DRIVE */
 /* BROWSER RESEARCH */
 function repositoryName(value){
   let path=value.trim();
@@ -2123,7 +2145,7 @@ function previewType(name,type=''){
   if(officeMimes.has(declared)||(byName==='application/octet-stream'&&declared.startsWith('text/')))return declared;
   return /^(image|audio|video)\//.test(declared)||declared==='application/pdf'?declared:byName;
 }
-function previewable(type){return officeMimes.has(type)||['application/pdf','text/html','text/x-python'].includes(type)||/^(image|audio|video)\//.test(type)}
+function previewable(type){return officeMimes.has(type)||type==='application/pdf'||/^(text|image|audio|video)\//.test(type)}
 function docKind(doc){return previewType(doc.name,doc.localFile?.type||doc.type||(okImg(doc.img)?'image/jpeg':''))}
 function openDoc(doc,trigger){
   if(!doc)return;

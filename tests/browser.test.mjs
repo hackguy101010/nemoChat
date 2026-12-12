@@ -1,3 +1,4 @@
+import {timingSafeEqual} from 'node:crypto';
 import {after, before, test} from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
@@ -16,6 +17,8 @@ const places=[
 ];
 
 before(async()=>{
+  // Node's Web Crypto lacks the Workers-specific comparison method.
+  crypto.subtle.timingSafeEqual??=timingSafeEqual;
   // Exercise the real asset build and Wrangler text imports, without a deployment or credentials.
   const dir=mkdtempSync(join(tmpdir(),'nemo-test-'));
   try{
@@ -268,4 +271,161 @@ test('Wide map keeps exact coordinates when switching between nearby points at t
   await page.keyboard.press('m');
   await page.keyboard.press('m');
   assert.match(await reading.innerText(),/A · 527 m \/ B · 0 m\s+51\.05190, 13\.74150/);
+});
+
+const googleEnv={APP_PASSWORD:'test',GOOGLE_PROJECT_NUMBER:'123456789',
+  GOOGLE_CLIENT_ID:'123456789-demo.apps.googleusercontent.com',GOOGLE_PICKER_API_KEY:'AIza'+'X'.repeat(35)};
+async function configResponse(env,password){
+  return worker.fetch(new Request(base+'/api/drive-config',{headers:{authorization:'Bearer '+password}}),env);
+}
+test('Only authorized clients get public Picker settings, never unrelated credentials',async()=>{
+  assert.equal((await configResponse(googleEnv,'wrong')).status,401);
+  assert.deepEqual(await (await configResponse({APP_PASSWORD:'test'},'test')).json(),{enabled:false});
+  assert.equal((await configResponse({...googleEnv,GOOGLE_PROJECT_NUMBER:'abc'},'test')).status,400);
+  const config=await configResponse({...googleEnv,GOOGLE_CLIENT_SECRET:'never-return'},'test');
+  assert.equal(config.headers.get('cache-control'),'no-store');
+  assert.deepEqual(await config.json(),{enabled:true,appId:googleEnv.GOOGLE_PROJECT_NUMBER,
+    clientId:googleEnv.GOOGLE_CLIENT_ID,apiKey:googleEnv.GOOGLE_PICKER_API_KEY});
+});
+
+async function driveChat(t,{enabled=true,mobile=false,selection='picked',metadata,content='Ein Dokument',failure}={}){
+  const {page,requests}=await openChat(t,mobile);
+  const traffic=[],downloads=[];
+  page.on('request',req=>{
+    if(req.url().startsWith(base))traffic.push(JSON.stringify([req.headers(),req.postData()]));
+  });
+  await page.route(base+'/api/drive-config',async route=>{
+    const response=await worker.fetch(new Request(route.request().url(),{headers:route.request().headers()}),
+      enabled?googleEnv:{APP_PASSWORD:'test'});
+    await route.fulfill({status:response.status,json:await response.json()});
+  });
+  await page.route('https://accounts.google.com/gsi/client',route=>route.fulfill({contentType:'text/javascript',body:`
+    window.google??={};
+    google.accounts={oauth2:{
+      initTokenClient(options){
+        window.requestedScope=options.scope;
+        return {requestAccessToken(){
+          if('${selection}'==='denied')options.callback({error:'denied'});
+          else options.callback({access_token:'test-access-token'});
+        }};
+      },
+      hasGrantedAllScopes(){return true}
+    }};`}));
+  await page.route('https://apis.google.com/js/api.js',route=>route.fulfill({contentType:'text/javascript',body:`
+    window.google??={};
+    window.gapi={load(component,{callback}){
+      google.picker={Action:{PICKED:'picked',CANCEL:'cancel'},ViewId:{DOCS:'docs'},Response:{DOCUMENTS:'docs'},Document:{ID:'id'},
+        PickerBuilder:class {
+          setAppId(){return this} setDeveloperKey(){return this} setLocale(){return this}
+          setOAuthToken(){return this} addView(){return this}
+          setCallback(cb){this.cb=cb;return this}
+          build(){return {dispose(){},setVisible:()=>this.cb({action:'${selection}',docs:[{id:'one-file'}]})}}
+        }
+      };
+      callback();
+    }};`}));
+  await page.route('https://www.googleapis.com/drive/v3/files/**',async route=>{
+    const r=route.request(),url=new URL(r.url());
+    downloads.push({method:r.method(),url,authorization:r.headers().authorization});
+    const headers={'access-control-allow-origin':base};
+    if(failure)return route.fulfill({status:failure,headers,json:{error:'test'}});
+    if(url.searchParams.has('fields'))return route.fulfill({headers,json:metadata||{name:'Notizen',mimeType:'application/vnd.google-apps.document'}});
+    return route.fulfill({headers,body:content,contentType:'text/plain'});
+  });
+  await page.fill('#t','Meine Frage dazu');
+  await page.click('#toolsToggle');
+  await page.click('#drive-tool');
+  return {page,requests,traffic,downloads};
+}
+
+test('Drive without setup offers the device chooser on mobile',async t=>{
+  const {page,requests}=await driveChat(t,{enabled:false,mobile:true});
+  await page.getByText(/Direktzugriff ist noch nicht eingerichtet/).waitFor();
+  assert.equal(await page.isVisible('#drive-pick'),false);
+  const chooser=page.waitForEvent('filechooser');
+  await page.tap('#drive-local');
+  await (await chooser).setFiles({name:'Vom Gerät.txt',mimeType:'text/plain',buffer:Buffer.from('Beispieltext')});
+  await page.locator('#chips [data-doc]').tap();
+  await page.getByText('Beispieltext').waitFor();
+  assert.equal(await page.inputValue('#t'),'Meine Frage dazu');
+  assert.ok(!requests.includes('/api/chat'));
+});
+
+test('Drive imports a Doc into an unsent draft and keeps the token out of Nemo',async t=>{
+  const {page,traffic,downloads,requests}=await driveChat(t);
+  await page.click('#drive-pick');
+  await page.locator('#chips [data-doc]').click();
+  await page.getByText('Ein Dokument').waitFor();
+  assert.equal(await page.evaluate(()=>window.requestedScope),'https://www.googleapis.com/auth/drive.file');
+  assert.deepEqual(downloads.map(d=>d.method),['GET','GET']);
+  assert.ok(downloads.every(d=>d.authorization==='Bearer test-access-token'));
+  assert.equal(downloads[1].url.pathname,'/drive/v3/files/one-file/export');
+  assert.equal(downloads[1].url.searchParams.get('mimeType'),'text/plain');
+  assert.equal(await page.inputValue('#t'),'Meine Frage dazu');
+  assert.ok(!requests.includes('/api/chat'));
+  await page.click('#close-preview');
+  await page.click('#sd');
+  await page.locator('.a').getByText('Testantwort').waitFor();
+  assert.ok(traffic.some(r=>r.includes('Ein Dokument')));
+  assert.ok(!traffic.some(r=>r.includes('test-access-token')));
+  assert.equal(await page.evaluate(()=>JSON.stringify(localStorage).includes('test-access-token')),false);
+});
+
+for(const [name,mimeType,expected] of [
+  ['Tabelle','application/vnd.google-apps.spreadsheet','text/csv'],
+  ['Info.txt','text/plain','media']
+]){
+  test('Drive download format for '+name,async t=>{
+    const {page,downloads}=await driveChat(t,{metadata:{name,mimeType}});
+    await page.click('#drive-pick');
+    await page.locator('#chips [data-doc]').waitFor();
+    assert.equal(downloads[1].url.searchParams.get(expected==='media'?'alt':'mimeType'),expected);
+    await page.click('#chips [data-x]');
+    assert.equal(await page.locator('#chips .chip').count(),0);
+    assert.equal(await page.inputValue('#t'),'Meine Frage dazu');
+  });
+}
+
+for(const [reason,setup,warning,n] of [
+  ['cancel',{selection:'cancel'},null,0],
+  ['no consent',{selection:'denied'},/nicht freigegeben/,0],
+  ['expired login',{failure:401},/abgelaufen/,1],
+  ['oversized file',{metadata:{size:8388609,mimeType:'text/plain'}},/größer als 8 MiB/,1],
+  ['oversized export',{content:'x'.repeat(8388609)},/größer als 8 MiB/,2],
+  ['download prohibited',{metadata:{capabilities:{canDownload:false}}},/nicht zum Herunterladen/,1]
+]){
+  test('Drive preserves draft and existing attachments on '+reason,async t=>{
+    const {page,requests,downloads}=await driveChat(t,setup);
+    await page.setInputFiles('#fi',{name:'Vorher.txt',mimeType:'text/plain',buffer:Buffer.from('Vorhandener Text')});
+    await page.click('#drive-pick');
+    if(warning){
+      await page.getByText(warning).waitFor();
+      await page.click('#drive-cancel');
+    }
+    await page.locator('#drive-dialog').waitFor({state:'hidden'});
+    assert.equal(downloads.length,n);
+    assert.equal(await page.locator('#chips .chip').count(),1);
+    assert.match(await page.innerText('#chips'),/Vorher.txt/);
+    assert.equal(await page.inputValue('#t'),'Meine Frage dazu');
+    assert.ok(!requests.includes('/api/chat'));
+  });
+}
+
+test('Closing the Drive dialog cancels a download and leaves no pending attachment',async t=>{
+  const {page}=await driveChat(t,{mobile:true});
+  const continued=Promise.withResolvers();
+  await page.route('https://www.googleapis.com/drive/v3/files/**',async route=>{
+    await continued.promise;
+    await route.fulfill({headers:{'access-control-allow-origin':base},json:{name:'Abgebrochen',mimeType:'text/plain'}});
+  });
+  const sent=page.waitForRequest('https://www.googleapis.com/drive/v3/files/**');
+  try{
+    await page.tap('#drive-pick');
+    await sent;
+    await page.tap('#drive-cancel');
+  }finally{continued.resolve()}
+  assert.equal(await page.locator('#drive-dialog').isVisible(),false);
+  assert.equal(await page.locator('#chips .chip').count(),0);
+  assert.equal(await page.inputValue('#t'),'Meine Frage dazu');
+  assert.equal(await page.locator('#sd').isEnabled(),true);
 });
