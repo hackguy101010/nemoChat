@@ -180,6 +180,12 @@ Unter **Plus → Preisvergleich** gilt „Direkt in den Portalen suchen“ für 
 
 Scheitert die direkte Suche, kann Nemo mit der eingerichteten Websuche eine Produktseite finden. Wenn die Websuche keinen passenden Treffer liefert oder kein Schlüssel eingerichtet ist, kann Nemo die Portalsuche auch automatisch versuchen. Der Preisvergleich nutzt nur die öffentliche Produktbezeichnung. Bei Rückfragen stehen die Auszüge im Gespräch zur Verfügung.
 
+### Preisvergleich · v14.3.1
+
+Die direkte Suche öffnet Geizhals und idealo in zwei Tabs derselben Browsersitzung. Auf der Produktseite wartet Nemo auf Preisangaben und berücksichtigt auch Text außerhalb des Hauptbereichs. Bei einer vorübergehenden Begrenzung berücksichtigt der Browser eine Wartezeit von bis zu 25 Sekunden für einen zweiten Versuch. Wenn ein Portal ausfällt, kann Nemo den Vergleich mit Daten der Websuche ergänzen. Die Quellenansicht kennzeichnet die Herkunft je Portal.
+
+Vor dem Kürzen der Auszüge entfernt Nemo Bildadressen, Weiterleitungslinks, ungültige Platzhalter und Preise für ganze Variantengruppen. Zusammenhängende Textabschnitte halten die Angebotsdaten beieinander. Bereits gespeicherte Auszüge werden beim Anzeigen und bei Rückfragen ebenfalls bereinigt.
+
 ## Weitere offene Wünsche
 
 | Bereich | Umfang |

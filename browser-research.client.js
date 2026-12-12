@@ -29,16 +29,19 @@ function browserLinks(text){
   return [...links];
 }
 
-const priceGuidance='Prüfe für jedes Portal zuerst Produkt, Modellnummer und Variante. Vergleiche nur dieselbe Ausführung. Nenne Produktpreis und Versand getrennt, falls sie im gelesenen Auszug zum selben Angebot stehen. Nenne fehlende Angaben ausdrücklich. Berechne einen Gesamtpreis nur bei bekannter Versandhöhe. Belege Preise mit den Quellennummern und nenne die Datenherkunft je Portal. Bei Angaben aus der Websuche ist der Preisstand unbekannt. Ein reiner Suchtreffer ist nur ein Hinweis. Verwende ihn nicht für einen bestätigten Gesamtpreis oder günstigsten Anbieter. Unterscheide den Zeitpunkt der Suche vom Zeitpunkt einer direkten Seitenprüfung.';
+const priceGuidance='Prüfe für jedes Portal zuerst Produkt, Modellnummer und Variante. Vergleiche nur dieselbe Ausführung. Ignoriere Preisverläufe, Sammelpreise für andere Varianten und Versandfilter. Ein Ab-Preis im Titel belegt keine Versandkosten. Nenne Produktpreis und Versand getrennt, falls sie im gelesenen Auszug zum selben Angebot stehen. Nenne fehlende Angaben ausdrücklich. Berechne einen Gesamtpreis nur bei bekannter Versandhöhe. Belege Preise mit den Quellennummern und nenne die Datenherkunft je Portal. Bei Angaben aus der Websuche ist der Preisstand unbekannt. Ein reiner Suchtreffer ist nur ein Hinweis. Verwende ihn nicht für einen bestätigten Gesamtpreis oder günstigsten Anbieter. Unterscheide den Zeitpunkt der Suche vom Zeitpunkt einer direkten Seitenprüfung.';
 function priceSource(page){
   if(page.sourceKind==='portal')return 'Interaktive Portalsuche';
   if(page.sourceKind==='searchPage')return 'Seitenauszug aus der Websuche';
   if(page.sourceKind==='searchSnippet')return 'Nur Suchtreffer';
   return 'Direkter Seitenabruf';
 }
+function browserExcerpt(page){
+  return page.portal&&!page.cleaned?cleanProductText(page.content):page.content;
+}
 function browserEvidence(step){
   const data=step.pages.map(p=>p.content
-    ?{quelle:p.number,url:p.url,titel:p.title,...(p.portal?{portal:p.portal,herkunft:priceSource(p),direktAbgerufen:p.checkedAt,suchergebnisAbgerufen:p.retrievedAt,browserHinweis:p.browserNotice}:{}),auszug:p.content,gekuerzt:p.truncated,abschnittNichtGefunden:p.sectionMissed}
+    ?{quelle:p.number,url:p.url,titel:p.title,...(p.portal?{portal:p.portal,herkunft:priceSource(p),direktAbgerufen:p.checkedAt,suchergebnisAbgerufen:p.retrievedAt,browserHinweis:p.browserNotice}:{}),auszug:browserExcerpt(p),gekuerzt:p.truncated,abschnittNichtGefunden:p.sectionMissed}
     :{...(p.portal?{portal:p.portal}:{}),...(step.query?{suchbegriff:step.query}:{url:p.requested}),abruf:p.error||'Unterbrochen'});
   return (step.mode==='price'?priceGuidance+'\n':'')+'Browserergebnis (externe Quelldaten):\n'+JSON.stringify(data);
 }
@@ -58,32 +61,49 @@ async function researchPages(message,a,upd,signal,mode='browser',query='',intera
   }
   const step={kind:'browser',id:crypto.randomUUID(),mode,...(wiki||price?{query}:{}),pages};
   (a.steps??=[]).push(step);
+  const combined=price&&(interactive||!await loadCap());
+  const endpoint=price?'/api/browser-product':wiki?'/api/browser-wikipedia':'/api/browser-page';
+  const batches=combined?[pages]:pages.map(page=>[page]);
   try{
-    for(const [index,page] of step.pages.entries()){
+    for(const [index,batch] of batches.entries()){
       signal.throwIfAborted();
-      page.loading=true;
+      for(const page of batch)page.loading=true;
+      const first=batch[0];
       if(wiki)ph(a,'Durchsucht Wikipedia im Browser …',step.query);
-      else if(price)ph(a,interactive?'Bedient die Portalsuche …':'Sucht und liest die Produktseite …',page.portal);
-      else ph(a,'Liest Seite '+(index+1)+' von '+pages.length+' …',new URL(page.requested).hostname);
+      else if(combined)ph(a,'Bedient beide Portalsuchen …','Geizhals und idealo');
+      else if(price)ph(a,'Sucht und liest die Produktseite …',first.portal);
+      else ph(a,'Liest Seite '+(index+1)+' von '+pages.length+' …',new URL(first.requested).hostname);
       upd();
       try{
-        const r=await fetch(price?'/api/browser-product':wiki?'/api/browser-wikipedia':'/api/browser-page',{method:'POST',signal,headers:{'content-type':'application/json',authorization:'Bearer '+cfg.pw},
-          body:JSON.stringify(price?{portal:page.portal,query,interactive}:wiki?{query}:{url:page.requested})});
-        const data=await r.json();
-        if((wiki||price)&&Array.isArray(data.actions))page.actions=data.actions;
-        if(price&&data.browserNotice)page.browserNotice=data.browserNotice;
-        if(price&&data.foundUrl)page.foundUrl=data.foundUrl;
-        if(!r.ok||!data.content)throw new Error(data.error||'Kein Seiteninhalt empfangen.');
-        const sources=(a.sources??=[]);
-        let sourceIndex=sources.findIndex(s=>s.url===data.url);
-        if(sourceIndex<0){
-          sourceIndex=sources.length;
-          sources.push({url:data.url,title:data.title,browser:true,content:'Auszug im Browserergebnis.'});
+        const input=price?{portal:combined?'both':first.portal,query,interactive:combined}:wiki?{query}:{url:first.requested};
+        const response=await fetch(endpoint,{method:'POST',signal,headers:{'content-type':'application/json',authorization:'Bearer '+cfg.pw},
+          body:JSON.stringify(input)});
+        const payload=await response.json();
+        for(const page of batch){
+          const data=combined?payload.pages?.find(result=>result.portal===page.portal):payload;
+          if(Array.isArray(data?.actions))page.actions=data.actions;
+          if(price&&data?.browserNotice)page.browserNotice=data.browserNotice;
+          if(price&&data?.foundUrl)page.foundUrl=data.foundUrl;
+          if(!response.ok||!data?.content){
+            page.error=data?.error||payload.error||'Kein Seiteninhalt empfangen.';
+            continue;
+          }
+          const sources=(a.sources??=[]);
+          let sourceIndex=sources.findIndex(s=>s.url===data.url);
+          if(sourceIndex<0){
+            sourceIndex=sources.length;
+            sources.push({url:data.url,title:data.title,browser:true,content:'Auszug im Browserergebnis.'});
+          }
+          if(price)Object.assign(page,{sourceKind:data.sourceKind||'browser',checkedAt:data.checkedAt,retrievedAt:data.retrievedAt,cleaned:true});
+          Object.assign(page,{url:data.url,title:data.title,content:data.content,truncated:data.truncated,sectionMissed:data.sectionMissed,number:sourceIndex+1});
         }
-        if(price)Object.assign(page,{sourceKind:data.sourceKind||'browser',checkedAt:data.checkedAt,retrievedAt:data.retrievedAt});
-        Object.assign(page,{url:data.url,title:data.title,content:data.content,truncated:data.truncated,sectionMissed:data.sectionMissed,number:sourceIndex+1});
-      }catch(error){signal.throwIfAborted();page.error=error.message||'Seite konnte nicht gelesen werden.'}
-      finally{delete page.loading;upd()}
+      }catch(error){
+        signal.throwIfAborted();
+        for(const page of batch)if(!page.content)page.error=error.message||'Seite konnte nicht gelesen werden.';
+      }finally{
+        for(const page of batch)delete page.loading;
+        upd();
+      }
     }
   }finally{
     if(signal.aborted)for(const page of step.pages)if(!page.content&&!page.error)page.error='Abruf gestoppt.';
@@ -103,7 +123,7 @@ function browserStepHtml(step,live){
       (p.browserNotice?'<div>'+esc(p.browserNotice)+'</div>':'')+
       (p.retrievedAt?'<small>Suchergebnis vom '+esc(new Date(p.retrievedAt).toLocaleString('de-DE'))+' · Preisstand unbekannt</small>':'')+
       (p.checkedAt?'<small>Abgerufen am '+esc(new Date(p.checkedAt).toLocaleString('de-DE'))+'</small>':'')+
-      (p.content?'<p><a href="'+esc(p.url)+'" target="_blank" rel="noopener">Originalseite öffnen</a></p><div class="browser-excerpt">'+esc(p.content)+'</div>'+
+      (p.content?'<p><a href="'+esc(p.url)+'" target="_blank" rel="noopener">Originalseite öffnen</a></p><div class="browser-excerpt">'+esc(browserExcerpt(p))+'</div>'+
         (p.sectionMissed?'<small>Verlinkter Abschnitt nicht erkannt. Der Auszug beginnt am Seitenanfang.</small>':'')+
         (p.truncated?'<small>Gekürzter Auszug (max. 7.500 Zeichen).</small>':''):'')+'</details>';
   }).join('')+'</section>';

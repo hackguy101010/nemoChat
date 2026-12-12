@@ -69,24 +69,47 @@ function productCandidate(results, domain, query) {
   return best;
 }
 
+// Used before the character limit and when displaying excerpts saved in older chats.
+export function cleanProductText(text) {
+  const cleaned = text
+    .replace(/<br\s*\/?>/gi,'\n')
+    .replace(/<\/?[a-z][^>\n]{0,8000}(?:>|$)/gim,' ')
+    .replace(/!\[([^\]\n]{0,500})\]\([^\n)]*(?:\)|$)/gm,(_,alt) =>
+      / - Shop aus /i.test(alt) ? alt.split(/ - Shop aus /i)[0] : ' ')
+    .replace(/\[([^\]\n]{0,600})\]\([^\n)]*(?:\)|$)/gm,'$1')
+    .replace(/(?:https?:)?\/\/[^\s]+/gi,' ')
+    .replace(/&(?:nbsp|#160);|\u00a0/gi,' ')
+    .replace(/&amp;/gi,'&')
+    .replace(/\\([*#|])/g,'$1')
+    .replace(/\*\*/g,'');
+  const lines = [];
+  for (const raw of cleaned.split(/\r?\n/)) {
+    const line = raw.trim().replace(/^(?:#{1,6}\s+|[-*]\s+|\|\s*)/,'').replace(/\s*\|$/,'').replace(/[ \t]+/g,' ').trim();
+    if (!line || /^(?:[-:| ]+|Zum (?:Shop|Angebot)|Details|Preisalarm bearbeiten.*|Zur Wunschliste hinzufügen|Feedback senden)$/i.test(line)) continue;
+    if (/NaN\.NaN|^Alle [\d.]+ Varianten anzeigen\b/i.test(line)) continue;
+    if (line !== lines.at(-1)) lines.push(line);
+  }
+  return lines.join('\n');
+}
+
 function productExcerpt(text) {
-  if (text.length <= 7500) return text;
-  const lines = text.split('\n'), selected = new Set();
-  let length = 0;
-  for (let i = 0; i < lines.length && length < 3000; i++) {
-    selected.add(i);
-    length += lines[i].length + 1;
+  const cleaned = cleanProductText(text);
+  if (cleaned.length <= 7500) return {content:cleaned,truncated:false};
+  // Keep contiguous rows so that a shipping fee stays with its own offer.
+  const offers = /^(?:[\d.]+\s+Angebote\b|Angebotsbezeichnung|Preis (?:exkl|inkl)\.?\s*Versand|Angebote für\b)/im.exec(cleaned);
+  const firstPrice = /€\s*\d|\d[\d.,]{0,20}\s*(?:€|EUR\b)/i.exec(cleaned);
+  const start = offers?.index ?? firstPrice?.index ?? 0;
+  let content = cleaned;
+  if (start > 1400) {
+    const header = cleaned.slice(0,1000);
+    const from = cleaned.lastIndexOf('\n',start-240);
+    if (from >= header.length) content = header.trimEnd() + '\n[…]\n' + cleaned.slice(from+1);
   }
-  // Keep the surrounding offer text together when prices occur below the product description.
-  for (let i = 0; i < lines.length && length < 7500; i++) {
-    if (!/(?:€|\bEUR\b)\s*\d|\d[\d.,]*\s*(?:€|\bEUR\b)/i.test(lines[i])) continue;
-    for (let j = Math.max(0, i - 2); j <= Math.min(lines.length - 1, i + 2); j++) {
-      if (!selected.has(j)) { selected.add(j); length += lines[j].length + 1; }
-    }
+  if (content.length > 7500) {
+    const end = content.lastIndexOf('\n',7500);
+    content = content.slice(0,end > 6500 ? end : 7500);
   }
-  if (length < 7500 && selected.size && Math.max(...selected) === selected.size - 1) return text.slice(0, 7500);
-  const indices = [...selected].sort((a, b) => a - b);
-  return indices.map((n, i) => (i && n > indices[i - 1] + 1 ? '[…]\n' : '') + lines[n]).join('\n').slice(0, 7500);
+  return {content,truncated:true};
 }
 
 function priceSearchFallback(hit, note, retrievedAt) {
@@ -98,25 +121,24 @@ function priceSearchFallback(hit, note, retrievedAt) {
   const blocked = /just a moment|access denied|verify (?:that )?you are human|zugriff verweigert|captcha/i;
   const usable = text => text && !blocked.test(text.slice(0, 300));
   if (blocked.test(title)) return null;
-  const fromPage = !!usable(raw);
-  const text = fromPage ? raw : usable(snippet) ? snippet : '';
-  if (!text) return null;
-  const heading = fromPage ? /^# +.+$/m.exec(text) : null;
-  const article = text.slice(heading?.index ?? 0);
+  const heading = /^# +.+$/m.exec(raw);
+  const excerpt = usable(raw) ? productExcerpt(raw.slice(heading?.index ?? 0)) : null;
+  const fromPage = !!excerpt?.content;
+  const selection = fromPage ? excerpt : usable(snippet) ? productExcerpt(snippet) : null;
+  if (!selection?.content) return null;
   return Response.json({
-    url: sourceUrl.href, title, content: productExcerpt(article), truncated: article.length > 7500,
+    url: sourceUrl.href, title, ...selection,
     sourceKind: fromPage ? 'searchPage' : 'searchSnippet', retrievedAt, browserNotice: note
   }, { headers: { 'cache-control': 'no-store' } });
 }
 
-async function browserLimit(response) {
+async function browserLimit(response, defaultWait) {
   const details = await response.text().catch(() => '');
   if (/browser time limit exceeded for today|daily (?:browser )?(?:time )?(?:limit|quota)|daily browser time/i.test(details))
     return { message: 'Das Tageslimit des Cloudflare-Recherchebrowsers ist erreicht.', waitMs: null };
   const header = response.headers.get('retry-after')?.trim() || '';
   const delay = /^\d+$/.test(header) ? Number(header) * 1000 : Date.parse(header) - Date.now();
-  // Cloudflare Free Quick Actions can be spaced ten seconds apart.
-  const waitMs = Number.isNaN(delay) ? 10000 : Math.max(0, delay);
+  const waitMs = Number.isNaN(delay) ? defaultWait : Math.max(0, delay);
   return { message: 'Cloudflare hat den Browserabruf begrenzt (HTTP 429).', waitMs };
 }
 
@@ -132,44 +154,51 @@ function waitForBrowser(ms, signal) {
   });
 }
 
-async function openBrowser(open, signal, retry) {
+async function openBrowser(open, signal, retry, defaultWait = 10000) {
   let response = await open();
   if (response.status !== 429) return {response};
-  const limit = await browserLimit(response);
-  if (!retry || limit.waitMs === null || limit.waitMs > 15000) return {limit};
+  const limit = await browserLimit(response,defaultWait);
+  if (!retry || limit.waitMs === null || limit.waitMs > 25000) return {limit};
   await waitForBrowser(limit.waitMs + 250,signal);
   signal.throwIfAborted();
   response = await open();
-  return response.status === 429 ? {limit:await browserLimit(response)} : {response};
+  return response.status === 429 ? {limit:await browserLimit(response,defaultWait)} : {response};
 }
 
-async function searchPortal(browser, domain, query, signal) {
-  if (!browser?.script) return {error:'Die interaktive Browsersuche ist nicht verfügbar.'};
-  const code = 'async session => (' + portalSearch + ')(session,' + JSON.stringify(domain) + ',' +
+function portalResult(result, domain, query) {
+  if (!result) return {error:'Der Recherchebrowser hat kein Ergebnis geliefert.'};
+  const actions = Array.isArray(result.actions) ? result.actions.slice(0,6) : [];
+  if (result.error) return {actions,error:result.error};
+  const url = productUrl(result.url,domain);
+  if (!url || !result.title || !result.content || !scoreProduct(query,result.title,url.pathname,'')) {
+    return {actions,error:'Die geöffnete Produktseite konnte nicht zugeordnet werden.'};
+  }
+  const excerpt = productExcerpt(result.content);
+  if (!excerpt.content) return {actions,error:'Kein lesbares Angebot gefunden.'};
+  return {actions,url:url.href,title:result.title.slice(0,180),content:excerpt.content,
+    truncated:result.truncated || excerpt.truncated,sourceKind:'portal',checkedAt:new Date().toISOString()};
+}
+
+async function searchPortals(browser, domains, query, signal) {
+  const fail = (error,limited=false) => domains.map(() => ({error,limited}));
+  if (!browser?.script) return fail('Die interaktive Browsersuche ist nicht verfügbar.');
+  const code = 'async session => (' + portalSearch + ')(session,' + JSON.stringify(domains) + ',' +
     JSON.stringify(query) + ',(' + scoreProduct.toString() + '))';
   let session;
   try {
     signal.throwIfAborted();
-    const open = () => browser.script(code, {library:'playwright',timeout:50000,keepAlive:10000});
-    const {response,limit} = await openBrowser(open,signal,true);
-    if (limit) return {error:limit.message,limited:true};
+    const open = () => browser.script(code, {library:'playwright',timeout:80000,keepAlive:10000});
+    const {response,limit} = await openBrowser(open,signal,true,20000);
+    if (limit) return fail(limit.message,true);
     session = response.headers.get('cf-browser-session-id');
     signal.throwIfAborted();
-    if (!response.ok) return {error:'Der Recherchebrowser meldet HTTP ' + response.status + '.'};
+    if (!response.ok) return fail('Der Recherchebrowser meldet HTTP ' + response.status + '.');
     const data = await response.json();
-    const result = data.result;
-    if (!data.success || !result) return {error:'Der Recherchebrowser hat kein Ergebnis geliefert.'};
-    const actions = Array.isArray(result.actions) ? result.actions.slice(0,6) : [];
-    if (result.error) return {actions,error:result.error};
-    const url = productUrl(result.url,domain);
-    if (!url || !result.title || !result.content || !scoreProduct(query,result.title,url.pathname,'')) {
-      return {actions,error:'Die geöffnete Produktseite konnte nicht zugeordnet werden.'};
-    }
-    return {actions,url:url.href,title:result.title.slice(0,180),content:productExcerpt(result.content),
-      truncated:result.truncated || result.content.length>7500,sourceKind:'portal',checkedAt:new Date().toISOString()};
+    if (!data.success || !Array.isArray(data.result?.pages)) return fail('Der Recherchebrowser hat kein Ergebnis geliefert.');
+    return domains.map((domain,index) => portalResult(data.result.pages[index],domain,query));
   } catch {
     signal.throwIfAborted();
-    return {error:'Die Verbindung zum interaktiven Recherchebrowser ist fehlgeschlagen.'};
+    return fail('Die Verbindung zum interaktiven Recherchebrowser ist fehlgeschlagen.');
   } finally {
     if (session) await browser.closeSession(session).catch(() => {});
   }
@@ -181,24 +210,39 @@ export async function compareProductPage(req, env) {
   try { input = await req.json(); } catch { return fail('Ungültige Anfrage.', 400); }
   const domain = input?.portal;
   const query = typeof input?.query === 'string' ? input.query.trim() : '';
-  if (!productDomains.has(domain) || !query || query.length > 160 || /[\u0000-\u001f\u007f]/u.test(query))
+  const both = domain === 'both' && input.interactive === true;
+  if ((!both && !productDomains.has(domain)) || !query || query.length > 160 || /[\u0000-\u001f\u007f]/u.test(query))
     return fail('Gib ein unterstütztes Portal und eine einzeilige Produktbezeichnung mit höchstens 160 Zeichen an.', 400);
-  const reply = (value, status = 200) => Response.json(value, {status,headers:{'cache-control':'no-store'}});
-  let portal;
+  const domains = both ? [...productDomains] : [domain];
+  const interactive = input.interactive === true || !env.TAVILY_API_KEY;
   try {
-    if (input.interactive === true || !env.TAVILY_API_KEY) {
-      portal = await searchPortal(env.BROWSER,domain,query,req.signal);
+    const results = interactive ? await searchPortals(env.BROWSER,domains,query,req.signal) : [];
+    if (!both) return await productPage(req,env,domain,query,results[0]);
+    const pages = [];
+    // Only failed tabs need fallback requests. Keep them sequential and retain each successful result.
+    for (const [index,portal] of domains.entries()) {
       req.signal.throwIfAborted();
-      if (portal.content) return reply(portal);
-      if (!env.TAVILY_API_KEY) return reply(portal,portal.limited ? 429 : 422);
+      const response = await productPage(req,env,portal,query,results[index]);
+      pages.push({portal,...await response.json()});
     }
+    return Response.json({pages},{headers:{'cache-control':'no-store'}});
+  } catch {
+    return fail(req.signal.aborted ? 'Preisvergleich gestoppt.' : 'Die Produktsuche ist fehlgeschlagen.',req.signal.aborted ? 499 : 502);
+  }
+}
 
+async function productPage(req, env, domain, query, portal) {
+  const reply = (value, status = 200) => Response.json(value, {status,headers:{'cache-control':'no-store'}});
+  try {
+    req.signal.throwIfAborted();
+    if (portal?.content) return reply(portal);
+    if (!env.TAVILY_API_KEY) return reply(portal,portal.limited ? 429 : 422);
     const search = await postSearch(env,query,req.signal,domain);
     const data = search.ok ? await search.json() : null;
     const candidate = productCandidate(Array.isArray(data?.results) ? data.results : [],domain,query);
     if (!candidate) {
       if (!portal) {
-        portal = await searchPortal(env.BROWSER,domain,query,req.signal);
+        [portal] = await searchPortals(env.BROWSER,[domain],query,req.signal);
         if (portal.content) return reply(portal);
       }
       const reason = search.ok ? 'Die Websuche hat keine passende Produktseite gefunden.' : 'Die Produktsuche meldet HTTP ' + search.status + '.';
@@ -271,8 +315,10 @@ async function readArticle(url, browser, signal, productDomain = '') {
     }
     const article = markdown.slice(section?.index ?? heading?.index ?? 0).trim();
     if (!article) return fail('Die Seite enthält keinen lesbaren Text.', 422);
-    return Response.json({ url: finalUrl.href, title, content: productDomain ? productExcerpt(article) : article.slice(0, 7500),
-      ...(productDomain ? { checkedAt: new Date().toISOString() } : {}), sectionMissed: Boolean(url.hash && !section), truncated: article.length > 7500 },
+    const excerpt = productDomain ? productExcerpt(article) : {content:article.slice(0,7500),truncated:article.length>7500};
+    if (!excerpt.content) return fail('Die Seite enthält keinen lesbaren Text.',422);
+    return Response.json({ url: finalUrl.href, title, ...excerpt,
+      ...(productDomain ? { checkedAt: new Date().toISOString() } : {}), sectionMissed: Boolean(url.hash && !section) },
       { headers: { 'cache-control': 'no-store' } });
   } catch (error) {
     if (signal.aborted) return fail('Browserabruf gestoppt.', 499);
