@@ -86,7 +86,15 @@ dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);bor
 #gh-permissions label{display:flex;align-items:center;gap:6px;margin:0;padding:4px;color:var(--ink)}
 #gh-permissions input{width:18px;height:18px;accent-color:var(--accent)}
 #gh-edit textarea{min-height:62px;resize:vertical}
-#gh-diff{max-height:36dvh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 monospace;background:var(--bg);border-radius:8px}
+#gh-staged{margin-top:10px;border-left:3px solid var(--accent);padding-left:10px}
+#gh-staged-list .gh-row{flex-wrap:nowrap;font-size:14px}
+#gh-staged-list span{flex:1;min-width:0}
+#gh-staged-list button{padding:3px 9px}
+#gh-staged-list [data-delete],#gh-diff [data-delete]{color:var(--err)}
+#gh-diff{margin:10px 0}
+#gh-diff details{border:1px solid var(--line);border-radius:8px;margin:6px 0;overflow:hidden}
+#gh-diff summary{padding:8px;cursor:pointer;font-size:14px;overflow-wrap:anywhere}
+#gh-diff pre{margin:0;max-height:36dvh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 monospace;background:var(--bg);border-radius:8px}
 #gh-diff span{display:block;padding:0 6px}
 #gh-diff .plus{background:#1b9f4d24;color:light-dark(#116a34,#96ecb9)}
 #gh-diff .minus{background:#d92d3224;color:light-dark(#922325,#ffb5ad)}
@@ -277,7 +285,7 @@ main{container-type:inline-size}
 </head>
 <body>
 <div id="app">
-<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v19.0</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
+<aside id="side"><header><button id="close-sidebar" type="button" aria-label="Chatliste schließen">×</button><h1>Nemo Chat</h1><button id="nw" class="p">Neuer Chat</button></header><a class="task-link" href="/aufgaben"><span aria-hidden="true">◷</span> Geplante Aufgaben</a><button type="button" id="new-project"><span aria-hidden="true">＋</span> Neues Projekt</button><div id="list"></div><footer><button id="cfgb">Einstellungen</button><span class="ver">v19.1</span><span class="ver" id="ss" style="cursor:pointer" title="Jetzt synchronisieren"></span></footer></aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
 <main>
 <div id="top"><button id="menu" type="button" aria-label="Chatliste" aria-controls="side">☰</button><h2 id="ttl">Neuer Chat</h2><button id="current-project" type="button" title="Projektübersicht öffnen" hidden></button>
@@ -362,7 +370,7 @@ main{container-type:inline-size}
     <label>Branch oder Commit<input id="gh-branch" placeholder="Standardbranch" maxlength="255" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
     <button class="p" type="submit">Öffnen</button>
   </form>
-  <div class="gh-row"><button type="button" id="gh-example">Nemo Chat öffnen</button><small>Nur Lesezugriff · <a href="https://github.com/hackguy101010/nemoChat/blob/main/INTEGRATIONEN.md#github" target="_blank" rel="noopener noreferrer">Anmeldung einrichten</a></small></div>
+  <div class="gh-row"><button type="button" id="gh-example">Nemo Chat öffnen</button><small>Schreiben nur mit Freigabe · <a href="https://github.com/hackguy101010/nemoChat/blob/main/INTEGRATIONEN.md#github" target="_blank" rel="noopener noreferrer">Anmeldung einrichten</a></small></div>
   <div id="gh-info" hidden><div class="gh-row"><strong id="gh-label"></strong><a id="gh-commit" target="_blank" rel="noopener noreferrer"></a></div><p id="gh-title"></p></div>
   <div id="gh-status" role="status"></div>
   <section id="gh-browser" hidden aria-label="Dateibaum und Vorschau">
@@ -374,16 +382,25 @@ main{container-type:inline-size}
     </div>
   </section>
   <section id="gh-edit" aria-label="KI-Änderung" hidden>
-    <div class="gh-row"><strong>KI-Änderung</strong><select id="gh-operation" aria-label="Art der Änderung"></select></div>
-    <label>Dateipfad im Repository<input id="gh-target" maxlength="500" spellcheck="false" autocomplete="off"></label>
-    <label>Auftrag an die KI<textarea id="gh-instruction" rows="2" maxlength="3000" placeholder="Was soll die KI an dieser Datei ändern?"></textarea></label>
+    <strong>KI-Änderung</strong>
+    <div id="gh-candidate">
+      <label>Dateipfad im Repository<input id="gh-target" maxlength="500" spellcheck="false" autocomplete="off"></label>
+      <div class="gh-row"><select id="gh-operation" aria-label="Art der Änderung"></select>
+        <button id="gh-stage" type="button">Für Commit vormerken</button>
+      </div>
+    </div>
+    <div id="gh-staged" hidden>
+      <div class="gh-row"><strong id="gh-count" aria-live="polite"></strong><button type="button" id="gh-clear-stage">Liste leeren</button></div>
+      <div id="gh-staged-list"></div>
+    </div>
+    <label>Auftrag an die KI<textarea id="gh-instruction" rows="2" maxlength="3000" placeholder="Was soll die KI ändern?"></textarea></label>
     <small id="gh-disclosure"></small>
     <div class="gh-row"><button type="button" id="gh-propose" class="p">Vorschlag erstellen</button></div>
     <div id="gh-write-status" role="status"></div>
     <div id="gh-review" hidden>
       <strong id="gh-review-title"></strong>
       <small id="gh-reason"></small>
-      <pre id="gh-diff" tabindex="0" aria-label="Änderungen"></pre>
+      <div id="gh-diff" role="group" aria-label="Änderungen"></div>
       <small>Bestätigung speichert sofort einen Commit auf diesem Branch. Automatische Veröffentlichungen können starten.</small>
       <div class="gh-row"><button type="button" id="gh-save" class="p">Auf GitHub speichern</button><button type="button" id="gh-discard">Verwerfen</button></div>
     </div>

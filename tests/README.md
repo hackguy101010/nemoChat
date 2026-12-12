@@ -17,3 +17,5 @@ Die Gmail-Tests simulieren Google-Anmeldung, Suche, weitere Seiten und Nachricht
 Die GitHub-Tests prüfen die Worker-Routen, Signaturen mit temporären RSA-Schlüsseln, Leserechte, Fehlerfälle und die mobile und Desktop-Ansicht. Sie verwenden simulierte Antworten der GitHub-API. Mit `node --test --test-name-pattern=GitHub tests/browser.test.mjs` läuft nur diese Gruppe.
 
 Die Anmeldung wird mit einem simulierten OAuth-Server und einer lokalen SQLite-Datenbank für die D1-Abfragen getestet. Die GitHub-Tests prüfen die Sitzung, getrennte Berechtigungen, den Zwischenspeicher, die Vorschau, die Bestätigung und konkurrierende Branch-Änderungen. Sie schreiben keine echten GitHub-Commits.
+
+Die Tests für gemeinsame GitHub-Änderungen prüfen einen gemischten Commit mit zwei bearbeiteten Dateien, einer neuen Datei und einer Löschung. Weitere Fälle decken doppelte Pfade, Rechteentzug, unvollständige Modellantworten, Manipulation der Dateiliste und Änderungen am Branch ab. Der mobile Test prüft den Ordnerwechsel, den gemeinsamen Auftrag, das Verwerfen der Vorschau nach dem Entfernen einer Datei und die abschließende Bestätigung.

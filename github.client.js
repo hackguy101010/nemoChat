@@ -131,48 +131,105 @@
     review.hidden=true;diff.replaceChildren();error.textContent='';
     $('#gh-review-title').textContent=$('#gh-reason').textContent='';
   }
+  const stagedList=$('#gh-staged-list'),stage=$('#gh-stage'),propose=$('#gh-propose');
+  function stageLabel(){
+    const previous=session.staged.get(target.value);
+    stage.textContent=previous&&previous!==operation.value?'Aktion aktualisieren':previous?'Bereits vorgemerkt':'Für Commit vormerken';
+    stage.disabled=session.loading||!!previous&&previous===operation.value;
+    const count=session.staged.size;
+    propose.textContent=count?'Vorschlag für '+count+(count===1?' Datei':' Dateien')+' erstellen':'Vorschlag erstellen';
+    $('#gh-disclosure').textContent=count?
+      'Nur die vorgemerkten Dateien gehören zu diesem Commit. Die KI erhält den Auftrag, die Pfade und den vollständigen Text der bestehenden Dateien.':
+      'Für mehrere Dateien jede Aktion einzeln vormerken. Ohne Liste gilt der Auftrag für den Pfad oben. Die KI erhält den Pfad, den Auftrag und bei vorhandenen Dateien den vollständigen Text.';
+  }
+  function refreshStage(){
+    const s=session;
+    stagedList.replaceChildren();
+    $('#gh-staged').hidden=!s.staged.size;
+    $('#gh-count').textContent='Für den Commit · '+s.staged.size+' von 6';
+    for(const [name,op] of s.staged){
+      const row=document.createElement('div'),label=document.createElement('span');
+      row.className='gh-row';
+      label.textContent=labels[op]+' · '+name;
+      label.toggleAttribute('data-delete',op==='delete');
+      const remove=button('×',()=>{s.staged.delete(name);discard();refreshStage()});
+      remove.setAttribute('aria-label',name+' aus Commit entfernen');
+      remove.disabled=!!s.loading;
+      row.append(label,remove);stagedList.append(row);
+    }
+    editor.hidden=!operation.options.length&&!s.staged.size;
+    stageLabel();
+  }
   function changeMode(){
-    discard();
+    if(!session.staged.size)discard();
     const create=operation.value==='create';
     target.readOnly=!create;
     target.value=create?session.stack.slice(1).map(folder=>folder.name+'/').join(''):session.current?.path||'';
-    $('#gh-disclosure').textContent='An die KI gehen der Auftrag und der Pfad'+(create?'.':' sowie der vollständige Text der geöffneten Datei.')+' Die Vorschau verändert das Repository noch nicht.';
+    stageLabel();
   }
   function editorUI(){
-    discard();editor.hidden=true;operation.replaceChildren();target.value='';instruction.value='';
     const s=session,grant=s?.grants?.[s.repo?.toLowerCase()];
+    editor.hidden=true;operation.replaceChildren();target.value='';
+    if(!s?.staged.size)discard();
     if(!grant||browser.hidden)return;
     for(const key of ['edit','create','delete']){
       if(grant[key]&&(key==='create'||s.current))operation.add(new Option(labels[key],key));
     }
-    editor.hidden=!operation.options.length;
-    if(!editor.hidden)changeMode();
+    $('#gh-candidate').hidden=!operation.options.length;
+    const selected=s.staged.get(s.current?.path);
+    if(selected&&selected!=='create')operation.value=selected;
+    changeMode();refreshStage();
   }
   operation.onchange=changeMode;
-  target.oninput=instruction.oninput=discard;
+  target.oninput=()=>{if(!session.staged.size)discard();stageLabel()};
+  instruction.oninput=discard;
+  stage.onclick=()=>{
+    const name=target.value,files=session.staged;
+    if(!name.trim()||name.endsWith('/')){error.textContent='Gib einen vollständigen Dateipfad an.';return}
+    if(files.size>=6&&!files.has(name)){error.textContent='Pro Commit sind bis zu sechs Dateien möglich.';return}
+    files.set(name,operation.value);discard();refreshStage();
+    if(operation.value==='create'){target.focus();target.select()}
+  };
+  $('#gh-clear-stage').onclick=()=>{session.staged.clear();discard();refreshStage()};
   $('#gh-discard').onclick=discard;
   function showDiff(data){
     const p=session.pending=data.proposal;
-    $('#gh-review-title').textContent=labels[p.operation]+' · '+p.path+'\n'+p.repo+' · '+p.branch+' · '+p.commit.slice(0,12);
-    $('#gh-reason').textContent=data.reason||'− Entfernt · + Hinzugefügt';
+    const files=p.files||[p],reviews=data.reviews||[data];
+    const deleting=files.filter(f=>f.operation==='delete').length;
+    $('#gh-review-title').textContent=p.repo+' · '+p.branch+' · '+p.commit.slice(0,12)+'\n'+
+      (files.length===1?'Eine Datei':files.length+' Dateien')+' · ein Commit'+(deleting?' · '+deleting+' zu löschen':'');
+    $('#gh-reason').textContent='− Entfernt · + Hinzugefügt';
     diff.replaceChildren();
-    function line(value,kind){
-      const span=document.createElement('span');span.className=kind;span.textContent=value;diff.append(span);
-    }
-    for(const hunk of data.hunks){
-      line('@@ −'+hunk.oldStart+' +'+hunk.newStart+' @@','range');
-      let group='',text='';
-      for(const row of hunk.lines){
-        const kind=row.startsWith('+')?'plus':row.startsWith('-')?'minus':'context';
-        if(group&&group!==kind){line(text,group);text=''}
-        group=kind;text+=row+'\n';
+    files.forEach(({path,operation},i)=>{
+      const {hunks,reason}=reviews[i];
+      const details=document.createElement('details'),summary=document.createElement('summary'),pre=document.createElement('pre');
+      summary.textContent=labels[operation]+' · '+path;
+      summary.toggleAttribute('data-delete',operation==='delete');
+      details.append(summary);details.open=true;
+      if(reason){
+        const note=document.createElement('small');note.textContent=reason;details.append(note);
       }
-      if(text)line(text,group);
-    }
-    if(!data.hunks.length)line('Leere Datei wird gelöscht.','minus');
-    save.toggleAttribute('data-delete',p.operation==='delete');
-    save.textContent=p.operation==='delete'?'Löschung auf GitHub bestätigen':'Auf GitHub speichern';
-    review.hidden=false;diff.scrollTop=0;review.scrollIntoView({block:'nearest'});
+      pre.tabIndex=0;
+      function line(value,kind){
+        const span=document.createElement('span');span.className=kind;span.textContent=value;pre.append(span);
+      }
+      for(const hunk of hunks){
+        line('@@ −'+hunk.oldStart+' +'+hunk.newStart+' @@','range');
+        let group='',text='';
+        for(const row of hunk.lines){
+          const kind=row.startsWith('+')?'plus':row.startsWith('-')?'minus':'context';
+          if(group&&group!==kind){line(text,group);text=''}
+          group=kind;text+=row+'\n';
+        }
+        if(text)line(text,group);
+      }
+      if(!hunks.length)line('Leere Datei wird gelöscht.','minus');
+      details.append(pre);diff.append(details);
+    });
+    save.toggleAttribute('data-delete',!!deleting);
+    save.textContent=files.length===1?(deleting?'Löschung auf GitHub bestätigen':'Auf GitHub speichern'):
+      files.length+' Dateien in einem Commit speichern'+(deleting?' (inkl. Löschung)':'');
+    review.hidden=false;review.scrollIntoView({block:'start'});
   }
   async function editTask(fn){
     const s=session;
@@ -182,17 +239,20 @@
     catch(e){if(session===s)error.textContent=e.name==='TimeoutError'?'Zeitüberschreitung. Prüfe vor dem Wiederholen den Stand auf GitHub.':e.message}
     finally{if(session===s)lock(false)}
   }
-  $('#gh-propose').onclick=()=>editTask(async s=>{
+  propose.onclick=()=>editTask(async s=>{
     discard();
-    if(!target.value.trim()||!instruction.value.trim())throw new Error('Gib einen Dateipfad und einen Auftrag ein.');
-    error.textContent='Prüfe die Datei und erstelle den Vorschlag …';
-    const data=await read(s,'propose',{repo:s.repo,branch:s.ref,commit:s.commit,path:target.value,
-      operation:operation.value,instruction:instruction.value,model:cfg.model});
+    if((!s.staged.size&&!target.value.trim())||!instruction.value.trim())throw new Error('Gib einen Dateipfad und einen Auftrag ein.');
+    const scope=s.staged.size?{files:Array.from(s.staged,([path,operation])=>({path,operation}))}:
+      {path:target.value,operation:operation.value};
+    error.textContent='Prüfe die Auswahl und erstelle den Vorschlag …';
+    const data=await read(s,'propose',{repo:s.repo,branch:s.ref,commit:s.commit,...scope,instruction:instruction.value,model:cfg.model});
     error.textContent='';showDiff(data);
   });
   save.onclick=()=>editTask(async s=>{
     const p=s.pending;
-    if(!p||!confirm(labels[p.operation]+' auf GitHub?\n'+p.repo+' · '+p.branch+'\n'+p.path+'\nDieser Commit kann eine Veröffentlichung auslösen.'))return;
+    if(!p)return;
+    const entries=(p.files||[p]).map(f=>labels[f.operation]+' · '+f.path).join('\n');
+    if(!confirm('Einen Commit auf GitHub speichern?\n'+p.repo+' · '+p.branch+'\n\n'+entries+'\n\nDieser Commit kann eine Veröffentlichung auslösen.'))return;
     error.textContent='Speichere Commit …';
     const {oid}=await read(s,'commit',{...p,confirmed:true});
     const result=$('#gh-result');
@@ -219,6 +279,7 @@
     editorUI();
   }
   function clearTree(){
+    session?.staged.clear();stagedList.replaceChildren();instruction.value='';
     info.hidden=browser.hidden=true;
     for(const node of [path,list,selection,$('#gh-label'),$('#gh-title'),$('#gh-commit')])node.replaceChildren();
     $('#gh-commit').removeAttribute('href');
@@ -237,7 +298,7 @@
   dialog.oncancel=e=>{e.preventDefault();close()};
   $('#github-tool').onclick=()=>{
     showTools(false);
-    session={owner:curId,destination:docs,controller:new AbortController(),chosen:new Map(),cache:new Map(),choices:[],grants:{}};
+    session={owner:curId,destination:docs,controller:new AbortController(),chosen:new Map(),staged:new Map(),cache:new Map(),choices:[],grants:{}};
     for(const control of form.elements)control.disabled=false;
     example.disabled=false;
     note('Öffne ein Repository oder probiere es mit dem Quellcode von Nemo Chat aus.');
@@ -257,8 +318,8 @@
     add.textContent='In Chatentwurf übernehmen'+(count?' ('+count+')':'');
     add.disabled=loading||!count;
     if(current){
-      pick.textContent=chosen.has(current.path)?'Auswahl entfernen':
-        current.text.length>CAP?'Auszug auswählen ('+CAP.toLocaleString('de-DE')+' Zeichen)':'Auswählen';
+      pick.textContent=chosen.has(current.path)?'Aus Chat-Auswahl entfernen':
+        current.text.length>CAP?'Auszug für Chat auswählen ('+CAP.toLocaleString('de-DE')+' Zeichen)':'Für Chat auswählen';
       pick.disabled=loading;
     }
   }
@@ -266,7 +327,7 @@
     session.loading=value;
     for(const el of [...form.elements,example,...browser.querySelectorAll('button:not([data-link])')])el.disabled=value;
     for(const el of dialog.querySelectorAll('#gh-account button,#gh-account select,#gh-account input,#gh-edit button,#gh-edit input,#gh-edit textarea,#gh-edit select'))el.disabled=value;
-    updateRights();update();
+    updateRights();update();stageLabel();
   }
   async function run(label,fn){
     const s=session;
@@ -354,7 +415,7 @@
     const name=repositoryName(repo.value),ref=branch.value.trim();
     if(!name)return note('Gib Besitzer/Repository oder den vollständigen GitHub-Link zur Projektstartseite ein.',true);
     if(session.login&&!session.grants[name.toLowerCase()]?.read)return note('Wähle das Repository oben aus und speichere zuerst die Leserechte.',true);
-    if(session.chosen.size&&!confirm('Beim Öffnen eines neuen Stands wird die Dateiauswahl verworfen. Fortfahren?'))return;
+    if((session.chosen.size||session.staged.size||session.pending)&&!confirm('Beim Öffnen eines neuen Stands werden Auswahl und Änderungsvorschlag verworfen. Fortfahren?'))return;
     void run('Lade Ausgangscommit und Dateibaum …',async s=>{
       const root=await read(s,'open',{repo:name,branch:ref});
       clearTree();s.chosen.clear();
@@ -382,6 +443,7 @@
     if(!s?.chosen.size||s.loading)return;
     if(s.owner!==curId||s.destination!==docs)return note('Der Chat hat gewechselt. Öffne GitHub im gewünschten Chat erneut.',true);
     if(canAddRemark())return note('Bitte warte bis zum Ende der laufenden Antwort.',true);
+    if((s.staged.size||s.pending)&&!confirm('Nur die Chat-Auswahl übernehmen und die vorgemerkten Änderungen verwerfen?'))return;
     for(const {path:name,text} of s.chosen.values()){
       const source=s.repo+'@'+s.commit+'/'+name;
       if(docs.some(d=>d.github===source))continue;

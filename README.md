@@ -4,7 +4,7 @@ Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) e
 
 ## Ausprobieren
 
-- Für KI-Änderungen in einem Testrepository die [persönliche GitHub-Anmeldung einrichten](INTEGRATIONEN.md#bei-github-anmelden). Über **Plus → GitHub** das Repository auswählen, Rechte speichern und eine Änderung vor dem Commit prüfen.
+- Für KI-Änderungen in einem Testrepository die [persönliche GitHub-Anmeldung einrichten](INTEGRATIONEN.md#bei-github-anmelden). Über **Plus → GitHub** das Repository auswählen, Rechte speichern und bis zu sechs Dateien mit **Für Commit vormerken** zu einem gemeinsamen Auftrag hinzufügen. Prüfe alle Vorschläge vor der Bestätigung.
 
 - Unter **Plus → GitHub → Nemo Chat öffnen** den aktuellen Commit ansehen, `README.md` auswählen und die Textkopie in den Chatentwurf übernehmen. [Anleitung und private Repositories](INTEGRATIONEN.md#github).
 - Unter **Plus → Kartensuche** zum Beispiel `Semperoper Dresden → Frauenkirche Dresden` eingeben, beide Orte öffnen und **Messen → Weg messen** wählen. Für fünf Teilstrecken vier Zwischenpunkte antippen.

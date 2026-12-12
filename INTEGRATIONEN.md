@@ -74,7 +74,7 @@ Der Zugriffstoken wird nur für Anfragen an Google verwendet. Prüfe den überno
 
 - Lass **Branch oder Commit** leer für den Standardbranch. Alternativ gib z. B. `main`, einen Branch wie `feature/ui` oder eine Commit-ID ein.
 - Der Link neben dem Branch öffnet den Ausgangscommit. Die [Ordner](https://docs.github.com/en/rest/git/trees#get-a-tree) und [Dateien](https://docs.github.com/en/rest/git/blobs#get-a-blob) werden über ihre Objekt-IDs aus diesem Stand geladen.
-- Wähle eine Datei aus der Liste und prüfe den Inhalt. Mit **Auswählen** merkst du sie vor. Wechsle über den Ordnerpfad zurück nach oben. Mit **×** entfernst du eine Auswahl.
+- Wähle eine Datei aus der Liste und prüfe den Inhalt. Mit **Für Chat auswählen** merkst du sie für den Entwurf vor. Wechsle über den Ordnerpfad zurück nach oben. Mit **×** entfernst du eine Auswahl.
 - **In Chatentwurf übernehmen** kopiert bis zu sechs ausgewählte Dateien als Textanhänge. Dein vorhandener Entwurf bleibt erhalten. Der normale Chat erhält nach dem Senden den Pfad, den vollständigen Ausgangscommit und den beigefügten Text. Für diese Antwortrunde bleiben automatische Werkzeuge und Subagenten aus. Prüfe vor dem Senden, ob die Dateien Zugangsdaten oder andere vertrauliche Informationen enthalten. Die üblichen Chat- und Synchronisierungsregeln gelten auch für diese Kopien.
 - Die Vorschau liest UTF-8-Text bis 512 KiB pro Datei. Für den Chat wird eine Datei bei 150.000 Zeichen mit einem Hinweis gekürzt. Symbolische Links und Submodule werden nicht geöffnet. Die Vorschau verändert das Repository nicht.
 
@@ -96,10 +96,18 @@ Die Anmeldung öffnet GitHub in einem neuen Tab. Gib deine E-Mail-Adresse, dein 
 1. **Repositories laden** zeigt die Repositories der für dieses Konto freigegebenen App-Installationen. Ein Eintrag allein erlaubt in Nemo noch keinen Zugriff.
 2. Repository auswählen, **Lesen** aktivieren und bei Bedarf **Ändern**, **Erstellen** und **Löschen** einzeln hinzufügen. **Rechte speichern** drücken. Zum Entziehen Lesen abwählen und speichern. Alle Schreibfunktionen benötigen Leserechte. Die GitHub-Berechtigungen des Kontos, der App und die Branch-Regeln gelten weiterhin.
 3. **Öffnen** lädt das Repository. Wähle zum Bearbeiten oder Löschen eine vorhandene Datei. Für eine neue Datei wähle **Datei erstellen** und gib den Pfad relativ zur Repository-Wurzel ein.
-4. Formuliere den Auftrag und drücke **Vorschlag erstellen**. Der ausgewählte Modelldienst erhält den Auftrag, den Dateipfad und bei vorhandenen Dateien deren vollständigen Text. Prüfe Dateien vorher auf Geheimnisse. Die Vorschau zeigt Ergänzungen mit Plus und Entfernungen mit Minus. **Verwerfen** bricht ab.
+4. Formuliere für eine einzelne Datei den Auftrag und drücke **Vorschlag erstellen**. Für mehrere Dateien nutze zuerst **Für Commit vormerken**, wie unten beschrieben. Der ausgewählte Modelldienst erhält den Auftrag, die Dateipfade und bei vorhandenen Dateien deren vollständigen Text. Prüfe die Dateien vorher auf Geheimnisse. Die Vorschau zeigt Ergänzungen mit Plus und Entfernungen mit Minus. **Verwerfen** verwirft den Vorschlag.
 5. Kontrolliere Repository, Branch, Ausgangscommit, Pfad und Änderungen. Erst der Speicherknopf und die anschließende Bestätigung schreiben einen Commit direkt auf den Branch. Dabei können automatische Deployments starten. Hat sich der Branch bewegt, öffne ihn neu und erstelle einen neuen Vorschlag. Bei unklarer Netzwerkmeldung zuerst den Commit-Verlauf auf GitHub prüfen.
 
-Pro Vorschlag ist eine UTF-8-Textdatei bis 256 KiB möglich. Die Vorschau gilt zehn Minuten. Für Bearbeitungen muss ein Branch geöffnet sein. GitHub-Workflows, symbolische Links und Submodule sind ausgenommen. Nemo führt den bearbeiteten Code nicht aus und startet vor dem Speichern keine Tests des fremden Projekts.
+**Mehrere Dateien in einem Commit**
+
+1. Öffne auf einem Testbranch etwa `README.md`, wähle **Datei ändern** und klicke **Für Commit vormerken**.
+2. Öffne eine zweite Datei oder wähle **Datei erstellen** und gib `docs/schnellstart.md` ein. Klicke erneut **Für Commit vormerken**. Die Liste bleibt beim Ordnerwechsel erhalten. Sobald die Liste Einträge enthält, werden ausschließlich diese Dateien bearbeitet. **Für Chat auswählen** stellt eine separate Auswahl für den Chatentwurf zusammen.
+3. Gib einen gemeinsamen Auftrag ein, etwa „Erstelle eine Kurzanleitung in docs/schnellstart.md und verlinke sie in der README.“ Klicke **Vorschlag für 2 Dateien erstellen**.
+4. Prüfe den Vergleich unter jedem Dateinamen. Du kannst einzelne Vergleiche einklappen. Zum Entfernen einer Datei aus dem Auftrag das **×** neben dem vorgemerkten Pfad wählen. Nach einer Änderung der Liste oder des Auftrags ist eine neue Vorschau erforderlich.
+5. Die Bestätigung nennt alle Pfade und Aktionen einschließlich Löschungen. Ein Klick auf **Abbrechen** lässt die Vorschau stehen. Beim Bestätigen werden alle Änderungen gemeinsam gespeichert. Fehlt eine Freigabe, liefert die KI einen unvollständigen Vorschlag oder ist der Branch inzwischen weitergelaufen, entsteht kein Teil-Commit.
+
+Bis zu sechs UTF-8-Textdateien desselben Branches sind pro Vorschlag möglich. Alle Eingaben zusammen und alle Ergebnisse zusammen dürfen jeweils höchstens 256 KiB umfassen. Die Vorschau gilt zehn Minuten. Für Bearbeitungen muss ein Branch geöffnet sein. GitHub-Workflows, symbolische Links und Submodule sind ausgenommen. Nemo führt den bearbeiteten Code nicht aus und startet vor dem Speichern keine Tests des fremden Projekts.
 
 **Sitzung und Anfragelimits**
 

@@ -1,6 +1,6 @@
 # Offene Praxistests
 
-Stand v19.0 · 12. Dezember 2026
+Stand v19.1 · 12. Dezember 2026
 
 ## GitHub
 
@@ -8,6 +8,7 @@ Die bisherige Leseansicht wurde vom Nutzer bestätigt. Bei häufigen Abrufen tra
 
 - [ ] [Anmeldung einrichten](INTEGRATIONEN.md#bei-github-anmelden), ein Testrepository wählen und Leserechte speichern. Wiederholte Abrufe und das Verhalten bei GitHub-Limits prüfen.
 - [ ] Auf einem Testbranch Erstellen, Ändern und Löschen einzeln erlauben. Eine Vorschau verwerfen, dann eine Testdatei anlegen, bearbeiten und wieder entfernen. Jeden Commit auf GitHub prüfen.
+- [ ] Zwei Dateien auf einem Testbranch vormerken, gemeinsam bearbeiten und in GitHub prüfen, ob beide Änderungen unter derselben Commit-ID stehen.
 - [ ] Rechte entziehen, abmelden und den Zugriff auf ein nicht freigegebenes privates Repository prüfen.
 
 ## Google Kalender

@@ -923,8 +923,15 @@ function connectedGitHub(t){
     if(u.hostname==='integrate.api.nvidia.com'){
       const model=JSON.parse(init.body);
       const data=JSON.parse(model.messages[1].content);
-      const result=data.operation==='create'?{content:'Grüße\n'}:data.operation==='delete'?{delete:true,reason:'Test'}:
+      const propose=file=>file.operation==='create'?{content:'Grüße\n'}:file.operation==='delete'?{delete:true,reason:'Test'}:
         {edits:[{before:'alt',after:'neu'}]};
+      const result=data.files?{files:data.files.map(f=>({path:f.path,operation:f.operation,...propose(f)})).reverse()}:propose(data);
+      if(data.files){
+        opts.modelInput=data;
+        if(opts.drop)result.files.pop();
+        if(opts.unwanted)result.files[0].path='not-requested.js';
+        if(opts.decline)result.files.find(f=>f.operation==='delete').delete=false;
+      }
       return Response.json({choices:[{message:{content:JSON.stringify(result)}}]});
     }
     if(u.origin!=='https://api.github.com'||init.headers.Authorization!=='Bearer '+token)errors.push(url);
@@ -935,7 +942,11 @@ function connectedGitHub(t){
     const commit={sha:ghCommit,commit:{tree:{sha:ghRoot},message:'Test'}};
     if(p.endsWith('/commits'))return Response.json([commit]);
     if(p.endsWith('/branches/main'))return Response.json({name:'main',commit:opts.changed?{...commit,sha:ghFolder}:commit});
-    if(p.endsWith('/git/trees/'+ghRoot))return Response.json({sha:ghRoot,tree:[ghEntry('README.md',ghText)]});
+    if(p.endsWith('/git/trees/'+ghRoot))return Response.json({sha:ghRoot,tree:[ghEntry('README.md',ghText),
+      ...(opts.batch?[ghEntry('src',ghFolder,'tree')]:[])]});
+    if(p.endsWith('/git/trees/'+ghFolder))return Response.json({sha:ghFolder,tree:[
+      ghEntry('page.js',ghFile),ghEntry('old.js',ghText)]});
+    if(p.endsWith('/git/blobs/'+ghFile))return new Response('const value="alt";\n');
     if(p.endsWith('/git/blobs/'+ghText))return new Response('alt\n');
     if(p==='/graphql'){
       const {variables}=JSON.parse(init.body);
@@ -1025,9 +1036,9 @@ test('GitHub distinguishes creating from overwriting, checks signed diffs and ha
   assert.deepEqual(writes[1].fileChanges,{deletions:[{path:'README.md'}]});
 });
 
-test('GitHub mobile login, grant, cached read, review, cancel and confirm one change',async t=>{
+async function signedInChat(t){
   const {page}=await openChat(t,true);
-  const {env,calls,writes}=connectedGitHub(t);
+  const gh=connectedGitHub(t),{env}=gh;
   const context=page.context();
   const routeWorker=async route=>{
     const req=route.request(),headers=await req.allHeaders();
@@ -1053,6 +1064,11 @@ test('GitHub mobile login, grant, cached read, review, cancel and confirm one ch
   await page.getByText('@nemo-tester').waitFor();
   await page.tap('#gh-list-repos');
   await page.selectOption('#gh-repos','org/Demo');
+  return {page,...gh};
+}
+
+test('GitHub mobile login, grant, cached read, review, cancel and confirm one change',async t=>{
+  const {page,calls,writes}=await signedInChat(t);
   await page.check('#gh-read');await page.check('#gh-change');await page.tap('#gh-grant');
   await page.tap('#gh-form button');
   const row=page.locator('#gh-list button').first();
@@ -1074,4 +1090,111 @@ test('GitHub mobile login, grant, cached read, review, cancel and confirm one ch
   assert.equal(writes.length,1);
   assert.equal(await page.getAttribute('#gh-result','href'),'https://github.com/org/Demo/commit/'+ghFolder);
   await page.tap('#gh-logout');await page.locator('#gh-login').waitFor();
+});
+
+
+const multiFiles=[
+  {path:'README.md',operation:'edit'},
+  {path:'src/page.js',operation:'edit'},
+  {path:'src/new.js',operation:'create'},
+  {path:'src/old.js',operation:'delete'}
+];
+const multiInput={action:'propose',repo:'org/Demo',branch:'main',commit:ghCommit,
+  instruction:'Aktualisiere die Seite und die Dokumentation gemeinsam.',files:multiFiles};
+const allGrants={edit:true,create:true,delete:true};
+
+test('GitHub batch uses one model call, one snapshot, one mutation and only approved paths',async t=>{
+  const {connect,grant,call,writes,calls,opts}=connectedGitHub(t);
+  opts.batch=true;await connect();await grant(allGrants);
+  const preview=await call(multiInput);
+  assert.equal(preview.status,200);
+  const {proposal,reviews}=await preview.json();
+  assert.equal(reviews.length,4);
+  assert.deepEqual(proposal.files.map(({path,operation})=>({path,operation})),multiFiles);
+  assert.equal(opts.modelInput.files[1].original,'const value="alt";\n');
+  assert.equal(opts.modelInput.files[2].original,'');
+  assert.ok(reviews[0].hunks[0].lines.includes('+neu'));
+  assert.ok(reviews[1].hunks[0].lines.includes('+const value="neu";'));
+  assert.equal(reviews[3].reason,'Test');
+  for(const path of ['/repos/org/Demo/branches/main','/repos/org/Demo/git/trees/'+ghRoot,
+    '/repos/org/Demo/git/trees/'+ghFolder,'/repos/org/Demo/git/blobs/'+ghText,'/v1/chat/completions']){
+    assert.equal(calls.filter(p=>p===path).length,1,path);
+  }
+  assert.equal(writes.length,0);
+  const save={action:'commit',...proposal,confirmed:true};
+  assert.equal((await call({...save,files:save.files.slice(0,3)})).status,403);
+  const changed=structuredClone(save);
+  changed.files[2].text='Ungeprüft';
+  assert.equal((await call(changed)).status,403);
+  await grant({edit:true,create:true});
+  assert.equal((await call(save)).status,403);
+  assert.equal(calls.includes('/graphql'),false);
+  await grant(allGrants);
+  opts.conflict=true;
+  assert.equal((await call(save)).status,409);
+  assert.equal(writes.length,0);
+  opts.conflict=false;
+  assert.equal((await call(save)).status,200);
+  assert.equal(writes.length,1);
+  const {expectedHeadOid,branch,fileChanges}=writes[0];
+  assert.equal(expectedHeadOid,ghCommit);
+  assert.equal(branch.branchName,'main');
+  assert.deepEqual(fileChanges.deletions,[{path:'src/old.js'}]);
+  assert.deepEqual(fileChanges.additions.map(f=>[f.path,Buffer.from(f.contents,'base64').toString()]),
+    [['README.md','neu\n'],['src/page.js','const value="neu";\n'],['src/new.js','Grüße\n']]);
+});
+
+test('GitHub batch rejects ambiguous scope, incomplete or unrequested model results and refused deletions',async t=>{
+  const {connect,grant,call,calls,opts}=connectedGitHub(t);
+  opts.batch=true;await connect();await grant({edit:true});
+  assert.equal((await call(multiInput)).status,403);
+  assert.ok(!calls.some(path=>path.includes('/branches/')));
+  await grant(allGrants);
+  for(const files of [[],[multiFiles[0],multiFiles[0]],Array.from({length:7},(_,i)=>({path:String(i),operation:'create'})),
+    [multiFiles[0],{path:'README.md/index.js',operation:'create'}]]){
+    assert.equal((await call({...multiInput,files})).status,400);
+  }
+  assert.equal((await call({...multiInput,path:'x'})).status,400);
+  assert.equal((await call({...multiInput,files:[multiFiles[0],{path:'src/page.js',operation:'create'}]})).status,409);
+  assert.equal(calls.includes('/v1/chat/completions'),false);
+  for(const key of ['drop','unwanted','decline']){
+    opts[key]=true;
+    assert.equal((await call(multiInput)).status,422);
+    opts[key]=false;
+  }
+  assert.equal(calls.includes('/graphql'),false);
+});
+
+test('GitHub mobile batch retains choices across folders, invalidates a preview and confirms once',async t=>{
+  const {page,opts,writes}=await signedInChat(t);
+  opts.batch=true;
+  for(const id of ['read','change','create','delete'])await page.check('#gh-'+id);
+  await page.tap('#gh-grant');await page.tap('#gh-form button');
+  const open=name=>page.locator('#gh-list button').filter({hasText:name}).tap();
+  const qty=n=>page.locator('#gh-staged-list .gh-row').evaluateAll(rows=>rows.length).then(count=>assert.equal(count,n));
+  await open('README.md');await page.tap('#gh-stage');
+  await page.fill('#gh-instruction',multiInput.instruction);
+  await open('src');await open('page.js');await page.tap('#gh-stage');
+  await page.selectOption('#gh-operation','create');
+  await page.fill('#gh-target','src/new.js');await page.tap('#gh-stage');
+  await open('old.js');await page.selectOption('#gh-operation','delete');await page.tap('#gh-stage');
+  await qty(4);
+  assert.equal(await page.inputValue('#gh-instruction'),multiInput.instruction);
+  await page.tap('#gh-propose');await page.locator('#gh-review').waitFor();
+  assert.equal(await page.locator('#gh-diff details').count(),4);
+  assert.match(await page.textContent('#gh-diff [data-delete]'),/old\.js/);
+  assert.ok(await page.locator('#github-dialog').evaluate(d=>d.scrollWidth<=d.clientWidth+1));
+  await page.getByRole('button',{name:'src/old.js aus Commit entfernen'}).tap();
+  await qty(3);assert.equal(await page.isVisible('#gh-review'),false);
+  assert.equal(writes.length,0);
+  await page.tap('#gh-propose');await page.locator('#gh-review').waitFor();
+  let confirmText='';
+  page.once('dialog',d=>{confirmText=d.message();return d.accept()});
+  await page.tap('#gh-save');await page.locator('#gh-result').waitFor();
+  assert.match(confirmText,/README\.md/);assert.match(confirmText,/src\/new\.js/);
+  assert.doesNotMatch(confirmText,/old\.js/);
+  assert.equal(writes.length,1);
+  assert.equal(writes[0].fileChanges.additions.length,3);
+  assert.equal(writes[0].fileChanges.deletions,undefined);
+  await qty(0);
 });

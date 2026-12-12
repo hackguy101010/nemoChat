@@ -248,10 +248,14 @@ Der angezeigte Commit ist verlinkt. Beim Navigieren und Lesen bleibt dieser Stan
 
 Nemo zeigt den KI-Vorschlag als farbigen Vergleich mit dem Ausgangsstand. Ein bestätigter Vorschlag erzeugt einen Commit für eine Datei auf dem angezeigten Branch. Der Worker prüft die Freigabe und bindet den Vorschlag an den Ausgangscommit. GitHub muss den erwarteten Branch-Stand beim Speichern bestätigen. Geladene Dateien und Unterordner werden im Dialog wiederverwendet.
 
+### Gemeinsame GitHub-Änderungen · v19.1
+
+Über **Für Commit vormerken** bis zu sechs Änderungen im selben Repository und Branch sammeln. Erstellen, Ändern und Löschen lassen sich kombinieren. Die KI erhält alle betroffenen Dateien und einen gemeinsamen Auftrag. Nemo prüft die Dateiliste und die Rechte und zeigt für jede Datei einen eigenen Vergleich. Die abschließende Bestätigung gilt für den gesamten Commit. [Beispiel mit README und Kurzanleitung](INTEGRATIONEN.md#bei-github-anmelden).
+
 ## Zurückgestellte Arbeiten
 
 Die [Liste der offenen Praxistests](OFFENE_ARBEITEN.md) umfasst GitHub, Google Kalender, Gmail, Google Drive und SSH. Die Weiterentwicklung von Drive und SSH ist zurückgestellt.
 
 ## Nächste Erweiterungen
 
-Als Nächstes können Vorschläge für mehrere Dateien gemeinsam geprüft und in einem Commit gespeichert werden. Eine spätere Erweiterung wäre ein separater Branch mit Pull Request.
+Als Nächstes ist ein separater Branch für die geprüften Änderungen mit anschließendem Pull Request geplant.
