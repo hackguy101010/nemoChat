@@ -68,13 +68,20 @@ Relevante Dateien sind [drive.client.js](drive.client.js), [chat.html](chat.html
 - [x] SSH-Verbindung mit dem eigenen Rechner hergestellt.
 - [x] Versionsabfrage und Python-Rechnung `5 * 9` mit Ergebnis `45.0` über den bisherigen Helfer getestet.
 - [x] Eigenes Programm für die Zeitzone im Terminal freigegeben und `UTC (+0000)` in Nemo erhalten.
+- [x] Mit v19.6 Git per APT auf dem SSH-Ziel installiert und anschließend per SSH die Version `git version 2.47.3` abgefragt. Beide Aufrufe lieferten Exitcode 0.
+
+**Offene Punkte aus dem Praxistest mit v19.6**
+
+- [ ] **SSH-Kontext bei Rückfragen erhalten.** Nach „Möchtest du die Version prüfen?“ führte „JA“ zu einem lokalen Python-Aufruf im Browser. Bei einer eindeutigen Rückfrage zur Git-Version soll Nemo die freigegebene SSH-Versionsabfrage verwenden. Eine kurze Chatantwort darf keine zusätzliche Berechtigung erteilen oder eine Terminalbestätigung ersetzen.
+- [ ] **Bestätigungen richtig erklären.** Die Antwort auf „Was kannst du per SSH machen?“ soll zwischen direkten Versionsabfragen und bestätigungspflichtigen eigenen Programmen oder Adminaktionen unterscheiden.
+- [ ] **Paketdeinstallation prüfen.** Für das Entfernen eines Pakets gibt es bisher keine eingebaute SSH-Aktion. Vor einer Umsetzung festlegen, wie Nemo die betroffenen Pakete anzeigt und die Entfernung im Adminmodus einzeln bestätigen lässt.
 
 **Noch zu prüfen mit dem [Helfer für v19.6](nemo-ssh-status.py)**
 
-- [ ] Aktuellen Helfer mit `--jobs --max-mode admin` auf einem eigenen Testsystem starten. Den Start in „Nur lesen“ prüfen und Versionen abfragen.
+- [ ] Beim Start mit `--jobs --max-mode admin` prüfen, dass „Nur lesen“ aktiv bleibt, bis der Nutzer die Freigabe ändert.
 - [ ] „Programme ausführen“ freigeben. `sqrt(81) + 2**5` sollte 41 ergeben. Eine Installation darf in dieser Stufe nicht angeboten werden.
 - [ ] Im Adminmodus den ersten Änderungsvorschlag mit Enter im Terminal ablehnen. Prüfen, dass der Rechner unverändert bleibt.
-- [ ] Nur bei Bedarf auf einem dafür vorgesehenen Testsystem eine Installation, eine rückgängig zu machende Einstellung und einen selbst hinterlegten sudo-Aufruf einzeln bestätigen. Das Ergebnis jeweils direkt auf dem Ziel überprüfen.
+- [ ] Auf einem dafür vorgesehenen Testsystem eine rückgängig zu machende Einstellung und einen selbst hinterlegten sudo-Aufruf einzeln bestätigen. Das Ergebnis jeweils direkt auf dem Ziel überprüfen.
 - [ ] Bei einer offenen Rückfrage auf „Nur lesen“ zurückschalten. Den alten Auftrag darf der Helfer nicht mehr starten. Nach einem Neustart die Standardstufe prüfen.
 - [ ] Systembericht als Entwurf anhängen, Widerruf des Befehlscodes und vollständiges Entkoppeln prüfen.
 

@@ -17,6 +17,8 @@ Die Version steht unten in der Seitenleiste. Unter Windows lässt sich die App �
 
 ## Entwicklung und Veröffentlichung
 
+Für neue Veröffentlichungen gilt die [Versionierung X.Y](ROADMAP.md#versionierung). Bei einem Update für Nutzer die Versionsanzeige in `chat.html` und die Clientversion in `docs-mcp.js` gemeinsam aktualisieren.
+
 Die Oberfläche liegt in `chat.html`, der Worker in `worker.js`. Die Aufgabenansicht, Werkzeuge und Vorschauen haben eigene Dateien. Beim Build erstellt `office/build.mjs` die statischen Assets. Verwende für Änderungen das vollständige Repository.
 
 1. Abhängigkeiten mit `npm install` und Chromium mit `npx playwright install chromium` installieren.

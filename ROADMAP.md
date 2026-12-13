@@ -2,7 +2,7 @@
 
 ## Geplante Erweiterungen
 
-Stand 13. Dezember 2026 · Die folgenden elf Punkte sind für schrittweise, einzeln prüfbare Erweiterungen vorgemerkt. Reihenfolge und Versionsnummern sind offen. Die [offenen Praxistests](OFFENE_ARBEITEN.md) bleiben separat erfasst.
+Stand 13. Dezember 2026 · Die folgenden zwölf Punkte sind für schrittweise, einzeln prüfbare Erweiterungen vorgemerkt. Reihenfolge und Versionsnummern sind offen. Die [offenen Praxistests](OFFENE_ARBEITEN.md) bleiben separat erfasst.
 
 ### Persönlicher KI-Assistent im Chat
 
@@ -60,11 +60,24 @@ Stand 13. Dezember 2026 · Die folgenden elf Punkte sind für schrittweise, einz
 
 - [ ] Ein Werkzeug zur Bereitstellung von Websites auf Cloudflare ergänzen. Vor dem Veröffentlichen Konto, Zielprojekt, Dateien und Änderungen anzeigen. Erst nach Freigabe hochladen und danach Adresse und Status der Website anzeigen. Die vorhandene Dokumentationssuche bleibt separat verfügbar.
 
-## Versionsnummern ab v9.19
+### Einzelne Chats per Link teilen
 
-- Ein neuer Funktionsbereich erhält eine eigene Hauptversion. Subagenten, geplante Aufgaben und Plugins sind Beispiele für eigenständige Bereiche. Der nächste neue Bereich nach v9.19 beginnt bei v10.0.
-- Eine Erweiterung oder Anpassung innerhalb eines eingeführten Bereichs erhöht die zweite Zahl, zum Beispiel von v10.0 auf v10.1.
-- Eine reine Fehlerbehebung erhöht die dritte Zahl, zum Beispiel von v10.1 auf v10.1.1.
+- [ ] Über **⋯ → Chat teilen** genau einen Chat auswählen und vor der Freigabe prüfen, welche Nachrichten und Anhänge Gäste sehen. Beide Freigabearten funktionieren ohne Nemo-Passwort und ohne eigenes Konto.
+- [ ] **Nur ansehen** lässt Gäste den freigegebenen Verlauf lesen. Sie können weder Nachrichten senden oder ändern noch KI-Antworten auslösen.
+- [ ] **Mitarbeiten** lässt Gäste im selben Chat eigene Nachrichten hinzufügen und gemeinsam mit der KI weiterschreiben. Nur der Eigentümer verwaltet die Freigabe und darf den Chat löschen.
+- [ ] **Zugriff begrenzen.** Jeder Link erhält eine eigene, zufällige Zugangskennung mit festem Chat und Recht. Der Server prüft beides bei jeder Anfrage, auch bei Anhängen und KI-Aufrufen. Die Gastansicht erhält weder das App-Passwort noch Zugangsdaten, andere Chats, private Projektinhalte, Einstellungen oder verbundene Werkzeuge wie SSH und Gmail. Diese Grenzen gelten auch für den Modellkontext.
+- [ ] **Freigaben verwalten.** Vor dem Teilen darauf hinweisen, dass jeder mit dem Link die zugehörigen Rechte nutzen kann. Links einzeln widerrufen oder befristen. Nach Widerruf oder Ablauf dürfen auch bereits geöffnete Gastansichten keine weiteren Inhalte abrufen oder senden.
+- [ ] **Prüfen.** Beide Rollen in getrennten Gastfenstern testen. Lesezugriffe auf einen anderen Chat und dessen Dateien, Schreibversuche über den Leselink und Zugriffe mit widerrufenen Links müssen serverseitig scheitern.
+
+## Versionierung
+
+Ab jetzt gibt es für Nutzer genau zwei Versionsbestandteile **X.Y**. Bereits veröffentlichte Versionsnummern bleiben in der Historie erhalten.
+
+- **X** steigt bei einem großen Update mit einem neuen Funktionsbereich. **Y** startet dann bei **0**.
+- **Y** steigt pro veröffentlichtem Update mit Fehlerbehebungen, Verbesserungen oder kleineren Unterfunktionen. Mehrere Testschritte für denselben Ausbau bleiben innerhalb derselben Hauptversion. Auch reine Fehlerkorrekturen erhalten keine dritte Zahl.
+- Änderungen nur an der Roadmap, Dokumentation oder Testliste lassen die App-Version unverändert.
+
+Bei der aktuellen SSH-Arbeit folgen auf **v19.6** zum Beispiel **v19.7** und **v19.8**. Das nächste große Funktionspaket beginnt bei **v20.0**. Seine ersten Korrekturen und Erweiterungen erscheinen als **v20.1**, **v20.2** und so weiter.
 
 ## Eingabe und Hinweise · v9.6
 
