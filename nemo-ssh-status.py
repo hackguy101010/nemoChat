@@ -191,6 +191,12 @@ def load_programs(path, windows):
             raise ValueError(name + ": argumente muss eine Liste fester Texte sein.")
         if not isinstance(label, str) or len(label) > 100 or (label and not label.isprintable()):
             raise ValueError(name + ": die Beschreibung darf bis zu 100 sichtbare Zeichen enthalten.")
+        # Direct package-manager removals must use the dedicated one-package action.
+        if not windows and ((target.name in ("apt", "apt-get", "aptitude") and any(
+                arg in ("remove", "purge", "autoremove", "auto-remove", "autopurge", "auto-purge")
+                or (not arg.startswith("-") and arg.endswith("-")) for arg in args))
+                or (target.name == "dpkg" and any(arg in ("-r", "-P", "--remove", "--purge") for arg in args))):
+            raise ValueError(name + ": zum Deinstallieren die gesonderte SSH-Freigabe verwenden.")
         sudo = row.get("sudo", False)
         if type(sudo) is not bool or (windows and sudo):
             raise ValueError(name + ": sudo muss true oder false sein und setzt ein Unix-Ziel voraus.")
@@ -250,8 +256,23 @@ def drain(stream, kept, limit):
                 break
             kept.extend(chunk[:max(0, limit - len(kept))])
 
+def check_removal(package):
+    # Query the exact installed record. Missing or ambiguous data must fail closed.
+    fields = "${Package}|${Status}|${Essential}|${Protected}|${Priority}"
+    info = subprocess.run(["/usr/bin/dpkg-query", "-W", "-f=" + fields, package],
+                          stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                          timeout=10, shell=False)
+    parts = info.stdout.decode("utf-8", "replace").strip().split("|")
+    if info.returncode or len(parts) != 5 or parts[:2] != [package, "install ok installed"]:
+        raise ValueError("Paket nicht eindeutig installiert, zurückgehalten oder Status unklar.")
+    if (any(flag not in ("", "no") for flag in parts[2:4]) or parts[4] in ("required", "important")
+            or package in ("openssh-server", "openssh-client", "sudo", "python3", "python3-minimal")):
+        raise ValueError("Geschütztes Paket. Deinstallation abgelehnt.")
+
 out, err = bytearray(), bytearray()
 try:
+    if argv[:2] == ["/usr/bin/dpkg", "--remove"]:
+        check_removal(argv[2])
     if elevate and os.geteuid() != 0:
         argv = ["/usr/bin/sudo", "-n", "--"] + argv
     proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, shell=False)
@@ -271,7 +292,7 @@ try:
         reader.join(timeout=0.5)
     result = dict(exitCode=-1 if timeout else proc.returncode, stdout=out.decode('utf-8', 'replace')[:4000],
                   stderr=(('Programmzeitlimit erreicht. ' if timeout else '') + err.decode('utf-8', 'replace'))[:1200])
-except (OSError, subprocess.SubprocessError) as exc:
+except (OSError, ValueError, subprocess.SubprocessError) as exc:
     result = dict(exitCode=-1, stdout='', stderr=str(exc)[:1200])
 print('NEMO-PROGRAM ' + json.dumps(result, ensure_ascii=True))
 """
@@ -289,8 +310,11 @@ def run_program(host, python, program):
                 "Der Python-Programmstarter auf dem SSH-Ziel hat kein Ergebnis geliefert.")
 
 def admin_program(action, value):
-    if action == "install_package" and re.fullmatch(r"[a-z0-9][a-z0-9-]{0,62}[a-z0-9]", value):
-        argv = ["/usr/bin/apt-get", "--no-remove", "--no-upgrade", "-y", "install", value]
+    if action in ("install_package", "remove_package") and re.fullmatch(r"[a-z0-9][a-z0-9-]{0,62}[a-z0-9]", value):
+        if action == "remove_package":
+            argv = ["/usr/bin/dpkg", "--remove", value]
+        else:
+            argv = ["/usr/bin/apt-get", "--no-remove", "--no-upgrade", "-y", "install", value]
     elif action == "set_timezone" and len(value) <= 80 and re.fullmatch(r"UTC|[A-Za-z]+(?:/[A-Za-z0-9_+-]+){1,2}", value):
         argv = ["/usr/bin/timedatectl", "--no-ask-password", "set-timezone", value]
     elif action == "set_hostname" and re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", value):
@@ -300,7 +324,7 @@ def admin_program(action, value):
     return Program(action, argv, True, "admin")
 
 
-def execute_job(site, host, python, windows, job, session, programs, ceiling):
+def execute_job(site, host, python, windows, job, session, programs, ceiling, can_remove=False):
     action, value, mode = job.get("action"), job.get("input"), job.get("mode")
     if not isinstance(action, str) or not isinstance(value, str) or mode not in MODES or ceiling not in MODES:
         raise ValueError("Ungültige SSH-Anforderung.")
@@ -309,7 +333,9 @@ def execute_job(site, host, python, windows, job, session, programs, ceiling):
         if value or action not in programs:
             raise ValueError("Unbekanntes eigenes Programm oder unerlaubte Argumente.")
         program = programs[action]
-    elif not windows and action in ("install_package", "set_timezone", "set_hostname"):
+    elif not windows and action in ("install_package", "remove_package", "set_timezone", "set_hostname"):
+        if action == "remove_package" and (can_remove is not True or job.get("allowRemoval") is not True):
+            raise ValueError("Deinstallationen sind nicht gesondert freigegeben.")
         program = admin_program(action, value)
     else:
         command, stdin = builtin(job, python, windows)
@@ -318,12 +344,15 @@ def execute_job(site, host, python, windows, job, session, programs, ceiling):
         raise ValueError("Die Aktion überschreitet die lokale SSH-Freigabe.")
     if program:
         print("ADMIN · Systemänderung möglich" if required == "admin" else "Eigenes Programm", flush=True)
+        if action == "remove_package":
+            print("DEINSTALLATION · Nur Paket", value, "entfernen. Kein purge oder autoremove.", flush=True)
         if program.sudo:
             print("Mit Administratorrechten. Bei einer root-Anmeldung direkt, sonst über sudo -n --.", flush=True)
         if not confirm_program(job, host, program.argv):
             raise ValueError("Im lokalen Helfer nicht freigegeben.")
     check = request(site, "/api/ssh-agent", dict(type="confirm", protocol=PROTOCOL, session=session,
-                    id=job["id"], revision=job["revision"], mode=mode))
+                    id=job["id"], revision=job["revision"], mode=mode,
+                    allowRemoval=can_remove is True and job.get("allowRemoval") is True))
     if check.get("approved") is not True:
         raise ValueError("Der Auftrag ist abgelaufen, wurde abgebrochen oder die Freigabe wurde geändert.")
     if program:
@@ -354,12 +383,14 @@ def keep_online(site, session, job):
         worker.join(timeout=0.2)
 
 
-def serve_jobs(site, host, python, programs, session, ceiling, windows):
+def serve_jobs(site, host, python, programs, session, ceiling, windows, can_remove=False):
     catalog = [dict(name=name, label=item.label, level=item.level) for name, item in programs.items()]
     announce_at = 0
     if programs:
         print("Eigene Programme:", ", ".join(name[6:] for name in programs), flush=True)
     print("Befehlshelfer aktiv. Start mit Nur lesen. Lokale Obergrenze:", ceiling, flush=True)
+    if can_remove:
+        print("Deinstallationen erfordern die zusätzliche Freigabe in Nemo und pro Paket einen Terminalcode.", flush=True)
     print("Freigabe unter Plus → SSH-Rechner auswählen. Strg+C beendet den Helfer.", flush=True)
     outgoing = None
     delay = 2
@@ -370,7 +401,7 @@ def serve_jobs(site, host, python, programs, session, ceiling, windows):
                 outgoing = None
             poll = dict(type="poll", protocol=PROTOCOL, session=session)
             if time.monotonic() >= announce_at:
-                poll.update(programs=catalog, ceiling=ceiling, windows=windows)
+                poll.update(programs=catalog, ceiling=ceiling, windows=windows, canRemove=can_remove)
             response = request(site, "/api/ssh-agent", poll)
             if response.get("register"):
                 announce_at = 0
@@ -381,7 +412,7 @@ def serve_jobs(site, host, python, programs, session, ceiling, windows):
             if job:
                 try:
                     with keep_online(site, session, job):
-                        result = execute_job(site, host, python, windows, job, session, programs, ceiling)
+                        result = execute_job(site, host, python, windows, job, session, programs, ceiling, can_remove)
                 except subprocess.TimeoutExpired:
                     result = dict(exitCode=-1, stdout="", stderr="Zeitlimit erreicht. Zustand am Ziel vor erneutem Start prüfen.")
                 except (ValueError, OSError) as error:
@@ -405,7 +436,11 @@ def main():
     parser.add_argument("--programme", "--programs", metavar="DATEI", help="Lokale JSON-Datei mit eigenen Programmen für --jobs")
     parser.add_argument("--max-mode", choices=MODES, default="read",
                         help="Obergrenze für die Freigabe in Nemo. Standard ist read.")
+    parser.add_argument("--allow-remove", action="store_true",
+                        help="Zusätzliche Freigabe einzelner Debian-Paketentfernungen in Nemo ermöglichen.")
     args = parser.parse_args()
+    if args.allow_remove and (not args.jobs or args.max_mode != "admin" or args.windows):
+        parser.error("--allow-remove benötigt --jobs --max-mode admin und ein Debian-basiertes Ziel.")
     if args.max_mode != "read" and not args.jobs:
         parser.error("--max-mode benötigt --jobs.")
     if args.programme and not args.jobs:
@@ -431,7 +466,7 @@ def main():
         python = args.python or ("py" if args.windows else "python3")
         session = str(uuid.uuid4())
         try:
-            serve_jobs(site, args.host, "py -3" if python == "py" else python, programs, session, args.max_mode, args.windows)
+            serve_jobs(site, args.host, "py -3" if python == "py" else python, programs, session, args.max_mode, args.windows, args.allow_remove)
         finally:
             try:
                 request(site, "/api/ssh-agent", dict(type="unregister", protocol=PROTOCOL, session=session), timeout=2)

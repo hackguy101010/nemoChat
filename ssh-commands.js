@@ -1,5 +1,5 @@
 import { ensureSshSchema, hex, json, readSshJson, tokenHash } from './ssh-resource.js';
-import { onlineMs, permits, customName, sshCatalog, validInput } from './ssh-policy.js';
+import { onlineMs, permits, customName, storedLevel, sshAccess, sshCatalog, validInput } from './ssh-policy.js';
 
 const uuid = value => typeof value === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
 const pickupMs = 30000;
@@ -32,9 +32,13 @@ async function changeAccess(req, db, url) {
       WHERE a.pairing=? AND a.id=? AND s.session=? AND s.revision=? AND s.seen>?`)
       .bind(pairing,url.searchParams.get('access'),body.session,body.revision,Date.now()-onlineMs).first();
     if (!row) return stale();
-    if (!permits(row.ceiling,body.mode)) return json({error:'Der lokale Helfer erlaubt diese Stufe nicht.'},403);
+    if (body.allowRemoval !== undefined && typeof body.allowRemoval !== 'boolean') return json({error:'Ungültige Deinstallationsfreigabe.'},400);
+    const {ceiling,canRemove} = sshAccess(row);
+    if (body.allowRemoval && (!canRemove || body.mode !== 'admin'))
+      return json({error:'Deinstallationen benötigen Administration und einen Helfer mit --allow-remove.'},403);
+    if (!permits(ceiling,body.mode)) return json({error:'Der lokale Helfer erlaubt diese Stufe nicht.'},403);
     const updated = await db.prepare(`UPDATE ssh_sessions SET mode=?, revision=? WHERE access=? AND revision=?
-      AND seen>? RETURNING *`).bind(body.mode,crypto.randomUUID(),row.access,row.revision,Date.now()-onlineMs).first();
+      AND seen>? RETURNING *`).bind(storedLevel(body.mode,body.allowRemoval),crypto.randomUUID(),row.access,row.revision,Date.now()-onlineMs).first();
     return updated ? json({catalog:sshCatalog(updated)}) : stale();
   }
   if (req.method === 'DELETE') {
@@ -97,17 +101,20 @@ export async function chatSshCommands(req, db) {
 async function register(db, access, body, now) {
   const {session, ceiling, programs, windows} = body;
   if (!permits('admin',ceiling) || !validCatalog(programs) || typeof windows !== 'boolean') return false;
+  if (body.canRemove !== undefined && typeof body.canRemove !== 'boolean') return false;
+  if (body.canRemove && (ceiling !== 'admin' || windows)) return false;
+  const localLimit = storedLevel(ceiling,body.canRemove);
   const catalog = JSON.stringify(programs.map(({name,label,level})=>({name,label,level})));
   const inserted = await db.prepare(`INSERT INTO ssh_sessions(access,session,revision,ceiling,programs,windows,seen)
     VALUES (?,?,?,?,?,?,?) ON CONFLICT(access) DO UPDATE SET
       session=excluded.session, ceiling=excluded.ceiling, programs=excluded.programs, windows=excluded.windows,
       seen=excluded.seen, mode='read', revision=excluded.revision
     WHERE ssh_sessions.seen<=? RETURNING session`)
-    .bind(access,session,crypto.randomUUID(),ceiling,catalog,+windows,now,now-onlineMs).first();
+    .bind(access,session,crypto.randomUUID(),localLimit,catalog,+windows,now,now-onlineMs).first();
   if (inserted) return true;
   const same = await db.prepare(`UPDATE ssh_sessions SET seen=? WHERE access=? AND session=?
     AND ceiling=? AND programs=? AND windows=? AND seen>? RETURNING session`)
-    .bind(now,access,session,ceiling,catalog,+windows,now-onlineMs).first();
+    .bind(now,access,session,localLimit,catalog,+windows,now-onlineMs).first();
   return !!same;
 }
 
@@ -139,7 +146,8 @@ export async function helperSshCommands(req, db) {
         WHERE access=? AND session=? AND revision=? AND created>=? AND state='queued'
         AND EXISTS (SELECT 1 FROM ssh_sessions WHERE access=? AND revision=?)
         RETURNING id,action,input,revision`).bind(access.id,session,grant.revision,now-pickupMs,access.id,grant.revision).first();
-      return json({job:job?{...job,mode:grant.mode}:null});
+      const {mode,allowRemoval} = sshAccess(grant);
+      return json({job:job?{...job,mode,allowRemoval}:null});
     }
     if (!uuid(body.id) || !uuid(body.revision)) return json({error:'Ungültiger Auftrag.'},400);
     if (body.type === 'heartbeat') {
@@ -152,13 +160,16 @@ export async function helperSshCommands(req, db) {
       return json({active:!!current});
     }
     if (body.type === 'confirm') {
+      if (!permits('admin',body.mode)) return json({approved:false});
       // Final authorization for every action, after any terminal confirmation and just before SSH.
       const job = await db.prepare(`UPDATE ssh_requests SET state='running'
         WHERE access=? AND session=? AND revision=? AND id=? AND state='awaiting'
         AND created>=? AND expires>? AND EXISTS (SELECT 1 FROM ssh_sessions s
           WHERE s.access=ssh_requests.access AND s.revision=ssh_requests.revision AND s.session=ssh_requests.session
-          AND s.mode=? AND s.seen>?) RETURNING id`)
-        .bind(access.id,session,body.revision,body.id,now-confirmationMs,now,body.mode,now-onlineMs).first();
+          AND s.mode=? AND s.seen>? AND (ssh_requests.action<>'remove_package'
+            OR (s.mode=? AND s.ceiling=? AND s.windows=0))) RETURNING id`)
+        .bind(access.id,session,body.revision,body.id,now-confirmationMs,now,storedLevel(body.mode,body.allowRemoval),
+          now-onlineMs,storedLevel('admin',true),storedLevel('admin',true)).first();
       return json({approved:!!job});
     }
     if (body.type !== 'result' || !Number.isSafeInteger(body.exitCode) ||

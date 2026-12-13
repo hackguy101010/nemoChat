@@ -29,4 +29,6 @@ Die Tests für gemeinsame GitHub-Änderungen prüfen einen gemischten Commit mit
 - `node --test --test-name-pattern=SSH tests/browser.test.mjs` prüft den gebauten Worker, die SQL-Abfragen mit SQLite und das mobile Menü. Simulierte Anfragen durchlaufen die Kopplung, die lokale Obergrenze, Änderungen und Widerruf, eine abgelehnte Freigabe, die einmalige Auftragsbestätigung und die Rückgabe des Ergebnisses in den Chat.
 - `python3 tests/test_ssh.py -v` prüft zusätzlich den lokalen Helfer, die Standardstufe, Programmargumente, den Python-Rechner und den sudo-Aufruf. Die Tests ersetzen SSH, sudo und externe Prozesse durch Testobjekte.
 
-Die Tests installieren keine Pakete auf einem SSH-Ziel und ändern keine Systemeinstellungen. Die [Praxistests](../OFFENE_ARBEITEN.md#ssh-rechner) bleiben separat.
+Seit v19.7 prüfen die Tests außerdem den Wechsel von einer Git-Installation zur Versionsprüfung mit „JA“, den Wechsel der Helfersitzung und die Abgrenzung zu anderen Themen. Für Deinstallationen prüfen sie die zusätzliche lokale Option, den separaten Schalter auf dem Handy, den Widerruf vor der Ausführung, die Eingabe eines einzelnen Paketnamens und die Ablehnung geschützter Pakete.
+
+Die Tests installieren oder entfernen keine Pakete auf einem SSH-Ziel und ändern keine Systemeinstellungen. Die [Praxistests](../OFFENE_ARBEITEN.md#ssh-rechner) bleiben separat.

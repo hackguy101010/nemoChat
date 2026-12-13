@@ -1578,7 +1578,7 @@ test('GitHub mobile batch retains choices across folders, invalidates a preview 
 });
 
 // Exercises the bundled Worker and its real SQL with an in-memory D1 substitute.
-async function sshFixture(t,ceiling='admin',windows=false){
+async function sshFixture(t,ceiling='admin',windows=false,canRemove){
   const db=new DatabaseSync(':memory:');
   t.after(()=>db.close());
   const env={APP_PASSWORD:'test',DB:{
@@ -1605,7 +1605,7 @@ async function sshFixture(t,ceiling='admin',windows=false){
   const path='access?pairing='+pairing+'&access='+access;
   const session=crypto.randomUUID();
   const helper=(data,status)=>send('agent','POST',{protocol:2,session,...data},status,token);
-  const announce={type:'poll',ceiling,windows,programs:[
+  const announce={type:'poll',ceiling,windows,canRemove,programs:[
     {name:'local_zeitzone',label:'Zeitzone',level:'run'},
     {name:'local_config',label:'Konfiguration',level:'admin'}
   ]};
@@ -1617,7 +1617,7 @@ async function sshFixture(t,ceiling='admin',windows=false){
     await send('job','POST',{id,action,input,session,revision:(grant||await catalog()).revision},status);
     return id;
   }
-  const confirm=job=>helper({type:'confirm',id:job.id,mode:job.mode,revision:job.revision});
+  const confirm=job=>helper({type:'confirm',id:job.id,mode:job.mode,revision:job.revision,allowRemoval:job.allowRemoval});
   return {db,fetch,send,path,helper,announce,catalog,change,submit,confirm,session};
 }
 
@@ -1690,6 +1690,106 @@ test('SSH admin confirmation is single use and bound to the current session and 
   assert.equal(db.prepare('SELECT count(*) n FROM ssh_requests').get().n,0);
 });
 
+test('SSH requires an independent removal grant and cancels pending requests on revocation',async t=>{
+  const {db,send,helper,path,session,announce,catalog,change,submit,confirm}=await sshFixture(t,'admin',false,true);
+  async function set(mode,allowRemoval,status=200){
+    return send(path,'PATCH',{session,revision:(await catalog()).revision,mode,allowRemoval},status);
+  }
+  assert.equal((await catalog()).mode,'read');
+  assert.equal((await catalog()).allowRemoval,false);
+  await set('read',true,403);
+  await set('run',true,403);
+  await set('admin+remove',true,400);
+  await set('admin','true',400);
+  await change('admin');
+  assert.ok(!(await catalog()).programs.some(p=>p.name==='remove_package'));
+  await submit('remove_package','git',403);
+  await set('admin',true);
+  await helper(announce);
+  const grant=await catalog();
+  assert.equal(grant.mode,'admin');
+  assert.equal(grant.ceiling,'admin');
+  assert.equal(grant.allowRemoval,true);
+  assert.ok(grant.programs.some(p=>p.name==='remove_package'));
+  for(const name of ['','git curl','git-','--help','git;ls','git\n','../git','git*'])await submit('remove_package',name,400);
+  const id=await submit('remove_package','git');
+  const {job}=await helper({type:'poll'});
+  assert.equal(job.allowRemoval,true);
+  assert.equal((await confirm({...job,allowRemoval:false})).approved,false);
+  await set('admin',false);
+  assert.equal((await confirm(job)).approved,false);
+  assert.equal((await send('job?id='+id)).state,'cancelled');
+  await submit('remove_package','git',409,grant);
+  await submit('remove_package','git',403);
+  await set('admin',true);
+  await submit('remove_package','git');
+  const next=(await helper({type:'poll'})).job;
+  assert.equal((await confirm(next)).approved,true);
+  assert.equal((await confirm(next)).approved,false);
+  await helper({type:'result',id:next.id,revision:next.revision,exitCode:0,stdout:'simuliert',stderr:''});
+  await change('read');
+  await change('admin');
+  assert.equal((await catalog()).allowRemoval,false);
+  await set('admin',true);
+  db.exec('UPDATE ssh_sessions SET seen=1');
+  await helper(announce);
+  assert.equal((await catalog()).mode,'read');
+  assert.equal((await catalog()).allowRemoval,false);
+});
+
+test('SSH older helpers and Windows targets never offer removal',async t=>{
+  for(const windows of [true,false]){
+    const f=await sshFixture(t,'admin',windows);
+    await f.change('admin');
+    const grant=await f.catalog();
+    assert.equal(grant.canRemove,false);
+    await f.send(f.path,'PATCH',{session:f.session,revision:grant.revision,mode:'admin',allowRemoval:true},403);
+    await f.submit('remove_package','git',403);
+    await f.helper({...f.announce,canRemove:true},409);
+  }
+});
+
+test('SSH mobile removal switch is separate, persists on reopen and clears on downgrade',async t=>{
+  const fixture=await sshFixture(t,'admin',false,true);
+  const {page}=await openChat(t,true);
+  await page.route(base+'/api/ssh-**',async r=>{
+    const req=r.request();
+    const res=await fixture.fetch(new Request(req.url(),{method:req.method(),headers:req.headers(),body:req.postData()||undefined}));
+    await r.fulfill({status:res.status,json:await res.json()});
+  });
+  async function open(){
+    await page.tap('#toolsToggle');await page.tap('#ssh-tool');
+    await page.waitForSelector('#ssh-use-commands:enabled');
+  }
+  async function save(){
+    await page.tap('#ssh-mode-save');
+    await page.waitForSelector('#ssh-use-commands:enabled');
+  }
+  await open();
+  assert.equal(await page.isVisible('#ssh-remove-option'),false);
+  await page.check('#ssh-levels input[value="admin"]');
+  assert.equal(await page.isChecked('#ssh-allow-remove'),false);
+  await save();
+  assert.equal((await fixture.catalog()).allowRemoval,false);
+  await page.check('#ssh-allow-remove');
+  await save();
+  assert.equal((await fixture.catalog()).allowRemoval,true);
+  await page.tap('#ssh-close');
+  await open();
+  assert.equal(await page.isChecked('#ssh-allow-remove'),true);
+  assert.ok(await page.locator('#ssh-dialog').evaluate(d=>d.scrollWidth<=d.clientWidth+1));
+  await page.uncheck('#ssh-allow-remove');
+  await save();
+  assert.equal((await fixture.catalog()).allowRemoval,false);
+  await page.check('#ssh-allow-remove');
+  await save();
+  await page.check('#ssh-levels input[value="read"]');
+  await save();
+  assert.equal((await fixture.catalog()).allowRemoval,false);
+  await page.check('#ssh-levels input[value="admin"]');
+  assert.equal(await page.isChecked('#ssh-allow-remove'),false);
+});
+
 test('SSH mobile mode selection changes the model tools and supports immediate downgrade',async t=>{
   const fixture=await sshFixture(t);
   const rounds=[];
@@ -1725,6 +1825,8 @@ test('SSH mobile mode selection changes the model tools and supports immediate d
   const available=rounds[0].tools.find(t=>t.function.name==='ssh_program').function.parameters.properties.action.enum;
   assert.ok(available.includes('install_package'));
   assert.ok(available.includes('local_config'));
+  assert.ok(!available.includes('remove_package'));
+  assert.match(rounds[0].messages[0].content,/keinen Terminalcode/);
   await open();
   assert.equal(await page.inputValue('#ssh-levels input:checked'),'admin');
   await select('read');
@@ -1735,14 +1837,17 @@ test('SSH mobile mode selection changes the model tools and supports immediate d
   assert.ok(!rounds.at(-1).tools[0].function.parameters.properties.action.enum.includes('install_package'));
 });
 
-test('SSH chat sends one approved package request and passes the simulated result to the model',async t=>{
-  const fixture=await sshFixture(t);
-  await fixture.change('admin');
+test('SSH chat routes JA to the installed Git version and separately authorizes an explicit removal',async t=>{
+  const fixture=await sshFixture(t,'admin',false,true);
+  await fixture.send(fixture.path,'PATCH',{session:fixture.session,revision:(await fixture.catalog()).revision,mode:'admin',allowRemoval:true});
   const rounds=[],jobs=[];
   const {page}=await openChat(t,false,(params,route)=>{
     rounds.push(params);
-    const call={id:'ssh1',type:'function',function:{name:'ssh_program',arguments:JSON.stringify({action:'install_package',input:'git'})}};
-    return route.fulfill(answer(rounds.length===1?{tool_calls:[call]}:{content:'Testauftrag fertig.'}));
+    const call=action=>({tool_calls:[{id:'ssh'+rounds.length,type:'function',function:{name:'ssh_program',arguments:JSON.stringify({action,input:'git'})}}]});
+    const replies=[call('install_package'),{content:'Git ist installiert. Möchtest du die Version prüfen?'},
+      {content:'Git ist aktuell. Soll ich Git deinstallieren?'},{content:'Bitte nenne den Auftrag ausdrücklich.'},
+      call('remove_package'),{content:'Paket entfernt.'},{content:'Neues Thema.'}];
+    return route.fulfill(answer(replies[rounds.length-1]));
   });
   await page.route(base+'/api/ssh-**',async r=>{
     const req=r.request();
@@ -1757,10 +1862,73 @@ test('SSH chat sends one approved package request and passes the simulated resul
   });
   await page.fill('#t','Installiere per SSH das Paket git.');
   await page.click('#sd');
-  await page.getByText('Testauftrag fertig.',{exact:true}).waitFor();
+  await page.getByText('Git ist installiert. Möchtest du die Version prüfen?',{exact:true}).waitFor();
   assert.deepEqual(jobs.map(j=>[j.action,j.input,j.mode]),[['install_package','git','admin']]);
   assert.match(JSON.stringify(rounds[1].messages),/simuliertes Ergebnis/);
   assert.match(await page.textContent('.a summary'),/Admin .*Paket mit APT installieren.*Exitcode 0/);
+  const say=async(text,reply)=>{
+    await page.fill('#t',text);await page.click('#sd');
+    await page.getByText(reply,{exact:true}).waitFor();
+  };
+  await fixture.change('read');
+  await say('JA','Git ist aktuell. Soll ich Git deinstallieren?');
+  assert.deepEqual(jobs.map(j=>[j.action,j.mode]),[['install_package','admin'],['git_version','read']]);
+  assert.match(JSON.stringify(rounds[2].messages),/git_version/);
+  assert.equal(rounds[2].tools,undefined);
+  await fixture.send(fixture.path,'PATCH',{session:fixture.session,revision:(await fixture.catalog()).revision,mode:'admin',allowRemoval:true});
+  await say('Ja, bitte!','Bitte nenne den Auftrag ausdrücklich.');
+  assert.equal(jobs.length,2);
+  assert.equal(rounds[3].tools,undefined);
+  await say('Super. Bitte deinstalliere Git wieder','Paket entfernt.');
+  assert.deepEqual(rounds[4].tools.map(t=>t.function.name),['ssh_program']);
+  assert.deepEqual(jobs.map(j=>[j.action,j.input]),[['install_package','git'],['git_version',''],['remove_package','git']]);
+  await say('Schreib ein Gedicht über Dresden','Neues Thema.');
+  assert.ok(!rounds.at(-1).tools?.some(t=>t.function.name==='ssh_program'));
+});
+
+test('SSH follow-ups stay within the current chat, question, target and explicit tool choice',async t=>{
+  const {page}=await openChat(t);
+  const scope=await page.evaluate(()=>{
+    const request={role:'user',mode:'ssh',content:'Prüfe Git'};
+    const reply={role:'assistant',content:'Soll ich die **Git-Version** prüfen?',sshSession:'first'};
+    const follow=(content,mode='chat',prior=reply,extra={})=>{
+      const m={role:'user',content,mode,...extra};
+      return sshContext([request,prior,m],m);
+    };
+    const newMessage={role:'user',mode:'chat',content:'Ja'};
+    return {
+      newChat:sshContext([newMessage],newMessage), otherTool:follow('Ja','wiki'),
+      attachment:follow('Ja','chat',reply,{docs:[{name:'example'}]}),
+      yes:follow('Ja, gerne!'), no:follow('Nein'), topic:follow('Entferne den letzten Absatz'),
+      changed:follow('Welche Version von Nemo nutzt du?'),
+      unrelated:follow('JA','chat',{role:'assistant',content:reply.content}),
+      timezone:follow('Ja','chat',{...reply,content:'Möchtest du die Zeitzone abfragen?'}),
+      ambiguous:follow('Ja','chat',{...reply,content:'Möchtest du die Git- oder Python-Version prüfen?'}),
+      other:follow('Und Python?'), wrongName:requestedRemoval({content:'Entferne Git'},'curl'),
+      negative:requestedRemoval({content:'Bitte Git nicht deinstallieren'},'git'),
+      pleaseExplain:requestedRemoval({content:'Wie kann ich Git deinstallieren?'},'git')
+    };
+  });
+  for(const key of ['newChat','otherTool','attachment','no','topic','changed','unrelated'])assert.equal(scope[key],null,key);
+  assert.equal(scope.yes.readAction,'git_version');
+  assert.equal(scope.yes.session,'first');
+  assert.equal(scope.other.followUp,true);
+  assert.equal(scope.timezone.readAction,'timezone');
+  assert.equal(scope.ambiguous.readAction,undefined);
+  assert.equal(scope.wrongName||scope.negative||scope.pleaseExplain,false);
+  const attempts=[];
+  await page.route(base+'/api/ssh-**',r=>{
+    attempts.push(r.request().url());
+    return r.fulfill({json:{catalog:{session:'new',revision:'changed',programs:[{name:'git_version',level:'read'}]}}});
+  });
+  const result=await page.evaluate(async()=>{
+    const message={role:'user',mode:'chat',content:'Ja'};
+    const msgs=[{role:'user',content:'Prüfe Git'},{role:'assistant',content:'Soll ich die Git-Version abfragen?',sshSession:'previous'},message];
+    try{await prepareSshTurn({msgs},{},{message},new AbortController().signal,()=>{},[])}
+    catch(e){return e.message}
+  });
+  assert.match(result,/SSH-Verbindung hat sich geändert/);
+  assert.deepEqual(attempts,[base+'/api/ssh-resource']);
 });
 
 test('SSH local read ceiling cannot be raised through the dialog',async t=>{
@@ -1772,5 +1940,7 @@ test('SSH local read ceiling cannot be raised through the dialog',async t=>{
   assert.equal(await page.isDisabled('#ssh-mode-save'),true);
   assert.equal(await page.isDisabled('#ssh-use-commands'),true);
   assert.match(await page.innerText('#ssh-launch'),/--max-mode admin/);
+  assert.equal(await page.isDisabled('#ssh-allow-remove'),true);
+  assert.match(await page.innerText('#ssh-remove-help'),/--allow-remove/);
   assert.equal((await fixture.catalog()).mode,'read');
 });

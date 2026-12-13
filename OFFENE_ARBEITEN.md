@@ -1,6 +1,6 @@
 # Offene Praxistests
 
-Stand v19.6 · 13. Dezember 2026
+Stand v19.7 · 13. Dezember 2026
 
 ## GitHub
 
@@ -70,13 +70,13 @@ Relevante Dateien sind [drive.client.js](drive.client.js), [chat.html](chat.html
 - [x] Eigenes Programm für die Zeitzone im Terminal freigegeben und `UTC (+0000)` in Nemo erhalten.
 - [x] Mit v19.6 Git per APT auf dem SSH-Ziel installiert und anschließend per SSH die Version `git version 2.47.3` abgefragt. Beide Aufrufe lieferten Exitcode 0.
 
-**Offene Punkte aus dem Praxistest mit v19.6**
+**In v19.7 umgesetzt, am eigenen Gerät noch zu prüfen**
 
-- [ ] **SSH-Kontext bei Rückfragen erhalten.** Nach „Möchtest du die Version prüfen?“ führte „JA“ zu einem lokalen Python-Aufruf im Browser. Bei einer eindeutigen Rückfrage zur Git-Version soll Nemo die freigegebene SSH-Versionsabfrage verwenden. Eine kurze Chatantwort darf keine zusätzliche Berechtigung erteilen oder eine Terminalbestätigung ersetzen.
-- [ ] **Bestätigungen richtig erklären.** Die Antwort auf „Was kannst du per SSH machen?“ soll zwischen direkten Versionsabfragen und bestätigungspflichtigen eigenen Programmen oder Adminaktionen unterscheiden.
-- [ ] **Paketdeinstallation prüfen.** Für das Entfernen eines Pakets gibt es bisher keine eingebaute SSH-Aktion. Vor einer Umsetzung festlegen, wie Nemo die betroffenen Pakete anzeigt und die Entfernung im Adminmodus einzeln bestätigen lässt.
+- [ ] **SSH-Kontext.** Auf „Möchtest du die Version prüfen?“ nach einer Git-Installation mit „JA“ antworten. Genau eine SSH-Abfrage der Git-Version erwarten. Bei einem Themenwechsel soll Nemo wieder frei unter den normalen Werkzeugen wählen.
+- [ ] **Bestätigungen.** Die Erklärung unter „Wann brauche ich einen Terminalcode?“ mit der Antwort auf „Was kannst du per SSH machen?“ vergleichen. Eingebaute Leseabfragen laufen direkt. Eigene Programme und Adminaktionen benötigen jedes Mal den Terminalcode.
+- [ ] **Deinstallation.** Auf einem dafür vorgesehenen Debian-Testsystem den [aktuellen Helfer](nemo-ssh-status.py) mit `--jobs --max-mode admin --allow-remove` starten. Ohne zusätzlichen Haken darf Nemo auch als Administrator keine Paketentfernung anfordern. Nach dem Aktivieren zunächst einen Auftrag mit Enter ohne Code ablehnen. Nur für ein entbehrliches Testpaket einen neuen Auftrag bestätigen, das Ergebnis am Ziel prüfen und die Freigabe zurücknehmen.
 
-**Noch zu prüfen mit dem [Helfer für v19.6](nemo-ssh-status.py)**
+**Weitere Tests mit dem [Helfer für v19.7](nemo-ssh-status.py)**
 
 - [ ] Beim Start mit `--jobs --max-mode admin` prüfen, dass „Nur lesen“ aktiv bleibt, bis der Nutzer die Freigabe ändert.
 - [ ] „Programme ausführen“ freigeben. `sqrt(81) + 2**5` sollte 41 ergeben. Eine Installation darf in dieser Stufe nicht angeboten werden.
@@ -85,4 +85,4 @@ Relevante Dateien sind [drive.client.js](drive.client.js), [chat.html](chat.html
 - [ ] Bei einer offenen Rückfrage auf „Nur lesen“ zurückschalten. Den alten Auftrag darf der Helfer nicht mehr starten. Nach einem Neustart die Standardstufe prüfen.
 - [ ] Systembericht als Entwurf anhängen, Widerruf des Befehlscodes und vollständiges Entkoppeln prüfen.
 
-Details stehen in der [Anleitung zu SSH-Rechten](ROADMAP.md#ssh-rechte--v196) und in der [Testübersicht](tests/README.md).
+Details stehen in der [Anleitung zu SSH-Rechten](ROADMAP.md#ssh-rechte--v196), im [Ablauf für v19.7](ROADMAP.md#ssh-folgefragen-und-deinstallation--v197) und in der [Testübersicht](tests/README.md).

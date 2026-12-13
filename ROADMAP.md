@@ -396,6 +396,35 @@ Nemo übergibt einen Aktionsnamen und gegebenenfalls einen einzelnen Wert. Der l
 
 Der Helfer verwendet bei einer root-Anmeldung direkt die vorhandenen Rechte. Sonst ruft er den festgelegten Befehl über `/usr/bin/sudo -n --` auf. Fehlt die Berechtigung für diesen Aufruf, kann die Aktion fehlschlagen. Nemo nimmt keine sudo-Passwörter entgegen und ändert keine sudo-Regeln. Windows-Ziele unterstützen weder sudo noch die eingebauten Linux-Änderungen.
 
+## SSH-Folgefragen und Deinstallation · v19.7
+
+### Folgefragen im selben Chat
+
+Bei aktiver automatischer Werkzeugwahl ordnet Nemo passende Folgefragen dem unmittelbar vorherigen SSH-Dialog zu. Nach der erfolgreichen Installation von `git` und der Frage „Möchtest du die Version prüfen?“ löst „JA“ direkt die eingebaute Git-Versionsabfrage aus. Auch „Und Python?“ kann Nemo als SSH-Folgefrage bearbeiten. Eine andere Werkzeugwahl hat Vorrang. Vor dem Auftrag lädt Nemo die aktuelle Freigabe. Hat sich die Helfersitzung geändert, wähle den Rechner erneut aus.
+
+### Welche Bestätigung ist nötig?
+
+Die Freigabestufe legt fest, was Nemo anfordern darf. Ob du für einen einzelnen Auftrag einen Kurzcode eingeben musst, hängt zusätzlich von der konkreten Aktion ab.
+
+| Aktion innerhalb der aktiven Freigabe | Einmalcode im Terminal des Helfers |
+| --- | --- |
+| Eingebaute Versionsabfragen und Zeitzone lesen | Nein |
+| Eingebaute Python-Rechnung und Pandoc-Textumwandlung | Nein |
+| Jedes eigene Programm aus der JSON-Datei, auch die eigene Zeitzonenabfrage | Ja |
+| Installation, Deinstallation, Änderung von Zeitzone oder Hostname und sudo | Ja |
+
+Der Helfer zeigt Ziel und Argumente an. Prüfe beides. Gib den angezeigten Code innerhalb von 30 Sekunden nur dort ein und bestätige mit Enter. Enter ohne Code lehnt ab. Ein „Ja“ im Chat schaltet keine Rechte frei.
+
+### Ein Debian-Paket entfernen
+
+1. Beende den bisherigen Befehlshelfer mit **Strg+C** und lade den [aktuellen Helfer](nemo-ssh-status.py) herunter. Der Helfer aus v19.6 unterstützt die bisherigen Aktionen weiterhin.
+2. Ersetze `mein-server` durch deinen SSH-Alias und starte `python3 nemo-ssh-status.py mein-server --jobs --max-mode admin --allow-remove`. Füge den Befehlscode im Terminal ein.
+3. Öffne **Plus → SSH-Rechner → Aktualisieren**. Die Sitzung startet mit **Nur lesen**. Wähle **Administration**, setze zusätzlich **Deinstallationen erlauben** und bestätige mit **Mit Deinstallationen freigeben**. Ohne Haken bleiben Deinstallationen gesperrt.
+4. Nenne in einem ausdrücklichen Auftrag genau ein Paket. Der Helfer zeigt den geplanten Aufruf von `/usr/bin/dpkg --remove` mit dem Paketnamen an. Prüfe den Namen vor der Terminalbestätigung.
+5. Entferne den Haken und wähle **Deinstallationen sperren** oder kehre zu **Nur lesen** zurück und speichere. Dies verwirft wartende Aufträge für alle Chats der Verbindung. Ein laufender Auftrag kann weiterarbeiten.
+
+Die eingebaute Aktion benötigt Python 3, `dpkg-query` und `dpkg` auf dem Ziel. Sie prüft den Paketstatus und lehnt unter anderem als essenziell oder geschützt markierte Pakete ab. Sie fordert weder `purge` noch `autoremove` an und erzwingt keine Entfernung bei Abhängigkeitskonflikten. Windows-Ziele unterstützen sie nicht. Eigene Programme und Skripte können unabhängig davon Nebenwirkungen haben. Prüfe ihre Funktion vor der Aufnahme in die lokale Programmliste und jeden Aufruf vor der Freigabe.
+
 ## Zurückgestellte Arbeiten
 
 Die [Liste der offenen Praxistests](OFFENE_ARBEITEN.md) umfasst GitHub, Google Kalender, Gmail, Google Drive und SSH. Die Weiterentwicklung von GitHub und Drive ist zurückgestellt. Bei GitHub stehen ein eigener Branch für geprüfte Änderungen und ein anschließender Pull Request aus. Die bisherige Funktion für gemeinsame Commits bleibt verfügbar.
