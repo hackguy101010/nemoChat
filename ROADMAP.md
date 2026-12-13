@@ -338,6 +338,10 @@ Gmail, Google Drive, Google Kalender und GitHub zeigen ihre Logos im Plus-Menü 
 
 Der Zeiger im Chat und im Auswahlmenü folgt dem Denkaufwand. Bei **Aus** steht er grau auf null. Bei Kimi zeigt **Niedrig** einen kleinen Ausschlag. **Mittel** steht senkrecht und **Voll** bzw. **Hoch** am rechten Anschlag. Das Symbol wird mit steigender Stufe dunkler und ist auch auf schmalen Bildschirmen sichtbar.
 
+### v19.5.2
+
+Im Plus-Menü verwenden die Logos für GitHub, Gmail, Google Kalender und Google Drive dieselbe Symbolgröße wie Browser-Recherche und Wikipedia. Die Dialogtitel behalten ihre größeren Logos.
+
 ## Zurückgestellte Arbeiten
 
 Die [Liste der offenen Praxistests](OFFENE_ARBEITEN.md) umfasst GitHub, Google Kalender, Gmail, Google Drive und SSH. Die Weiterentwicklung von GitHub, Drive und SSH ist zurückgestellt. Bei GitHub stehen ein eigener Branch für geprüfte Änderungen und ein anschließender Pull Request aus. Die bisherige Funktion für gemeinsame Commits bleibt verfügbar.
