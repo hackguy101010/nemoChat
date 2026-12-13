@@ -342,6 +342,47 @@ Der Zeiger im Chat und im Auswahlmenü folgt dem Denkaufwand. Bei **Aus** steht 
 
 Im Plus-Menü verwenden die Logos für GitHub, Gmail, Google Kalender und Google Drive dieselbe Symbolgröße wie Browser-Recherche und Wikipedia. Die Dialogtitel behalten ihre größeren Logos.
 
+## SSH-Rechte · v19.6
+
+Unter **Plus → SSH-Rechner** zeigt Nemo die aktive Freigabe und die lokale Obergrenze an. Jede neue Helfersitzung beginnt mit **Nur lesen**. Die Auswahl gilt für alle Chats mit diesem Rechner. Die KI kann die Stufe nicht über das SSH-Werkzeug umstellen.
+
+| Stufe | Zusätzliche Möglichkeiten |
+| --- | --- |
+| Nur lesen | Systembericht anhängen, Zeitzone und Versionen von Python, Git, Node.js, FFmpeg und Pandoc abfragen |
+| Programme ausführen | Zahlen mit Python auswerten, Markdown mit Pandoc in Text umwandeln und geprüfte lokale Programmaufrufe verwenden |
+| Administration | Auf Linux einzelne APT-Pakete installieren, mit systemd die Zeitzone oder den Hostnamen ändern und eigene feste Befehle mit optionalem sudo freigeben |
+
+### Vorhandenen Helfer aktualisieren
+
+1. Beende den laufenden Befehlshelfer mit **Strg+C** und lade den [neuen Helfer](nemo-ssh-status.py) herunter. Der alte Befehlshelfer unterstützt die Freigabeprüfung nicht. Die bestehende Kopplung und der separate Befehlscode bleiben gültig. Falls der Befehlscode fehlt, kannst du in Nemo den Befehlszugang widerrufen und erneut aktivieren.
+2. Ersetze `mein-server` durch deinen bisherigen SSH-Alias, etwa `localhost`. Starte den Helfer mit `python3 nemo-ssh-status.py mein-server --jobs`. Die Obergrenze ist damit `read`. Hänge für weitere Rechte `--max-mode run` oder `--max-mode admin` an. Bei eigenen Programmen kommt `--programme nemo-programme.json` hinzu. Bei einem Windows-Ziel verwende zusätzlich `--windows`.
+3. Füge den Befehlscode nur im lokalen Terminal ein. Öffne in Nemo **Plus → SSH-Rechner → Aktualisieren**. Wähle die gewünschte Stufe und bestätige sie. Auch mit `--max-mode admin` bleibt die erste Stufe aktiv, bis du die Freigabe änderst.
+4. Über **Auftrag im Chat schreiben** kannst du zum Beispiel „Prüfe die Git-Version“ senden. Unter Administration ist „Installiere per SSH das Paket git und prüfe danach die Git-Version“ möglich. Prüfe Ziel, Programm und Argumente im Terminal. Der dort erzeugte Kurzcode gilt nur einmal und 30 Sekunden. Enter ohne Code lehnt ab.
+5. Kehre nach einer Änderung zu **Nur lesen** zurück und bestätige die Auswahl. Wartende Aufträge verfallen. Ein bereits gestartetes Programm kann auf dem Ziel weiterlaufen. Prüfe bei einem Verbindungsabbruch zuerst den tatsächlichen Zustand. Starte keine Installation ungeprüft erneut.
+
+### Grenzen und eigene Programme
+
+Nemo übergibt einen Aktionsnamen und gegebenenfalls einen einzelnen Wert. Der lokale Helfer legt das Programm und seine Argumente fest. Der Chat hat keine freie Shell. Die Befehlsausgabe geht an Nemo und an das ausgewählte Modell. Verwende keine Geheimnisse in den Argumenten oder Ausgaben.
+
+- Für eigene Programme und die eingebauten Adminaktionen ist Python 3 auf dem Ziel nötig. Jeder eigene Programmaufruf erfordert ebenfalls eine einmalige Bestätigung im Terminal.
+- **Programme ausführen** akzeptiert für eigene Programme nur die genauen Kombinationen aus `local_level` im Helfer. Darunter sind das Zeitzonenbeispiel, `/usr/bin/uptime` oder `/usr/bin/nproc` ohne Argumente. Alle anderen eigenen Programme brauchen die Adminstufe, auch Skripte und Paketmanager.
+- Die eingebaute Installation verwendet `/usr/bin/apt-get` mit einem einfachen Paketnamen aus den eingerichteten Quellen. Sie erlaubt keine Paketentfernung und fordert kein Upgrade eines bereits installierten Zielpakets an. Abhängigkeiten können mitinstalliert werden. Für Einstellungen nutzt der Helfer `timedatectl` und `hostnamectl`. Die Werkzeuge müssen auf dem Linux-Ziel vorhanden sein.
+- Eigene Einträge in `nemo-programme.json` können auf Unix-Zielen mit `"sudo": true` erhöht ausgeführt werden. Beispiel für eine Abfrage der Systemzeit mit erhöhten Rechten
+
+```json
+[
+  {
+    "name": "systemzeit",
+    "beschreibung": "Zeitstatus mit Administratorrechten abfragen",
+    "programm": "/usr/bin/timedatectl",
+    "argumente": ["status"],
+    "sudo": true
+  }
+]
+```
+
+Der Helfer verwendet bei einer root-Anmeldung direkt die vorhandenen Rechte. Sonst ruft er den festgelegten Befehl über `/usr/bin/sudo -n --` auf. Fehlt die Berechtigung für diesen Aufruf, kann die Aktion fehlschlagen. Nemo nimmt keine sudo-Passwörter entgegen und ändert keine sudo-Regeln. Windows-Ziele unterstützen weder sudo noch die eingebauten Linux-Änderungen.
+
 ## Zurückgestellte Arbeiten
 
-Die [Liste der offenen Praxistests](OFFENE_ARBEITEN.md) umfasst GitHub, Google Kalender, Gmail, Google Drive und SSH. Die Weiterentwicklung von GitHub, Drive und SSH ist zurückgestellt. Bei GitHub stehen ein eigener Branch für geprüfte Änderungen und ein anschließender Pull Request aus. Die bisherige Funktion für gemeinsame Commits bleibt verfügbar.
+Die [Liste der offenen Praxistests](OFFENE_ARBEITEN.md) umfasst GitHub, Google Kalender, Gmail, Google Drive und SSH. Die Weiterentwicklung von GitHub und Drive ist zurückgestellt. Bei GitHub stehen ein eigener Branch für geprüfte Änderungen und ein anschließender Pull Request aus. Die bisherige Funktion für gemeinsame Commits bleibt verfügbar.

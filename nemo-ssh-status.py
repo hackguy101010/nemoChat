@@ -1,8 +1,11 @@
 """Report status or run the supported Nemo actions on a configured SSH host."""
 import argparse
+from contextlib import contextmanager
 from datetime import datetime
+import threading
 from pathlib import Path, PurePosixPath, PureWindowsPath
 import uuid
+from typing import NamedTuple
 import getpass
 import http.client
 import json
@@ -54,6 +57,10 @@ def request(site, path, body, timeout=15):
         response = connection.getresponse()
         if response.status == 401:
             raise ValueError("Code ungültig oder widerrufen. Prüfe den Zugang in Nemo.")
+        if response.status == 426:
+            raise ValueError("Bitte aktualisiere den SSH-Helfer.")
+        if response.status == 409:
+            raise ValueError("Bereits ein anderer Helfer aktiv. Stoppe ihn oder warte eine Minute.")
         if response.status != 200:
             raise OSError("Nemo antwortete mit HTTP %d." % response.status)
         return json.loads(response.read(32768))
@@ -99,17 +106,21 @@ except (ValueError, ArithmeticError, SyntaxError) as exc:
     raise SystemExit(str(exc))
 """
 
-PROGRAMS = {"node_version": "node --version", "git_version": "git --version",
+MODES = ("read", "run", "admin")
+PROTOCOL = 2
+PROGRAMS = {"pandoc_version": "pandoc --version", "node_version": "node --version", "git_version": "git --version",
             "ffmpeg_version": "ffmpeg -version", "pandoc_plain": "pandoc --sandbox --from=commonmark --to=plain --wrap=none"}
 
 
-def run_job(host, python, job):
+def builtin(job, python, windows):
     action = job.get("action")
     value = job.get("input")
     if not isinstance(value, str):
         raise ValueError("Eingabe fehlt.")
     stdin = b""
-    if action == "python_math" and 0 < len(value) <= 240:
+    if action == "timezone" and not value:
+        command = "tzutil.exe /g" if windows else "date '+%Z (%z)'"
+    elif action == "python_math" and 0 < len(value) <= 240:
         command = python + " -I -"
         # Only a quoted data literal varies. The remote evaluator and its operations are fixed.
         stdin = ("expression = " + ascii(value) + "\n" + MATH_SCRIPT).encode("utf-8")
@@ -122,12 +133,37 @@ def run_job(host, python, job):
         command = PROGRAMS[action]
     else:
         raise ValueError("Aktion oder Eingabe wird vom lokalen Helfer nicht unterstützt.")
+    return command, stdin
+
+
+def run_builtin(host, command, stdin):
     print("SSH:", command, flush=True)
     reply = subprocess.run(ssh_command(host, command), input=stdin, stdout=subprocess.PIPE,
                            stderr=subprocess.PIPE, timeout=25)
     return dict(exitCode=reply.returncode, stdout=reply.stdout.decode("utf-8", "replace")[:4000],
                 stderr=reply.stderr.decode("utf-8", "replace")[:1200])
 
+
+
+class Program(NamedTuple):
+    label: str
+    argv: list
+    sudo: bool
+    level: str
+
+
+def local_level(exe, args, sudo, windows):
+    # Arbitrary executables, interpreters and wrappers can install software too.
+    # Only these exact argument combinations are available below admin.
+    if not sudo:
+        if windows:
+            if exe.lower() == r"c:\windows\system32\tzutil.exe" and args == ["/g"]:
+                return "run"
+        elif exe in ("/bin/date", "/usr/bin/date") and args in ([], ["+%Z (%z)"], ["-u"]):
+            return "run"
+        elif exe in ("/usr/bin/uptime", "/usr/bin/nproc", "/usr/bin/uname", "/bin/uname") and not args:
+            return "run"
+    return "admin"
 
 
 def load_programs(path, windows):
@@ -155,7 +191,10 @@ def load_programs(path, windows):
             raise ValueError(name + ": argumente muss eine Liste fester Texte sein.")
         if not isinstance(label, str) or len(label) > 100 or (label and not label.isprintable()):
             raise ValueError(name + ": die Beschreibung darf bis zu 100 sichtbare Zeichen enthalten.")
-        programs["local_" + name] = (label, [exe] + args)
+        sudo = row.get("sudo", False)
+        if type(sudo) is not bool or (windows and sudo):
+            raise ValueError(name + ": sudo muss true oder false sein und setzt ein Unix-Ziel voraus.")
+        programs["local_" + name] = Program(label, [exe] + args, sudo, local_level(exe, args, sudo, windows))
     return programs
 
 
@@ -163,7 +202,7 @@ def confirm_program(job, host, argv, seconds=30):
     if not sys.stdin.isatty():
         return False
     import os
-    code = job["id"][-5:]
+    code = uuid.uuid4().hex[:5]
     print("\nSSH-Ziel:", host, "\nProgramm und Argumente:", json.dumps(argv, ensure_ascii=True))
     print("Einmalig ausführen? Innerhalb von %d s %s eingeben und Enter drücken: " % (seconds, code), end="", flush=True)
     if os.name != "nt":
@@ -198,6 +237,7 @@ def confirm_program(job, host, argv, seconds=30):
 
 
 PROGRAM_RUNNER = """
+import os
 import json
 import subprocess
 import threading
@@ -212,6 +252,8 @@ def drain(stream, kept, limit):
 
 out, err = bytearray(), bytearray()
 try:
+    if elevate and os.geteuid() != 0:
+        argv = ["/usr/bin/sudo", "-n", "--"] + argv
     proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, shell=False)
     readers = [threading.Thread(target=drain, args=args, daemon=True) for args in
                [(proc.stdout, out, 12000), (proc.stderr, err, 3600)]]
@@ -219,7 +261,8 @@ try:
         reader.start()
     timeout = False
     try:
-        proc.wait(timeout=12)
+        # Never kill a package manager in the middle of a transaction.
+        proc.wait(timeout=None if admin else 12)
     except subprocess.TimeoutExpired:
         proc.kill()
         proc.wait(timeout=2)
@@ -234,30 +277,90 @@ print('NEMO-PROGRAM ' + json.dumps(result, ensure_ascii=True))
 """
 
 
-def run_local_program(site, host, python, job, session, programs):
-    if job.get("input") != "" or job["action"] not in programs:
-        raise ValueError("Das Programm ist für diesen Helfer nicht eingetragen.")
-    _, argv = programs[job["action"]]
-    if not confirm_program(job, host, argv):
-        raise ValueError("Im lokalen Helfer nicht freigegeben.")
-    check = request(site, "/api/ssh-agent", {"type": "confirm", "session": session, "id": job["id"]})
-    if not check.get("approved"):
-        raise ValueError("Der Auftrag ist abgelaufen oder wurde abgebrochen.")
-    script = ("argv = " + ascii(argv) + "\n" + PROGRAM_RUNNER).encode("utf-8")
+def run_program(host, python, program):
+    admin = program.level == "admin"
+    script = ("argv, elevate, admin = " + ascii((program.argv, program.sudo, admin)) + "\n" + PROGRAM_RUNNER).encode("utf-8")
     reply = subprocess.run(ssh_command(host, python + " -I -"), input=script, stdout=subprocess.PIPE,
-                           stderr=subprocess.PIPE, timeout=25)
+                           stderr=subprocess.PIPE, timeout=330 if admin else 25)
     for line in reversed(reply.stdout.decode("utf-8", "replace").splitlines()):
         if line.startswith("NEMO-PROGRAM "):
             return json.loads(line[len("NEMO-PROGRAM "):])
     return dict(exitCode=reply.returncode or -1, stdout="", stderr=reply.stderr.decode("utf-8", "replace")[:1200] or
                 "Der Python-Programmstarter auf dem SSH-Ziel hat kein Ergebnis geliefert.")
 
-def serve_jobs(site, host, python, programs, session):
-    catalog = [dict(name=name, label=item[0]) for name, item in programs.items()]
+def admin_program(action, value):
+    if action == "install_package" and re.fullmatch(r"[a-z0-9][a-z0-9-]{0,62}[a-z0-9]", value):
+        argv = ["/usr/bin/apt-get", "--no-remove", "--no-upgrade", "-y", "install", value]
+    elif action == "set_timezone" and len(value) <= 80 and re.fullmatch(r"UTC|[A-Za-z]+(?:/[A-Za-z0-9_+-]+){1,2}", value):
+        argv = ["/usr/bin/timedatectl", "--no-ask-password", "set-timezone", value]
+    elif action == "set_hostname" and re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", value):
+        argv = ["/usr/bin/hostnamectl", "--no-ask-password", "set-hostname", value]
+    else:
+        raise ValueError("Unzulässige Admin-Aktion oder Eingabe.")
+    return Program(action, argv, True, "admin")
+
+
+def execute_job(site, host, python, windows, job, session, programs, ceiling):
+    action, value, mode = job.get("action"), job.get("input"), job.get("mode")
+    if not isinstance(action, str) or not isinstance(value, str) or mode not in MODES or ceiling not in MODES:
+        raise ValueError("Ungültige SSH-Anforderung.")
+    program = None
+    if action.startswith("local_"):
+        if value or action not in programs:
+            raise ValueError("Unbekanntes eigenes Programm oder unerlaubte Argumente.")
+        program = programs[action]
+    elif not windows and action in ("install_package", "set_timezone", "set_hostname"):
+        program = admin_program(action, value)
+    else:
+        command, stdin = builtin(job, python, windows)
+    required = program.level if program else ("run" if action in ("python_math", "pandoc_plain") else "read")
+    if MODES.index(required) > MODES.index(mode) or MODES.index(mode) > MODES.index(ceiling):
+        raise ValueError("Die Aktion überschreitet die lokale SSH-Freigabe.")
+    if program:
+        print("ADMIN · Systemänderung möglich" if required == "admin" else "Eigenes Programm", flush=True)
+        if program.sudo:
+            print("Mit Administratorrechten. Bei einer root-Anmeldung direkt, sonst über sudo -n --.", flush=True)
+        if not confirm_program(job, host, program.argv):
+            raise ValueError("Im lokalen Helfer nicht freigegeben.")
+    check = request(site, "/api/ssh-agent", dict(type="confirm", protocol=PROTOCOL, session=session,
+                    id=job["id"], revision=job["revision"], mode=mode))
+    if check.get("approved") is not True:
+        raise ValueError("Der Auftrag ist abgelaufen, wurde abgebrochen oder die Freigabe wurde geändert.")
+    if program:
+        return run_program(host, python, program)
+    return run_builtin(host, command, stdin)
+
+
+@contextmanager
+def keep_online(site, session, job):
+    stop = threading.Event()
+
+    def heartbeat():
+        while not stop.wait(15):
+            try:
+                reply = request(site, "/api/ssh-agent", dict(type="heartbeat", protocol=PROTOCOL, session=session,
+                                id=job["id"], revision=job["revision"]), timeout=5)
+                if not reply.get("active"):
+                    return
+            except (OSError, ValueError, http.client.HTTPException):
+                pass  # A missed heartbeat cannot authorize an action or retry a command.
+
+    worker = threading.Thread(target=heartbeat, daemon=True)
+    worker.start()
+    try:
+        yield
+    finally:
+        stop.set()
+        worker.join(timeout=0.2)
+
+
+def serve_jobs(site, host, python, programs, session, ceiling, windows):
+    catalog = [dict(name=name, label=item.label, level=item.level) for name, item in programs.items()]
     announce_at = 0
     if programs:
         print("Eigene Programme:", ", ".join(name[6:] for name in programs), flush=True)
-    print("Befehlshelfer aktiv. Strg+C beendet ihn.", flush=True)
+    print("Befehlshelfer aktiv. Start mit Nur lesen. Lokale Obergrenze:", ceiling, flush=True)
+    print("Freigabe unter Plus → SSH-Rechner auswählen. Strg+C beendet den Helfer.", flush=True)
     outgoing = None
     delay = 2
     while True:
@@ -265,21 +368,25 @@ def serve_jobs(site, host, python, programs, session):
             if outgoing is not None:
                 request(site, "/api/ssh-agent", outgoing)
                 outgoing = None
-            poll = {"type": "poll", "session": session}
-            if catalog and time.monotonic() >= announce_at:
-                poll["programs"] = catalog
-            job = request(site, "/api/ssh-agent", poll).get("job")
+            poll = dict(type="poll", protocol=PROTOCOL, session=session)
+            if time.monotonic() >= announce_at:
+                poll.update(programs=catalog, ceiling=ceiling, windows=windows)
+            response = request(site, "/api/ssh-agent", poll)
+            if response.get("register"):
+                announce_at = 0
+                continue
+            job = response.get("job")
             if "programs" in poll:
                 announce_at = time.monotonic() + 15
             if job:
                 try:
-                    if job["action"].startswith("local_"):
-                        result = run_local_program(site, host, python, job, session, programs)
-                    else:
-                        result = run_job(host, python, job)
-                except (ValueError, OSError, subprocess.TimeoutExpired) as error:
+                    with keep_online(site, session, job):
+                        result = execute_job(site, host, python, windows, job, session, programs, ceiling)
+                except subprocess.TimeoutExpired:
+                    result = dict(exitCode=-1, stdout="", stderr="Zeitlimit erreicht. Zustand am Ziel vor erneutem Start prüfen.")
+                except (ValueError, OSError) as error:
                     result = dict(exitCode=-1, stdout="", stderr=str(error)[:1200])
-                outgoing = dict(result, type="result", id=job["id"], session=session)
+                outgoing = dict(result, type="result", protocol=PROTOCOL, id=job["id"], session=session, revision=job["revision"])
                 continue
             delay = 3
         except (OSError, http.client.HTTPException) as error:
@@ -296,7 +403,11 @@ def main():
     parser.add_argument("--jobs", action="store_true", help="Wartet mit separatem Befehlscode auf SSH-Aufträge.")
     parser.add_argument("--python", choices=["python3", "python", "py"], help="Python-Befehl auf dem Zielrechner")
     parser.add_argument("--programme", "--programs", metavar="DATEI", help="Lokale JSON-Datei mit eigenen Programmen für --jobs")
+    parser.add_argument("--max-mode", choices=MODES, default="read",
+                        help="Obergrenze für die Freigabe in Nemo. Standard ist read.")
     args = parser.parse_args()
+    if args.max_mode != "read" and not args.jobs:
+        parser.error("--max-mode benötigt --jobs.")
     if args.programme and not args.jobs:
         parser.error("--programme benötigt --jobs.")
     try:
@@ -320,13 +431,12 @@ def main():
         python = args.python or ("py" if args.windows else "python3")
         session = str(uuid.uuid4())
         try:
-            serve_jobs(site, args.host, "py -3" if python == "py" else python, programs, session)
+            serve_jobs(site, args.host, "py -3" if python == "py" else python, programs, session, args.max_mode, args.windows)
         finally:
-            if programs:
-                try:
-                    request(site, "/api/ssh-agent", {"type": "unregister", "session": session}, timeout=2)
-                except (OSError, ValueError, http.client.HTTPException):
-                    pass
+            try:
+                request(site, "/api/ssh-agent", dict(type="unregister", protocol=PROTOCOL, session=session), timeout=2)
+            except (OSError, ValueError, http.client.HTTPException):
+                pass
         return
     while True:
         request(site, "/api/ssh-report", read_status(args.host, args.windows))

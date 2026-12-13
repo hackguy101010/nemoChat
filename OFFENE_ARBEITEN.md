@@ -1,6 +1,6 @@
 # Offene Praxistests
 
-Stand v19.2 · 12. Dezember 2026
+Stand v19.6 · 13. Dezember 2026
 
 ## GitHub
 
@@ -40,7 +40,7 @@ Die automatisierten Tests verwenden simulierte Google-Antworten. Der Praxistest 
 
 ## Zurückgestellte Funktionen
 
-GitHub, Google Drive und SSH bleiben im Plus-Menü verfügbar. Die weitere Entwicklung folgt später.
+GitHub und Google Drive bleiben im Plus-Menü verfügbar. Die weitere Entwicklung folgt später. Die SSH-Weiterentwicklung ist seit v19.6 wieder aktiv.
 
 ## Google Drive
 
@@ -63,21 +63,19 @@ Relevante Dateien sind [drive.client.js](drive.client.js), [chat.html](chat.html
 
 ## SSH-Rechner
 
-**Stand seit v13.0 bis v13.3**
+**Bisherige Praxistests**
 
-Unter **Plus → SSH-Rechner** sind die Kopplung eines eigenen Rechners, ein lokaler Python-Helfer, Statusberichte und das Anhängen eines Berichts an den Chat vorbereitet. Zusätzlich gibt es einen getrennten Zugang für Programmaufträge, vorgegebene Aktionen und lokal konfigurierbare Programme mit Bestätigung.
+- [x] SSH-Verbindung mit dem eigenen Rechner hergestellt.
+- [x] Versionsabfrage und Python-Rechnung `5 * 9` mit Ergebnis `45.0` über den bisherigen Helfer getestet.
+- [x] Eigenes Programm für die Zeitzone im Terminal freigegeben und `UTC (+0000)` in Nemo erhalten.
 
-**Teststand**
+**Noch zu prüfen mit dem [Helfer für v19.6](nemo-ssh-status.py)**
 
-Der Nutzer hat die SSH-Verbindung bestätigt. Offen sind die weiterführenden Programmtests. Die vorhandenen Karten- und Drive-Tests decken SSH nicht ab. Die praktische Erprobung ist derzeit aufwendig. Die Funktion muss noch getestet und weiterentwickelt werden.
+- [ ] Aktuellen Helfer mit `--jobs --max-mode admin` auf einem eigenen Testsystem starten. Den Start in „Nur lesen“ prüfen und Versionen abfragen.
+- [ ] „Programme ausführen“ freigeben. `sqrt(81) + 2**5` sollte 41 ergeben. Eine Installation darf in dieser Stufe nicht angeboten werden.
+- [ ] Im Adminmodus den ersten Änderungsvorschlag mit Enter im Terminal ablehnen. Prüfen, dass der Rechner unverändert bleibt.
+- [ ] Nur bei Bedarf auf einem dafür vorgesehenen Testsystem eine Installation, eine rückgängig zu machende Einstellung und einen selbst hinterlegten sudo-Aufruf einzeln bestätigen. Das Ergebnis jeweils direkt auf dem Ziel überprüfen.
+- [ ] Bei einer offenen Rückfrage auf „Nur lesen“ zurückschalten. Den alten Auftrag darf der Helfer nicht mehr starten. Nach einem Neustart die Standardstufe prüfen.
+- [ ] Systembericht als Entwurf anhängen, Widerruf des Befehlscodes und vollständiges Entkoppeln prüfen.
 
-**Beim Fortsetzen**
-
-- [ ] Auf einem eigenen Testrechner die Kopplung, den Empfang eines Statusberichts und die Übernahme in einen Entwurf prüfen.
-- [ ] Die Python-Berechnung `sqrt(81) + 2**5` prüfen. Erwartet werden 41 bzw. 41.0 und Exit-Code 0.
-- [ ] Das eigene Programm `zeitzone` am Terminal bestätigen und die zurückgegebene Zeitzone prüfen.
-- [ ] Lokale Bestätigung und Ablehnung eines eigenen Programms prüfen. Auch einen ausgeschalteten Helfer, Zeitüberschreitung und Abbruch testen.
-- [ ] Prüfen, ob sich der Befehlszugang separat widerrufen und die Kopplung vollständig trennen lässt.
-- [ ] Testergebnisse dokumentieren, Fehler beheben, automatisierte Tests ergänzen und danach die nächsten gewünschten Aktionen mit dem Nutzer festlegen.
-
-Relevante Dateien sind [ssh-resource.client.js](ssh-resource.client.js), [ssh-resource.js](ssh-resource.js), [ssh-commands.js](ssh-commands.js) und [nemo-ssh-status.py](nemo-ssh-status.py). Die bisherige Bedienung ist in der [Roadmap](ROADMAP.md) unter v13.0, v13.2 und v13.3 beschrieben.
+Details stehen in der [Anleitung zu SSH-Rechten](ROADMAP.md#ssh-rechte--v196) und in der [Testübersicht](tests/README.md).

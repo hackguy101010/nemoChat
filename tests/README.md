@@ -23,3 +23,10 @@ Die GitHub-Tests prüfen die Worker-Routen, Signaturen mit temporären RSA-Schl�
 Die Anmeldung wird mit einem simulierten OAuth-Server und einer lokalen SQLite-Datenbank für die D1-Abfragen getestet. Die GitHub-Tests prüfen die Sitzung, getrennte Berechtigungen, den Zwischenspeicher, die Vorschau, die Bestätigung und konkurrierende Branch-Änderungen. Sie schreiben keine echten GitHub-Commits.
 
 Die Tests für gemeinsame GitHub-Änderungen prüfen einen gemischten Commit mit zwei bearbeiteten Dateien, einer neuen Datei und einer Löschung. Weitere Fälle decken doppelte Pfade, Rechteentzug, unvollständige Modellantworten, Manipulation der Dateiliste und Änderungen am Branch ab. Der mobile Test prüft den Ordnerwechsel, den gemeinsamen Auftrag, das Verwerfen der Vorschau nach dem Entfernen einer Datei und die abschließende Bestätigung.
+
+## SSH-Rechte
+
+- `node --test --test-name-pattern=SSH tests/browser.test.mjs` prüft den gebauten Worker, die SQL-Abfragen mit SQLite und das mobile Menü. Simulierte Anfragen durchlaufen die Kopplung, die lokale Obergrenze, Änderungen und Widerruf, eine abgelehnte Freigabe, die einmalige Auftragsbestätigung und die Rückgabe des Ergebnisses in den Chat.
+- `python3 tests/test_ssh.py -v` prüft zusätzlich den lokalen Helfer, die Standardstufe, Programmargumente, den Python-Rechner und den sudo-Aufruf. Die Tests ersetzen SSH, sudo und externe Prozesse durch Testobjekte.
+
+Die Tests installieren keine Pakete auf einem SSH-Ziel und ändern keine Systemeinstellungen. Die [Praxistests](../OFFENE_ARBEITEN.md#ssh-rechner) bleiben separat.

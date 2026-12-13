@@ -1,3 +1,5 @@
+import { onlineMs, sshCatalog } from './ssh-policy.js';
+
 export const json = (body, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 export const hex = bytes => Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
 
@@ -65,15 +67,22 @@ export function ensureSshSchema(db) {
       db.prepare(`CREATE TABLE IF NOT EXISTS ssh_access (
         id TEXT PRIMARY KEY, pairing TEXT NOT NULL UNIQUE, token_hash TEXT NOT NULL UNIQUE, seen INTEGER
       )`),
-      db.prepare(`CREATE TABLE IF NOT EXISTS ssh_jobs (
-        id TEXT PRIMARY KEY, access TEXT NOT NULL REFERENCES ssh_access(id) ON DELETE CASCADE,
-        action TEXT NOT NULL, input TEXT NOT NULL, state TEXT NOT NULL, created INTEGER NOT NULL, result TEXT
-      )`),
-      db.prepare(`CREATE TABLE IF NOT EXISTS ssh_program_catalog (
+      // New session-scoped grants. Legacy jobs have no grant and are never picked up.
+      db.prepare(`CREATE TABLE IF NOT EXISTS ssh_sessions (
         access TEXT PRIMARY KEY REFERENCES ssh_access(id) ON DELETE CASCADE,
-        session TEXT NOT NULL, programs TEXT NOT NULL, seen INTEGER NOT NULL
+        session TEXT NOT NULL, revision TEXT NOT NULL, mode TEXT NOT NULL DEFAULT 'read',
+        ceiling TEXT NOT NULL, programs TEXT NOT NULL, windows INTEGER NOT NULL, seen INTEGER NOT NULL
       )`),
-      db.prepare('CREATE INDEX IF NOT EXISTS ssh_jobs_access ON ssh_jobs(access, state, created)'),
+      db.prepare(`CREATE TABLE IF NOT EXISTS ssh_requests (
+        id TEXT PRIMARY KEY, access TEXT NOT NULL REFERENCES ssh_access(id) ON DELETE CASCADE,
+        session TEXT NOT NULL, revision TEXT NOT NULL, action TEXT NOT NULL, input TEXT NOT NULL,
+        state TEXT NOT NULL, created INTEGER NOT NULL, expires INTEGER NOT NULL, result TEXT
+      )`),
+      db.prepare('CREATE INDEX IF NOT EXISTS ssh_requests_access ON ssh_requests(access, state, created)'),
+      ...['UPDATE OF revision','DELETE'].map(event => db.prepare(`CREATE TRIGGER IF NOT EXISTS ssh_cancel_${event.split(' ')[0]}
+        AFTER ${event} ON ssh_sessions BEGIN
+          UPDATE ssh_requests SET state='cancelled' WHERE access=OLD.access AND revision=OLD.revision AND state IN ('queued','awaiting');
+        END`)),
       db.prepare(`CREATE TRIGGER IF NOT EXISTS ssh_unpair AFTER DELETE ON ssh_resource
         BEGIN DELETE FROM ssh_access WHERE pairing = OLD.pairing; END`)
     ]).catch(error => { ready.delete(db); throw error; });
@@ -88,9 +97,12 @@ export async function manageSshResource(req, db) {
   try {
     await ensureSshSchema(db);
     if (req.method === 'GET') {
-      const row = await db.prepare('SELECT r.pairing, r.report, r.received, a.id AS access, a.seen, c.session, c.programs, c.seen AS catalogSeen FROM ssh_resource r LEFT JOIN ssh_access a ON a.pairing = r.pairing LEFT JOIN ssh_program_catalog c ON c.access = a.id WHERE r.slot = 1').first();
-      const catalog = row?.catalogSeen > Date.now() - 45000 ? { session: row.session, programs: JSON.parse(row.programs) } : null;
-      return json({ catalog, pairing: row?.pairing || null, report: row?.report ? JSON.parse(row.report) : null, received: row?.received || null, access: row?.access || null, online: !!row?.seen && Date.now() - row.seen < 45000 });
+      const row = await db.prepare(`SELECT r.pairing, r.report, r.received, a.id AS access, s.session, s.revision, s.mode, s.ceiling, s.windows, s.programs, s.seen
+        FROM ssh_resource r LEFT JOIN ssh_access a ON a.pairing = r.pairing
+        LEFT JOIN ssh_sessions s ON s.access = a.id WHERE r.slot = 1`).first();
+      const catalog = row?.seen > Date.now() - onlineMs ? sshCatalog(row) : null;
+      return json({ catalog, pairing: row?.pairing || null, report: row?.report ? JSON.parse(row.report) : null,
+        received: row?.received || null, access: row?.access || null, online: !!catalog });
     }
     if (req.method === 'POST') {
       const token = 'nssh_' + hex(crypto.getRandomValues(new Uint8Array(32)));

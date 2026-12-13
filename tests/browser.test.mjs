@@ -1576,3 +1576,201 @@ test('GitHub mobile batch retains choices across folders, invalidates a preview 
   assert.equal(writes[0].fileChanges.deletions,undefined);
   await qty(0);
 });
+
+// Exercises the bundled Worker and its real SQL with an in-memory D1 substitute.
+async function sshFixture(t,ceiling='admin',windows=false){
+  const db=new DatabaseSync(':memory:');
+  t.after(()=>db.close());
+  const env={APP_PASSWORD:'test',DB:{
+    prepare(sql){
+      const bind=(...args)=>({first:()=>db.prepare(sql).get(...args),run:()=>({meta:db.prepare(sql).run(...args)})});
+      return {...bind(),bind};
+    },
+    async batch(stmts){
+      db.exec('BEGIN');
+      try{const values=stmts.map(stmt=>stmt.run());db.exec('COMMIT');return values}
+      catch(e){db.exec('ROLLBACK');throw e}
+    }
+  }};
+  const fetch=req=>worker.fetch(req,env);
+  async function send(path,method='GET',data,status=200,token='test'){
+    const response=await fetch(new Request(base+'/api/ssh-'+path,{method,headers:{authorization:'Bearer '+token},
+      body:data?JSON.stringify(data):undefined}));
+    const body=await response.json();
+    assert.equal(response.status,status,path+' '+JSON.stringify(body));
+    return body;
+  }
+  const {pairing}=await send('resource','POST',null,201);
+  const {access,token}=await send('access?pairing='+pairing,'POST',null,201);
+  const path='access?pairing='+pairing+'&access='+access;
+  const session=crypto.randomUUID();
+  const helper=(data,status)=>send('agent','POST',{protocol:2,session,...data},status,token);
+  const announce={type:'poll',ceiling,windows,programs:[
+    {name:'local_zeitzone',label:'Zeitzone',level:'run'},
+    {name:'local_config',label:'Konfiguration',level:'admin'}
+  ]};
+  await helper(announce);
+  const catalog=async()=>(await send('resource')).catalog;
+  const change=async(mode,status=200,grant)=>send(path,'PATCH',{session,revision:(grant||await catalog()).revision,mode},status);
+  async function submit(action,input='',status=201,grant){
+    const id=crypto.randomUUID();
+    await send('job','POST',{id,action,input,session,revision:(grant||await catalog()).revision},status);
+    return id;
+  }
+  const confirm=job=>helper({type:'confirm',id:job.id,mode:job.mode,revision:job.revision});
+  return {db,fetch,send,path,helper,announce,catalog,change,submit,confirm,session};
+}
+
+test('SSH starts read-only, enforces both limits and rejects stale or malformed jobs',async t=>{
+  const {helper,send,catalog,change,submit,announce,session}=await sshFixture(t,'run');
+  const read=await catalog();
+  assert.equal(read.mode,'read');
+  assert.deepEqual(read.programs.map(p=>p.name).sort(),['ffmpeg_version','git_version','node_version','pandoc_version','python_version','timezone']);
+  for(const name of ['python_math','install_package','local_zeitzone','local_config','sudo'])await submit(name,name==='install_package'?'git':'1',name==='python_math'||name==='install_package'?403:400);
+  await submit('local_zeitzone','',403);
+  await change('admin',403);
+  await change('run');
+  await change('admin',409,read);
+  await submit('python_math','2+2',409,read);
+  const run=await catalog();
+  assert.ok(run.programs.some(p=>p.name==='python_math'));
+  assert.ok(run.programs.some(p=>p.name==='local_zeitzone'));
+  assert.ok(!run.programs.some(p=>p.level==='admin'));
+  await submit('local_config','',403);
+  await submit('install_package','git',403);
+  await submit('local_zeitzone','extra',400);
+  await helper({...announce,session:crypto.randomUUID()},409);
+  await helper({...announce,protocol:1},426);
+  await helper({...announce,ceiling:'admin'},409);
+  await send('job','POST',{id:crypto.randomUUID(),session,action:'git_version',input:''},409);
+  const id=await submit('python_math','2 + 2');
+  await change('read');
+  assert.equal((await send('job?id='+id)).state,'cancelled');
+  assert.equal((await helper({type:'poll'})).job,null);
+});
+
+test('SSH admin confirmation is single use and bound to the current session and grant',async t=>{
+  const {db,helper,send,catalog,change,submit,confirm,announce,path}=await sshFixture(t);
+  await change('admin');
+  for(const [name,value] of [['install_package','--help'],['install_package','a b'],['install_package','foo;id'],
+    ['set_timezone','../etc'],['set_hostname','-x'],['local_config','arg']])await submit(name,value,400);
+  await submit('shell','',403);
+  const id=await submit('install_package','git');
+  const {job}=await helper({type:'poll'});
+  assert.equal(job.id,id);
+  await helper({type:'result',id,revision:job.revision,exitCode:0,stdout:'',stderr:''});
+  assert.equal((await send('job?id='+id)).state,'awaiting');
+  await change('read');
+  assert.equal((await confirm(job)).approved,false);
+  assert.equal((await send('job?id='+id)).state,'cancelled');
+  await change('admin');
+  const next=await submit('set_timezone','Europe/Berlin');
+  const task=(await helper({type:'poll'})).job;
+  assert.equal((await confirm({...task,revision:job.revision})).approved,false);
+  assert.equal((await confirm(task)).approved,true);
+  assert.equal((await confirm(task)).approved,false);
+  const beat={type:'heartbeat',id:next,revision:task.revision};
+  assert.equal((await helper(beat)).active,true);
+  assert.equal((await helper({...beat,session:crypto.randomUUID()})).active,false);
+  assert.equal((await send('job?id='+next,'DELETE')).cancelled,false);
+  await helper({type:'result',id:next,revision:task.revision,exitCode:0,stdout:'ok',stderr:''});
+  assert.equal((await send('job?id='+next)).result.stdout,'ok');
+  assert.equal((await helper(beat)).active,false);
+  db.exec('UPDATE ssh_sessions SET seen=1');
+  assert.equal(await catalog(),null);
+  await helper(announce);
+  assert.equal((await catalog()).mode,'read');
+  await change('run');
+  await helper({type:'unregister'});
+  assert.equal(await catalog(),null);
+  await helper({...announce,session:crypto.randomUUID()});
+  assert.equal((await catalog()).mode,'read');
+  await send(path,'DELETE');
+  await helper(announce,401);
+  assert.equal(db.prepare('SELECT count(*) n FROM ssh_requests').get().n,0);
+});
+
+test('SSH mobile mode selection changes the model tools and supports immediate downgrade',async t=>{
+  const fixture=await sshFixture(t);
+  const rounds=[];
+  const {page}=await openChat(t,true,(params,route)=>{
+    rounds.push(params);
+    return route.fulfill(answer({content:'Nur ein Test.'}));
+  });
+  await page.route(base+'/api/ssh-**',async r=>{
+    const req=r.request();
+    const res=await fixture.fetch(new Request(req.url(),{method:req.method(),headers:req.headers(),body:req.postData()||undefined}));
+    await r.fulfill({status:res.status,json:await res.json()});
+  });
+  async function open(){
+    await page.tap('#toolsToggle');await page.tap('#ssh-tool');
+    await page.waitForSelector('#ssh-permissions');
+    assert.ok(await page.locator('#ssh-dialog').evaluate(d=>d.scrollWidth<=d.clientWidth+1));
+  }
+  async function select(mode){
+    await page.check('#ssh-levels input[value="'+mode+'"]');
+    await page.tap('#ssh-mode-save');
+    await page.waitForSelector('#ssh-levels:not([disabled])');
+    await page.waitForSelector('#ssh-use-commands:enabled');
+    assert.equal((await fixture.catalog()).mode,mode);
+  }
+  await open();
+  assert.equal(await page.inputValue('#ssh-levels input:checked'),'read');
+  await select('run');
+  await select('admin');
+  await page.tap('#ssh-use-commands');
+  await page.fill('#t','Welche Programme stehen zur Verfügung?');
+  await page.tap('#sd');
+  await page.getByText('Nur ein Test.',{exact:true}).waitFor();
+  const available=rounds[0].tools.find(t=>t.function.name==='ssh_program').function.parameters.properties.action.enum;
+  assert.ok(available.includes('install_package'));
+  assert.ok(available.includes('local_config'));
+  await open();
+  assert.equal(await page.inputValue('#ssh-levels input:checked'),'admin');
+  await select('read');
+  await page.tap('#ssh-close');
+  await page.fill('#t','Welche Programme stehen per SSH zur Verfügung?');
+  await page.tap('#sd');
+  await page.getByText('Nur ein Test.',{exact:true}).nth(1).waitFor();
+  assert.ok(!rounds.at(-1).tools[0].function.parameters.properties.action.enum.includes('install_package'));
+});
+
+test('SSH chat sends one approved package request and passes the simulated result to the model',async t=>{
+  const fixture=await sshFixture(t);
+  await fixture.change('admin');
+  const rounds=[],jobs=[];
+  const {page}=await openChat(t,false,(params,route)=>{
+    rounds.push(params);
+    const call={id:'ssh1',type:'function',function:{name:'ssh_program',arguments:JSON.stringify({action:'install_package',input:'git'})}};
+    return route.fulfill(answer(rounds.length===1?{tool_calls:[call]}:{content:'Testauftrag fertig.'}));
+  });
+  await page.route(base+'/api/ssh-**',async r=>{
+    const req=r.request();
+    const res=await fixture.fetch(new Request(req.url(),{method:req.method(),headers:req.headers(),body:req.postData()||undefined}));
+    if(req.url().endsWith('/api/ssh-job')&&req.method()==='POST'&&res.status===201){
+      const {job}=await fixture.helper({type:'poll'});
+      jobs.push(job);
+      assert.equal((await fixture.confirm(job)).approved,true);
+      await fixture.helper({type:'result',id:job.id,revision:job.revision,exitCode:0,stdout:'simuliertes Ergebnis',stderr:''});
+    }
+    await r.fulfill({status:res.status,json:await res.json()});
+  });
+  await page.fill('#t','Installiere per SSH das Paket git.');
+  await page.click('#sd');
+  await page.getByText('Testauftrag fertig.',{exact:true}).waitFor();
+  assert.deepEqual(jobs.map(j=>[j.action,j.input,j.mode]),[['install_package','git','admin']]);
+  assert.match(JSON.stringify(rounds[1].messages),/simuliertes Ergebnis/);
+  assert.match(await page.textContent('.a summary'),/Admin .*Paket mit APT installieren.*Exitcode 0/);
+});
+
+test('SSH local read ceiling cannot be raised through the dialog',async t=>{
+  const fixture=await sshFixture(t,'read');
+  const {page}=await openChat(t,true);
+  await page.route(base+'/api/ssh-resource',async r=>r.fulfill({json:await fixture.send('resource')}));
+  await page.tap('#toolsToggle');await page.tap('#ssh-tool');
+  await page.check('#ssh-levels input[value="admin"]');
+  assert.equal(await page.isDisabled('#ssh-mode-save'),true);
+  assert.equal(await page.isDisabled('#ssh-use-commands'),true);
+  assert.match(await page.innerText('#ssh-launch'),/--max-mode admin/);
+  assert.equal((await fixture.catalog()).mode,'read');
+});
