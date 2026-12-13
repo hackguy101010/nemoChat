@@ -1,5 +1,65 @@
 # Nächste Testpakete für Nemo Chat
 
+## Geplante Erweiterungen
+
+Stand 13. Dezember 2026 · Die folgenden elf Punkte sind für schrittweise, einzeln prüfbare Erweiterungen vorgemerkt. Reihenfolge und Versionsnummern sind offen. Die [offenen Praxistests](OFFENE_ARBEITEN.md) bleiben separat erfasst.
+
+### Persönlicher KI-Assistent im Chat
+
+- [ ] **Werkzeuge und Anmeldungen.** Der Assistent wählt passende Werkzeuge, Plugins und Teilaufgaben selbst. Fehlt eine Anmeldung, erklärt er, welches Konto er wofür braucht, und öffnet einen geschützten Anmeldedialog. Zugangsdaten gehören weder in den Chatverlauf noch ins Modellgedächtnis.
+- [ ] **Proaktive Projektarbeit.** In freigegebenen Projekten erkennt er offene Arbeiten, schlägt einen konkreten nächsten Schritt vor und fragt, ob er damit beginnen soll. Ohne Zustimmung bleibt es beim Vorschlag.
+- [ ] **Kontext und Langzeitgedächtnis.** Er berücksichtigt relevante frühere Entscheidungen, Dateien, Ziele und Arbeitsweisen über mehrere Chats hinweg. Persönliche Vorlieben und projektbezogene Fakten bleiben unterscheidbar. Nutzer können gespeicherte Einträge ansehen, korrigieren und löschen.
+- [ ] **Rollen und Rechte.** Nutzer legen je Rolle, Ordner, Konto und Werkzeug fest, ob der Assistent keinen Zugriff hat, lesen oder auch schreiben darf. Dieselben Grenzen gelten für Subagenten und Hintergrundaufträge.
+- [ ] **Freigaben und Übergaben.** Bei Unsicherheit hält der Assistent an und stellt eine konkrete Rückfrage oder übergibt den Schritt an einen Menschen. Vor riskanten oder unwiderruflichen Aktionen zeigt er Ziel, betroffene Daten und Folgen und wartet auf die Zustimmung des Nutzers. Zahlungen, externe E-Mails und unwiderrufliche Änderungen erfordern jedes Mal eine ausdrückliche Bestätigung.
+- [ ] **Einmalig oder dauerhaft entscheiden.** Bei einem Upload zeigt Nemo Datei und Zielwebsite an. Zur Auswahl stehen **Einmal erlauben**, **Regel merken** und **Ablehnen**. Eine gespeicherte Regel gilt nur für den angezeigten Umfang, etwa einen bestimmten Ordner, ein Projekt und eine Website. Sie ist einsehbar und widerrufbar. Bei geänderten Bedingungen, sensiblen Daten oder erhöhtem Risiko fragt Nemo erneut. Eine Vorliebe allein erteilt keine Berechtigung.
+- [ ] **Selbstprüfung.** Vor der Übergabe prüft der Assistent Code, Berechnungen und Entwürfe gegen die Vorgaben, korrigiert Fehler und prüft erneut. Er benennt verbleibende Unsicherheiten und nicht durchgeführte Prüfungen.
+- [ ] **Fortschritt und Erinnerungen.** Der Assistent meldet wichtige Zwischenschritte, offene Rückfragen, nahende Fristen und abgeschlossene Aufträge von sich aus.
+
+### Cloud-Browser
+
+- [ ] Die bestehende Browser-Recherche zu einer isolierten, interaktiven Browsersitzung ausbauen. Der Assistent soll mit Maus und Tastatur navigieren, Formulare ausfüllen und Ergebnisse prüfen können. Nutzer können den aktuellen Stand sehen, die Sitzung anhalten und bei Anmeldungen oder Rückfragen selbst übernehmen. Für Uploads und verbindliche Aktionen gelten die Freigaberegeln des Assistenten.
+
+### Coding-Tab
+
+- [ ] Einen eigenen Arbeitsbereich für Softwareprojekte anbieten. Dort kann die KI den freigegebenen Projektstand erfassen, Arbeitsschritte planen, mehrere Dateien bearbeiten, Tests in einer isolierten Entwicklungsumgebung ausführen und Fehler beheben. Änderungen und Prüfergebnisse sollen vor der Übernahme nachvollziehbar sein.
+- [ ] Eine optionale Anbindung an Visual Studio Code prüfen. Der Coding-Tab erhält dadurch keinen allgemeinen Zugriff auf den Nutzer-PC.
+
+### Ereignis-Trigger und Hintergrundaufträge
+
+- [ ] Die vorhandenen Zeitpläne für den Assistenten nutzbar machen, etwa für ein morgendliches Briefing. Zusätzlich sollen neue E-Mails, Kalenderänderungen und Webhooks automatisch passende Aufträge starten können.
+- [ ] Pro Auslöser Quelle, Bedingungen, Auftrag und erlaubte Aktionen festlegen. Bei fehlender Freigabe pausiert der Auftrag und benachrichtigt den Nutzer. Ein eingehendes Ereignis erteilt selbst keine Berechtigung.
+
+### Dauerhafte Freigabe lokaler Ordner
+
+- [ ] Nutzer wählen einzelne Geräteordner aus und können die Freigabe jederzeit widerrufen. Nur diese Ordner bleiben für die KI erreichbar. Andere Ordner dürfen weder sichtbar noch zugänglich sein, auch über Verknüpfungen. Lese- und Schreibrechte werden je freigegebenem Ordner getrennt vergeben.
+
+### Terminal-Sandbox auf dem eigenen PC
+
+**Gesperrt bis zur ausdrücklichen Genehmigung der Implementierung durch den Nutzer.** Der Eintrag in der Roadmap ist keine Genehmigung.
+
+- [ ] Erst nach dieser Freigabe eine abgeschottete Sandbox für fest definierte, rein lesende Terminalabfragen konzipieren und umsetzen. Zugriff nur im freigegebenen Bereich. Keine Änderungen oder Löschungen, keine Installationen, keine beliebigen Befehle und kein Start von Programmen oder Skripten. Auch eine Schreibfreigabe für einen Ordner hebt diese Grenzen nicht auf.
+
+### Wetter- und Verkehrs-APIs
+
+- [ ] Wettervorhersagen und aktuelle Verkehrsdaten für gewählte Orte, Strecken und Zeiten abrufen. Quelle und Datenstand anzeigen. Die Ergebnisse sollen auch für Briefings und Erinnerungen verfügbar sein.
+
+### Fotos und Screenshots lesen
+
+- [ ] Die vorhandene Bildanalyse mit hochgeladenen und eingefügten Fotos sowie Screenshots gezielt testen und ausbauen. Texte, Fehlermeldungen, Tabellen und Bedienelemente erkennen, im Bild einordnen und unleserliche Stellen kennzeichnen.
+
+### Text-to-Speech
+
+- [ ] Die vorhandene Vorlesefunktion im Browser für längere Antworten und mobile Geräte prüfen und erweitern. Mögliche Bedienoptionen sind Stimmenauswahl, Sprechtempo, Pause und Fortsetzen.
+
+### Passwortmanager für Assistenten und Agenten
+
+- [ ] Zugangsdaten geschützt speichern und denselben Eintrag in mehreren Chats verwenden können. **Jeder Chat braucht vor der ersten Nutzung eines Eintrags eine eigene ausdrückliche Freigabe.** Das gilt auch für abgezweigte Chats. Eine gemerkte Regel darf diese Rückfrage nicht überspringen.
+- [ ] Konto, Zieldienst und Zweck anzeigen. Nutzer können eine einzelne Nutzung oder die Nutzung im aktuellen Chat erlauben, ablehnen und Freigaben widerrufen. Die Anmeldung erfolgt ohne Offenlegung des Passworts gegenüber dem Modell.
+
+### Cloudflare-Hosting
+
+- [ ] Ein Werkzeug zur Bereitstellung von Websites auf Cloudflare ergänzen. Vor dem Veröffentlichen Konto, Zielprojekt, Dateien und Änderungen anzeigen. Erst nach Freigabe hochladen und danach Adresse und Status der Website anzeigen. Die vorhandene Dokumentationssuche bleibt separat verfügbar.
+
 ## Versionsnummern ab v9.19
 
 - Ein neuer Funktionsbereich erhält eine eigene Hauptversion. Subagenten, geplante Aufgaben und Plugins sind Beispiele für eigenständige Bereiche. Der nächste neue Bereich nach v9.19 beginnt bei v10.0.
