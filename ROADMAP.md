@@ -330,6 +330,10 @@ Das Menü oben im Chat zeigt das aktive Modell mit einem Häkchen und nennt den 
 
 **Geplante Aufgaben** öffnet sich über dem aktuellen Chat. Auch aus einem Projekt und über **Details öffnen** bei Hintergrundaufträgen erreichst du diesen Dialog. Nachrichtenentwürfe und Eingaben im Projekt bleiben erhalten. Bei ungespeicherten Änderungen am Zeitplan fragt Nemo vor dem Verwerfen nach. Benachrichtigungen können über die bisherige Adresse `/aufgaben` weiterhin direkt zum Ergebnis führen.
 
+## Symbole im Plus-Menü · v19.5
+
+Gmail, Google Drive, Google Kalender und GitHub zeigen ihre Logos im Plus-Menü und in den Dialogtiteln. Alle Grafiken sind direkt in Nemo eingebunden. Eine einheitliche Büroklammer kennzeichnet **Datei anhängen**, Anhänge im Eingabefeld und gesendete Dateien. Bildvorschauen bleiben erhalten.
+
 ## Zurückgestellte Arbeiten
 
 Die [Liste der offenen Praxistests](OFFENE_ARBEITEN.md) umfasst GitHub, Google Kalender, Gmail, Google Drive und SSH. Die Weiterentwicklung von GitHub, Drive und SSH ist zurückgestellt. Bei GitHub stehen ein eigener Branch für geprüfte Änderungen und ein anschließender Pull Request aus. Die bisherige Funktion für gemeinsame Commits bleibt verfügbar.

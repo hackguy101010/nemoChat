@@ -200,7 +200,11 @@ dialog input,dialog textarea{width:100%;font:inherit;background:var(--bg);color:
 #toolsToggle.active:after{content:"";position:absolute;right:3px;top:3px;width:7px;height:7px;border-radius:50%;background:var(--accent)}
 #toolsPanel{position:absolute;bottom:calc(100% + 8px);left:0;z-index:3;min-width:190px;max-height:55dvh;overflow-y:auto;padding:5px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 4px 18px #0002}
 #toolsPanel button{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;text-align:left;border-color:transparent}
-#toolsPanel .tool-icon{flex:0 0 20px;text-align:center;font-size:17px;line-height:1}
+#toolsPanel .tool-icon{display:grid;place-items:center;flex:0 0 20px;font-size:17px;line-height:1}
+.brand-icon,#toolsPanel .ui-icon{display:block;width:20px;height:20px;flex:none;pointer-events:none}
+h3:has(>.brand-icon){display:flex;align-items:center;gap:9px}
+h3 .brand-icon{width:22px;height:22px}
+.file-action .ui-icon,.chip .ui-icon{width:15px;height:15px;vertical-align:-.18em;margin-right:4px}
 #toolsPanel button:hover{background:var(--bg)}
 #toolsPanel [aria-pressed=true]{color:var(--accent);font-weight:600}
 #toolsPanel [aria-pressed=true]:after{content:"";width:5px;height:10px;margin:0 6px 3px auto;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
@@ -520,6 +524,125 @@ button.p:hover{filter:brightness(1.09)}
     <path id="ui-gauge" d="M3 18a10 10 0 1 1 18 0H3zm9-4 5-6"/>
     <path id="ui-mic" d="M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 10v1a7 7 0 1 0 14 0v-1m-7 8v4m-3 0h6"/>
     <path id="ui-bars" d="M4 6h16M4 12h16M4 18h16"/>
+    <path id="ui-clip" d="m21 11.4-8.8 8.8a6 6 0 0 1-8.5-8.5l9-9a4 4 0 0 1 5.66 5.66l-9 9a2 2 0 0 1-2.83-2.83l8.4-8.4"/>
+    <!-- https://github.com/primer/octicons/blob/3f36397ea8dc694ec2e5f10440a8a1baa19acaa7/icons/mark-github-16.svg
+    MIT License
+
+    Copyright (c) 2026 GitHub Inc.
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE.
+    -->
+    <symbol id="brand-github" viewBox="0 0 16 16">
+      <path fill="currentColor" d="M6.766 11.328c-2.063-.25-3.516-1.734-3.516-3.656 0-.781.281-1.625.75-2.188-.203-.515-.172-1.609.063-2.062.625-.078 1.468.25 1.968.703.594-.187 1.219-.281 1.985-.281.765 0 1.39.094 1.953.265.484-.437 1.344-.765 1.969-.687.218.422.25 1.515.046 2.047.5.593.766 1.39.766 2.203 0 1.922-1.453 3.375-3.547 3.64.531.344.89 1.094.89 1.954v1.625c0 .468.391.734.86.547C13.781 14.359 16 11.53 16 8.03 16 3.61 12.406 0 7.984 0 3.563 0 0 3.61 0 8.031a7.88 7.88 0 0 0 5.172 7.422c.422.156.828-.125.828-.547v-1.25c-.219.094-.5.156-.75.156-1.031 0-1.64-.562-2.078-1.609-.172-.422-.36-.672-.719-.719-.187-.015-.25-.093-.25-.187 0-.188.313-.328.625-.328.453 0 .844.281 1.25.86.313.452.64.655 1.031.655s.641-.14 1-.5c.266-.265.47-.5.657-.656"/>
+    </symbol>
+    <!-- Google product logos from https://github.com/gilbarbara/logos/tree/875d71c5a8e4aa90a33f8b3ea15b8945de9cc183/logos -->
+    <symbol id="brand-gmail" viewBox="0 0 256 204">
+      <defs>
+      <linearGradient id="brand-gmail-a" x1="165" x2="165" y1="44" y2="166" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#60d673"/>
+      <stop offset="0.17" stop-color="#42c868"/>
+      <stop offset="0.39" stop-color="#0ebc5f"/>
+      <stop offset="0.62" stop-color="#00a9bb"/>
+      <stop offset="0.86" stop-color="#3c90ff"/>
+      <stop offset="1" stop-color="#3186ff"/>
+      </linearGradient>
+      <linearGradient id="brand-gmail-b" x1="8" x2="184" y1="46.13" y2="46.13" gradientUnits="userSpaceOnUse">
+      <stop offset="0.08" stop-color="#ff63a0"/>
+      <stop offset="0.3" stop-color="#fc413d"/>
+      <stop offset="0.5" stop-color="#fc413d"/>
+      <stop offset="0.65" stop-color="#fc413d"/>
+      <stop offset="0.72" stop-color="#fc5c30"/>
+      <stop offset="0.86" stop-color="#feb10c"/>
+      <stop offset="0.91" stop-color="#fec700"/>
+      <stop offset="0.96" stop-color="#ffdb0f"/>
+      </linearGradient>
+      </defs>
+      <g transform="matrix(1.454542, 0, 0, 1.454542, -11.636063, -37.817696)">
+      <path fill="url(#brand-gmail-a)" d="M146 44h38v110c0 6.627-5.373 12-12 12h-20a6 6 0 0 1-6-6z"/>
+      <path fill="#fc413d" d="M46 44H8v110c0 6.627 5.373 12 12 12h20a6 6 0 0 0 6-6z"/>
+      <path fill="url(#brand-gmail-b)" d="M39.226 30.456c-8.033-6.752-20.018-5.714-26.77 2.319-6.752 8.032-5.714 20.017 2.319 26.77l76.078 63.949a8 8 0 0 0 10.295 0l76.078-63.95c8.032-6.752 9.07-18.737 2.318-26.77-6.752-8.032-18.737-9.07-26.769-2.318L96 78.18z"/>
+      </g>
+    </symbol>
+    <symbol id="brand-calendar" viewBox="0 0 256 275">
+      <defs>
+      <linearGradient id="brand-calendar-b" x1="83" x2="83" y1="76" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#4fa0ff"/>
+      <stop offset="1" stop-color="#3186ff"/>
+      </linearGradient>
+      <linearGradient id="brand-calendar-d" x1="89.06" x2="89.06" y1="21.75" y2="96.39" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#a9a8ff"/>
+      <stop offset="0.8" stop-color="#3c90ff"/>
+      </linearGradient>
+      <filter id="brand-calendar-e" width="152" height="112" x="20" y="-4" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feFlood flood-opacity="0" result="BackgroundImageFix"/>
+      <feBlend in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+      <feGaussianBlur result="effect1_foregroundBlur_37330_7673" stdDeviation="6"/>
+      </filter>
+      </defs>
+      <mask id="brand-calendar-a" width="154" height="152" x="19" y="20" maskUnits="userSpaceOnUse" style="mask-type:alpha">
+      <path fill="#3c90ff" d="M19.867 49.392C17.818 33.82 29.94 20 45.645 20h100.71c15.706 0 27.827 13.82 25.778 29.392L166 96l6.133 46.608C174.182 158.18 162.061 172 146.355 172H45.645c-15.706 0-27.827-13.82-25.778-29.392L26 96z"/>
+      </mask>
+      <mask id="brand-calendar-c" width="154" height="152" x="19" y="20" maskUnits="userSpaceOnUse" style="mask-type:alpha">
+      <path fill="#3186ff" d="M19.867 49.392C17.818 33.82 29.94 20 45.645 20h100.71c15.706 0 27.827 13.82 25.778 29.392L166 96l6.133 46.608C174.182 158.18 162.061 172 146.355 172H45.645c-15.706 0-27.827-13.82-25.778-29.392L26 96z"/>
+      </mask>
+      <g>
+      <path fill="#bbe2ff" d="M 20.824 48.078 C 20.824 21.437 42.42 -0.161 69.062 -0.161 L 186.979 -0.161 C 213.62 -0.161 235.217 21.437 235.217 48.078 L 235.217 98.996 C 235.217 125.637 213.62 147.235 186.979 147.235 L 69.062 147.235 C 42.42 147.235 20.824 125.637 20.824 98.996 L 20.824 48.078 Z"/>
+      <path fill="#3c90ff" d="M 0.502 69.169 C -2.93 43.087 17.373 19.939 43.679 19.939 L 212.362 19.939 C 238.668 19.939 258.971 43.087 255.54 69.169 L 245.267 147.235 L 255.54 225.301 C 258.971 251.383 238.668 274.531 212.362 274.531 L 43.679 274.531 C 17.372 274.531 -2.93 251.383 0.502 225.301 L 10.774 147.235 L 0.502 69.169 Z"/>
+      <g mask="url(#brand-calendar-a)" transform="matrix(1.674947, 0, 0, 1.674947, -32.775154, -13.559335)">
+      <path fill="url(#brand-calendar-b)" d="M0 0h166v76H0z" transform="matrix(1 0 0 -1 13 172)"/>
+      </g>
+      <g mask="url(#brand-calendar-c)" transform="matrix(1.674947, 0, 0, 1.674947, -32.775154, -13.559335)">
+      <path fill="url(#brand-calendar-d)" d="M32 27.2C32 16.596 40.596 8 51.2 8h89.6c10.604 0 19.2 8.596 19.2 19.2V96H32z" filter="url(#brand-calendar-e)"/>
+      </g>
+      <path fill="#fff" d="M 93.438 209.77 C 86.423 209.77 80.408 208.63 75.387 206.349 C 70.369 204.067 66.119 201.017 62.641 197.196 C 59.219 193.316 56.795 189.524 55.368 185.817 C 53.943 182.112 53.373 179.859 53.657 179.059 C 53.969 178.238 54.581 177.564 55.368 177.177 L 64.865 173.412 C 65.662 173.013 66.461 172.957 67.26 173.242 C 68.057 173.469 68.998 174.78 70.082 177.177 C 71.225 179.571 72.821 182.11 74.872 184.79 C 76.926 187.369 79.49 189.493 82.401 191.035 C 85.313 192.519 88.906 193.26 93.18 193.26 C 100.081 193.26 105.556 191.264 109.606 187.27 C 113.713 183.279 115.766 178.205 115.766 172.044 C 115.766 165.37 113.598 160.239 109.263 156.644 C 104.93 152.994 99.198 151.168 92.068 151.168 L 83.087 151.168 C 82.262 151.184 81.464 150.878 80.862 150.315 C 80.293 149.688 80.009 148.975 80.007 148.176 L 80.007 139.023 C 80.007 138.167 80.291 137.454 80.861 136.883 C 81.442 136.278 82.248 135.938 83.087 135.943 L 90.87 135.943 C 97.259 135.943 102.392 134.204 106.27 130.723 C 110.149 127.244 112.086 122.739 112.086 117.206 C 112.086 111.732 110.349 107.314 106.868 103.948 C 103.389 100.583 98.598 98.899 92.497 98.899 C 89.074 98.899 86.108 99.471 83.599 100.611 C 81.119 101.732 78.902 103.363 77.097 105.402 C 75.316 107.345 73.737 109.465 72.392 111.732 C 71.083 113.9 70.027 115.097 69.227 115.325 C 68.43 115.496 67.661 115.353 66.917 114.899 L 57.934 110.535 C 57.194 110.136 56.709 109.508 56.48 108.653 C 56.252 107.797 56.937 105.801 58.535 102.664 C 60.188 99.472 62.697 96.221 66.061 92.912 C 69.438 89.575 73.454 86.955 77.868 85.212 C 82.373 83.385 87.621 82.474 93.609 82.474 C 104.73 82.474 113.541 85.412 120.043 91.284 C 126.544 97.104 129.796 104.803 129.796 114.383 C 129.796 121.001 128.2 126.731 125.006 131.579 C 121.869 136.426 117.42 139.848 111.659 141.847 L 111.659 142.188 C 118.617 144.241 124.093 148.005 128.084 153.479 C 132.134 158.9 134.159 165.37 134.158 172.898 C 134.158 183.677 130.394 192.519 122.865 199.42 C 115.339 206.32 105.529 209.77 93.436 209.77 L 93.438 209.77 Z M 179.279 207.803 C 178.311 207.803 177.456 207.432 176.712 206.691 C 176.038 205.976 175.67 205.024 175.686 204.039 L 175.686 108.908 L 156.437 122.767 C 155.753 123.281 154.954 123.452 154.041 123.281 C 153.218 123.13 152.485 122.671 151.989 121.998 L 146.428 114.127 C 145.927 113.435 145.713 112.577 145.828 111.73 C 145.999 110.82 146.457 110.108 147.197 109.594 L 181.33 85.212 C 181.617 84.984 181.93 84.812 182.272 84.698 C 182.616 84.528 183.014 84.442 183.469 84.442 L 190.657 84.442 C 191.627 84.442 192.397 84.786 192.967 85.469 C 193.595 86.096 193.908 86.893 193.908 87.865 L 193.908 204.039 C 193.908 205.067 193.538 205.951 192.796 206.691 C 192.144 207.419 191.206 207.824 190.228 207.803 L 179.279 207.803 Z"/>
+      </g>
+    </symbol>
+    <symbol id="brand-drive" viewBox="0 0 256 238">
+      <defs>
+      <path d="M77.303013,29.2696361 C99.8343226,-9.75577512 156.165677,-9.75731561 178.696987,29.2696361 L248.07019,149.428404 C270.601499,188.455356 242.436592,237.238275 197.372432,237.238275 L58.6275676,237.238275 C13.563408,237.238275 -14.6014992,188.455356 7.92981036,149.428404 L77.303013,29.2696361 Z" id="brand-drive-path-1"/>
+      <linearGradient x1="86.9238621%" y1="94.293942%" x2="7.62952552%" y2="45.9524317%" id="brand-drive-linearGradient-3">
+      <stop stop-color="#FFE921" offset="9%"/>
+      <stop stop-color="#FEC700" offset="100%"/>
+      </linearGradient>
+      <linearGradient x1="99.5381738%" y1="93.9010829%" x2="23.4369107%" y2="54.0328204%" id="brand-drive-linearGradient-4">
+      <stop stop-color="#A9A8FF" offset="15%"/>
+      <stop stop-color="#6D97FF" offset="33%"/>
+      <stop stop-color="#3186FF" offset="48%"/>
+      </linearGradient>
+      <linearGradient x1="87.1278959%" y1="51.5184912%" x2="-0.638984139%" y2="93.0781332%" id="brand-drive-linearGradient-5">
+      <stop stop-color="#0EBC5F" offset="55%"/>
+      <stop stop-color="#78C9FF" offset="85%"/>
+      </linearGradient>
+      </defs>
+      <g>
+      <mask id="brand-drive-mask-2" fill="white">
+      <use href="#brand-drive-path-1"/>
+      </mask>
+      <g mask="url(#brand-drive-mask-2)">
+      <g transform="translate(-42.8696, -58.6696)">
+      <polygon fill="url(#brand-drive-linearGradient-3)" points="341.719213 295.937182 200.166022 295.937182 170.873471 245.202453 241.650066 122.61278"/>
+      <polygon fill="url(#brand-drive-linearGradient-4)" points="0 295.915615 100.069146 122.591213 100.069146 122.594294 70.787379 173.316699 129.357076 173.316699 200.139833 295.912534 0.00154049703 295.914074"/>
+      <polygon fill="url(#brand-drive-linearGradient-5)" points="170.881173 0 241.66239 122.600456 212.376001 173.325942 70.8120269 173.325942"/>
+      </g>
+      </g>
+      </g>
+    </symbol>
     <path id="ui-write" d="M4 16 17 3a2 2 0 0 1 3 3L7 19l-4 1zM14 6l4 4"/>
     <path id="ui-send" d="M12 20V4m-7 7 7-7 7 7"/>
     <path id="ui-plus" d="M12 5v14M5 12h14"/>
@@ -535,7 +658,7 @@ button.p:hover{filter:brightness(1.09)}
   <div id="list"></div>
   <footer>
     <button id="cfgb" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-settings"/></svg>Einstellungen</button>
-    <span class="ver">v19.4</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
+    <span class="ver">v19.5</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
   </footer>
 </aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
@@ -564,7 +687,7 @@ button.p:hover{filter:brightness(1.09)}
     <button type="button" id="toolsToggle" aria-label="Werkzeuge" title="Werkzeuge" aria-controls="toolsPanel" aria-expanded="false"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-plus"/></svg></button>
     <div id="toolsPanel" role="group" aria-label="Werkzeuge" hidden>
       <div class="tool-section">Werkzeuge</div>
-      <button type="button" id="at"><span class="tool-icon" aria-hidden="true">📎</span><span>Datei anhängen</span></button>
+      <button type="button" id="at"><span class="tool-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-clip"/></svg></span><span>Datei anhängen</span></button>
       <button type="button" id="wb" aria-pressed="false"><span class="tool-icon" aria-hidden="true">🌐</span><span>Websuche</span></button>
       <button type="button" id="im" aria-pressed="false"><span class="tool-icon" aria-hidden="true">🎨</span><span>Bild erzeugen</span></button>
       <button type="button" id="background-tool" aria-pressed="false"><span class="tool-icon" aria-hidden="true">⏳</span><span>Im Hintergrund bearbeiten</span></button>
@@ -577,10 +700,10 @@ button.p:hover{filter:brightness(1.09)}
       <button type="button" id="cloudflare-tool" aria-pressed="false" title="Diese Frage in der offiziellen Cloudflare-Dokumentation suchen"><span class="tool-icon" aria-hidden="true">☁️</span><span>Cloudflare Docs</span></button>
       <button type="button" id="deepwiki-tool" aria-pressed="false" title="Dokumentation eines öffentlichen GitHub-Repositories befragen"><span class="tool-icon" aria-hidden="true">📚</span><span>DeepWiki</span></button>
       <div class="tool-section">Verbindungen</div>
-      <button type="button" id="github-tool" aria-haspopup="dialog"><span class="tool-icon" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="6" cy="5" r="3"/><circle cx="6" cy="19" r="3"/><circle cx="18" cy="5" r="3"/><path d="M6 8v8m12-8c0 6-12 3-12 8"/></svg></span><span>GitHub</span></button>
-      <button type="button" id="gmail-tool" aria-haspopup="dialog"><span class="tool-icon" aria-hidden="true">✉️</span><span>Gmail</span></button>
-      <button type="button" id="calendar-tool" aria-haspopup="dialog"><span class="tool-icon" aria-hidden="true">📅</span><span>Google Kalender</span></button>
-      <button type="button" id="drive-tool" aria-haspopup="dialog"><span class="tool-icon" aria-hidden="true">📁</span><span>Google Drive</span></button>
+      <button type="button" id="github-tool" aria-haspopup="dialog"><span class="tool-icon" aria-hidden="true"><svg class="brand-icon" aria-hidden="true"><use href="#brand-github"/></svg></span><span>GitHub</span></button>
+      <button type="button" id="gmail-tool" aria-haspopup="dialog"><span class="tool-icon" aria-hidden="true"><svg class="brand-icon" aria-hidden="true"><use href="#brand-gmail"/></svg></span><span>Gmail</span></button>
+      <button type="button" id="calendar-tool" aria-haspopup="dialog"><span class="tool-icon" aria-hidden="true"><svg class="brand-icon" aria-hidden="true"><use href="#brand-calendar"/></svg></span><span>Google Kalender</span></button>
+      <button type="button" id="drive-tool" aria-haspopup="dialog"><span class="tool-icon" aria-hidden="true"><svg class="brand-icon" aria-hidden="true"><use href="#brand-drive"/></svg></span><span>Google Drive</span></button>
       <button type="button" id="ssh-tool" aria-haspopup="dialog"><span class="tool-icon" aria-hidden="true">💻</span><span>SSH-Rechner</span></button>
     </div>
   </div>
@@ -603,7 +726,7 @@ button.p:hover{filter:brightness(1.09)}
   </div>
 </dialog>
 <dialog id="github-dialog" aria-labelledby="github-heading">
-  <div class="gh-row"><h3 id="github-heading">GitHub</h3><button type="button" id="gh-close">Schließen</button></div>
+  <div class="gh-row"><h3 id="github-heading"><svg class="brand-icon" aria-hidden="true"><use href="#brand-github"/></svg>GitHub</h3><button type="button" id="gh-close">Schließen</button></div>
   <section id="gh-account" aria-label="GitHub-Konto">
     <div class="gh-row"><strong id="gh-user">GitHub-Konto</strong>
       <button id="gh-login" type="button" class="p" hidden>Bei GitHub anmelden</button>
@@ -671,7 +794,7 @@ button.p:hover{filter:brightness(1.09)}
   <div id="gh-foot" class="gh-row"><small>Nur ausgewählte Dateien kommen als Textkopien in den Entwurf. Prüfe sie vor dem Senden auf vertrauliche Daten.</small><button type="button" id="gh-add" class="p" disabled>In Chatentwurf übernehmen</button></div>
 </dialog>
 <dialog id="gmail-dialog" aria-labelledby="gmail-heading">
-  <div class="mail-row"><h3 id="gmail-heading">Gmail</h3><button type="button" id="gmail-close">Schließen</button></div>
+  <div class="mail-row"><h3 id="gmail-heading"><svg class="brand-icon" aria-hidden="true"><use href="#brand-gmail"/></svg>Gmail</h3><button type="button" id="gmail-close">Schließen</button></div>
   <div id="gmail-start">
     <p>Nemo startet mit Lesezugriff. Erst beim Speichern eines Entwurfs fragt Nemo nach einer weiteren Freigabe. Nemo verschickt keine E-Mails.</p>
     <div class="mail-row">
@@ -741,7 +864,7 @@ button.p:hover{filter:brightness(1.09)}
   </section>
 </dialog>
 <dialog id="calendar-dialog" aria-labelledby="calendar-title">
-  <div class="cal-row"><h3 id="calendar-title">Google Kalender</h3><button type="button" id="calendar-close">Schließen</button></div>
+  <div class="cal-row"><h3 id="calendar-title"><svg class="brand-icon" aria-hidden="true"><use href="#brand-calendar"/></svg>Google Kalender</h3><button type="button" id="calendar-close">Schließen</button></div>
   <div class="cal-dates">
     <label>Von<input id="calendar-from" type="date" required></label>
     <label>Bis einschließlich<input id="calendar-to" type="date" required></label>
@@ -758,7 +881,7 @@ button.p:hover{filter:brightness(1.09)}
   <button id="calendar-add" type="button" class="p" hidden disabled>In Chatentwurf übernehmen</button>
 </dialog>
 <dialog id="drive-dialog" aria-labelledby="drive-heading">
-  <h3 id="drive-heading">Google Drive</h3>
+  <h3 id="drive-heading"><svg class="brand-icon" aria-hidden="true"><use href="#brand-drive"/></svg>Google Drive</h3>
   <p>Wähle eine Datei als Anhang für deinen Entwurf. Du kannst sie vor dem Senden prüfen und entfernen.</p>
   <p id="drive-status" role="status"></p>
   <div id="drive-direct" hidden>
@@ -1176,6 +1299,7 @@ function canContinueReply(m){
   const interrupted=m?.canContinue===true||m?.err==='Die Verbindung zum Modelldienst wurde während der Ausgabe unterbrochen.';
   return interrupted&&m.role==='assistant'&&!m.gen&&!!split(m).c.trim();
 }
+const attachmentIcon='<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-clip"/></svg>';
 function view(m,i,last,live){
   const disabled=busy?' disabled':'';
   const branchButton='<button type="button" data-a="fork"'+disabled+'>Ab hier verzweigen</button>';
@@ -1184,7 +1308,7 @@ function view(m,i,last,live){
     const attachments=(m.docs||[]).map((d,j)=>{
       const name=esc(d.name),attr=' type="button" data-doc="'+j+'" aria-label="Vorschau: '+name+'"';
       if(okImg(d.img))return '<button class="file-thumb"'+attr+'><img class="th" alt="'+name+'" src="'+d.img+'"></button>';
-      return previewable(docKind(d))?'<button class="file-action"'+attr+'>📎 '+name+'</button>':'<span class="chip">📎 '+name+'</span>';
+      return previewable(docKind(d))?'<button class="file-action"'+attr+'>'+attachmentIcon+name+'</button>':'<span class="chip">'+attachmentIcon+name+'</span>';
     }).join('');
     return '<div class="w" data-i="'+i+'"><div class="u">'+esc(m.content)+attachments+(m.remarks||[]).map(text=>'<div class="user-remark"><small>Hinweis</small>'+esc(text)+'</div>').join('')+'</div>'
       +'<div class="act user-actions"><button type="button" data-a="edit"'+disabled+'>'+(draft?'Bearbeitung fortsetzen':'Bearbeiten')+'</button>'+branchButton
@@ -2854,9 +2978,9 @@ const chatToolButtons=[...toolsPanel.querySelectorAll('[aria-pressed]')];
 const chatToolModes={wb:'web',im:'image','learn-tool':'learn','cloudflare-tool':'cloudflare','deepwiki-tool':'deepwiki','map-tool':'map','browser-tool':'browser','wiki-tool':'wiki','price-tool':'price','background-tool':'background'};
 function updateInputIcon(){
   const active=chatToolButtons.find(b=>chatToolModes[b.id]===selectedTool);
-  const symbol=active?.querySelector('.tool-icon').textContent||(selectedTool==='ssh'?'💻':docs.length?'📎':'');
+  const symbol=active?.querySelector('.tool-icon').textContent||(selectedTool==='ssh'?'💻':'');
   if(symbol)$('#input-icon').textContent=symbol;
-  else $('#input-icon').innerHTML='<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-write"/></svg>';
+  else $('#input-icon').innerHTML=docs.length?attachmentIcon:'<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-write"/></svg>';
 }
 function selectTool(mode){
   selectedTool=mode;
