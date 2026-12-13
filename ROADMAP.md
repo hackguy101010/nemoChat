@@ -334,6 +334,10 @@ Das Menü oben im Chat zeigt das aktive Modell mit einem Häkchen und nennt den 
 
 Gmail, Google Drive, Google Kalender und GitHub zeigen ihre Logos im Plus-Menü und in den Dialogtiteln. Alle Grafiken sind direkt in Nemo eingebunden. Eine einheitliche Büroklammer kennzeichnet **Datei anhängen**, Anhänge im Eingabefeld und gesendete Dateien. Bildvorschauen bleiben erhalten.
 
+### v19.5.1
+
+Der Zeiger im Chat und im Auswahlmenü folgt dem Denkaufwand. Bei **Aus** steht er grau auf null. Bei Kimi zeigt **Niedrig** einen kleinen Ausschlag. **Mittel** steht senkrecht und **Voll** bzw. **Hoch** am rechten Anschlag. Das Symbol wird mit steigender Stufe dunkler und ist auch auf schmalen Bildschirmen sichtbar.
+
 ## Zurückgestellte Arbeiten
 
 Die [Liste der offenen Praxistests](OFFENE_ARBEITEN.md) umfasst GitHub, Google Kalender, Gmail, Google Drive und SSH. Die Weiterentwicklung von GitHub, Drive und SSH ist zurückgestellt. Bei GitHub stehen ein eigener Branch für geprüfte Änderungen und ein anschließender Pull Request aus. Die bisherige Funktion für gemeinsame Commits bleibt verfügbar.

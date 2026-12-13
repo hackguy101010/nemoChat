@@ -471,7 +471,20 @@ button.p:hover{filter:brightness(1.09)}
 .choice-trigger{font-size:14px;min-width:0;font-weight:600;color:var(--ink)}
 #chat-model{max-width:min(48%,292px)}
 #model-value{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.choice-trigger .ui-icon:first-child{color:var(--accent)}
+#chat-model .ui-icon:first-child{color:var(--accent)}
+.effort-gauge{width:20px;height:20px;stroke-width:2}
+.effort-gauge[data-level=off]{--angle:-105deg;color:#848484}
+.effort-gauge[data-level=low]{--angle:-55deg;color:#48858d}
+.effort-gauge[data-level=medium]{--angle:0deg;color:#086c77}
+.effort-gauge[data-level=full]{--angle:105deg;color:#063b46}
+@media(prefers-color-scheme:dark){
+  .effort-gauge[data-level=off]{color:#c2c2c2}
+  .effort-gauge[data-level=low]{color:#67c3c9}
+  .effort-gauge[data-level=medium]{color:#39acb8}
+  .effort-gauge[data-level=full]{color:#128591}
+}
+.effort-gauge .needle{transform-box:view-box;transform-origin:50% 62.5%;transform:rotate(var(--angle))}
+@media(prefers-reduced-motion:no-preference){#th .needle{transition:transform .18s ease-out}}
 .choice-trigger .ui-icon:last-child{width:15px;height:15px;color:var(--subtle)}
 .choice-trigger[aria-expanded=true] .ui-icon:last-child{transform:rotate(180deg)}
 #chat-model[aria-expanded=true],#th[aria-expanded=true],#toolsToggle[aria-expanded=true]{border-color:var(--accent);background:var(--wash);box-shadow:0 0 0 3px var(--wash)}
@@ -486,7 +499,8 @@ button.p:hover{filter:brightness(1.09)}
 #choice-menu button[aria-checked=true]:after{content:"";flex:none;width:6px;height:12px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 4px 4px auto}
 #choice-menu .choice-edit{border-top:1px solid var(--line);margin-top:5px;color:var(--accent)}
 @container(max-width:620px){
-  #effort>span,#th .ui-icon:first-child{display:none}
+  #effort>span{display:none}
+  #th .effort-gauge{width:18px;height:18px}
   #th{padding:6px 8px;gap:4px}
 }
 @container(max-width:520px){
@@ -500,6 +514,7 @@ button.p:hover{filter:brightness(1.09)}
 }
 @container(max-width:380px){
   #th{font-size:12px;padding-inline:5px}
+  #th .ui-icon:last-child{display:none}
   #f{padding-inline:6px;gap:4px}
   #f #mic,#toolsToggle,#sd{width:32px;min-width:32px}
 }
@@ -521,7 +536,7 @@ button.p:hover{filter:brightness(1.09)}
     <path id="ui-plug" d="M8 3v5m8-5v5M5 8h14M6 8v3a6 6 0 0 0 12 0V8m-6 9v4"/>
     <g id="ui-clock"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></g>
     <path id="ui-model" d="m3 7 9-5 9 5-9 5zM3 12l9 5 9-5M3 17l9 5 9-5"/>
-    <path id="ui-gauge" d="M3 18a10 10 0 1 1 18 0H3zm9-4 5-6"/>
+    <g id="ui-gauge"><path d="M2.34 17.59a10 10 0 1 1 19.32 0"/><circle cx="12" cy="15" r="1.75" fill="currentColor" stroke="none"/></g>
     <path id="ui-mic" d="M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 10v1a7 7 0 1 0 14 0v-1m-7 8v4m-3 0h6"/>
     <path id="ui-bars" d="M4 6h16M4 12h16M4 18h16"/>
     <path id="ui-clip" d="m21 11.4-8.8 8.8a6 6 0 0 1-8.5-8.5l9-9a4 4 0 0 1 5.66 5.66l-9 9a2 2 0 0 1-2.83-2.83l8.4-8.4"/>
@@ -658,7 +673,7 @@ button.p:hover{filter:brightness(1.09)}
   <div id="list"></div>
   <footer>
     <button id="cfgb" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-settings"/></svg>Einstellungen</button>
-    <span class="ver">v19.5</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
+    <span class="ver">v19.5.1</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
   </footer>
 </aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
@@ -708,7 +723,7 @@ button.p:hover{filter:brightness(1.09)}
     </div>
   </div>
   <div id="message-box"><span id="input-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-write"/></svg></span><textarea id="t" rows="1" placeholder="Nachricht schreiben …" aria-label="Nachricht"></textarea></div>
-  <div id="effort"><span>Denkaufwand</span><button type="button" id="th" class="choice-trigger" aria-haspopup="menu" aria-controls="choice-menu" aria-expanded="false" title="Denkaufwand"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-gauge"/></svg><span id="effort-value"></span><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-down"/></svg></button></div>
+  <div id="effort"><span>Denkaufwand</span><button type="button" id="th" class="choice-trigger" aria-haspopup="menu" aria-controls="choice-menu" aria-expanded="false" title="Denkaufwand"><svg class="ui-icon effort-gauge" data-level="medium" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-gauge"/><path class="needle" d="M12 15V8"/></svg><span id="effort-value"></span><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-down"/></svg></button></div>
   <button type="button" class="ib" id="mic" aria-pressed="false" title="Spracheingabe" aria-label="Spracheingabe"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-mic"/></svg></button>
   <button id="sd" class="p"><span>Senden</span><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-send"/></svg></button>
 </form>
@@ -2701,12 +2716,18 @@ function effortOptions(){
   const kimi=cfg.model===KIMI;
   return new Map([['off',kimi?'Niedrig':'Aus'],['medium','Mittel'],['full',kimi?'Hoch':'Voll']]);
 }
+const effortGauge=effortButton.querySelector('.effort-gauge');
+function gaugeLevel(id){
+  return id==='off'&&cfg.model===KIMI?'low':id;
+}
 function refreshModelPicker(){
   const selected=cfg.model||ULTRA,label=modelNames.get(selected)||selected;
   $('#model-value').textContent=label;
   modelButton.setAttribute('aria-label','Chatmodell, '+label);
   modelButton.title='Chatmodell: '+selected+([VLM,KIMI].includes(selected)?'':' · Bei Bildanhängen: '+(cfg.vlm||VLM));
-  const effort=effortOptions().get(cfg.think)||'Mittel';
+  const options=effortOptions(),level=options.has(cfg.think)?cfg.think:'medium';
+  const effort=options.get(level);
+  effortGauge.dataset.level=gaugeLevel(level);
   $('#effort-value').textContent=effort;
   effortButton.setAttribute('aria-label','Denkaufwand, '+effort);
 }
@@ -2753,6 +2774,11 @@ function openChoices(owner){
     const text=document.createElement('span');text.textContent=label;
     if(detail){
       const small=document.createElement('small');small.textContent=detail;text.append(small);
+    }
+    if(!isModel){
+      const icon=effortGauge.cloneNode(true);
+      icon.dataset.level=gaugeLevel(id);
+      button.append(icon);
     }
     button.append(text);
     if(edit){
