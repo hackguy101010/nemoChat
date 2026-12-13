@@ -1,0 +1,160 @@
+<style>
+:host{color-scheme:light dark;--bg:#f3f5f8;--panel:#fff;--ink:#151a22;--muted:#556477;--line:#dce1e9;--accent:#0b6e78;--on:#fff;--error:#a62a20}
+@media(prefers-color-scheme:dark){:host{--bg:#0e1217;--panel:#151b23;--ink:#e7eaf0;--muted:#a5b0bf;--line:#303a46;--accent:#4dc1c9;--on:#06222a;--error:#ffa499}}
+:host{display:block;color:var(--ink);font:14px/1.5 system-ui,"Segoe UI",sans-serif;--wash:color-mix(in srgb,var(--accent) 10%,var(--panel));--edge:color-mix(in srgb,var(--ink) 12%,var(--line))}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+main{max-width:760px;margin:auto;overflow-wrap:anywhere;--pad:24px}
+main:not(.embedded){padding:20px 14px}
+.embedded{display:flex;flex-direction:column;max-height:var(--planner-height);background:var(--panel)}
+.embedded #content{min-height:0;overflow:auto;overscroll-behavior:contain;scroll-padding:18px;padding:20px var(--pad)}
+header,.row,.actions,h1,h2,button{display:flex;align-items:center;gap:8px}
+header,.row{justify-content:space-between;flex-wrap:wrap}
+header{margin:18px 0;gap:12px}
+.embedded header{margin:0;padding:16px var(--pad);border-bottom:1px solid var(--line);flex:none}
+nav a{font-size:14px;color:var(--accent)}
+h1,h2{line-height:1.28;margin:0}
+h1{font-size:19px;letter-spacing:-.02em;gap:11px;margin-right:auto}
+h2{font-size:16px}
+svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+h1 svg{color:var(--accent);width:38px;height:38px;background:var(--wash);padding:8px;border-radius:12px}
+h2 svg{color:var(--accent)}
+button,input,textarea{font:inherit;color:inherit;min-width:0}
+button{padding:8px 12px;min-height:38px;justify-content:center;cursor:pointer;border:1px solid var(--edge);border-radius:10px;background:var(--panel);font-weight:600}
+button:enabled:hover{color:var(--accent);background:var(--wash)}
+button.primary{background:var(--accent);color:var(--on);border-color:transparent}
+button.primary:enabled:hover{background:var(--accent);color:var(--on);filter:brightness(1.09)}
+#close-planner{border-color:transparent;padding:6px;min-width:34px;color:var(--muted)}
+#refresh{min-height:32px;padding:6px;color:var(--accent);border-color:transparent;font-size:13px}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.quiet,.status,.details{color:var(--muted);font-size:13px;font-weight:400}
+.status{margin:10px 0 0}.status:empty{display:none}.error{color:var(--error)}
+#project-scope,#summary:not(:empty){border-radius:9px;padding:8px 12px;background:var(--wash);color:var(--accent)}
+#project-scope{margin:0 0 14px;font-weight:600}
+#overview>p.quiet,#push-status{margin:5px 0 0}
+#push-panel,#empty{border:1px solid var(--line);background:var(--bg);border-radius:13px;padding:14px 16px;margin-top:18px}
+#push-panel h2{font-size:14px}
+#empty{text-align:center;border-style:dashed;padding:28px 14px}
+#empty strong{display:block;font-size:15px;margin-bottom:5px;color:var(--ink)}
+#background-list{margin-top:24px}
+ol{list-style:none;padding:0;margin:0}
+#plans>li,#background-plans>li,.run{margin-top:12px;border:1px solid var(--line);background:var(--panel);border-radius:13px;padding:14px}
+.plan-row{display:flex;align-items:center;gap:12px}
+.plan-row>button:last-child{flex:none;color:var(--accent);font-size:13px}
+.plan{display:grid;justify-items:start;justify-content:stretch;grid-template-columns:minmax(0,1fr);gap:5px;width:100%;text-align:left;overflow-wrap:anywhere;min-width:0;border:0;padding:0;background:transparent}
+.plan:enabled:hover{background:transparent}
+#plans>li:hover,#background-plans>li:hover{border-color:var(--accent)}
+.plan strong{white-space:pre-wrap;font-size:15px}
+.badge{display:inline-flex;align-items:center;gap:6px;border-radius:6px;padding:3px 8px;font-size:12px;background:var(--bg);color:var(--muted)}
+.badge.active{color:var(--accent);background:var(--wash)}
+.badge:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+label.field,legend{display:block;font-weight:600;margin:14px 0 5px}
+textarea,input:not([type=checkbox]){width:100%;border-radius:10px;border:1px solid var(--edge);padding:10px;background:var(--bg);font-size:16px}
+textarea{resize:vertical;display:block}
+fieldset{padding:0;border:0;margin:14px 0 0;min-width:0}
+legend{margin-top:0}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.days label{position:relative;text-align:center;padding:9px 0;cursor:pointer;border:1px solid var(--edge);border-radius:9px;font-weight:600}
+.days input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}
+.days label:has(:checked){background:var(--wash);color:var(--accent);border-color:var(--accent)}
+.days label:has(:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.pair{display:grid;grid-template-columns:minmax(110px,1fr) minmax(150px,2fr);gap:15px}
+.actions{flex-wrap:wrap;margin-top:20px;border-top:1px solid var(--line);padding-top:14px}
+.danger{color:var(--error);margin-left:auto}
+.activation{display:flex;align-items:center;gap:8px;margin:15px 0 4px;font-weight:600;cursor:pointer}
+.activation input{accent-color:var(--accent);margin:0;width:17px;height:17px}
+#agents-help{margin:4px 0 12px 25px}
+.run summary{cursor:pointer;font-weight:600}
+#history-task{padding:12px 14px;background:var(--wash);border-radius:10px;font-weight:600}
+#remove-background,#older{margin-top:14px}
+.answer{font-size:15px}
+.answer{white-space:pre-wrap;margin:12px 0}.answer.formatted{white-space:normal;min-width:0}
+.answer :is(h1,h2,h3,h4,h5,h6){line-height:1.25;margin:1em 0 .4em}.answer h1{font-size:1.4em}.answer h2{font-size:1.25em}
+.answer p{margin:.65em 0}.answer :is(ul,ol){margin:.5em 0;padding-inline-start:1.6em}.answer ol{list-style:decimal}.answer li+li{border:0}
+.answer a{color:var(--accent)}.answer img{max-width:100%;height:auto}.answer blockquote{margin:.7em 0;padding-inline-start:1em;border-inline-start:3px solid var(--line)}
+.answer pre,.answer :not(pre)>code{background:var(--bg);border-radius:5px}.answer :not(pre)>code{padding:.1em .3em}
+.answer pre{white-space:pre;overflow-x:auto;padding:.75em}.answer .table-scroll,.answer .katex-display{overflow-x:auto;overflow-y:hidden}
+.answer table{border-collapse:collapse}.answer :is(th,td){padding:.35em .6em;border:1px solid var(--line)}
+.answer .katex-display{padding:.2em 0;margin:.6em 0}.answer .eq-number{display:block;text-align:end;color:var(--muted)}
+.sources{list-style:decimal;padding-left:28px}.sources li{border:0}.sources a{color:var(--accent)}#history-title{margin:0}
+.answer h1,.answer h2{display:block}
+.agent-part{margin:.5rem 0;padding:.5rem .75rem;border-left:2px solid var(--line);overflow-wrap:anywhere}
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--edge);padding:20px;width:min(410px,92vw);box-shadow:0 14px 52px #0005;border-radius:18px}
+dialog::backdrop{background:#07101e80;backdrop-filter:blur(4px)}
+#accept{background:#bb312b;color:white;border:0}
+@media(max-width:550px){
+  main{--pad:15px}
+  .embedded #content{padding-block:14px}
+  .embedded header{padding-block:11px}
+  header{gap:6px}
+  h1{font-size:17px;gap:8px}
+  h1 svg{width:32px;height:32px;padding:6px}
+  #new-plan{order:3;flex:0 0 100%;margin-top:4px}
+  .plan-row{align-items:stretch;flex-direction:column}
+  .plan-row>button:last-child{align-self:flex-start;min-height:34px}
+  #push-panel{padding:12px}
+  .days{gap:4px;font-size:13px}
+  .actions button{flex-grow:1}
+}
+@media(max-width:420px){.pair{grid-template-columns:1fr;gap:0}}
+@media(max-height:460px){.embedded header{padding-block:6px}}
+@media(forced-colors:active){.days input{opacity:1;position:static;width:auto;height:auto}}
+</style>
+<main id="planner">
+<nav id="chat-nav"><a id="chat-link" href="/">‹ Nemo Chat</a></nav>
+<header>
+  <h1><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Geplante Aufgaben</h1>
+  <button type="button" id="new-plan" class="primary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Neue Aufgabe</button>
+  <button type="button" id="close-planner" aria-label="Aufgaben schließen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+</header>
+<div id="content">
+<p id="project-scope" class="quiet" hidden></p>
+<section id="overview" aria-labelledby="list-title">
+<div class="row"><h2 id="list-title">Zeitpläne</h2><button type="button" id="refresh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11a9 9 0 1 0-2 7M21 4v7h-7"/></svg>Aktualisieren</button></div>
+<p class="quiet">Aktive Aufgaben laufen auch bei geschlossenem Tab.</p>
+<div id="empty" class="quiet" hidden><strong>Noch keine Zeitpläne</strong>Erstelle mit „Neue Aufgabe“ zum Beispiel ein tägliches Morgenbriefing.</div>
+<ol id="plans"></ol>
+<div id="background-list" hidden><h2>Einmalige Hintergrundaufträge</h2><ol id="background-plans"></ol></div>
+</section>
+<section aria-labelledby="push-title" id="push-panel">
+<div class="row"><h2 id="push-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10a7 7 0 0 1 14 0c0 3 2 6 2 7H3c0-1 2-4 2-7zm5 10q2 2 4 0"/></svg>Benachrichtigungen</h2><button id="push-toggle" type="button" disabled>Einschalten</button></div>
+<p class="status" id="push-status" role="status">Geräteeinstellung wird geladen …</p>
+</section>
+<section id="history" hidden aria-labelledby="history-title">
+<div class="row"><h2 id="history-title" tabindex="-1">Ergebnisse</h2><button type="button" id="back">Zur Übersicht</button></div>
+<p id="history-task"></p><div class="row"><span id="history-schedule" class="details"></span><button type="button" id="reload-runs">Aktualisieren</button></div>
+<p id="history-empty" class="quiet" hidden>Bisher gibt es keine Ausführung für diesen Zeitplan.</p>
+<ol id="runs"></ol><button type="button" class="danger" id="remove-background" hidden>Hintergrundauftrag löschen</button><button type="button" id="older" hidden>Ältere Ergebnisse laden</button>
+</section>
+<section id="editor" hidden>
+<form id="description-form">
+<h2>Aufgabe beschreiben</h2>
+<label class="field" for="description">Was soll Nemo regelmäßig tun?</label>
+<textarea id="description" rows="3" maxlength="2400" placeholder="Jeden Morgen um 8 Uhr die nächsten KI-Veranstaltungen in Dresden zusammenstellen"></textarea>
+<div class="actions"><button class="primary" id="interpret" type="submit">Mit KI erfassen</button><button id="manual" type="button">Manuell einrichten</button><button type="button" data-cancel>Abbrechen</button></div>
+</form>
+<form id="review-form" hidden>
+<h2>Zeitplan bearbeiten</h2>
+<label class="field" for="task">Auftrag für Nemo</label>
+<textarea id="task" rows="3" maxlength="2400" required></textarea>
+<fieldset><legend>Wiederholen am</legend><div id="days" class="days"></div></fieldset>
+<div class="pair"><div><label class="field" for="time">Uhrzeit</label><input id="time" type="time" step="60" required></div>
+<div><label class="field" for="zone">Zeitzone</label><input id="zone" list="zones" placeholder="Europe/Berlin" required maxlength="100"><datalist id="zones"></datalist></div></div>
+<label class="activation"><input type="checkbox" id="enabled"> Automatisch ausführen</label>
+<label class="activation"><input type="checkbox" id="use-agents" aria-describedby="agents-help"> Subagenten bei Bedarf einsetzen</label>
+<p class="quiet" id="agents-help">Bei umfangreichen Aufgaben kann Nemo zwei oder drei Teilaufträge parallel bearbeiten. Jeder nutzt einen eigenen Modellaufruf und kann bei Bedarf im Web recherchieren.</p>
+<div id="summary" class="status"></div>
+<div class="actions"><button type="submit" id="save" class="primary">Zeitplan speichern</button><button type="button" data-cancel>Abbrechen</button><button id="remove" type="button" class="danger" hidden>Löschen</button></div>
+</form>
+</section>
+<p id="status" class="status" role="status" aria-live="polite"></p>
+</div>
+<dialog id="question" aria-labelledby="question-title" aria-describedby="question-text">
+  <form method="dialog">
+    <h2 id="question-title"></h2>
+    <p id="question-text"></p>
+    <div class="actions"><button value="cancel" autofocus>Abbrechen</button><button id="accept" class="danger" value="accept"></button></div>
+  </form>
+</dialog>
+</main>

@@ -42,7 +42,7 @@ button.p{background:var(--accent);color:var(--on);border-color:var(--accent)}
 main{flex:1;display:flex;flex-direction:column;min-width:0}
 #top{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}
 #top h2{flex:1;font-size:15px;margin:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#th{font:inherit;font-size:14px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 4px}
+
 #menu{display:none}
 #msgs{flex:1;overflow:auto;padding:18px 14px}
 .w{max-width:760px;margin:0 auto 18px}
@@ -211,7 +211,7 @@ dialog input,dialog textarea{width:100%;font:inherit;background:var(--bg);color:
 #effort{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--mute)}
 #attachState:not(:empty){max-width:760px;width:100%;padding:0 14px;margin:0 auto;font-size:13px;color:var(--mute)}
 #f [disabled]{opacity:.6}
-@media(max-width:950px){#effort span{display:none}}
+@media(max-width:950px){#effort>span{display:none}}
 @media(max-width:520px){#f{gap:4px;padding:8px}#input-icon{top:10px;left:7px}#t{padding:9px 5px 9px 30px}#toolsToggle{min-width:32px}#th{font-size:13px}#f .ib,#sd{padding:8px 5px}}
 .ver{font-size:12px;color:var(--mute);margin-left:10px}
 .rn{right:78px}.run{margin-top:8px}.run img{max-width:100%;background:#fff;border-radius:8px;margin-top:6px;display:block}.code pre.o{margin-top:6px;max-height:300px}
@@ -231,7 +231,7 @@ dialog input,dialog textarea{width:100%;font:inherit;background:var(--bg);color:
 .stat .el{font-variant-numeric:tabular-nums}.meta{margin-left:auto;font-size:12px;color:var(--mute);align-self:center}
 @media(prefers-reduced-motion:reduce){.stat .dot{animation:none}}
 main{container-type:inline-size}
-@container(max-width:520px){#effort span{display:none}#f{gap:4px;padding:8px}#toolsToggle{min-width:32px}#th{font-size:13px}#f .ib,#sd{padding:8px 5px}}
+@container(max-width:520px){#effort>span{display:none}#f{gap:4px;padding:8px}#toolsToggle{min-width:32px}#th{font-size:13px}#f .ib,#sd{padding:8px 5px}}
 #menu{display:inline-block}#close-sidebar{display:none}
 .divider{flex:0 0 8px;cursor:col-resize;touch-action:none;position:relative;background:var(--bg)}
 .divider:after{content:"";position:absolute;inset:0 3px;background:var(--line)}
@@ -275,9 +275,7 @@ main{container-type:inline-size}
 .gallery-open{display:flex;align-items:center;gap:10px;text-align:left;min-width:0;flex:1;background:transparent;border-color:transparent}
 .gallery-open img{width:54px;height:48px;object-fit:contain;flex:none;border-radius:4px;background:var(--bg)}
 .gallery-open span{min-width:0;overflow-wrap:anywhere}.gallery-open strong,.gallery-open small{display:block}.gallery-open small{color:var(--mute)}
-.model-picker{display:flex;align-items:center;gap:6px;color:var(--mute);font-size:13px;min-width:0}
-#chat-model{max-width:min(43vw,245px);min-width:0;font:inherit;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px}
-@media(max-width:600px){.model-picker span{display:none}#top{gap:6px}#current-project{max-width:22%}}
+@media(max-width:600px){#top{gap:6px}#current-project{max-width:22%}}
 #chat-project-files:not([hidden]){display:flex;align-items:center;gap:8px;min-width:0;padding:5px 14px;border-bottom:1px solid var(--line);font-size:13px;color:var(--mute)}
 #chat-project-list{display:flex;align-items:center;gap:5px;min-width:0;overflow-x:auto}
 #chat-project-list button{font:inherit;white-space:nowrap;max-width:18rem;overflow:hidden;text-overflow:ellipsis}
@@ -445,6 +443,63 @@ button.p:hover{filter:brightness(1.09)}
   .sheet-switch:before{display:none}
   .settings-tabs button[role=tab][aria-selected=true]{border:2px solid Highlight}
 }
+/* Shared picker surfaces and the in-chat task planner */
+#planner-dialog{width:min(720px,95vw);max-width:95vw;--planner-height:calc(var(--ceiling) - 2px);overflow:hidden}
+#planner-loading{min-height:110px}
+#planner-loading .sheet-x{flex:none}
+.choice-trigger,#menu,#f .ib,#toolsToggle,#sd{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:8px 10px;gap:7px;line-height:1.35}
+#menu,#toolsToggle,#f #mic{flex:none;width:40px;padding:0}
+#menu,#f .ib,#toolsToggle,#th{background:var(--panel)}
+#menu:hover,#toolsToggle:hover,#mic:hover,.choice-trigger:hover,#chat-model:hover{background:var(--wash);color:var(--accent)}
+#menu .ui-icon,#toolsToggle .ui-icon,#mic .ui-icon{width:20px;height:20px}
+#input-icon{color:var(--subtle)}
+#input-icon .ui-icon{width:16px;height:16px}
+#effort{gap:7px;color:var(--subtle)}
+#sd{border-radius:11px;font-size:14px;font-weight:600;padding-inline:14px}
+#sd .ui-icon{display:none}
+#t{border-radius:14px}
+#t:focus{border-color:var(--accent);outline:0;box-shadow:0 0 0 3px var(--wash)}
+#toolsPanel{width:min(266px,calc(100vw - 32px));font-size:14px;max-height:min(65dvh,530px);overscroll-behavior:contain}
+#toolsPanel button{padding:7px 10px}
+#toolsPanel [aria-pressed=true]{background:var(--wash)}
+#toolsPanel .tool-section,.choice-title{font-size:12px;color:var(--subtle);font-weight:600;letter-spacing:.025em;padding:8px 10px 6px}
+#toolsPanel .tool-section:not(:first-child){border-top:1px solid var(--line);margin-top:5px;padding-top:12px}
+.choice-trigger{font-size:14px;min-width:0;font-weight:600;color:var(--ink)}
+#chat-model{max-width:min(48%,292px)}
+#model-value{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.choice-trigger .ui-icon:first-child{color:var(--accent)}
+.choice-trigger .ui-icon:last-child{width:15px;height:15px;color:var(--subtle)}
+.choice-trigger[aria-expanded=true] .ui-icon:last-child{transform:rotate(180deg)}
+#chat-model[aria-expanded=true],#th[aria-expanded=true],#toolsToggle[aria-expanded=true]{border-color:var(--accent);background:var(--wash);box-shadow:0 0 0 3px var(--wash)}
+#choice-menu{position:fixed;z-index:15;width:min(298px,calc(100vw - 16px));background:var(--panel);border:1px solid var(--edge);border-radius:16px;padding:6px;box-shadow:var(--lift),0 12px 40px #020e1a1c;overflow:auto;overscroll-behavior:contain}
+#choice-menu.compact{width:min(204px,calc(100vw - 16px))}
+#choice-menu button{display:flex;width:100%;align-items:center;gap:10px;min-height:42px;border:0;text-align:left;border-radius:10px;padding:9px 12px;font-size:14px;font-weight:600}
+#choice-menu button:focus-visible{outline-offset:-2px}
+#choice-menu button:hover{background:var(--bg)}
+#choice-menu button span{min-width:0;overflow-wrap:anywhere}
+#choice-menu small{display:block;color:var(--subtle);font-size:12px;font-weight:400}
+#choice-menu button[aria-checked=true]{background:var(--wash);color:var(--accent)}
+#choice-menu button[aria-checked=true]:after{content:"";flex:none;width:6px;height:12px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 4px 4px auto}
+#choice-menu .choice-edit{border-top:1px solid var(--line);margin-top:5px;color:var(--accent)}
+@container(max-width:620px){
+  #effort>span,#th .ui-icon:first-child{display:none}
+  #th{padding:6px 8px;gap:4px}
+}
+@container(max-width:520px){
+  #f{gap:5px;padding:8px}
+  #toolsToggle,#f #mic,#sd,#menu{width:36px;min-width:36px;min-height:38px;flex:none;padding:0}
+  #sd .ui-icon{display:block;width:20px;height:20px}
+  #sd span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #th,#chat-model{font-size:13px;gap:4px;padding-inline:7px}
+  #chat-model{max-width:53%}
+  #chat-model .ui-icon:first-child{display:none}
+}
+@container(max-width:380px){
+  #th{font-size:12px;padding-inline:5px}
+  #f{padding-inline:6px;gap:4px}
+  #f #mic,#toolsToggle,#sd{width:32px;min-width:32px}
+}
+@media(prefers-reduced-motion:no-preference){#choice-menu:not([hidden]),#toolsPanel:not([hidden]){animation:sheet-in .12s ease-out}}
 </style>
 </head>
 <body>
@@ -461,6 +516,12 @@ button.p:hover{filter:brightness(1.09)}
     <g id="ui-sliders"><path d="M4 7h3m5 0h8M4 17h8m5 0h3"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></g>
     <path id="ui-plug" d="M8 3v5m8-5v5M5 8h14M6 8v3a6 6 0 0 0 12 0V8m-6 9v4"/>
     <g id="ui-clock"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></g>
+    <path id="ui-model" d="m3 7 9-5 9 5-9 5zM3 12l9 5 9-5M3 17l9 5 9-5"/>
+    <path id="ui-gauge" d="M3 18a10 10 0 1 1 18 0H3zm9-4 5-6"/>
+    <path id="ui-mic" d="M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 10v1a7 7 0 1 0 14 0v-1m-7 8v4m-3 0h6"/>
+    <path id="ui-bars" d="M4 6h16M4 12h16M4 18h16"/>
+    <path id="ui-write" d="M4 16 17 3a2 2 0 0 1 3 3L7 19l-4 1zM14 6l4 4"/>
+    <path id="ui-send" d="M12 20V4m-7 7 7-7 7 7"/>
     <path id="ui-plus" d="M12 5v14M5 12h14"/>
     <path id="ui-pulse" d="M2 12h5l3-9 4 18 3-9h5"/>
     <path id="ui-tool" d="M20 3.8a6 6 0 0 0-7.9 7.8L3.7 20a1.8 1.8 0 0 0 2.6 2.5l8.4-8.4A6 6 0 0 0 22 6.2l-4.1 4-2.6-2.6z" transform="translate(-1 -1)"/>
@@ -469,18 +530,18 @@ button.p:hover{filter:brightness(1.09)}
 <div id="app">
 <aside id="side">
   <header><button id="close-sidebar" type="button" aria-label="Chatliste schließen"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-x"/></svg></button><h1>Nemo Chat</h1><button id="nw" class="p"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-plus"/></svg>Neuer Chat</button></header>
-  <a class="task-link" href="/aufgaben"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-clock"/></svg>Geplante Aufgaben</a>
+  <a class="task-link" href="/aufgaben" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-clock"/></svg>Geplante Aufgaben</a>
   <button type="button" id="new-project"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-folder"/></svg>Neues Projekt</button>
   <div id="list"></div>
   <footer>
     <button id="cfgb" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-settings"/></svg>Einstellungen</button>
-    <span class="ver">v19.3</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
+    <span class="ver">v19.4</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
   </footer>
 </aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
 <main>
-<div id="top"><button id="menu" type="button" aria-label="Chatliste" aria-controls="side">☰</button><h2 id="ttl">Neuer Chat</h2><button id="current-project" type="button" title="Projektübersicht öffnen" hidden></button>
-<label class="model-picker"><span>Modell</span><select id="chat-model" aria-label="Chatmodell"></select></label>
+<div id="top"><button id="menu" type="button" aria-label="Chatliste" aria-controls="side"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-bars"/></svg></button><h2 id="ttl">Neuer Chat</h2><button id="current-project" type="button" title="Projektübersicht öffnen" hidden></button>
+<button id="chat-model" type="button" class="choice-trigger" aria-haspopup="menu" aria-controls="choice-menu" aria-expanded="false"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-model"/></svg><span id="model-value"></span><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-down"/></svg></button>
 </div>
 <section id="chat-project-files" aria-label="Projektdateien" hidden>
   <span>Projektdateien</span><div id="chat-project-list"></div><small id="chat-project-status" role="status"></small>
@@ -500,30 +561,33 @@ button.p:hover{filter:brightness(1.09)}
 <small id="browser-help" hidden>Artikel von Wikipedia (DE/EN), MDN und Microsoft Learn oder Produktseiten von Geizhals.de und Idealo.de</small>
 <form id="f">
   <div id="tools">
-    <button type="button" id="toolsToggle" aria-label="Werkzeuge" title="Werkzeuge" aria-controls="toolsPanel" aria-expanded="false">+</button>
+    <button type="button" id="toolsToggle" aria-label="Werkzeuge" title="Werkzeuge" aria-controls="toolsPanel" aria-expanded="false"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-plus"/></svg></button>
     <div id="toolsPanel" role="group" aria-label="Werkzeuge" hidden>
+      <div class="tool-section">Werkzeuge</div>
       <button type="button" id="at"><span class="tool-icon" aria-hidden="true">📎</span><span>Datei anhängen</span></button>
+      <button type="button" id="wb" aria-pressed="false"><span class="tool-icon" aria-hidden="true">🌐</span><span>Websuche</span></button>
+      <button type="button" id="im" aria-pressed="false"><span class="tool-icon" aria-hidden="true">🎨</span><span>Bild erzeugen</span></button>
+      <button type="button" id="background-tool" aria-pressed="false"><span class="tool-icon" aria-hidden="true">⏳</span><span>Im Hintergrund bearbeiten</span></button>
+      <div class="tool-section">Recherche</div>
+      <button type="button" id="map-tool" aria-pressed="false" title="Ortsnamen oder Adresse auf der Karte suchen"><span class="tool-icon" aria-hidden="true">🗺️</span><span>Kartensuche</span></button>
+      <button type="button" id="price-tool" aria-pressed="false" title="Produktseiten von Geizhals und idealo vergleichen"><span class="tool-icon" aria-hidden="true">🏷️</span><span>Preisvergleich</span></button>
+      <button type="button" id="browser-tool" aria-pressed="false" title="Ein oder zwei Artikel- oder Produktlinks lesen und vergleichen"><span class="tool-icon" aria-hidden="true">🧭</span><span>Browser-Recherche</span></button>
+      <button type="button" id="wiki-tool" aria-pressed="false" title="Einen Artikel über die deutsche Wikipedia-Suche öffnen"><span class="tool-icon" aria-hidden="true">🔎</span><span>Wikipedia-Suche</span></button>
+      <button type="button" id="learn-tool" aria-pressed="false" title="Diese Frage in der offiziellen Microsoft-Dokumentation suchen"><span class="tool-icon" aria-hidden="true">📘</span><span>Microsoft Learn</span></button>
+      <button type="button" id="cloudflare-tool" aria-pressed="false" title="Diese Frage in der offiziellen Cloudflare-Dokumentation suchen"><span class="tool-icon" aria-hidden="true">☁️</span><span>Cloudflare Docs</span></button>
+      <button type="button" id="deepwiki-tool" aria-pressed="false" title="Dokumentation eines öffentlichen GitHub-Repositories befragen"><span class="tool-icon" aria-hidden="true">📚</span><span>DeepWiki</span></button>
+      <div class="tool-section">Verbindungen</div>
       <button type="button" id="github-tool" aria-haspopup="dialog"><span class="tool-icon" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="6" cy="5" r="3"/><circle cx="6" cy="19" r="3"/><circle cx="18" cy="5" r="3"/><path d="M6 8v8m12-8c0 6-12 3-12 8"/></svg></span><span>GitHub</span></button>
       <button type="button" id="gmail-tool" aria-haspopup="dialog"><span class="tool-icon" aria-hidden="true">✉️</span><span>Gmail</span></button>
       <button type="button" id="calendar-tool" aria-haspopup="dialog"><span class="tool-icon" aria-hidden="true">📅</span><span>Google Kalender</span></button>
       <button type="button" id="drive-tool" aria-haspopup="dialog"><span class="tool-icon" aria-hidden="true">📁</span><span>Google Drive</span></button>
-      <button type="button" id="wb" aria-pressed="false"><span class="tool-icon" aria-hidden="true">🌐</span><span>Websuche</span></button>
-      <button type="button" id="map-tool" aria-pressed="false" title="Ortsnamen oder Adresse auf der Karte suchen"><span class="tool-icon" aria-hidden="true">🗺️</span><span>Kartensuche</span></button>
-      <button type="button" id="price-tool" aria-pressed="false" title="Produktseiten von Geizhals und idealo vergleichen"><span class="tool-icon" aria-hidden="true">🏷️</span><span>Preisvergleich</span></button>
-      <button type="button" id="wiki-tool" aria-pressed="false" title="Einen Artikel über die deutsche Wikipedia-Suche öffnen"><span class="tool-icon" aria-hidden="true">🔎</span><span>Wikipedia-Suche</span></button>
-      <button type="button" id="browser-tool" aria-pressed="false" title="Ein oder zwei Artikel- oder Produktlinks lesen und vergleichen"><span class="tool-icon" aria-hidden="true">🧭</span><span>Browser-Recherche</span></button>
       <button type="button" id="ssh-tool" aria-haspopup="dialog"><span class="tool-icon" aria-hidden="true">💻</span><span>SSH-Rechner</span></button>
-      <button type="button" id="learn-tool" aria-pressed="false" title="Diese Frage in der offiziellen Microsoft-Dokumentation suchen"><span class="tool-icon" aria-hidden="true">📘</span><span>Microsoft Learn</span></button>
-      <button type="button" id="deepwiki-tool" aria-pressed="false" title="Dokumentation eines öffentlichen GitHub-Repositories befragen"><span class="tool-icon" aria-hidden="true">📚</span><span>DeepWiki</span></button>
-      <button type="button" id="cloudflare-tool" aria-pressed="false" title="Diese Frage in der offiziellen Cloudflare-Dokumentation suchen"><span class="tool-icon" aria-hidden="true">☁️</span><span>Cloudflare Docs</span></button>
-      <button type="button" id="background-tool" aria-pressed="false"><span class="tool-icon" aria-hidden="true">⏳</span><span>Im Hintergrund bearbeiten</span></button>
-      <button type="button" id="im" aria-pressed="false"><span class="tool-icon" aria-hidden="true">🎨</span><span>Bild erzeugen</span></button>
     </div>
   </div>
-  <div id="message-box"><span id="input-icon" aria-hidden="true">✏️</span><textarea id="t" rows="1" placeholder="Nachricht schreiben …" aria-label="Nachricht"></textarea></div>
-  <label id="effort"><span>Denkaufwand</span><select id="th" aria-label="Denkaufwand" title="Denkaufwand"><option value="off">Aus</option><option value="medium">Mittel</option><option value="full">Voll</option></select></label>
-  <button type="button" class="ib" id="mic" aria-pressed="false" title="Spracheingabe" aria-label="Spracheingabe">🎤</button>
-  <button id="sd" class="p">Senden</button>
+  <div id="message-box"><span id="input-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-write"/></svg></span><textarea id="t" rows="1" placeholder="Nachricht schreiben …" aria-label="Nachricht"></textarea></div>
+  <div id="effort"><span>Denkaufwand</span><button type="button" id="th" class="choice-trigger" aria-haspopup="menu" aria-controls="choice-menu" aria-expanded="false" title="Denkaufwand"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-gauge"/></svg><span id="effort-value"></span><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-down"/></svg></button></div>
+  <button type="button" class="ib" id="mic" aria-pressed="false" title="Spracheingabe" aria-label="Spracheingabe"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-mic"/></svg></button>
+  <button id="sd" class="p"><span>Senden</span><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-send"/></svg></button>
 </form>
 <input id="fi" type="file" multiple hidden accept="image/*,audio/*,video/*,.pdf,.mp3,.wav,.m4a,.flac,.ogg,.mp4,.webm,.mov,.txt,.md,.csv,.tsv,.json,.log,.xml,.html,.css,.js,.ts,.py,.java,.c,.cpp,.cs,.go,.rs,.sql,.yml,.yaml,.ini,.xlsx,.xls,.docx,.doc,.pptx,.ppt,.zip,.parquet,.npy,.sqlite,.db,text/*">
 </main>
@@ -532,6 +596,12 @@ button.p:hover{filter:brightness(1.09)}
 <header><h2 id="preview-name">Dateivorschau</h2><a id="preview-download" hidden>Herunterladen</a><button type="button" id="close-preview" aria-label="Vorschau schließen" title="Schließen">×</button></header>
 <div id="preview-content"></div></aside>
 </div>
+<div id="choice-menu" role="menu" hidden></div>
+<dialog id="planner-dialog" class="nemo-sheet" aria-label="Geplante Aufgaben">
+  <div id="planner-loading" class="sheet-head"><span class="sheet-mark"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-clock"/></svg></span><span id="planner-loading-text" role="status"></span>
+    <button class="sheet-x" type="button" aria-label="Schließen"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-x"/></svg></button>
+  </div>
+</dialog>
 <dialog id="github-dialog" aria-labelledby="github-heading">
   <div class="gh-row"><h3 id="github-heading">GitHub</h3><button type="button" id="gh-close">Schließen</button></div>
   <section id="gh-account" aria-label="GitHub-Konto">
@@ -1013,7 +1083,7 @@ async function changeChatJob(message,button){
 function jobHeader(message,run){
   const state=run?.state;
   const label=jobLabels[state]||'Status wird geladen …';
-  const details=state==='missing'?'':'<a href="/aufgaben?plan='+encodeURIComponent(message.backgroundJob)+'">Details öffnen</a>';
+  const details=state==='missing'?'':'<a aria-haspopup="dialog" href="/aufgaben?plan='+encodeURIComponent(message.backgroundJob)+'">Details öffnen</a>';
   const refresh=['queued','running','offline'].includes(state)?'<button type="button" data-a="refresh-job">Aktualisieren</button>':'';
   const action=run?.action?'<button type="button" data-a="change-job">'+(run.action==='cancel'?'Abbrechen':'Erneut starten')+'</button>':'';
   const note=state==='queued'&&run.error?'Neuer Versuch geplant. '+run.error:run?.error;
@@ -1889,13 +1959,27 @@ let pendingAttachments=0;
 function canAddRemark(){
   return !!activeGuidance&&activeConversation?.id===curId&&!ctl?.signal.aborted;
 }
+const composerHints={
+  chat:['Nachricht …','Nachricht schreiben …'],
+  note:['Hinweis …','Hinweis zur laufenden Antwort …'],
+  busy:['Entwurf …','Nächste Nachricht entwerfen …'],
+  background:['Auftrag …','Auftrag für den Hintergrund …'],
+  ssh:['SSH-Auftrag …','Auftrag für den SSH-Rechner …'],
+  deepwiki:['Repository …','GitHub-Repository und optionale Frage …'],
+  map:['Ort …','Ortsname oder Adresse …'],
+  price:['Produkt …','Produktname und Variante …'],
+  wiki:['Suchbegriff …','Wikipedia-Suchbegriff …'],
+  browser:['Link …','Ein oder zwei HTTPS-Links und deine Frage …']
+};
 function setBtn(){
   const note=canAddRemark(),input=$('#t'),button=$('#sd');
   button.disabled=busy?(!note||!input.value.trim()):pendingAttachments>0||(['map','browser','wiki','price','deepwiki','ssh','background'].includes(selectedTool)&&!input.value.trim());
-  button.textContent=note?'Hinweis':selectedTool==='background'?'Beauftragen':'Senden';
-  button.title=note?'Texthinweis zur laufenden Antwort senden':'Nachricht senden';
+  button.querySelector('span').textContent=note?'Hinweis':selectedTool==='background'?'Beauftragen':'Senden';
+  button.title=note?'Texthinweis zur laufenden Antwort senden':selectedTool==='background'?'Hintergrundauftrag starten':'Nachricht senden';
   $('#map-separator').disabled=!input.value.trim()||/→|->/.test(input.value);
-  input.placeholder=note?'Hinweis zur laufenden Antwort …':busy?'Nächste Nachricht entwerfen …':selectedTool==='background'?'Auftrag für den Hintergrund …':selectedTool==='ssh'?'Auftrag für den SSH-Rechner …':selectedTool==='deepwiki'?'GitHub-Repository und optionale Frage …':selectedTool==='map'?'Ortsname oder Adresse …':selectedTool==='price'?'Produktname und Variante …':selectedTool==='wiki'?'Wikipedia-Suchbegriff …':selectedTool==='browser'?'Ein oder zwei HTTPS-Links und deine Frage …':'Nachricht schreiben …';
+  const prompts=composerHints[note?'note':busy?'busy':selectedTool]||composerHints.chat;
+  const hint=prompts[input.clientWidth<225?0:1];
+  if(input.placeholder!==hint){input.placeholder=hint;if(!input.value)grow()}
   $('#stop-answer').disabled=!!ctl?.signal.aborted;
   $('#attachState').textContent=pendingAttachments?'Anhang wird vorbereitet …':'';
   const guide=activeGuidance;
@@ -2063,7 +2147,12 @@ async function generateReply(source,mode,replacement=null,retrying=false){
   if(!error&&chats.includes(source))void nameNewChat(source);
   return {error,keptAttempt};
 }
-function grow(){const t=$('#t');t.style.height='auto';t.style.height=Math.min(t.scrollHeight,200)+'px'}
+function grow(){const t=$('#t');t.style.height='auto';t.style.height=Math.min(t.scrollHeight+2,200)+'px'}
+let composerWidth=0;
+new ResizeObserver(([entry])=>{
+  if(entry.contentRect.width===composerWidth)return;
+  composerWidth=entry.contentRect.width;setBtn();grow();
+}).observe($('#message-box'));
 $('#f').onsubmit=e=>{
   e.preventDefault();
   const input=$('#t'),text=input.value;
@@ -2476,15 +2565,26 @@ for(const id of ['left','right']){
 }
 panelLayout();
 
+// Both pickers share focus handling and an overlay outside the resizable chat column.
+const pickMenu=$('#choice-menu'),modelButton=$('#chat-model'),effortButton=$('#th');
+let choiceOwner=null;
+function modelOptions(){
+  const models=new Map(Array.from(modelNames,([id,label])=>[id===ULTRA?'':id,label]));
+  for(const id of [cfg.customModel,cfg.model])if(id&&id!==ULTRA&&!models.has(id))models.set(id,id);
+  return models;
+}
+function effortOptions(){
+  const kimi=cfg.model===KIMI;
+  return new Map([['off',kimi?'Niedrig':'Aus'],['medium','Mittel'],['full',kimi?'Hoch':'Voll']]);
+}
 function refreshModelPicker(){
-  const picker=$('#chat-model'),selected=cfg.model||'',custom=cfg.customModel;
-  const presets=new Map(Array.from(modelNames,([id,label])=>[id===ULTRA?'':id,label]));
-  for(const id of [custom,selected])if(id&&id!==ULTRA&&!presets.has(id))presets.set(id,id);
-  picker.replaceChildren(...Array.from(presets,([id,label])=>new Option(label,id)),new Option('Eigene Modell-ID …',':edit:'));
-  picker.value=selected===ULTRA?'':selected;
-  picker.title='Chatmodell: '+(selected||ULTRA)+([VLM,KIMI].includes(selected)?'':' · Bei Bildanhängen: '+(cfg.vlm||VLM));
-  $('#th option[value="off"]').textContent=selected===KIMI?'Niedrig':'Aus';
-  $('#th option[value="full"]').textContent=selected===KIMI?'Hoch':'Voll';
+  const selected=cfg.model||ULTRA,label=modelNames.get(selected)||selected;
+  $('#model-value').textContent=label;
+  modelButton.setAttribute('aria-label','Chatmodell, '+label);
+  modelButton.title='Chatmodell: '+selected+([VLM,KIMI].includes(selected)?'':' · Bei Bildanhängen: '+(cfg.vlm||VLM));
+  const effort=effortOptions().get(cfg.think)||'Mittel';
+  $('#effort-value').textContent=effort;
+  effortButton.setAttribute('aria-label','Denkaufwand, '+effort);
 }
 function selectChatModel(id){
   if(cfg.model&&![ULTRA,VLM,KIMI].includes(cfg.model))cfg.customModel=cfg.model;
@@ -2492,13 +2592,137 @@ function selectChatModel(id){
   if(id&&![ULTRA,VLM,KIMI].includes(id))cfg.customModel=id;
   refreshModelPicker();save();
 }
-$('#chat-model').onchange=e=>{
-  const id=e.target.value;
-  if(id===':edit:'){refreshModelPicker();openCfg();$('#md').focus();$('#md').select();return}
-  selectChatModel(id);
+function closeChoices(focus=false){
+  if(!choiceOwner)return;
+  const previous=choiceOwner;choiceOwner=null;
+  previous.setAttribute('aria-expanded','false');
+  pickMenu.hidden=true;
+  if(focus)previous.focus({preventScroll:true});
+}
+function positionChoices(){
+  if(!choiceOwner)return;
+  const r=choiceOwner.getBoundingClientRect(),v=window.visualViewport;
+  const left=v?.offsetLeft||0,top=v?.offsetTop||0;
+  const right=left+(v?.width||innerWidth),bottom=top+(v?.height||innerHeight);
+  const above=r.top-top-16,below=bottom-r.bottom-16;
+  const up=choiceOwner===effortButton?above>=180||above>below:below<240&&above>below;
+  pickMenu.style.maxHeight=Math.max(80,up?above:below)+'px';
+  pickMenu.style.left=Math.max(left+8,Math.min(r.right,right-8)-pickMenu.offsetWidth)+'px';
+  pickMenu.style.top=Math.max(top+8,up?r.top-8-pickMenu.offsetHeight:r.bottom+8)+'px';
+}
+function openChoices(owner){
+  closeChoices();
+  choiceOwner=owner;
+  const isModel=owner===modelButton,options=isModel?modelOptions():effortOptions();
+  const current=isModel?(cfg.model===ULTRA?'':cfg.model):cfg.think;
+  const title=isModel?'Chatmodell':'Denkaufwand';
+  pickMenu.setAttribute('aria-label',title);
+  pickMenu.classList.toggle('compact',!isModel);
+  const heading=document.createElement('div');
+  heading.textContent=title;heading.className='choice-title';heading.setAttribute('aria-hidden','true');
+  pickMenu.replaceChildren(heading);
+  function addChoice(label,id,detail,edit=false){
+    const button=document.createElement('button');
+    button.type='button';button.tabIndex=-1;
+    button.setAttribute('role',edit?'menuitem':'menuitemradio');
+    if(!edit)button.setAttribute('aria-checked',String(id===current));
+    const text=document.createElement('span');text.textContent=label;
+    if(detail){
+      const small=document.createElement('small');small.textContent=detail;text.append(small);
+    }
+    button.append(text);
+    if(edit){
+      button.className='choice-edit';
+      button.insertAdjacentHTML('afterbegin','<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-plus"/></svg>');
+    }
+    button.onclick=()=>{
+      closeChoices(true);
+      if(edit){openCfg();$('#md').focus();$('#md').select()}
+      else if(isModel)selectChatModel(id);
+      else{cfg.think=id;refreshModelPicker();save()}
+    };
+    pickMenu.append(button);
+  }
+  for(const [id,label] of options){
+    const detail=isModel?(id===KIMI?'Moonshot AI':modelNames.has(id||ULTRA)?'NVIDIA':'Eigenes Modell'):'';
+    addChoice(label,id,detail);
+  }
+  if(isModel)addChoice('Eigene Modell-ID …',null,'',true);
+  owner.setAttribute('aria-expanded','true');pickMenu.hidden=false;positionChoices();
+  (pickMenu.querySelector('[aria-checked=true]')||pickMenu.querySelector('button')).focus();
+}
+for(const button of [modelButton,effortButton]){
+  button.onclick=()=>choiceOwner===button?closeChoices(true):openChoices(button);
+  button.onkeydown=e=>{
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();openChoices(button)}
+  };
+}
+pickMenu.onkeydown=e=>{
+  const items=Array.from(pickMenu.querySelectorAll('button')),i=items.indexOf(e.target);
+  if(e.key==='Tab'){closeChoices(true);return}
+  if(e.key==='Escape'){e.preventDefault();closeChoices(true);return}
+  const index={ArrowUp:i-1,ArrowDown:i+1,Home:0,End:items.length-1}[e.key];
+  if(typeof index==='number'){e.preventDefault();items[(index+items.length)%items.length].focus()}
 };
+function dismissChoices(e){
+  if(choiceOwner&&!pickMenu.contains(e.target)&&!choiceOwner.contains(e.target))closeChoices();
+}
+document.addEventListener('pointerdown',dismissChoices);
+document.addEventListener('focusin',dismissChoices);
+window.addEventListener('resize',positionChoices);
+window.visualViewport?.addEventListener('resize',positionChoices);
+new ResizeObserver(positionChoices).observe($('#app main'));
 refreshModelPicker();
-$('#th').value=cfg.think;$('#th').onchange=e=>{cfg.think=e.target.value;save()};
+
+// Keep the chat and any open project intact while the planner is visible.
+const plannerDialog=$('#planner-dialog');
+let plannerSession=null;
+async function openPlanner(link){
+  if(plannerDialog.open)return;
+  const params=new URL(link.href).searchParams;
+  const fromDrawer=smallScreen.matches&&link.matches('.task-link');
+  if(fromDrawer)dismissChatDrawer();
+  const session=plannerSession={link:fromDrawer?$('#menu'):link,changed:false};
+  const loading=$('#planner-loading');
+  $('#planner-loading-text').textContent='Aufgaben werden geladen …';
+  loading.hidden=false;
+  plannerDialog.showModal();
+  try{
+    const {mountPlanner}=await import('/assets/task-planner.js');
+    if(session!==plannerSession||!plannerDialog.open)return;
+    const host=document.createElement('div');
+    plannerDialog.append(host);session.host=host;
+    session.planner=mountPlanner(host,params,{
+      close:()=>plannerDialog.close(),changed:()=>{session.changed=true}
+    });
+    loading.hidden=true;
+    host.shadowRoot.getElementById('close-planner').focus({preventScroll:true});
+  }catch{
+    if(session!==plannerSession)return;
+    session.host?.remove();
+    $('#planner-loading-text').textContent='Aufgaben konnten nicht geladen werden. Bitte schließe das Fenster und versuche es erneut.';
+  }
+}
+document.addEventListener('click',e=>{
+  if(e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+  const link=e.target.closest('.task-link, #project-tasks a, .job-status a');
+  if(!link||link.origin!==location.origin||link.pathname!=='/aufgaben')return;
+  e.preventDefault();openPlanner(link);
+});
+plannerDialog.addEventListener('cancel',e=>{
+  if(plannerSession?.planner){e.preventDefault();plannerSession.planner.requestClose()}
+});
+plannerDialog.addEventListener('close',()=>{
+  const session=plannerSession;
+  if(!session||plannerDialog.open)return;
+  plannerSession=null;session.planner?.destroy();session.host?.remove();
+  if(session.link.isConnected)session.link.focus({preventScroll:true});
+  if(session.changed){
+    if(projectDialog.open&&projectEdit?.revision)showProjectPlans(projectEdit.id);
+    watchChatJobs(true);
+  }
+});
+
 const settings=$('#dg'),tabs=[...settings.querySelectorAll('[role=tab]')];
 function settingsTab(current){
   for(const tab of tabs){
@@ -2630,7 +2854,9 @@ const chatToolButtons=[...toolsPanel.querySelectorAll('[aria-pressed]')];
 const chatToolModes={wb:'web',im:'image','learn-tool':'learn','cloudflare-tool':'cloudflare','deepwiki-tool':'deepwiki','map-tool':'map','browser-tool':'browser','wiki-tool':'wiki','price-tool':'price','background-tool':'background'};
 function updateInputIcon(){
   const active=chatToolButtons.find(b=>chatToolModes[b.id]===selectedTool);
-  $('#input-icon').textContent=active?.querySelector('.tool-icon').textContent||(selectedTool==='ssh'?'💻':docs.length?'📎':'✏️');
+  const symbol=active?.querySelector('.tool-icon').textContent||(selectedTool==='ssh'?'💻':docs.length?'📎':'');
+  if(symbol)$('#input-icon').textContent=symbol;
+  else $('#input-icon').innerHTML='<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-write"/></svg>';
 }
 function selectTool(mode){
   selectedTool=mode;

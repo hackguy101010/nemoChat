@@ -6,6 +6,8 @@ Der Test baut die Cloudflare-Dateien per Wrangler im Trockenlauf und lädt die e
 
 Die Dialogtests prüfen Chatnamen, KI-Titelvorschläge, Projektwechsel, Anpinnen, Löschbestätigungen, beide Einstellungsbereiche und die erste Anmeldung. Sie prüfen auch die Bedienung mit Tastatur und Touch sowie die Darstellung bei 320 Pixel Breite. Einzeln starten mit `node --test --test-name-pattern="Nemo dialogs" tests/browser.test.mjs`.
 
+Die Tests für die Modellauswahl und die Aufgabenansicht laufen mit `node --test --test-name-pattern="Model picker|planner" tests/browser.test.mjs`. Geprüft werden Touch- und Tastaturbedienung, gespeicherte Modelle und Denkstufen, lange Modell-IDs, Chat- und Projektentwürfe, eine simulierte Zeitplanänderung, Hintergrundaufträge, Markdown-Ergebnisse und Direktlinks aus Benachrichtigungen. Die Tests verwenden lokale Beispieldaten.
+
 Nach einer Veröffentlichung zusätzlich die Versionsnummer in der Seitenleiste prüfen. Für einen angemeldeten Funktionstest unter **Plus → Kartensuche** etwa `Semperoper Dresden → Frauenkirche Dresden` suchen, beide Orte öffnen und auf **Messen** tippen. Prüfe, ob die reale Karte lädt und ob **In Chatentwurf übernehmen** den begonnenen Text ergänzt. Ein Test mit dem konfigurierten Modell lässt sich bei geöffneter Karte und automatischer Werkzeugwahl durch „Zeig mir Punkt B auf der Karte“ starten.
 
 Die Drive-Tests simulieren Google-Kontoauswahl, Picker und Downloads. Sie prüfen auch, welche Konfiguration der Worker nach der Passwortprüfung zurückgibt. Die Testumgebung ergänzt dafür nur die in Node.js fehlende Workers-Methode `crypto.subtle.timingSafeEqual`. Der [Test mit einem echten Google-Konto](../INTEGRATIONEN.md#die-verbindung-ausprobieren) setzt einen eingerichteten Google-Client voraus.

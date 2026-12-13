@@ -162,7 +162,8 @@ test('Nemo dialogs validate both settings tabs, preserve values and support keyb
   assert.equal(saved.tools,false);
   assert.equal(saved.waitSeconds,20);
   assert.equal(saved.modelWaits['moonshotai/kimi-k3.1-pro'],120);
-  await page.selectOption('#chat-model',':edit:');
+  await page.click('#chat-model');
+  await page.click('#choice-menu .choice-edit');
   await page.waitForSelector('#md:focus');
   await page.fill('#md','');
   await page.click('#dg .sheet-x');
@@ -286,11 +287,146 @@ test('Opening the planner and sending an ordinary chat message',async t=>{
   await page.click('#sd');
   await page.locator('.a').getByText('Testantwort').waitFor();
   assert.ok(requests.includes('/api/chat'));
+  await page.fill('#t','Unfertige Nachricht');
+  const navigation=[];
+  page.on('framenavigated',frame=>navigation.push(frame.url()));
   await page.click('.task-link');
-  await page.locator('#empty').waitFor();
+  await page.locator('#planner-dialog #empty').waitFor();
   await page.click('#new-plan');
   await page.click('#manual');
-  assert.equal(await page.isVisible('#review-form'),true);
+  await page.fill('#task','Nachrichten zusammenfassen');
+  await page.keyboard.press('Escape');
+  await page.click('#question [value=cancel]');
+  assert.equal(await page.inputValue('#task'),'Nachrichten zusammenfassen');
+  await page.click('#close-planner');
+  await page.click('#question #accept');
+  await page.locator('#planner-dialog').waitFor({state:'hidden'});
+  assert.equal(await page.inputValue('#t'),'Unfertige Nachricht');
+  assert.ok(await page.locator('.a').getByText('Testantwort').isVisible());
+  assert.deepEqual(navigation,[]);
+  assert.equal(page.url(),base+'/');
+});
+
+test('Model picker and effort menu fit a phone, persist choices and support the keyboard',async t=>{
+  const {page}=await openChat(t,true);
+  await page.setViewportSize({width:320,height:560});
+  await page.emulateMedia({colorScheme:'light'});
+  await page.tap('#chat-model');
+  await page.locator('#choice-menu button').filter({hasText:'Kimi K3.1 Pro'}).tap();
+  assert.equal(await page.textContent('#model-value'),'Kimi K3.1 Pro');
+  await page.tap('#th');
+  await page.locator('#choice-menu button').filter({hasText:'Hoch'}).tap();
+  await page.reload();
+  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('nc.cfg')));
+  assert.equal(saved.model,'moonshotai/kimi-k3.1-pro');
+  assert.equal(saved.think,'full');
+  assert.equal(await page.textContent('#effort-value'),'Hoch');
+  await page.press('#chat-model','ArrowDown');
+  await page.waitForSelector('#choice-menu [aria-checked=true]:focus');
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Enter');
+  assert.equal(await page.textContent('#model-value'),'Nemotron 3 Ultra');
+  assert.equal(await page.textContent('#effort-value'),'Voll');
+  await page.tap('#th');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#th[aria-expanded=false]:focus');
+  await page.tap('#chat-model');
+  await page.tap('#choice-menu .choice-edit');
+  const custom='test/'+'langes-modell-'.repeat(5)+'1';
+  await page.fill('#md',custom);
+  await page.tap('#sv');
+  await page.tap('#chat-model');
+  assert.equal(await page.textContent('#model-value'),custom);
+  for(const id of ['#chat-model','#choice-menu','#f']){
+    assert.ok(await page.locator(id).evaluate(el=>{
+      const r=el.getBoundingClientRect();
+      return r.left>=0&&r.right<=innerWidth&&r.bottom<=innerHeight&&el.scrollWidth<=el.clientWidth+1;
+    }),id);
+  }
+  await page.keyboard.press('Escape');
+  await page.tap('#menu');
+  await page.tap('.task-link');
+  await page.tap('#close-planner');
+  await page.waitForSelector('#menu:focus');
+  assert.equal(await page.isVisible('#side.open'),false);
+});
+
+async function mockPlans(page,plans){
+  await page.route(base+'/api/task-plans**',r=>{
+    const params=new URL(r.request().url()).searchParams;
+    if(r.request().method()==='PUT')plans.push({...r.request().postDataJSON(),revision:1});
+    if(params.has('runs')||params.has('background')){
+      const runs=[{id:7,planId:plans[0].id,task:plans[0].task,scheduledAt:1797082200000,zone:'Europe/Berlin',
+        result:'**Fertig** [Quelle](https://example.org)',state:'done'}];
+      return r.fulfill({json:{runs,revision:1}});
+    }
+    const project=params.get('project')==='one'?{name:'Reise <Berlin>'}:null;
+    return r.fulfill({json:{plans,project}});
+  });
+}
+
+test('Project planner saves a schedule and opens results over an untouched project draft',async t=>{
+  const page=await dialogChat(t,true),plans=[];
+  await mockPlans(page,plans);
+  await page.tap('.project-open');
+  await page.fill('#project-facts','Noch nicht gespeichert');
+  await page.tap('#project-plan-new');
+  await page.fill('#description','Reisehinweise prüfen');
+  assert.equal(await page.textContent('#planner-dialog #project-scope'),'Projekt: Reise <Berlin>');
+  await page.tap('#manual');
+  await page.fill('#time','08:00');
+  await page.fill('#zone','Europe/Berlin');
+  await page.check('#enabled');
+  assert.ok(await page.locator('#planner-dialog #content').evaluate(el=>el.scrollWidth<=el.clientWidth));
+  await page.tap('#planner-dialog #save');
+  await page.waitForSelector('#planner-dialog .plan');
+  assert.equal(plans.length,1);
+  assert.deepEqual([plans[0].projectId,plans[0].task,plans[0].time,plans[0].enabled],['one','Reisehinweise prüfen','08:00',true]);
+  await page.tap('#close-planner');
+  await page.tap('#project-task-list a');
+  await page.waitForSelector('#planner-dialog #runs strong');
+  assert.equal(await page.textContent('#runs strong'),'Fertig');
+  assert.equal(await page.getAttribute('#runs a','target'),'_blank');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#planner-dialog',{state:'hidden'});
+  assert.ok(await page.isVisible('#project-dialog'));
+  assert.equal(await page.inputValue('#project-facts'),'Noch nicht gespeichert');
+  assert.equal(page.url(),base+'/');
+});
+
+test('Background job details open in the planner without leaving the active chat',async t=>{
+  const {page}=await openChat(t);
+  await mockPlans(page,[{id:'job',task:'Reisehinweise',revision:1,background:true}]);
+  await page.evaluate(()=>{
+    localStorage.setItem('nc.chats',JSON.stringify([{id:'demo',ts:42,title:'Reise',msgs:[
+      {role:'user',content:'Reisehinweise'}, {role:'assistant',content:'',backgroundJob:'job'}
+    ]}]));
+  });
+  await page.reload();
+  await page.click('.chat-name');
+  await page.fill('#t','Weiterer Auftrag');
+  await page.click('.job-status a');
+  await page.waitForSelector('#planner-dialog #runs strong');
+  assert.equal(await page.textContent('#history-task'),'Reisehinweise');
+  await page.click('#close-planner');
+  assert.ok(await page.isVisible('.job-status'));
+  assert.equal(await page.inputValue('#t'),'Weiterer Auftrag');
+  assert.equal(page.url(),base+'/');
+});
+
+test('Standalone planner keeps notification links and confirms deletions inside Nemo',async t=>{
+  const {page}=await openChat(t);
+  const plans=[{id:'p',revision:1,task:'Neuigkeiten',time:'08:00',zone:'Europe/Berlin',days:[1],enabled:true}];
+  await mockPlans(page,plans);
+  await page.goto(base+'/aufgaben?plan=p&run=7');
+  await page.waitForSelector('#runs [data-id="7"][open] strong');
+  assert.equal(await page.isVisible('#close-planner'),false);
+  await page.click('#back');
+  await page.click('#plans .plan');
+  assert.equal(page.url(),base+'/aufgaben');
+  await page.click('#remove');
+  await page.click('#question [value=cancel]');
+  assert.equal(await page.inputValue('#task'),'Neuigkeiten');
 });
 
 function command(action){

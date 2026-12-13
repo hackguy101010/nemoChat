@@ -324,6 +324,12 @@ Das Beispiel endet ohne Speicherung. Mit einem [eingerichteten Postfach](INTEGRA
 
 In **Einstellungen → Modell & Antworten** stehen Modell-ID, Temperatur, eigene Anweisungen und der Schalter für die automatische Werkzeugwahl. Unter **Verbindung & Limits** findest du Passwort, Verbindungstest und die Wartezeiten für alle Modelle oder ein einzelnes Modell. **Speichern** übernimmt beide Bereiche. Ohne gespeichertes Passwort startet Nemo im Verbindungsbereich.
 
+## Modellauswahl und Aufgaben im Chat · v19.4
+
+Das Menü oben im Chat zeigt das aktive Modell mit einem Häkchen und nennt den Anbieter. **Eigene Modell-ID** führt direkt zur Eingabe in den Einstellungen. Der Denkaufwand lässt sich neben dem Eingabefeld wählen. Beide Menüs unterstützen Pfeiltasten, Eingabe und Escape. Das Plus-Menü gruppiert die Einträge unter **Werkzeuge**, **Recherche** und **Verbindungen**.
+
+**Geplante Aufgaben** öffnet sich über dem aktuellen Chat. Auch aus einem Projekt und über **Details öffnen** bei Hintergrundaufträgen erreichst du diesen Dialog. Nachrichtenentwürfe und Eingaben im Projekt bleiben erhalten. Bei ungespeicherten Änderungen am Zeitplan fragt Nemo vor dem Verwerfen nach. Benachrichtigungen können über die bisherige Adresse `/aufgaben` weiterhin direkt zum Ergebnis führen.
+
 ## Zurückgestellte Arbeiten
 
 Die [Liste der offenen Praxistests](OFFENE_ARBEITEN.md) umfasst GitHub, Google Kalender, Gmail, Google Drive und SSH. Die Weiterentwicklung von GitHub, Drive und SSH ist zurückgestellt. Bei GitHub stehen ein eigener Branch für geprüfte Änderungen und ein anschließender Pull Request aus. Die bisherige Funktion für gemeinsame Commits bleibt verfügbar.
