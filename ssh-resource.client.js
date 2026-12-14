@@ -32,7 +32,7 @@
     modeSave.disabled = pending || !available || saved;
     modeSave.textContent = saved ? 'Aktive Freigabe' : removal.checked ? 'Mit Deinstallationen freigeben' :
       value === 'admin' ? (current?.allowRemoval ? 'Deinstallationen sperren' : 'Administration freigeben') : 'Freigabe übernehmen';
-    $('#ssh-use-commands').disabled = pending || busy || !available || !saved;
+    $('#ssh-use-commands').disabled = chatBlocked() || pending || busy || !available || !saved;
     $('#ssh-restart').hidden = available;
     $('#ssh-launch').textContent = 'python3 nemo-ssh-status.py mein-server --jobs' + (value==='read'?'':' --max-mode '+value)
       + (current?.windows || state?.report?.os==='Windows' ? ' --windows' : '');
@@ -142,7 +142,22 @@
     display();
     showMode(true);
   }
-  $('#ssh-tool').onclick = () => {
+  function chatBlocked(){
+    return cfg.sshEnabled===false || ($('#dg').open && !$('#ssh-enabled').checked);
+  }
+  function returnToChat(){
+    dialog.close();
+    if ($('#dg').open) {
+      if (settingsDirty) {
+        $('#ssh-draft-status').textContent = 'Der Chat ist vorbereitet. Speichere oder verwirf deine Änderungen, um zum Chat zurückzukehren.';
+        return;
+      }
+      $('#dg').close();
+      dismissChatDrawer();
+    }
+  }
+  $('#ssh-settings').onclick = $('#ssh-tool').onclick = () => {
+    $('#ssh-chat-off').hidden = !chatBlocked();
     showTools(false);
     dialog.showModal();
     if (!pending) state = null;
@@ -185,7 +200,8 @@
   $('#ssh-enable-commands').onclick = () => changeCommands('POST');
   $('#ssh-disable-commands').onclick = () => changeCommands('DELETE');
   $('#ssh-use-commands').onclick = () => {
-    dialog.close();
+    if (chatBlocked()) return;
+    returnToChat();
     selectTool('ssh');
     $('#t').focus();
   };
@@ -222,7 +238,7 @@
   $('#ssh-attach').onclick = async () => {
     const report = reportText();
     if (busy || pending || !report) return;
-    dialog.close();
+    returnToChat();
     selectTool('chat');
     await attachFiles([new File([report], 'ssh-status.txt', { type: 'text/plain' })]);
     $('#t').focus();
@@ -314,6 +330,10 @@ function sshContext(messages, message) {
 async function prepareSshTurn(c, a, guide, signal, update, extra) {
   const context = sshContext(c.msgs, guide.message);
   if (!context) return;
+  if (cfg.sshEnabled===false) {
+    if (context.followUp) return;
+    throw new Error('SSH-Aufträge sind unter Einstellungen → Tools deaktiviert.');
+  }
   const {catalog} = await sshApi('/api/ssh-resource',{signal:AbortSignal.any([signal,AbortSignal.timeout(6000)])});
   if (!catalog?.revision || !catalog.programs?.length) throw new Error('Öffne Plus → SSH-Rechner und starte den aktuellen Befehlshelfer mit --jobs.');
   if (context.session && context.session !== catalog.session)
@@ -367,6 +387,7 @@ function sshJobHtml(step) {
 }
 
 async function runSshAction(args, answer, update, signal, catalog) {
+  if (cfg.sshEnabled===false) return 'SSH-Aufträge sind unter Einstellungen → Tools deaktiviert.';
   const action = args?.action, input = args?.input ?? '';
   const actions = sshActions(catalog);
   const spec = catalog?.programs.find(p=>p.name===action);

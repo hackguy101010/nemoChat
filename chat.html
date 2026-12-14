@@ -490,7 +490,11 @@ button.p:hover{filter:brightness(1.09)}
 #dg{width:min(552px,94vw)}
 #dg .sheet-layout{height:min(656px,calc(var(--ceiling) - 2px))}
 #dg .sheet-body{flex:1}
-#dg [role=tablist]{grid-template-columns:1fr 1fr .8fr}
+#dg [role=tablist]{grid-template-columns:1.3fr 1.3fr 1fr .85fr}
+@media(max-width:520px){#dg [role=tablist]{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#tools-pane .sheet-switch{flex:none}
+#tools-pane #ssh-settings{width:100%;margin-top:4px;justify-content:space-between}
+#ssh-chat-off{color:var(--subtle);background:var(--wash);padding:10px;border-radius:10px}
 #dg [role=tab]{min-width:0;overflow-wrap:anywhere}
 #dg [role=tab] .ui-icon{display:none}
 #voice-summary,#read-info{overflow-wrap:anywhere}
@@ -831,7 +835,7 @@ button.p:hover{filter:brightness(1.09)}
   <div id="list"></div>
   <footer>
     <button id="cfgb" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-settings"/></svg>Einstellungen</button>
-    <span class="ver">v23.4</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
+    <span class="ver">v23.5</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
   </footer>
 </aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
@@ -1222,6 +1226,7 @@ button.p:hover{filter:brightness(1.09)}
     <h3 id="ssh-heading">SSH-Rechner</h3>
     <button id="ssh-close" aria-label="Schließen" type="button"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-x"/></svg></button>
   </div>
+  <p id="ssh-chat-off" hidden>SSH-Aufträge im Chat sind deaktiviert. Zum Einschalten unter Einstellungen → Tools „SSH-Rechner verwenden“ aktivieren und speichern.</p>
   <p id="ssh-message" role="status"></p>
   <pre id="ssh-values" hidden></pre>
   <div id="ssh-code-area" hidden>
@@ -1403,6 +1408,7 @@ button.p:hover{filter:brightness(1.09)}
       <button role="tab" id="model-tab" aria-controls="model-pane" aria-selected="true"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-sliders"/></svg>Modell &amp; Antworten</button>
       <button role="tab" id="connection-tab" aria-controls="connection-pane" aria-selected="false" tabindex="-1"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-plug"/></svg>Verbindung &amp; Limits</button>
       <button role="tab" id="voices-tab" aria-controls="voices-pane" aria-selected="false" tabindex="-1">Stimmen</button>
+      <button role="tab" id="tools-tab" aria-controls="tools-pane" aria-selected="false" tabindex="-1">Tools</button>
     </div>
     <section class="sheet-body" id="model-pane" role="tabpanel" aria-labelledby="model-tab">
       <div>
@@ -1426,10 +1432,6 @@ button.p:hover{filter:brightness(1.09)}
         <label for="sy">Eigene Anweisungen</label>
         <textarea id="sy" rows="3" placeholder="Antworte kurz und auf Deutsch."></textarea>
       </div>
-      <label class="sheet-option" for="tl">
-        <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-tool"/></svg><span>Werkzeuge automatisch nutzen<small>Die KI darf z. B. im Web suchen, Python ausführen, Bilder erstellen und Subagenten einsetzen.</small></span>
-        <input id="tl" type="checkbox" class="sheet-switch">
-      </label>
     </section>
     <section class="sheet-body" id="connection-pane" role="tabpanel" aria-labelledby="connection-tab" hidden>
       <div>
@@ -1476,6 +1478,24 @@ button.p:hover{filter:brightness(1.09)}
       <label class="sheet-option"><span>Hinweis vor dem Vorlesen<small>Zeigt, wo der Text verarbeitet wird. Bei einer neuen Stimme erscheint der Hinweis erneut.</small></span>
         <input id="voice-notify" class="sheet-switch" type="checkbox" checked>
       </label>
+    </section>
+    <section class="sheet-body" id="tools-pane" role="tabpanel" aria-labelledby="tools-tab" hidden>
+      <label class="sheet-option" for="tl">
+        <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-tool"/></svg><span>Automatische Tool-Aufrufe<small>Nemo wählt passende Tools selbst.</small></span>
+        <input id="tl" type="checkbox" class="sheet-switch">
+      </label>
+      <div>
+        <label class="sheet-option" for="ssh-enabled">
+          <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-plug"/></svg>
+          <span>SSH-Rechner verwenden<small>Steuert SSH-Aufträge im Chat. Die Kopplung bleibt erhalten.</small></span>
+          <input id="ssh-enabled" type="checkbox" class="sheet-switch">
+        </label>
+        <button id="ssh-settings" type="button" aria-haspopup="dialog" aria-controls="ssh-dialog">
+          SSH-Rechner einrichten<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-down"/></svg>
+        </button>
+        <small>Wie unter Plus → SSH-Rechner gelten Änderungen im SSH-Dialog sofort.</small>
+        <small id="ssh-draft-status" role="status"></small>
+      </div>
     </section>
     <footer class="sheet-foot">
       <button id="cx" type="button">Abbrechen</button>
@@ -3307,8 +3327,13 @@ settings.addEventListener('close',()=>{if(!settings.open)resetConnection()});
 $('#md').oninput=()=>{showModelWait();resetWaitError()};
 $('#chat-wait').oninput=$('#model-wait').oninput=resetWaitError;
 $('#tp').oninput=showTemperature;
+let settingsDirty=false;
+settings.addEventListener('input',()=>{settingsDirty=true});
 function openCfg(msg){
   speechPlayer.prepareSettings();
+  settingsDirty=false;
+  $('#ssh-enabled').checked=cfg.sshEnabled!==false;
+  $('#ssh-draft-status').textContent='';
   $('#chat-wait').value=defaultWait(cfg);$('#md').value=cfg.model;
   showModelWait();resetWaitError();resetConnection();
   $('#tp').value=cfg.temp;showTemperature();$('#sy').value=cfg.sys;$('#tl').checked=cfg.tools!==false;
@@ -3331,7 +3356,8 @@ $('#sv').onclick=()=>{
   }
   const modelWaits={...cfg.modelWaits,[id]:override.valueAsNumber};
   if(override.value==='')delete modelWaits[id];
-  cfg={...cfg,modelWaits,waitSeconds:wait.valueAsNumber,temp:+$('#tp').value,sys:$('#sy').value,tools:$('#tl').checked};
+  cfg={...cfg,modelWaits,waitSeconds:wait.valueAsNumber,temp:+$('#tp').value,sys:$('#sy').value,tools:$('#tl').checked,sshEnabled:$('#ssh-enabled').checked};
+  if(!cfg.sshEnabled&&selectedTool==='ssh')selectTool('chat');
   speechPlayer.saveSettings();
   selectChatModel($('#md').value.trim());watchChatJobs(true);setTimeout(loadCap,100);settings.close();
 };

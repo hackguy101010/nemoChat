@@ -50,6 +50,7 @@ Stand 14. Dezember 2026 · Diese Übersicht enthält geplante Erweiterungen und 
 - [x] **v23.2** · [Lokal oder Cloud](#lokal-oder-cloud--v232) bei der Stimm- und Modellauswahl anzeigen. Vor dem Wetter- oder Verkehrsabruf erklären, wer welche Angaben erhält.
 - [x] **v23.3** · [Stimmenauswahl](#stimmenauswahl--v233) mit Suche, Gruppen und Hörproben für KI- und Browserstimmen in Chat, Bericht und Player.
 - [x] **v23.4** · [Vorlesehinweis](#vorlesehinweis--v234) mit Ausblendoption und eigener Tab für Stimmen in den Einstellungen.
+- [x] **v23.5** · [Tools](#tools--v235) als eigener Tab mit Schaltern für automatische Tool-Aufrufe und SSH sowie einem zweiten Zugang zur SSH-Verwaltung.
 
 ### Passwortmanager für Assistenten und Agenten
 
@@ -70,7 +71,7 @@ Ab jetzt gibt es für Nutzer genau zwei Versionsbestandteile **X.Y**. Bereits ve
 - **Y** steigt pro veröffentlichtem Update mit Fehlerbehebungen, Verbesserungen oder kleineren Unterfunktionen. Mehrere Testschritte für denselben Ausbau bleiben innerhalb derselben Hauptversion. Auch reine Fehlerkorrekturen erhalten keine dritte Zahl.
 - Änderungen nur an der Roadmap, Dokumentation oder Testliste lassen die App-Version unverändert.
 
-Die SSH-Erweiterung folgte als **v19.7** auf **v19.6**. Die Chatfreigaben kamen mit **v20.0**, die erweiterte Bildanalyse mit **v21.0**. Die neue Anmeldung mit Passkeys ist **v22.0**. Die Umstellung der Routen auf Hono folgte als **v22.1**. Wetter, Verkehr und Vorlesen kamen mit **v23.0**. Die KI-Stimmen folgten mit **v23.1**. **v23.2** zeigt die Verarbeitungsorte und Empfänger an. **v23.3** ergänzt die durchsuchbare Stimmenauswahl. **v23.4** verschiebt sie in die Einstellungen.
+Die SSH-Erweiterung folgte als **v19.7** auf **v19.6**. Die Chatfreigaben kamen mit **v20.0**, die erweiterte Bildanalyse mit **v21.0**. Die neue Anmeldung mit Passkeys ist **v22.0**. Die Umstellung der Routen auf Hono folgte als **v22.1**. Wetter, Verkehr und Vorlesen kamen mit **v23.0**. Die KI-Stimmen folgten mit **v23.1**. **v23.2** zeigt die Verarbeitungsorte und Empfänger an. **v23.3** ergänzt die durchsuchbare Stimmenauswahl. **v23.4** verschiebt sie in die Einstellungen. **v23.5** ergänzt den Tab Tools.
 
 ## Eingabe und Hinweise · v9.6
 
@@ -573,3 +574,21 @@ Unter **Einstellungen → Stimmen** auf die aktuelle Stimme tippen. Im Player ö
 Unter einer Antwort und im Wetter- und Verkehrsbericht gibt es für die Sprachausgabe nur noch **Vorlesen**. Das Fenster nennt die Stimme und den [Verarbeitungsort](#lokal-oder-cloud--v232). Erst die Bestätigung startet die Wiedergabe. **Abbrechen** und Escape verwerfen auch ein gesetztes Häkchen.
 
 **Beim nächsten Mal nicht mehr anzeigen** überspringt das Fenster für dieselbe Stimme und denselben Datenweg auf diesem Gerät. Ändert sich die automatisch gewählte Browserstimme oder ihr Verarbeitungsort, fragt Nemo erneut. Unter **Einstellungen → Stimmen → Hinweis vor dem Vorlesen** lässt sich der Hinweis wieder aktivieren. Mit **Speichern** bestätigen.
+
+## Tools · v23.5
+
+Unter **Einstellungen → Tools** steht **Automatische Tool-Aufrufe** ganz oben. Die bisherige Einstellung aus dem Modellbereich bleibt erhalten. Der Schalter **SSH-Rechner verwenden** steuert neue SSH-Aufträge im Chat dieses Browsers. Beide Schalter werden mit **Speichern** übernommen.
+
+- Bei aktivem SSH-Schalter kann man den SSH-Rechner wie bisher ausdrücklich auswählen, auch wenn automatische Tool-Aufrufe ausgeschaltet sind. Es gelten weiterhin die Freigaben des gekoppelten Rechners.
+- Beim Ausschalten bleiben Kopplung und bestehende Freigaben erhalten. Bereits gestartete Aufträge können weiterlaufen. Die Verwaltung bleibt zugänglich, etwa um eine Verbindung zu trennen.
+- **SSH-Rechner einrichten** und **Plus → SSH-Rechner** öffnen denselben Dialog für Kopplung, Status, Zugriffsrechte, Chat-Aufträge und Anleitungen. Änderungen in diesem Dialog werden direkt wirksam. **Abbrechen** in den Einstellungen macht sie nicht rückgängig.
+
+## Update zur Roadmap · Weitere Bereiche im Tab Tools
+
+Für spätere Versionen sind unter **Einstellungen → Tools** folgende Bereiche vorgesehen. Der Zeitpunkt ist offen.
+
+- [ ] Cloud-Browser und die zugehörigen Freigaben
+- [ ] Gedächtnis zwischen Chats mit einsehbaren, korrigierbaren und löschbaren Einträgen
+- [ ] Passwortmanager mit separater Freigabe je Chat
+- [ ] Lokale Ordner mit getrennten Lese- und Schreibrechten
+- [ ] Terminal-Sandbox auf dem eigenen PC. Für die Umsetzung bleibt die ausdrückliche Genehmigung erforderlich.

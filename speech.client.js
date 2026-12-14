@@ -479,7 +479,7 @@ const speechPlayer=(()=>{
     if(pending.config){
       const next=preference(name,selected.browserKey??draft.key);
       if(next.token!==draft.token)notify.checked=true;
-      draft=next;showDraft();dismiss();return;
+      draft=next;showDraft();settingsDirty=true;dismiss();return;
     }
     if(editing){
       if(name===magpie&&key===wanted&&(name||session.browser===selected.device)&&!session.failed)return dismiss();

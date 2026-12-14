@@ -1,6 +1,11 @@
 # Offene Praxistests
 
-Stand v23.4 · 14. Dezember 2026
+Stand v23.5 · 14. Dezember 2026
+
+## Tools
+
+- [x] In Chromium mit simuliertem SSH-Rechner beide Zugänge verglichen, den Schalter gespeichert, nach dem Neuladen einen deaktivierten Auftrag geprüft und die manuelle Auswahl wieder aktiviert.
+- [ ] Am eigenen Gerät über **Einstellungen → Tools → SSH-Rechner einrichten** die vorhandene Verbindung mit **Plus → SSH-Rechner** vergleichen.
 
 ## Vorlesehinweis
 
@@ -161,7 +166,7 @@ Relevante Dateien sind [drive.client.js](drive.client.js), [chat.html](chat.html
 
 #### Folgeantworten und Bestätigungen
 
-- [ ] **SSH-Kontext prüfen.** Aktiviere in den Einstellungen **Werkzeuge automatisch nutzen**. Wähle **Plus → SSH-Rechner → Auftrag im Chat schreiben** und sende „Zeige mir die Zeitzone. Schließe mit der Frage ‚Möchtest du die Git-Version prüfen?‘ ab.“ Antworte im selben Chat nur mit „JA“. Erwarte genau eine SSH-Abfrage mit `git --version` und keinen Browser-Python-Aufruf. Wechsle anschließend das Thema und prüfe, dass Nemo wieder die normalen Werkzeuge wählen kann.
+- [ ] **SSH-Kontext prüfen.** Aktiviere unter **Einstellungen → Tools** die Schalter **Automatische Tool-Aufrufe** und **SSH-Rechner verwenden**. Wähle **Plus → SSH-Rechner → Auftrag im Chat schreiben** und sende „Zeige mir die Zeitzone. Schließe mit der Frage ‚Möchtest du die Git-Version prüfen?‘ ab.“ Antworte im selben Chat nur mit „JA“. Erwarte genau eine SSH-Abfrage mit `git --version` und keinen Browser-Python-Aufruf. Wechsle anschließend das Thema und prüfe, dass Nemo wieder die normalen Werkzeuge wählen kann.
 - [ ] **Bestätigungen vergleichen.** Frage „Was kannst du per SSH machen?“ und vergleiche die Antwort mit **Wann brauche ich einen Terminalcode?** Die eingebauten Versions- und Zeitzonenabfragen sowie freigegebene Python-Rechnungen und Pandoc-Umwandlungen laufen direkt. Jedes eigene Programm und jede Adminaktion brauchen einen neuen Einmalcode. Ein „Ja“ im Chat erteilt keine Rechte.
 
 #### Deinstallation schrittweise prüfen

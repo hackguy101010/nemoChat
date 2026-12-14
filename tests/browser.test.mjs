@@ -162,7 +162,8 @@ test('Nemo dialogs validate the settings tabs, preserve values and support keybo
   await page.fill('#md','moonshotai/kimi-k3.1-pro');
   await page.press('#tp','ArrowRight');
   assert.equal(await page.textContent('#tv'),'1,05');
-  await page.click('#tl');
+  await page.click('#tools-tab');await page.click('#tl');
+  await page.click('#model-tab');
   await page.press('#model-tab','ArrowRight');
   assert.equal(await page.textContent('#model-wait-label'),'Kimi K3.1 Pro');
   await page.click('#ts');
@@ -1958,6 +1959,51 @@ test('SSH follow-ups stay within the current chat, question, target and explicit
   });
   assert.match(result,/SSH-Verbindung hat sich geändert/);
   assert.deepEqual(attempts,[base+'/api/ssh-resource']);
+});
+
+test('SSH settings and plus share one dialog and the chat switch survives reload',async t=>{
+  const fixture=await sshFixture(t,'read');
+  const {page}=await openChat(t,true);
+  await page.setViewportSize({width:320,height:560});
+  let calls=0;
+  await page.route(base+'/api/ssh-resource',async r=>{
+    calls++;await r.fulfill({json:await fixture.send('resource')});
+  });
+  await page.click('#menu');await page.click('#cfgb');
+  await page.press('#model-tab','End');
+  assert.ok(await page.isVisible('#tools-pane'));
+  assert.ok(await page.isChecked('#tl'));
+  assert.ok(await page.isChecked('#ssh-enabled'));
+  assert.ok(await page.locator('#tools-pane').evaluate(el=>el.clientWidth>=el.scrollWidth));
+  await page.click('#ssh-settings');
+  await page.waitForSelector('#ssh-permissions');
+  assert.ok(await page.isEnabled('#ssh-use-commands'));
+  await page.click('#ssh-close');
+  assert.ok(await page.isVisible('#tools-pane'));
+  await page.uncheck('#ssh-enabled');await page.click('#sv');
+  await page.reload();
+  await page.click('#toolsToggle');await page.click('#ssh-tool');
+  await page.waitForSelector('#ssh-permissions');
+  assert.ok(await page.isDisabled('#ssh-use-commands'));
+  assert.ok(await page.isVisible('#ssh-chat-off'));
+  assert.ok(await page.isEnabled('#ssh-refresh'));
+  await page.click('#ssh-close');
+  const before=calls;
+  const result=await page.evaluate(async()=>{
+    const message={role:'user',mode:'ssh',content:'Status'};
+    try{await prepareSshTurn({msgs:[message]},{},{message},new AbortController().signal,()=>{},[])}
+    catch(e){return e.message}
+  });
+  assert.match(result,/deaktiviert/);
+  assert.equal(calls,before);
+  await page.click('#menu');await page.click('#cfgb');await page.click('#tools-tab');
+  assert.equal(await page.isChecked('#ssh-enabled'),false);
+  assert.ok(await page.isChecked('#tl'));
+  await page.check('#ssh-enabled');await page.click('#sv');
+  await page.click('#cfgb');await page.click('#tools-tab');await page.click('#ssh-settings');
+  await page.click('#ssh-use-commands');
+  assert.ok(!await page.isVisible('#dg'));
+  assert.match(await page.getAttribute('#toolsToggle','aria-label'),/SSH/);
 });
 
 test('SSH local read ceiling cannot be raised through the dialog',async t=>{
