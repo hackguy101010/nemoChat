@@ -11,7 +11,8 @@ Unter **Einstellungen → Verbindung & Limits → Passkey hinzufügen** kannst d
 ## Ausprobieren
 
 - Unter **Plus → Wetter & Verkehr** z. B. **Beides**, `Dresden` und `Leipzig` wählen. **Abrufen** zeigt die Vorhersage und Meldungen zu deutschen Autobahnen. **Briefing planen** öffnet den Zeitplan zur Prüfung.
-- Unter einer Antwort oder im Wetterbericht **KI-Stimmen** öffnen, eine Stimme wie Mia oder Pascal auswählen und **Hörprobe abspielen**. Mit **KI verwenden** startet das Vorlesen über NVIDIA Magpie und Nemo merkt sich die Auswahl. **Vorlesen** verwendet zunächst die Browserstimme und nach der Auswahl die gewünschte KI-Stimme. [Bedienung und Datenschutz](ROADMAP.md#ki-stimmen--v231)
+- Unter einer Antwort oder im Bericht **KI-Stimmen** öffnen. **Hörprobe abspielen** liest den Beispielsatz vor. **Mit KI vorlesen** schickt den Vorlesetext über Cloudflare an NVIDIA Magpie. Für lokale Sprachausgabe eine ausdrücklich mit **Lokal** markierte Browserstimme wählen und **Mit Browserstimme vorlesen** drücken. Nemo merkt sich die Auswahl auf diesem Gerät. [Stimmen und Datenwege](ROADMAP.md#lokal-oder-cloud--v232)
+- Die Modellauswahl zeigt bei jeder Modell-ID den Cloud-Anbieter. Unter **Einstellungen → Modell & Antworten → Welche Daten gehen an welche Cloud?** stehen die Details. Für einen direkten Wetter- oder Verkehrsabruf gibt es unter **Wer erhält welche Daten?** eine eigene Liste der Dienste.
 
 - Für KI-Änderungen in einem Testrepository die [persönliche GitHub-Anmeldung einrichten](INTEGRATIONEN.md#bei-github-anmelden). Über **Plus → GitHub** das Repository auswählen, Rechte speichern und bis zu sechs Dateien mit **Für Commit vormerken** zu einem gemeinsamen Auftrag hinzufügen. Prüfe alle Vorschläge vor der Bestätigung.
 

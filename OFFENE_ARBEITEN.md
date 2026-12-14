@@ -1,12 +1,18 @@
 # Offene Praxistests
 
-Stand v23.1 · 14. Dezember 2026
+Stand v23.2 · 14. Dezember 2026
+
+## Lokal oder Cloud
+
+- [x] In Chromium mit simulierten Browserstimmen geprüft, dass die Auswahl zwischen lokal, Cloud und unbekannt unterscheidet. Die Anzeige nennt auch bei Kimi und eigenen Modell-IDs die NVIDIA-Cloud.
+- [ ] Auf Windows und Android unter **KI-Stimmen** die angebotenen Browserstimmen vergleichen. Eine lokale Stimme vor dem Vorlesen wählen, die Angabe im Player prüfen und einen Wetterbericht mit derselben Stimme öffnen.
+- [ ] Unter **Wetter & Verkehr → Wer erhält welche Daten?** einen Ort mit einer Strecke und der direkten Autobahnabfrage A4 vergleichen. Die Liste soll sich schon vor dem Abruf ändern.
 
 ## KI-Stimmen
 
 - [x] NVIDIA-Anfrage mit Testschlüssel, deutsche Stimmnamen, Sitzungsschutz und Audioantwort lokal geprüft. Die mobile Simulation spielt WAV-Testdateien ab und prüft Pause, Fortsetzen, Wechsel und Abbruch.
 - [ ] Mit dem produktiven NVIDIA-Zugang unter **KI-Stimmen** je eine Hörprobe mit Mia und Pascal abspielen. Aussprache, Klang und Verzögerung auf dem eigenen Gerät vergleichen.
-- [ ] **KI verwenden** mit einer längeren Antwort testen. Danach bei einem Wetterbericht die gespeicherte Stimme und den Wechsel über **Browserstimme** prüfen.
+- [ ] **Mit KI vorlesen** mit einer längeren Antwort testen. Danach bei einem Wetterbericht die gespeicherte Stimme und den Wechsel über **Browserstimme** prüfen.
 
 ## Wetter, Verkehr und Vorlesen
 

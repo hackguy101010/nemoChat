@@ -8,6 +8,10 @@
 #out-kinds{display:flex;padding:4px;gap:3px;background:var(--bg);border-radius:13px}
 #out-kinds button{flex:1;background:transparent;border:1px solid transparent;padding:6px;color:var(--subtle)}
 #out-kinds [aria-pressed=true]{background:var(--panel);color:var(--accent);border-color:var(--line);box-shadow:0 1px 3px #0001}
+#out-hint{margin:0}
+#out-data{font-size:13px;line-height:1.4}
+#out-data summary{cursor:pointer;color:var(--accent);font-weight:600}
+#out-data p{margin:5px 0 0;color:var(--subtle)}
 #out-status:empty{display:none}
 #out-results{overflow-wrap:anywhere;scroll-margin-block:12px}
 #out-results h4{margin:0;font-size:16px}
@@ -65,6 +69,12 @@
         <label>Ortszeit<select id="out-hour"><option value="">Jetzt</option></select></label>
       </div>
       <small id="out-hint"></small>
+      <details id="out-data">
+        <summary>Cloudflare · Wer erhält welche Daten?</summary>
+        <p>Cloudflare ruft die Daten ohne Chatmodell ab.</p>
+        <p id="out-recipients"></p>
+        <p>Bei einer Frage im Chat erhält auch das Chatmodell in der NVIDIA-Cloud die Frage und den abgerufenen Bericht.</p>
+      </details>
       <button type="submit" class="p" id="out-submit">Abrufen</button>
       <div role="status" id="out-status"></div>
       <div id="out-results" hidden tabindex="-1"></div>

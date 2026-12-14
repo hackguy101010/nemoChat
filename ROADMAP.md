@@ -47,6 +47,7 @@ Stand 14. Dezember 2026 · Diese Übersicht enthält geplante Erweiterungen und 
 
 - [x] **v23.0** · Lange Antworten und Wetter- und Verkehrsberichte abschnittsweise vorlesen, Stimme und Tempo wählen, pausieren und fortsetzen. Die mobile Bedienung ist mit Touch-Simulation geprüft. Hörtests auf echten Geräten sind offen.
 - [x] **v23.1** · [Deutsche KI-Stimmen mit Hörprobe](#ki-stimmen--v231) für Antworten und Berichte.
+- [x] **v23.2** · [Lokal oder Cloud](#lokal-oder-cloud--v232) bei der Stimm- und Modellauswahl anzeigen. Vor dem Wetter- oder Verkehrsabruf erklären, wer welche Angaben erhält.
 
 ### Passwortmanager für Assistenten und Agenten
 
@@ -67,7 +68,7 @@ Ab jetzt gibt es für Nutzer genau zwei Versionsbestandteile **X.Y**. Bereits ve
 - **Y** steigt pro veröffentlichtem Update mit Fehlerbehebungen, Verbesserungen oder kleineren Unterfunktionen. Mehrere Testschritte für denselben Ausbau bleiben innerhalb derselben Hauptversion. Auch reine Fehlerkorrekturen erhalten keine dritte Zahl.
 - Änderungen nur an der Roadmap, Dokumentation oder Testliste lassen die App-Version unverändert.
 
-Die SSH-Erweiterung folgte als **v19.7** auf **v19.6**. Die Chatfreigaben kamen mit **v20.0**, die erweiterte Bildanalyse mit **v21.0**. Die neue Anmeldung mit Passkeys ist **v22.0**. Die Umstellung der Routen auf Hono folgte als **v22.1**. Wetter, Verkehr und Vorlesen kamen mit **v23.0**. Die KI-Stimmen folgen mit **v23.1**.
+Die SSH-Erweiterung folgte als **v19.7** auf **v19.6**. Die Chatfreigaben kamen mit **v20.0**, die erweiterte Bildanalyse mit **v21.0**. Die neue Anmeldung mit Passkeys ist **v22.0**. Die Umstellung der Routen auf Hono folgte als **v22.1**. Wetter, Verkehr und Vorlesen kamen mit **v23.0**. Die KI-Stimmen folgten mit **v23.1**. **v23.2** zeigt die Verarbeitungsorte und Empfänger an.
 
 ## Eingabe und Hinweise · v9.6
 
@@ -515,16 +516,42 @@ Nemo nutzt die Sprachausgabe des Browsers. Stimmen und Verfügbarkeit hängen vo
 ## KI-Stimmen · v23.1
 
 1. Unter einer Antwort oder im Wetter- und Verkehrsbericht **KI-Stimmen** öffnen. Aus zehn deutschen Stimmen wählen, etwa Mia, Pascal oder Aria. Die Hörprobe liest einen festen Beispielsatz vor. Beim Wechsel der Stimme endet die laufende Probe.
-2. **KI verwenden** startet die Wiedergabe des gewählten Textes. Danach steht die Stimme neben **Vorlesen**. Die Auswahl gilt auf diesem Gerät auch für weitere Chats und Berichte.
+2. **Mit KI vorlesen** startet die Wiedergabe des gewählten Textes. Danach steht die Stimme neben **Vorlesen**. Die Auswahl gilt auf diesem Gerät auch für weitere Chats und Berichte.
 3. In der Leiste lassen sich Stimme und Tempo ändern. Eine neue Stimme beginnt am Anfang des laufenden Abschnitts. Beim Ändern des Tempos und nach **Pause → Fortsetzen** läuft dieselbe Aufnahme weiter. Blockiert das Gerät den automatischen Start, **Fortsetzen** antippen.
-4. Über **KI-Stimmen → Browserstimme** oder die Stimmenliste im Player zurückwechseln. Damit endet die Nutzung von Magpie für künftige Vorlesevorgänge, bis erneut eine KI-Stimme gewählt wird.
+4. Über **KI-Stimmen → Browserstimme → Mit Browserstimme vorlesen** oder die Stimmenliste im Player zurückwechseln. Damit endet die Nutzung von Magpie für künftige Vorlesevorgänge, bis erneut eine KI-Stimme gewählt wird.
 
 ### Verarbeitung und Verfügbarkeit
 
 Für die [Sprachausgabe von NVIDIA Magpie](https://build.nvidia.com/nvidia/magpie-tts-multilingual/api) verwendet der Worker den vorhandenen `NVIDIA_API_KEY`. Die [Stimmen für Deutsch](https://docs.nvidia.com/nim/speech/latest/reference/support-matrix/tts.html) werden über die geschützte Route `POST /api/speech` angefragt. Der Schlüssel bleibt im Worker. Für den gewählten Text und für Hörproben wird das NVIDIA-Kontingent genutzt. Zugriff und Verfügbarkeit hängen vom NVIDIA-Konto ab.
 
-Nemo sendet den vorzulesenden Text in kurzen Abschnitten an NVIDIA. Projektdateien, Denkprozess und Gesprächsverlauf werden nicht mitgeschickt. Angaben, die bereits in der Antwort selbst stehen, sind Teil des vorgelesenen Textes. Für vertrauliche Antworten empfiehlt sich eine lokale Browserstimme. Mit „online“ gekennzeichnete Browserstimmen können ebenfalls einen externen Dienst nutzen.
+Nemo sendet den vorzulesenden Text in kurzen Abschnitten an NVIDIA. Projektdateien, Denkprozess und Gesprächsverlauf werden nicht mitgeschickt. Angaben, die bereits in der Antwort selbst stehen, sind Teil des vorgelesenen Textes. Für vertrauliche Antworten empfiehlt sich eine lokale Browserstimme. Bei einer mit „Cloud“ markierten Browserstimme verarbeitet ein externer Sprachdienst den Vorlesetext.
 
 Der Player lädt höchstens einen Folgeabschnitt vor. Bei **Stopp**, Stimmwechsel und Chatwechsel verwirft er die temporären Audiodaten und bricht ausstehende Anfragen ab. Bereits an NVIDIA übermittelte Abschnitte können dabei schon verarbeitet worden sein. Das Vorlesen speichert auf dem Gerät nur Stimme und Tempo als Einstellung.
 
 Wenn die KI-Stimme nicht verfügbar ist, kann man die Anfrage wiederholen oder zur Browserstimme wechseln. Bei einem abgelehnten Zugriff die Freigabe für Magpie im NVIDIA-Konto prüfen. Den Schlüssel nur in Cloudflare hinterlegen.
+
+## Lokal oder Cloud · v23.2
+
+**Vorlesen** zeigt schon vor dem Start, wo die Sprachausgabe erfolgt. Unter **KI-Stimmen** kannst du eine deutsche Magpie-Stimme oder eine Browserstimme auswählen. Erst **Mit KI vorlesen** oder **Mit Browserstimme vorlesen** startet die Wiedergabe deiner Antwort oder des Berichts. Beim Wechsel aktualisiert der Player die Angabe.
+
+| Anzeige | Was mit dem Vorlesetext geschieht |
+| --- | --- |
+| Lokal | Laut Browser erzeugt dein Gerät die Sprache. Nemo schickt für diesen Vorlesevorgang keinen Text an seinen Sprachdienst. |
+| NVIDIA-Cloud | Cloudflare leitet den Vorlesetext abschnittsweise an NVIDIA Magpie weiter. Bei der Hörprobe ist es nur der feste Beispielsatz. |
+| Cloud bei einer Browserstimme | Der Browser nutzt einen externen Sprachdienst. Steht etwa Microsoft oder Google am Anfang des Stimmnamens, zeigt Nemo diesen Hinweis an. Den tatsächlichen Empfänger kann Nemo dabei nicht verifizieren. Fehlt ein erkennbarer Name, steht dort „Anbieter unbekannt“. |
+| Ort unbekannt | Der Browser nennt keinen eindeutigen Verarbeitungsort. Die Stimme kann einen Cloud-Dienst nutzen. |
+
+Die automatische Auswahl bevorzugt eine deutsche lokale Stimme. Die Angaben beruhen auf [localService](https://developer.mozilla.org/en-US/docs/Web/API/SpeechSynthesisVoice/localService) und dem Stimmnamen. Wenn eine ausdrücklich gewählte Browserstimme fehlt, öffnet **Vorlesen** die Auswahl erneut. „Lokal“ gilt nur für die Sprachausgabe. Chat, Synchronisierung und Werkzeuge haben eigene Datenwege.
+
+### Modelle und Empfänger
+
+Im Modellmenü und unter **Einstellungen → Modell & Antworten → Welche Daten gehen an welche Cloud?** siehst du die Dienste. Alle Modellanfragen in dieser Installation laufen über den Cloudflare Worker.
+
+| Funktion | Empfänger und Daten |
+| --- | --- |
+| Nemotron 3 Ultra, Nemotron 3.5 Super VL, Kimi K3.1 Pro und eigene Modell-IDs | NVIDIA erhält die Modellanfrage mit Nachrichten und Anweisungen sowie je nach Auftrag Bildern, Dateiauszügen, Projektdaten und Werkzeugergebnissen. Moonshot AI entwickelt Kimi. Nemo nutzt dafür die NVIDIA-API. |
+| Bildanalyse und Bilderzeugung | Der Browser erstellt den Bildausschnitt lokal. Die Bildvorschau geht beim Senden an das Bildmodell bei NVIDIA. Für FLUX.1 Schnell erhält NVIDIA die Beschreibung, ggf. mit Projektfakten. |
+| Aufgaben und gemeinsame Chats | Die KI erfasst Zeitpläne mit dem gewählten Chatmodell. KI-Aufträge zur Laufzeit und KI-Antworten in geteilten Chats nutzen Nemotron 3 Ultra bei NVIDIA. Bei geteilten Chats erhält das Modell nur den gemeinsamen Textkontext. |
+| Wetter und Verkehr | **Plus → Wetter & Verkehr → Wer erhält welche Daten?** nennt je nach Eingabe Photon, Open-Meteo, OSRM, Overpass oder die Autobahn GmbH. Die [direkten Abfragen und Briefing-Befehle](#wetter-verkehr-und-vorlesen--v230) laufen ohne Chatmodell. Bei Fragen im Chat gehen die Frage und abgerufene Werkzeugergebnisse an NVIDIA. |
+
+Die Anzeige benötigt keine zusätzlichen Berechtigungen oder Cloudflare-Einstellungen.

@@ -132,6 +132,7 @@ dialog::backdrop{background:#07101e80;backdrop-filter:blur(4px)}
 <h2>Aufgabe beschreiben</h2>
 <label class="field" for="description">Was soll Nemo regelmäßig tun?</label>
 <textarea id="description" rows="3" maxlength="2400" placeholder="Jeden Morgen um 8 Uhr die nächsten KI-Veranstaltungen in Dresden zusammenstellen"></textarea>
+<p class="quiet">„Mit KI erfassen“ sendet die Beschreibung über Cloudflare an dein Chatmodell in der NVIDIA-Cloud.</p>
 <div class="actions"><button class="primary" id="interpret" type="submit">Mit KI erfassen</button><button id="manual" type="button">Manuell einrichten</button><button type="button" data-cancel>Abbrechen</button></div>
 </form>
 <form id="review-form" hidden>
@@ -143,7 +144,7 @@ dialog::backdrop{background:#07101e80;backdrop-filter:blur(4px)}
 <div><label class="field" for="zone">Zeitzone</label><input id="zone" list="zones" placeholder="Europe/Berlin" required maxlength="100"><datalist id="zones"></datalist></div></div>
 <label class="activation"><input type="checkbox" id="enabled"> Automatisch ausführen</label>
 <label class="activation"><input type="checkbox" id="use-agents" aria-describedby="agents-help"> Subagenten bei Bedarf einsetzen</label>
-<p class="quiet" id="agents-help">Bei umfangreichen Aufgaben kann Nemo zwei oder drei Teilaufträge parallel bearbeiten. Jeder nutzt einen eigenen Modellaufruf und kann bei Bedarf im Web recherchieren.</p>
+<p class="quiet" id="agents-help">Nemo kann zwei oder drei Teilaufträge parallel bearbeiten und im Web recherchieren. KI-Aufträge und ihr Kontext gehen über Cloudflare an Nemotron 3 Ultra in der NVIDIA-Cloud. Die Befehle /wetter, /verkehr und /fahrt rufen die Daten ohne Chatmodell ab.</p>
 <div id="summary" class="status"></div>
 <div class="actions"><button type="submit" id="save" class="primary">Zeitplan speichern</button><button type="button" data-cancel>Abbrechen</button><button id="remove" type="button" class="danger" hidden>Löschen</button></div>
 </form>

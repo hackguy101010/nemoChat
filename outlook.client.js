@@ -80,11 +80,16 @@ async function outlookTool(args,a,upd,signal){
     place.placeholder=kind==='traffic'?'z. B. Dresden oder A4':'z. B. Dresden';
     hour.options[0].disabled=day.value!=='0';
     if(hour.options[0].disabled&&!hour.value)hour.value='12';
-    const hints=['Nur öffentliche Orte eingeben.'];
-    if(kind!=='traffic')hints.push('Wetter für Start und Ziel von Open-Meteo.');
-    if(kind!=='weather')hints.push('Nur deutsche Autobahnen, beide Richtungen. Für spätere Zeiten nur Baustellen und Sperrungen.');
-    hints.push('Ortssuche über Photon'+(kind==='weather'?'.':', Strecken über OSRM und Umkreis über Overpass.'));
-    $('#out-hint').textContent=hints.join(' ');
+    const road=kind==='traffic'&&/^A\s?[1-9]\d{0,2}$/i.test(place.value.trim());
+    $('#out-hint').textContent='Nur öffentliche Orte eingeben.'+(kind==='weather'?'':
+      ' Verkehr für deutsche Autobahnen in beiden Richtungen. Für spätere Zeiten nur Baustellen und Sperrungen.');
+    const hints=[];
+    if(!road)hints.push('Photon erhält die Ortsnamen.');
+    if(kind!=='traffic')hints.push('Open-Meteo erhält die Koordinaten fürs Wetter.');
+    if(kind!=='weather'&&!road)hints.push(to.value.trim()?
+      'OSRM (FOSSGIS) erhält Start- und Zielkoordinaten.':'Overpass erhält gerundete Koordinaten für die Umkreissuche.');
+    if(kind!=='weather')hints.push('Die Autobahn GmbH erhält die Autobahnnummern.');
+    $('#out-recipients').textContent=hints.join(' ');
   }
   for(const b of buttons)b.onclick=()=>{kind=b.dataset.kind;configure()};
   form.oninput=e=>{

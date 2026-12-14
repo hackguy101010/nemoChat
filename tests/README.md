@@ -48,3 +48,7 @@ Die Tests für gemeinsame GitHub-Änderungen prüfen einen gemischten Commit mit
 Seit v19.7 prüfen die Tests außerdem den Wechsel von einer Git-Installation zur Versionsprüfung mit „JA“, den Wechsel der Helfersitzung und die Abgrenzung zu anderen Themen. Für Deinstallationen prüfen sie die zusätzliche lokale Option, den separaten Schalter auf dem Handy, den Widerruf vor der Ausführung, die Eingabe eines einzelnen Paketnamens und die Ablehnung geschützter Pakete.
 
 Die Tests installieren oder entfernen keine Pakete auf einem SSH-Ziel und ändern keine Systemeinstellungen. Die [Praxistests](../OFFENE_ARBEITEN.md#ssh-rechner) bleiben separat.
+
+## Lokal oder Cloud
+
+Mit `node --test --test-name-pattern='Travel|Speech|Model picker' tests/browser.test.mjs` lassen sich die Anzeigen in Modellauswahl, Wetterdialog, Stimmendialog und Player prüfen. Die simulierten Browserstimmen decken lokale und entfernte Dienste, fehlende Anbieterangaben, eine verspätete Stimmenliste sowie den Ausfall einer gespeicherten Stimme ab. Beim Auswählen einer Browserstimme soll keine Magpie-Anfrage entstehen. Die Tests können weder den tatsächlichen Empfänger einer Browserstimme noch deren Klang auf dem Gerät überprüfen.

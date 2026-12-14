@@ -349,7 +349,7 @@ main{container-type:inline-size}
 #preview-content pre{white-space:pre-wrap;overflow-wrap:anywhere}
 #price-help label{display:flex;align-items:center;gap:6px;margin-top:4px;cursor:pointer;color:var(--ink)}
 #price-help input{accent-color:var(--accent);margin:0}
-#map-help,#browser-help,#wiki-help,#price-help,#deepwiki-help,#background-help{padding:0 12px;color:var(--mute)}
+#map-help,#browser-help,#wiki-help,#price-help,#deepwiki-help,#background-help,#image-help{padding:0 12px;color:var(--mute)}
 .browser-excerpt{white-space:pre-wrap;overflow-wrap:anywhere;max-height:18rem;overflow:auto}
 .map-hits{display:grid;gap:6px}.map-hit{display:grid;gap:2px;text-align:left;width:100%;padding:8px 10px}.map-hit small{color:var(--mute)}
 .pdf-controls{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:10px}.pdf-controls span{font-size:14px}
@@ -620,13 +620,19 @@ button.p:hover{filter:brightness(1.09)}
   #f #mic,#toolsToggle,#sd{width:32px;min-width:32px}
 }
 @media(prefers-reduced-motion:no-preference){#choice-menu:not([hidden]),#toolsPanel:not([hidden]){animation:sheet-in .12s ease-out}}
-#voice-dialog label{display:block}
-#voice-choice{width:100%;font-size:16px;min-height:44px;background:var(--bg);color:var(--ink);border:1px solid var(--edge);border-radius:10px;padding:8px 12px}
-#voice-dialog .voice-sample{background:var(--wash);padding:16px;border-radius:14px}
-#voice-sample-text{font-size:16px;line-height:1.55;margin:0 0 14px}
+#voice-dialog label{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+#voice-dialog select{width:100%;min-width:0;font-size:16px;min-height:44px;background:var(--bg);color:var(--ink);border:1px solid var(--edge);border-radius:10px;padding:8px 10px;text-overflow:ellipsis}
+#voice-dialog .voice-sample{background:var(--wash);padding:12px 14px;border-radius:14px;margin:12px 0}
+#voice-sample-text{font-size:15px;line-height:1.45;margin:0 0 10px}
 #voice-preview{background:var(--panel)}
 #voice-status:empty{display:none}
-#voice-dialog .sheet-foot button{flex:auto}
+#voice-dialog .voice-alternative{border-top:1px solid var(--line);padding-top:16px}
+#voice-dialog .voice-tag{color:var(--accent);font-size:12px;background:var(--wash);border-radius:8px;padding:4px 8px}
+#voice-apply,#voice-browser{width:100%}
+#voice-browser{margin-top:10px}
+#speech-location{flex:1 0 100%;min-width:0;font-size:13px;color:var(--subtle);overflow-wrap:anywhere;line-height:1.35}
+#model-data summary{cursor:pointer;color:var(--accent);font-size:13px;margin-top:8px}
+#model-data small{overflow-wrap:anywhere}
 #speech-bar [hidden]{display:none}
 </style>
 </head>
@@ -784,7 +790,7 @@ button.p:hover{filter:brightness(1.09)}
   <div id="list"></div>
   <footer>
     <button id="cfgb" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-settings"/></svg>Einstellungen</button>
-    <span class="ver">v23.1</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
+    <span class="ver">v23.2</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
   </footer>
 </aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
@@ -801,11 +807,12 @@ button.p:hover{filter:brightness(1.09)}
   <button type="button" class="p" id="speech-toggle">Pause</button>
   <button type="button" id="speech-fallback" hidden>Browserstimme</button>
   <button type="button" id="speech-stop">Stopp</button>
-  <select id="speech-voice" aria-label="Stimme"></select>
+  <select id="speech-voice" aria-label="Stimme" aria-describedby="speech-location"></select>
   <select id="speech-rate" aria-label="Sprechtempo">
     <option value="0.75">0,75×</option><option value="1" selected>1×</option><option value="1.25">1,25×</option>
     <option value="1.5">1,5×</option><option value="1.75">1,75×</option><option value="2">2×</option>
   </select>
+  <span id="speech-location" role="status"></span>
 </section>
 <div id="msgs"></div>
 <div id="activity" class="stat" hidden><span class="dot" aria-hidden="true"></span><span id="phase-label" role="status" aria-atomic="true"></span><small id="phase-detail"></small><span id="phase-time" class="el" aria-hidden="true"></span><button id="stop-answer" type="button">Stopp</button></div>
@@ -813,7 +820,8 @@ button.p:hover{filter:brightness(1.09)}
 <div id="chips"></div>
 <div id="attachState" role="status"></div>
 <div id="map-help" hidden><small>Suche einen Ort oder vergleiche zwei Orte mit →. Unter „Messen“ kannst du einen Weg mit Zwischenpunkten einzeichnen.</small> <button type="button" id="map-separator">Zweiten Ort ergänzen</button></div>
-<small id="background-help" hidden>Einmaliger Text- oder Rechercheauftrag mit dem Aufgabenmodell. Nemo kann Teilaufgaben verteilen. Nach der Bestätigung kannst du den Tab schließen.</small>
+<small id="background-help" hidden>Auftrag und Kontext gehen über Cloudflare an Nemotron 3 Ultra in der NVIDIA-Cloud. Nemo kann Teilaufgaben verteilen. Nach der Bestätigung kannst du den Tab schließen.</small>
+<small id="image-help" hidden>FLUX.1 Schnell · Deine Bildbeschreibung und ggf. Projektfakten gehen über Cloudflare an die NVIDIA-Cloud.</small>
 <small id="price-help" hidden>Erste Zeile: Produkt und genaue Variante (max. 160 Zeichen). Darunter kannst du deine Frage ergänzen.
   <label><input id="price-portal" type="checkbox">Direkt in den Portalen suchen</label>
 </small>
@@ -863,24 +871,28 @@ button.p:hover{filter:brightness(1.09)}
   <div class="sheet-layout">
     <div class="sheet-head">
       <span class="sheet-mark" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4"/></svg></span>
-      <h3 id="voice-heading">KI-Stimmen</h3>
+      <h3 id="voice-heading">Stimmen zum Vorlesen</h3>
       <button type="button" class="sheet-x" id="voice-close" aria-label="Schließen"><svg class="ui-icon" viewBox="0 0 24 24"><use href="#ui-x"/></svg></button>
     </div>
     <div class="sheet-body">
       <div>
-        <label for="voice-choice">Deutsch · NVIDIA Magpie</label>
-        <select id="voice-choice" autofocus></select>
+        <label for="voice-choice">Magpie · Deutsch <span class="voice-tag">Cloud · NVIDIA</span></label>
+        <select id="voice-choice" aria-describedby="voice-ai-info" autofocus></select>
+        <small id="voice-ai-info">Über Cloudflare erhält NVIDIA für die Hörprobe nur den Beispielsatz, beim Vorlesen den Text in Abschnitten. Beides nutzt dein NVIDIA-Kontingent.</small>
+        <div class="voice-sample">
+          <p id="voice-sample-text">Guten Morgen! Schön, dass du da bist. Was möchtest du heute als Erstes wissen?</p>
+          <button id="voice-preview" type="button" aria-describedby="voice-ai-info">Hörprobe abspielen</button>
+          <small id="voice-status" role="status"></small>
+        </div>
+        <button type="button" class="p" id="voice-apply" aria-describedby="voice-ai-info">Mit KI vorlesen</button>
       </div>
-      <div class="voice-sample">
-        <p id="voice-sample-text">Guten Morgen! Schön, dass du da bist. Was möchtest du heute als Erstes wissen?</p>
-        <button id="voice-preview" type="button">Hörprobe abspielen</button>
-        <small id="voice-status" role="status"></small>
+      <div class="voice-alternative">
+        <label for="voice-device">Browserstimme <span class="voice-tag" id="voice-device-place"></span></label>
+        <select id="voice-device" aria-describedby="voice-device-info"></select>
+        <small id="voice-device-info" role="status"></small>
+        <button type="button" id="voice-browser" aria-describedby="voice-device-info">Mit Browserstimme vorlesen</button>
       </div>
-      <small>Für die Hörprobe erhält NVIDIA nur den Beispielsatz. Mit „KI verwenden“ sendet Nemo beim Vorlesen den ausgewählten Text abschnittsweise an NVIDIA. Das verbraucht API-Kontingent. Deine Wahl gilt auf diesem Gerät, bis du wieder eine Browserstimme wählst.</small>
-    </div>
-    <div class="sheet-foot">
-      <button type="button" id="voice-browser">Browserstimme</button>
-      <button type="button" class="p" id="voice-apply">KI verwenden</button>
+      <small>Nemo merkt sich die zuletzt verwendete Stimme auf diesem Gerät.</small>
     </div>
   </div>
 </dialog>
@@ -942,6 +954,7 @@ button.p:hover{filter:brightness(1.09)}
       <div class="gh-row"><strong id="gh-count" aria-live="polite"></strong><button type="button" id="gh-clear-stage">Liste leeren</button></div>
       <div id="gh-staged-list"></div>
     </div>
+    <small>Das Modell für Änderungsvorschläge läuft in der NVIDIA-Cloud. Die Anfrage geht über Cloudflare.</small>
     <label>Auftrag an die KI<textarea id="gh-instruction" rows="2" maxlength="3000" placeholder="Was soll die KI ändern?"></textarea></label>
     <small id="gh-disclosure"></small>
     <div class="gh-row"><button type="button" id="gh-propose" class="p">Vorschlag erstellen</button></div>
@@ -1002,7 +1015,7 @@ button.p:hover{filter:brightness(1.09)}
       <p>Betreff · <strong id="gmail-draft-subject"></strong></p>
       <label>Antwort<textarea id="gmail-text" rows="6" maxlength="30000" placeholder="Schreibe hier deine Antwort oder lass dir einen Vorschlag machen."></textarea></label>
       <label>Wünsche an die KI (optional)<textarea id="gmail-instructions" rows="2" maxlength="1500" placeholder="Zum Beispiel kurz zusagen und nach dem Treffpunkt fragen"></textarea></label>
-      <small>Nur „KI-Vorschlag“ übermittelt den angezeigten Nachrichtentext, Betreff, deine Antwort und Wünsche an das ausgewählte Modell.</small>
+      <small>„KI-Vorschlag“ sendet den angezeigten Nachrichtentext, Betreff, deine Antwort und Wünsche über Cloudflare an das gewählte Modell in der NVIDIA-Cloud.</small>
       <div class="mail-row"><button type="button" id="gmail-generate">KI-Vorschlag</button><button type="button" class="p" id="gmail-check">Entwurf prüfen</button></div>
       <div id="gmail-candidate" class="mail-paper" hidden>
         <strong>Vorschlag der KI</strong>
@@ -1071,6 +1084,7 @@ button.p:hover{filter:brightness(1.09)}
       <div>
         <fieldset id="vision-tasks" aria-label="Schwerpunkt"></fieldset>
         <small id="vision-hint"></small>
+        <small>Der Zuschnitt erfolgt lokal. Beim Senden geht die Bildvorschau über Cloudflare an das Modell in der NVIDIA-Cloud.</small>
       </div>
       <div id="vision-area"><canvas id="vision-canvas" tabindex="0" aria-label="Bildbereich markieren" aria-describedby="vision-help"></canvas></div>
       <div class="vision-line">
@@ -1329,7 +1343,14 @@ button.p:hover{filter:brightness(1.09)}
       <div>
         <label for="md">Modell-ID</label>
         <input id="md" placeholder="nvidia/nemotron-3-ultra-550b-a55b" autocomplete="off" spellcheck="false" aria-describedby="model-hint">
-        <small id="model-hint">Leer lassen für Nemotron 3 Ultra.</small>
+        <small id="model-hint">Leer lassen für Nemotron 3 Ultra. Auch eigene Modell-IDs laufen in der NVIDIA-Cloud über Cloudflare.</small>
+        <details id="model-data">
+          <summary>Welche Daten gehen an welche Cloud?</summary>
+          <small><b>Chat und Bildanalyse</b> · Der Cloudflare Worker leitet deine Nachricht samt Verlauf, Anweisungen und ggf. Bildern, Dateiauszügen und Werkzeugergebnissen an NVIDIA weiter. Das gilt auch für Kimi von Moonshot AI.</small>
+          <small><b>Bilderzeugung</b> · FLUX.1 Schnell erhält über Cloudflare in der NVIDIA-Cloud die Bildbeschreibung, ggf. mit Projektfakten.</small>
+          <small><b>Vorlesen</b> · Magpie erhält den Vorlesetext über Cloudflare in der NVIDIA-Cloud. Bei Browserstimmen zeigt Nemo die Angaben deines Geräts. „Lokal“ bezieht sich nur auf das Vorlesen.</small>
+          <small><b>Weitere Dienste</b> · Nemo synchronisiert Chats über Cloudflare D1. Werkzeuge können weitere Dienste nutzen, z. B. Tavily für Websuchen.</small>
+        </details>
       </div>
       <div>
         <div class="field-line"><label for="tp">Temperatur</label><output id="tv" for="tp"></output></div>
@@ -1518,6 +1539,7 @@ function updateJobRow(message,run){
   const expanded=new Set([...row.querySelectorAll('[data-agent-part][open]')].map(el=>el.dataset.agentPart));
   const nearBottom=list.scrollHeight-list.scrollTop-list.clientHeight<100;
   row.outerHTML=view(message,index,index===chat.msgs.length-1,false);
+  speechPlayer.sync();
   const replacement=list.children[index];
   for(const panel of replacement.querySelectorAll('[data-agent-part]')){
     if(expanded.has(panel.dataset.agentPart))panel.open=true;
@@ -3012,8 +3034,8 @@ function gaugeLevel(id){
 function refreshModelPicker(){
   const selected=cfg.model||ULTRA,label=modelNames.get(selected)||selected;
   $('#model-value').textContent=label;
-  modelButton.setAttribute('aria-label','Chatmodell, '+label);
-  modelButton.title='Chatmodell: '+selected+([VLM,KIMI].includes(selected)?'':' · Bei Bildanhängen: '+(cfg.vlm||VLM));
+  modelButton.setAttribute('aria-label','Chatmodell, '+label+', NVIDIA-Cloud über Cloudflare');
+  modelButton.title=selected+' · NVIDIA-Cloud über Cloudflare'+([VLM,KIMI].includes(selected)?'':' · Bei Bildanhängen: '+(cfg.vlm||VLM));
   const options=effortOptions(),level=options.has(cfg.think)?cfg.think:'medium';
   const effort=options.get(level);
   effortGauge.dataset.level=gaugeLevel(level);
@@ -3083,10 +3105,10 @@ function openChoices(owner){
     pickMenu.append(button);
   }
   for(const [id,label] of options){
-    const detail=isModel?(id===KIMI?'Moonshot AI':modelNames.has(id||ULTRA)?'NVIDIA':'Eigenes Modell'):'';
+    const detail=isModel?(id===KIMI?'Von Moonshot AI · ':'')+'NVIDIA-Cloud über Cloudflare':'';
     addChoice(label,id,detail);
   }
-  if(isModel)addChoice('Eigene Modell-ID …',null,'',true);
+  if(isModel)addChoice('Eigene Modell-ID …',null,'NVIDIA-Cloud über Cloudflare',true);
   owner.setAttribute('aria-expanded','true');pickMenu.hidden=false;positionChoices();
   (pickMenu.querySelector('[aria-checked=true]')||pickMenu.querySelector('button')).focus();
 }
@@ -3304,6 +3326,7 @@ function selectTool(mode){
   $('#deepwiki-help').hidden=mode!=='deepwiki';
   $('#map-help').hidden=mode!=='map';
   $('#background-help').hidden=mode!=='background';
+  $('#image-help').hidden=mode!=='image';
   $('#price-help').hidden=mode!=='price';
   if(mode!=='price')$('#price-portal').checked=false;
   let label=mode==='ssh'?'Werkzeuge · aktiv: SSH-Rechner':'Werkzeuge';

@@ -46,7 +46,8 @@
   <div id="shared-log"><div><div id="shared-files"></div><div id="shared-stream" role="log" aria-live="polite"></div></div></div>
   <footer>
     <div id="shared-compose" hidden>
-      <label><input id="shared-ai" type="checkbox" checked> Nemo antwortet mit</label>
+      <label><input id="shared-ai" type="checkbox" aria-describedby="shared-cloud" checked> Nemo antwortet mit</label>
+      <small id="shared-cloud">Mit KI gehen gemeinsame Texte über Cloudflare an Nemotron 3 Ultra in der NVIDIA-Cloud.</small>
       <form><textarea id="shared-input" rows="1" maxlength="4000" aria-label="Gemeinsame Nachricht" placeholder="An alle im Chat …" required></textarea><button type="submit">Senden</button></form>
     </div>
     <div id="shared-state" role="status">Verlauf wird geladen …</div>
