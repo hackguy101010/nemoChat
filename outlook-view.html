@@ -38,7 +38,7 @@
 #speech-voice .ui-icon{width:15px;height:15px;color:var(--subtle)}
 #speech-state{font-variant-numeric:tabular-nums;flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
 #outlook-dialog #speech-bar:not([hidden]){flex:none}
-#outlook-dialog #speech-bar:not([hidden])+#out-actions :is(#out-read,#out-voices){display:none}
+#outlook-dialog #speech-bar:not([hidden])+#out-actions #out-read{display:none}
 #speech-toggle{min-width:94px}
 @media(max-width:520px){
   #outlook-dialog #out-actions:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -84,7 +84,6 @@
     <div class="sheet-foot" id="out-actions" hidden>
       <button type="button" id="out-draft">In Entwurf</button>
       <button type="button" id="out-read">Vorlesen</button>
-      <button type="button" id="out-voices" aria-haspopup="dialog">Stimmen</button>
       <button type="button" id="out-plan" class="p">Briefing planen</button>
     </div>
   </form>

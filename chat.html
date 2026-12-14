@@ -490,6 +490,15 @@ button.p:hover{filter:brightness(1.09)}
 #dg{width:min(552px,94vw)}
 #dg .sheet-layout{height:min(656px,calc(var(--ceiling) - 2px))}
 #dg .sheet-body{flex:1}
+#dg [role=tablist]{grid-template-columns:1fr 1fr .8fr}
+#dg [role=tab]{min-width:0;overflow-wrap:anywhere}
+#dg [role=tab] .ui-icon{display:none}
+#voice-summary,#read-info{overflow-wrap:anywhere}
+#dg #voice-settings{width:100%;text-align:left;justify-content:space-between}
+#voice-settings span{min-width:0;overflow-wrap:anywhere}
+#read-notice .sheet-option{font-weight:400}
+#read-notice #read-skip{width:18px;height:18px;flex:none;accent-color:var(--accent);margin:0}
+@media(max-width:370px){#dg [role=tab]{font-size:12px}}
 .nemo-sheet ::selection{background:color-mix(in srgb,var(--accent) 32%,transparent);color:var(--ink)}
 #dg .sheet-head{border-bottom:0;padding-bottom:14px}
 .settings-tabs{margin:0 var(--gutter);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;background:var(--bg);border:1px solid var(--line);border-radius:13px}
@@ -822,7 +831,7 @@ button.p:hover{filter:brightness(1.09)}
   <div id="list"></div>
   <footer>
     <button id="cfgb" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-settings"/></svg>Einstellungen</button>
-    <span class="ver">v23.3</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
+    <span class="ver">v23.4</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
   </footer>
 </aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
@@ -901,6 +910,19 @@ button.p:hover{filter:brightness(1.09)}
 <div id="preview-content"></div></aside>
 </div>
 <div id="choice-menu" role="menu" hidden></div>
+<dialog id="read-notice" class="nemo-sheet" aria-labelledby="read-title" aria-describedby="read-info">
+  <div class="sheet-layout">
+    <header class="sheet-head"><span class="sheet-mark"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-mic"/></svg></span><h3 id="read-title">Text vorlesen?</h3></header>
+    <div class="sheet-body">
+      <div id="read-info"><strong id="read-voice"></strong><small id="read-route"></small></div>
+      <small>Die Stimme und diesen Hinweis kannst du unter Einstellungen → Stimmen ändern.</small>
+      <label class="sheet-option"><input id="read-skip" type="checkbox">Beim nächsten Mal nicht mehr anzeigen</label>
+    </div>
+    <footer class="sheet-foot">
+      <button id="read-cancel" autofocus>Abbrechen</button><button class="p" id="read-confirm">Vorlesen</button>
+    </footer>
+  </div>
+</dialog>
 <dialog id="voice-dialog" class="nemo-sheet" aria-labelledby="voice-heading">
   <div class="sheet-layout">
     <div class="sheet-head">
@@ -1380,6 +1402,7 @@ button.p:hover{filter:brightness(1.09)}
     <div class="settings-tabs" role="tablist" aria-label="Einstellungsbereich">
       <button role="tab" id="model-tab" aria-controls="model-pane" aria-selected="true"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-sliders"/></svg>Modell &amp; Antworten</button>
       <button role="tab" id="connection-tab" aria-controls="connection-pane" aria-selected="false" tabindex="-1"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-plug"/></svg>Verbindung &amp; Limits</button>
+      <button role="tab" id="voices-tab" aria-controls="voices-pane" aria-selected="false" tabindex="-1">Stimmen</button>
     </div>
     <section class="sheet-body" id="model-pane" role="tabpanel" aria-labelledby="model-tab">
       <div>
@@ -1440,6 +1463,19 @@ button.p:hover{filter:brightness(1.09)}
         <div id="wait-error" role="alert"></div>
       </div>
       <small>Nach dem Start gilt ein separates Limit von 60 Sekunden ohne neue Modelldaten.</small>
+    </section>
+    <section class="sheet-body" id="voices-pane" role="tabpanel" aria-labelledby="voices-tab" hidden>
+      <div>
+        <h4>Stimme zum Vorlesen</h4>
+        <button id="voice-settings" type="button" aria-haspopup="dialog">
+          <span><span id="voice-summary"></span><small id="voice-route"></small></span>
+          <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-down"/></svg>
+        </button>
+        <small>Stimmen suchen und anhören. Deine Auswahl gilt für Chats und Berichte auf diesem Gerät.</small>
+      </div>
+      <label class="sheet-option"><span>Hinweis vor dem Vorlesen<small>Zeigt, wo der Text verarbeitet wird. Bei einer neuen Stimme erscheint der Hinweis erneut.</small></span>
+        <input id="voice-notify" class="sheet-switch" type="checkbox" checked>
+      </label>
     </section>
     <footer class="sheet-foot">
       <button id="cx" type="button">Abbrechen</button>
@@ -1685,7 +1721,7 @@ function view(m,i,last,live){
     +(m.steps||[]).map(s=>s.kind==='team'?chatTeamHtml(s,live):stepHtml(s,live)).join('')+'<div>'+md(c,RUNS.get(m))+'</div>'+(m.images||[]).filter(okImg).map(u=>'<div class="gen"><button class="file-thumb" type="button" data-picture="Erzeugtes Bild.'+(u.startsWith('data:image/jpeg;')?'jpg':u.startsWith('data:image/webp;')?'webp':'png')+'" aria-label="Erzeugtes Bild in der Vorschau öffnen"><img alt="Erzeugtes Bild" src="'+u+'"></button><a download="bild.jpg" href="'+u+'">Speichern</a></div>').join('')
     +(m.pdfSources?.length?'<details class="think"><summary>PDF-Kontext</summary>'+m.pdfSources.map(f=>'<div><strong>'+esc(f.name)+'</strong> · '+esc(f.info)+'</div>').join('')+'</details>':'')
     +(sources?.length?'<div class="src">Quellen: '+sources.map((s,i)=>'<a href="'+esc(s.url)+'" target="_blank" rel="noopener">['+(i+1)+'] '+esc((s.title||s.url).slice(0,40))+'</a>').join('')+'</div>':'')+(m.note?'<div class="think">'+esc(m.note)+'</div>':'')+(m.err?'<div class="err">'+esc(m.err)+'</div>':'')
-    +(live?'':'<div class="act">'+(m.backgroundJob&&job?.state!=='done'?'':'<button data-a="cp">Kopieren</button><button data-a="tts">Vorlesen</button><button data-a="voices" aria-haspopup="dialog">Stimmen</button>')+branchButton+(last&&canContinueReply(m)?'<button data-a="continue"'+disabled+'>Antwort fortsetzen</button>':'')+(last&&!m.backgroundJob?'<button data-a="rg"'+disabled+'>Neu generieren</button>':'')+(m.model?'<span class="meta" title="'+esc(m.model)+'">'+esc(modelNames.get(m.model)||m.model)+'</span>':'')+(m.dur?'<span class="meta">'+m.dur+' s</span>':'')+'</div>')+'</div>';
+    +(live?'':'<div class="act">'+(m.backgroundJob&&job?.state!=='done'?'':'<button data-a="cp">Kopieren</button><button data-a="tts">Vorlesen</button>')+branchButton+(last&&canContinueReply(m)?'<button data-a="continue"'+disabled+'>Antwort fortsetzen</button>':'')+(last&&!m.backgroundJob?'<button data-a="rg"'+disabled+'>Neu generieren</button>':'')+(m.model?'<span class="meta" title="'+esc(m.model)+'">'+esc(modelNames.get(m.model)||m.model)+'</span>':'')+(m.dur?'<span class="meta">'+m.dur+' s</span>':'')+'</div>')+'</div>';
 }
 function draw(){
   if(preview&&preview.owner!==curId)closePreview(false);
@@ -2761,7 +2797,6 @@ $('#msgs').onclick=async e=>{
   if(b.dataset.a==='refresh-job'){watchChatJobs(true);return}
   if(b.dataset.a==='change-job')return changeChatJob(m,b);
   if(b.dataset.a==='cp'){navigator.clipboard.writeText(split(m).c||mapAnswerText(m));return}
-  if(b.dataset.a==='voices'){speechPlayer.choose(split(m).c||mapAnswerText(m),m);return}
   if(b.dataset.a==='tts'){speechPlayer.start(split(m).c||mapAnswerText(m),m);return}
   if(busy)return;
   if(b.dataset.a==='edit'){openMessageEditor(c,i);return}
@@ -3239,7 +3274,7 @@ for(const tab of tabs){
   tab.onkeydown=e=>{
     if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
     e.preventDefault();
-    const next=e.key==='Home'?tabs[0]:e.key==='End'?tabs.at(-1):tabs.find(t=>t!==tab);
+    const next=e.key==='Home'?tabs[0]:e.key==='End'?tabs.at(-1):tabs[(tabs.indexOf(tab)+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length];
     settingsTab(next);next.focus();
   };
 }
@@ -3273,6 +3308,7 @@ $('#md').oninput=()=>{showModelWait();resetWaitError()};
 $('#chat-wait').oninput=$('#model-wait').oninput=resetWaitError;
 $('#tp').oninput=showTemperature;
 function openCfg(msg){
+  speechPlayer.prepareSettings();
   $('#chat-wait').value=defaultWait(cfg);$('#md').value=cfg.model;
   showModelWait();resetWaitError();resetConnection();
   $('#tp').value=cfg.temp;showTemperature();$('#sy').value=cfg.sys;$('#tl').checked=cfg.tools!==false;
@@ -3296,6 +3332,7 @@ $('#sv').onclick=()=>{
   const modelWaits={...cfg.modelWaits,[id]:override.valueAsNumber};
   if(override.value==='')delete modelWaits[id];
   cfg={...cfg,modelWaits,waitSeconds:wait.valueAsNumber,temp:+$('#tp').value,sys:$('#sy').value,tools:$('#tl').checked};
+  speechPlayer.saveSettings();
   selectChatModel($('#md').value.trim());watchChatJobs(true);setTimeout(loadCap,100);settings.close();
 };
 $('#ts').onclick=async()=>{

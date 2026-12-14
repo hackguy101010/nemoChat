@@ -11,8 +11,8 @@ Unter **Einstellungen → Verbindung & Limits → Passkey hinzufügen** kannst d
 ## Ausprobieren
 
 - Unter **Plus → Wetter & Verkehr** z. B. **Beides**, `Dresden` und `Leipzig` wählen. **Abrufen** zeigt die Vorhersage und Meldungen zu deutschen Autobahnen. **Briefing planen** öffnet den Zeitplan zur Prüfung.
-- Unter einer Antwort oder im Bericht **Stimmen** öffnen. Nach Name, Sprache oder Anbieter suchen oder mit **KI**, **Lokal** und **Cloud** filtern. **Hörprobe** liest einen Beispielsatz vor. **Vorlesen** startet den gewählten Text und merkt sich die Stimme auf diesem Gerät. Im Player öffnet der Stimmname dieselbe Auswahl. [Stimmen finden und wechseln](ROADMAP.md#stimmenauswahl--v233)
-- Für die Sprachausgabe auf dem Gerät **Lokal** wählen. Bei KI-Stimmen erhält NVIDIA den Text über Cloudflare. Ein Tipp auf die Zeile über den beiden Knöpfen zeigt Details zur ausgewählten Stimme. [Stimmen und Datenwege](ROADMAP.md#lokal-oder-cloud--v232)
+- Unter **Einstellungen → Stimmen** auf die aktuelle Stimme tippen, nach Name, Sprache oder Anbieter suchen und eine Hörprobe abspielen. Mit **Übernehmen → Speichern** die Auswahl für Chats und Berichte auf diesem Gerät sichern.
+- Unter einer Antwort oder im Bericht **Vorlesen** wählen. Das Fenster erklärt, wo der Text verarbeitet wird. Wer **Beim nächsten Mal nicht mehr anzeigen** ankreuzt und das Vorlesen bestätigt, kann den Hinweis unter **Einstellungen → Stimmen** wieder einschalten. [Hinweis und Stimmenauswahl](ROADMAP.md#vorlesehinweis--v234)
 - Die Modellauswahl zeigt bei jeder Modell-ID den Cloud-Anbieter. Unter **Einstellungen → Modell & Antworten → Welche Daten gehen an welche Cloud?** stehen die Details. Für einen direkten Wetter- oder Verkehrsabruf gibt es unter **Wer erhält welche Daten?** eine eigene Liste der Dienste.
 
 - Für KI-Änderungen in einem Testrepository die [persönliche GitHub-Anmeldung einrichten](INTEGRATIONEN.md#bei-github-anmelden). Über **Plus → GitHub** das Repository auswählen, Rechte speichern und bis zu sechs Dateien mit **Für Commit vormerken** zu einem gemeinsamen Auftrag hinzufügen. Prüfe alle Vorschläge vor der Bestätigung.

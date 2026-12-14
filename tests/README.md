@@ -56,3 +56,5 @@ Mit `node --test --test-name-pattern='Travel|Speech|Model picker' tests/browser.
 ## Stimmenauswahl
 
 Mit `node --test --test-name-pattern='Speech picker' tests/browser.test.mjs` die Suche und den Wechsel im Player prüfen. Die Tests simulieren eine verspätete Stimmenliste, verschiedene Sprachen, unbekannte Angaben und lange Namen. Sie prüfen die Reihenfolge, Filter, Umlaute und Sprachkürzel, einen leeren Suchtreffer, die Browserhörprobe und das Schließen ohne Speichern. Der Wechsel während einer Pause muss die Wortposition übernehmen. Die Layoutprüfung umfasst 320 × 560, 670 × 340 und 1280 × 800 Pixel.
+
+Mit `node --test --test-name-pattern='Speech notice' tests/browser.test.mjs` den Hinweis vor der Wiedergabe prüfen. Der Test deckt Abbrechen, Speichern, Neuladen, erneutes Aktivieren und Änderungen der automatischen Stimme ab.

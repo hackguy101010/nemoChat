@@ -153,7 +153,7 @@ test('Nemo dialogs keep chat edits, project selection and deletion inside the ap
   assert.equal(await page.locator('.project-open').count(),1);
 });
 
-test('Nemo dialogs validate both settings tabs, preserve values and support keyboard navigation',async t=>{
+test('Nemo dialogs validate the settings tabs, preserve values and support keyboard navigation',async t=>{
   const {page}=await openChat(t);
   await page.route(base+'/api/ping',r=>r.fulfill({json:{nvidiaKey:true,sync:true}}));
   await page.click('#cfgb');
@@ -2802,10 +2802,62 @@ async function switchVoice(page,key){
   await page.click('#voice-apply');
 }
 
+async function openVoices(page){
+  if(await page.getAttribute('#menu','aria-expanded')==='false')await page.click('#menu');
+  await page.click('#cfgb');await page.click('#voices-tab');await page.click('#voice-settings');
+}
+async function saveVoice(page){
+  await page.click('#voice-apply');await page.click('#sv');
+  if(await page.isVisible('#side.open #close-sidebar'))await page.click('#close-sidebar');
+}
+async function readNow(page,button='[data-a=tts]'){
+  await page.click(button);await page.click('#read-confirm');
+}
+
+test('Speech notice is optional per voice and can be restored in settings',async t=>{
+  const {page}=await openChat(t);
+  await fakeSpeech(page);
+  await page.fill('#t','Test');await page.click('#sd');
+  assert.equal(await page.locator('[data-a=voices],#out-voices').count(),0);
+  await page.click('[data-a=tts]');
+  assert.match(await page.innerText('#read-info'),/Ort unbekannt/);
+  await page.check('#read-skip');await page.click('#read-cancel');
+  assert.equal(await page.evaluate(()=>spoken.length),0);
+  await page.click('[data-a=tts]');
+  assert.ok(!await page.isChecked('#read-skip'));
+  await page.check('#read-skip');await page.click('#read-confirm');await page.click('#speech-stop');
+  await page.reload();await page.fill('#t','Test');await page.click('#sd');
+  await page.locator('[data-a=tts]').last().click();await page.click('#speech-stop');
+  await page.click('#cfgb');await page.click('#voices-tab');
+  assert.ok(!await page.isChecked('#voice-notify'));
+  await page.click('#voice-settings');await pickVoice(page,'magpie:Mia');await page.click('#voice-apply');
+  await page.click('#cx');
+  await page.click('#cfgb');await page.click('#voices-tab');
+  assert.equal(await page.innerText('#voice-summary'),'Automatisch');
+  assert.ok(!await page.isChecked('#voice-notify'));
+  await page.check('#voice-notify');await page.click('#sv');
+  await page.locator('[data-a=tts]').last().click();
+  assert.ok(await page.isVisible('#read-notice'));
+  await page.keyboard.press('Escape');
+  await page.evaluate(()=>{
+    availableVoices.push({name:'Anna',lang:'de-DE',voiceURI:'anna',localService:true});
+    speechSynthesis.dispatchEvent(new Event('voiceschanged'));
+  });
+  await page.locator('[data-a=tts]').last().click();
+  assert.match(await page.innerText('#read-info'),/Anna · Lokal/);
+  await page.check('#read-skip');await page.click('#read-confirm');await page.click('#speech-stop');
+  await page.evaluate(()=>{
+    availableVoices.splice(0,1,{name:'Google Deutsch',lang:'de-DE',voiceURI:'google',localService:false});
+    speechSynthesis.dispatchEvent(new Event('voiceschanged'));
+  });
+  await page.locator('[data-a=tts]').last().click();
+  assert.match(await page.innerText('#read-info'),/Cloud · Google/);
+});
+
 test('Speech picker groups, sorts and searches delayed browser voices without starting playback',async t=>{
   const {page,requests}=await openChat(t,true);
   await fakeSpeech(page);
-  await page.fill('#t','Stimmen testen');await page.click('#sd');await page.click('[data-a=voices]');
+  await page.fill('#t','Stimmen testen');await page.click('#sd');await openVoices(page);
   const names=()=>page.locator('#voice-list .voice-name:visible').allTextContents();
   const filter=key=>page.click('#voice-filters [data-filter="'+key+'"]');
   await filter('ai');
@@ -2874,7 +2926,7 @@ test('Speech picker cancels edits, keeps position and supports moving from brows
     calls.push(r.request().postDataJSON());
     return r.fulfill({contentType:'audio/wav',body:testWave(5)});
   });
-  await page.fill('#t','Wetter');await page.click('#sd');await page.click('[data-a=tts]');
+  await page.fill('#t','Wetter');await page.click('#sd');await readNow(page);
   await page.evaluate(()=>spoken[0].onboundary({charIndex:8}));
   await page.click('#speech-voice');await pickVoice(page,'magpie:Leo');
   await page.keyboard.press('Escape');
@@ -2901,8 +2953,8 @@ test('Speech discloses local, remote and unknown processing before selection and
   await page.setViewportSize({width:320,height:560});
   await page.fill('#t','Bitte vorlesen');await page.click('#sd');
   await page.waitForSelector('[data-a=tts]');
-  assert.match(await page.innerText('[data-a=tts]'),/Ort unbekannt/);
-  await page.click('[data-a=voices]');
+  assert.equal(await page.innerText('[data-a=tts]'),'Vorlesen');
+  await openVoices(page);
   await pickVoice(page,'browser:');
   assert.match(await page.textContent('#voice-info'),/unbekannten Cloud-Dienst/);
   await page.evaluate(()=>{
@@ -2925,21 +2977,23 @@ test('Speech discloses local, remote and unknown processing before selection and
   assert.ok(await page.locator('#voice-dialog .sheet-body').evaluate(el=>el.scrollWidth<=el.clientWidth));
   assert.equal(await page.evaluate(()=>spoken.length),0);
   assert.equal(await page.evaluate(()=>localStorage.getItem('nc.speech')),null);
-  await page.click('#voice-apply');
+  await saveVoice(page);await readNow(page);
   assert.equal(await page.evaluate(()=>spoken.at(-1).voice.voiceURI),'device');
   assert.equal(await page.innerText('#speech-location'),'Lokal · Zoe');
   await switchVoice(page,'browser:ms');
   assert.equal(await page.evaluate(()=>spoken.at(-1).voice.voiceURI),'ms');
   assert.match(await page.innerText('#speech-location'),/Cloud · Microsoft.*laut Stimmname/);
   await page.click('#speech-stop');
-  assert.match(await page.innerText('[data-a=tts]'),/Cloud · Microsoft/);
+  assert.equal(await page.innerText('[data-a=tts]'),'Vorlesen');
   await page.route(base+'/api/outlook',route=>route.fulfill({json:travelFixture}));
   await page.click('#toolsToggle');await page.click('#outlook-tool');
   await page.fill('#out-place','Dresden');await page.click('#out-submit');
   await page.waitForSelector('#out-read');
-  assert.match(await page.innerText('#out-read'),/Cloud · Microsoft/);
-  await page.click('#out-voices');await pickVoice(page,'browser:remote');
-  await page.click('#voice-apply');
+  assert.equal(await page.innerText('#out-read'),'Vorlesen');
+  await page.click('#out-read');
+  assert.match(await page.innerText('#read-info'),/Cloud · Microsoft/);
+  await page.click('#read-confirm');
+  await switchVoice(page,'browser:remote');
   assert.match(await page.innerText('#outlook-dialog #speech-location'),/Cloud · Anbieter unbekannt/);
   assert.ok(!requests.includes('/api/speech'));
 });
@@ -2951,15 +3005,15 @@ test('Speech asks for a new selection when a saved local voice disappears',async
     availableVoices.push({name:'Anna',lang:'de-DE',voiceURI:'anna',localService:true});
     speechSynthesis.dispatchEvent(new Event('voiceschanged'));
   });
-  await page.fill('#t','Test');await page.click('#sd');await page.click('[data-a=voices]');
-  await pickVoice(page,'browser:anna');await page.click('#voice-apply');
+  await page.fill('#t','Test');await page.click('#sd');await openVoices(page);
+  await pickVoice(page,'browser:anna');await saveVoice(page);await readNow(page);
   await page.evaluate(()=>{
     availableVoices.splice(0,1,{name:'Google Deutsch',lang:'de-DE',voiceURI:'google',localService:false});
     speechSynthesis.dispatchEvent(new Event('voiceschanged'));
   });
   assert.equal(await page.innerText('#speech-location'),'Lokal · Anna');
   await page.click('#speech-stop');
-  assert.match(await page.innerText('[data-a=tts]'),/Stimme wählen/);
+  assert.equal(await page.innerText('[data-a=tts]'),'Vorlesen');
   await page.click('[data-a=tts]');
   assert.ok(await page.isVisible('#voice-dialog'));
   assert.ok(await page.isDisabled('#voice-apply'));
@@ -2976,7 +3030,7 @@ test('Speech mobile handles long answers, changing voices, pause, stale events, 
   const {page}=await openChat(t,true,(params,route)=>route.fulfill(answer({content:'Hallo Welt. Dies ist ein Test. [Name](https://example.org) '+('Wort '.repeat(130))+'x'.repeat(370)+'\n\n```js\ngeheim();\n```'})));
   await fakeSpeech(page);
   await page.fill('#t','Test');await page.click('#sd');
-  await page.click('[data-a=tts]');
+  await readNow(page);
   assert.equal(await page.evaluate(()=>spoken.length),1);
   await page.evaluate(()=>{
     availableVoices.push({name:'Anna',lang:'de-DE',voiceURI:'anna',localService:true});
@@ -2999,12 +3053,12 @@ test('Speech mobile handles long answers, changing voices, pause, stale events, 
   assert.ok(parts.length>5&&parts.every(p=>p.length<=155));
   assert.doesNotMatch(parts.join(' '),/example.org|geheim/);
   assert.equal(await page.isVisible('#speech-bar'),false);
-  await page.click('[data-a=tts]');await page.click('#speech-stop');
+  await readNow(page);await page.click('#speech-stop');
   const before=await page.evaluate(()=>spoken.length);
   await page.evaluate(()=>spoken.at(-1).onend());
   assert.equal(await page.evaluate(()=>spoken.length),before);
   assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('nc.speech'))),{voice:'anna',rate:'1.5'});
-  await page.click('[data-a=tts]');
+  await readNow(page);
   await page.click('#menu');await page.click('#nw');
   assert.equal(await page.isVisible('#speech-bar'),false);
 });
@@ -3014,7 +3068,7 @@ test('Speech report player works inside dialog and recovers when unavailable',as
   await fakeSpeech(page);
   await page.route(base+'/api/outlook',route=>route.fulfill({json:travelFixture}));
   await page.click('#toolsToggle');await page.click('#outlook-tool');await page.fill('#out-place','Dresden');await page.click('#out-submit');
-  await page.click('#out-read');
+  await readNow(page,'#out-read');
   assert.match(await page.evaluate(()=>spoken[0].text),/Wetterbericht/);
   assert.ok(await page.isVisible('#outlook-dialog #speech-bar'));
   await page.selectOption('#speech-rate','1.25');
@@ -3022,7 +3076,7 @@ test('Speech report player works inside dialog and recovers when unavailable',as
   assert.ok(await page.isVisible('#out-results'));
   await page.evaluate(()=>spoken.at(-1).onerror({error:'synthesis-failed'}));
   await page.getByText(/Vorlesen fehlgeschlagen/).waitFor();
-  await page.click('#speech-stop');await page.click('#out-read');
+  await page.click('#speech-stop');await readNow(page,'#out-read');
   await page.click('#out-close');
   await page.waitForSelector('main #speech-bar',{state:'attached'});
   assert.equal(await page.isVisible('#speech-bar'),false);
@@ -3199,7 +3253,8 @@ test('Speech Magpie mobile preview is separate, plays a WAV, remembers the voice
     calls.push(r.request().postDataJSON());
     return r.fulfill({contentType:'audio/wav',body:wave});
   });
-  await page.fill('#t','Meine persönliche Frage');await page.click('#sd');await page.click('[data-a=voices]');
+  await page.fill('#t','Meine persönliche Frage');await page.click('#sd');await openVoices(page);
+  await pickVoice(page,'magpie:Mia');
   assert.equal(await page.locator('#voice-list .voice-grid input').count(),10);
   assert.match(await page.textContent('#voice-heading-ai'),/KI-Stimmen.*Deutsch · NVIDIA-Cloud/);
   assert.equal(await page.innerText('#voice-place'),'Cloud · NVIDIA');
@@ -3215,7 +3270,7 @@ test('Speech Magpie mobile preview is separate, plays a WAV, remembers the voice
   assert.doesNotMatch(calls[0].text,/Antworttext|persönliche/);
   await pickVoice(page,'magpie:Mia');
   assert.deepEqual(await page.evaluate(()=>[clips[0].paused,released.length,localStorage.getItem('nc.speech')]),[true,1,null]);
-  await page.click('#voice-apply');
+  await saveVoice(page);await readNow(page);
   await page.waitForFunction(()=>window.clips[1]?.currentTime>0);
   assert.equal(calls.length,2);
   assert.equal(calls[1].voice,'Mia');
@@ -3235,12 +3290,12 @@ test('Speech Magpie mobile preview is separate, plays a WAV, remembers the voice
   await page.waitForFunction(()=>window.clips[2]?.currentTime>0);
   assert.equal(calls[2].voice,'Aria');
   await page.click('#speech-stop');
-  assert.match(await page.innerText('[data-a=tts]'),/Aria · NVIDIA-Cloud/);
+  assert.equal(await page.innerText('[data-a=tts]'),'Vorlesen');
   assert.equal(await page.evaluate(()=>released.length),3);
   assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('nc.speech'))),{voice:'',magpie:'Aria',rate:'1.25'});
   await page.reload();
   await page.fill('#t','Eine neue Frage');await page.click('#sd');
-  await page.click('[data-a=tts]');
+  await readNow(page);
   await page.waitForFunction(()=>window.clips[0]?.currentTime>0);
   assert.equal(calls[3].voice,'Aria');
   await switchVoice(page,'browser:');
@@ -3257,7 +3312,7 @@ test('Speech Magpie speaks every section once, preloads one, and releases comple
     calls.push(r.request().postDataJSON());
     return r.fulfill({contentType:'audio/wav',body:testWave(calls.length===1?1:.15)});
   });
-  await page.fill('#t','Hallo');await page.click('#sd');await page.click('[data-a=voices]');await page.click('#voice-apply');
+  await page.fill('#t','Hallo');await page.click('#sd');await openVoices(page);await pickVoice(page,'magpie:Mia');await saveVoice(page);await readNow(page);
   await page.waitForFunction(()=>clips[0]?.currentTime>.08);
   await page.click('#speech-toggle');
   assert.equal(calls.length,2);
@@ -3274,8 +3329,9 @@ test('Speech Magpie cancels delayed work and offers a browser fallback after pro
   await monitorAudio(page);
   await page.route(base+'/api/outlook',route=>route.fulfill({json:travelFixture}));
   await page.route(base+'/api/speech',route=>route.fulfill({status:429,json:{error:'NVIDIA-Limit erreicht.'}}));
+  await openVoices(page);await pickVoice(page,'magpie:Mia');await saveVoice(page);
   await page.click('#toolsToggle');await page.click('#outlook-tool');await page.fill('#out-place','Dresden');await page.click('#out-submit');
-  await page.click('#out-voices');await page.click('#voice-apply');
+  await readNow(page,'#out-read');
   await page.getByText('NVIDIA-Limit erreicht.').waitFor();
   assert.match(await page.innerText('#outlook-dialog #speech-location'),/NVIDIA Magpie über Cloudflare/);
   assert.match(await page.innerText('#speech-fallback'),/Ort unbekannt/);
@@ -3291,11 +3347,13 @@ test('Speech Magpie cancels delayed work and offers a browser fallback after pro
       init.signal.addEventListener('abort',()=>reject(init.signal.reason));
     }):send(url,init);
   });
-  await page.click('#out-voices');await pickVoice(page,'magpie:Mia');await page.click('#voice-preview');
+  await page.click('#out-close');await openVoices(page);await pickVoice(page,'magpie:Mia');await page.click('#voice-preview');
   await page.keyboard.press('Escape');
   assert.equal(await page.evaluate(()=>speechRequest.aborted),true);
-  assert.ok(await page.isVisible('#outlook-dialog'));
-  await page.click('#out-voices');await pickVoice(page,'magpie:Mia');await page.click('#voice-apply');
+  assert.ok(await page.isVisible('#voices-pane'));
+  await page.click('#voice-settings');await pickVoice(page,'magpie:Mia');await saveVoice(page);
+  await page.click('#toolsToggle');await page.click('#outlook-tool');await page.fill('#out-place','Dresden');await page.click('#out-submit');
+  await readNow(page,'#out-read');
   assert.equal(await page.evaluate(()=>speechRequest.aborted),false);
   await page.click('#out-close');
   await page.waitForFunction(()=>speechRequest.aborted);
@@ -3317,7 +3375,7 @@ test('Speech Magpie blocked playback reuses audio on user gesture and reads Germ
     calls.push(r.request().postDataJSON());
     return r.fulfill({contentType:'audio/wav',body:testWave(1)});
   });
-  await page.fill('#t','Wetter');await page.click('#sd');await page.click('[data-a=voices]');await page.click('#voice-apply');
+  await page.fill('#t','Wetter');await page.click('#sd');await openVoices(page);await pickVoice(page,'magpie:Mia');await saveVoice(page);await readNow(page);
   await page.getByText('Zum Abspielen auf „Fortsetzen“ tippen.').waitFor();
   assert.equal(await page.innerText('#speech-toggle'),'Fortsetzen');
   await page.click('#speech-toggle');
