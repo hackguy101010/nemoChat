@@ -1,3 +1,4 @@
+import chatReply from './chat-reply.client.js';
 import { germanVoices, speechLimit } from './speech.js';
 import { signedIn } from './auth.js';
 import loginPage from './login.html';
@@ -48,6 +49,7 @@ const chatHtml=chatPage
   .replace('/* GOOGLE CALENDAR */',()=>calendarClient)
   .replace('/* GOOGLE DRIVE */',()=>driveClient)
   .replace('/* PROJECT MEDIA */',()=>projectMedia)
+  .replace('/* CHAT REPLY */',()=>chatReply)
   .replace('/* CHAT AGENTS */',()=>chatAgents)
   .replace('/* SSH RESOURCE */',()=>sshResourceClient)
   .replace('/* BROWSER RESEARCH */',()=> 'const cleanProductText = ' + cleanProductText.toString() + ';\nconst productProblem = ' + productProblem.toString() + ';\n' + browserResearch);

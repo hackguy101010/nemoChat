@@ -36,3 +36,11 @@ In einem lokalen Chromium-Test wurden unter v22.0 eine Sitzung und ein virtuelle
 2. [worker.js](worker.js) registriert die separaten Zugänge für Anmeldung, Gastfreigaben, SSH-Helfer und den GitHub-Rückruf. Jeder hat eigene Prüfungen. Der Worker behält außerdem seinen separaten `scheduled`-Handler. Bei neuen Ausnahmen die Zugriffsgrenzen ausdrücklich testen.
 3. [web.js](web.js) liefert Login, Chat, Aufgaben, Gastseite und öffentliche Dateien aus. Nur die beiden privaten Seiten durchlaufen die Seitensitzungsprüfung. Chat und Aufgaben dürfen nie in der öffentlichen Dateitabelle stehen.
 4. Über [die lokalen Tests](tests/README.md) das Verhalten mit und ohne Sitzung, bei fremder Herkunft sowie mit ungültigen Eingaben prüfen. Externe Dienste werden in den automatisierten Tests simuliert.
+
+## Textantworten im Hintergrund ab v23.8
+
+Für neue Textnachrichten speichert der Browser vor dem Senden eine zufällige UUID an der Antwort in IndexedDB. `POST /api/chat` mit `X-Nemo-Reply` leitet die Modellanfrage an ein eigenes [SQLite-Durable-Object](https://developers.cloudflare.com/durable-objects/) weiter. Erst nachdem Auftrag und [Alarm](https://developers.cloudflare.com/durable-objects/api/alarms/) gespeichert wurden, folgt HTTP 202. Der Alarm startet den Modellaufruf unabhängig von der HTTP-Verbindung. Eine bereits vergebene ID wird abgewiesen. Cloudflare kann einen Alarm nach einem Ausfall erneut zustellen.
+
+`GET /api/chat-reply?id=…` liefert die Ausgabe ab dem ersten Byte. Beim Wiederverbinden ersetzt der Browser nur den Text und die Denkanteile der aktuellen Runde. `DELETE` markiert den Vorgang als abgebrochen, damit späte Daten das Ergebnis nicht wiederherstellen. Beide Routen sind durch die reguläre Anmeldung und Herkunftsprüfung geschützt. Cookies und der NVIDIA-Schlüssel werden nicht im Objekt gespeichert.
+
+Die Modellanfrage ist auf 1 MiB, die gepufferte Antwort einschließlich Stream-Format auf 6 MiB und die Laufzeit des Modellaufrufs im Alarm auf zwölf Minuten begrenzt. Ein weiterer Alarm löscht das Ergebnis nach sieben Tagen oder die Abbruchmarkierung nach einer Stunde. Es gelten die [Cloudflare-Kontingente für Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/). Die bisherige direkte Streaming-Route bleibt für Anfragen ohne Kennung und Installationen ohne diese Bindung verfügbar.

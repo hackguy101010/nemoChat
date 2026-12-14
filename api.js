@@ -1,3 +1,4 @@
+import { forwardReply } from './chat-reply.js';
 import { synthesizeSpeech } from './speech.js';
 import { getOutlook, OutlookInputError } from './outlook.js';
 import { Hono } from 'hono';
@@ -99,6 +100,9 @@ async function runLookup(req,lookup){
 
 const detail=value=>typeof value==='string'?value:JSON.stringify(value);
 
+api.get('/chat-reply',c=>forwardReply(c.env,c.req.query('id'),c.req.method));
+api.delete('/chat-reply',c=>forwardReply(c.env,c.req.query('id'),'DELETE'));
+
 api.post('/chat',async c=>{
   const req=c.req.raw,env=c.env;
   if (!env.NVIDIA_API_KEY) return json({ error: 'NVIDIA_API_KEY ist in Cloudflare nicht gesetzt.' }, 500);
@@ -106,6 +110,9 @@ api.post('/chat',async c=>{
   try { body = await req.json(); } catch { return json({ error: 'Ungültige Anfrage.' }, 400); }
   if(!body||typeof body!=='object'||Array.isArray(body))return json({error:'Ungültige Anfrage.'},400);
   body.model ||= MODEL;
+  const replyId=req.headers.get('x-nemo-reply');
+  if(replyId&&env.CHAT_REPLIES&&body.stream===true)
+    return forwardReply(env,replyId,'POST',JSON.stringify(body));
   let up;
   try {
     up = await postChat(env, body, req.signal);

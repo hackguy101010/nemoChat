@@ -1,6 +1,12 @@
 # Offene Praxistests
 
-Stand v23.7 · 14. Dezember 2026
+Stand v23.8 · 14. Dezember 2026
+
+## Normale Textantworten im Hintergrund
+
+- [x] In der lokalen Cloudflare-Laufzeit mit SQLite-Durable-Objects und simuliertem Modell den Abruf ohne vorherige Verbindung, einen Abbruch nach dem ersten Textstück, denselben Auftrag mit doppelter ID und Stopp während der Ausgabe geprüft.
+- [x] In Chromium das Verlassen und Wiederöffnen des Chats, die nächste Frage, erneuten Abruf nach Netzausfall und Stopp geprüft. Beim Wiederöffnen werden Werkzeugaufrufe nicht ausgeführt.
+- [ ] Auf der eigenen Installation eine lange normale Textantwort starten, **Auf dem Server gespeichert** abwarten, den Tab schließen und im selben Browser den Chat wieder öffnen. Mit echtem Energiesparmodus wiederholen. Auf vollständige Ausgabe ohne Doppelung achten.
 
 ## Kompakte Eingabezeile
 

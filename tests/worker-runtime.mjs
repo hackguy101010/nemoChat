@@ -1,15 +1,30 @@
-// Copied beside the bundled Worker by the test runner. Only a temporary D1 is bound.
-import worker from './local.mjs';
+// Copied beside the bundled Worker by the test runner. Uses temporary D1 and SQLite objects.
+import worker,{ChatReply as RealReply} from './local.mjs';
+
+export class ChatReply extends RealReply{
+  async generate(body){
+    if(!body.model||!body.stream)throw Error('Missing model');
+    const encoder=new TextEncoder();
+    return new Response(new ReadableStream({
+      async start(controller){
+        controller.enqueue(encoder.encode('data: '+body.messages[0].content+'\n\n'));
+        await new Promise(resolve=>setTimeout(resolve,300));
+        controller.enqueue(encoder.encode('data: '+ 'x'.repeat(250000)+'\n\ndata: [DONE]\n\n'));
+        controller.close();
+      }
+    }),{headers:{'content-type':'text/event-stream'}});
+  }
+}
 
 export default {
   async test(controller,bindings,ctx){
-    const env={DB:bindings.DB,APP_PASSWORD:crypto.randomUUID()};
+    const env={DB:bindings.DB,CHAT_REPLIES:bindings.CHAT_REPLIES,APP_PASSWORD:crypto.randomUUID()};
     const origin='https://nemo.test';
     const check=(ok,message)=>{if(!ok)throw new Error(message)};
-    async function request(path,status,{cookie='',body}={}){
+    async function request(path,status,{cookie='',body,method,headers={}}={}){
       const response=await worker.fetch(new Request(origin+path,{
-        method:body?'POST':'GET',
-        headers:{origin,cookie,'content-type':'application/json','x-nemo-auth':'1'},
+        method:method||(body?'POST':'GET'),
+        headers:{...headers,origin,cookie,'content-type':'application/json','x-nemo-auth':'1'},
         body:body?JSON.stringify(body):undefined
       }),env,ctx);
       check(response.status===status,path+' returned '+response.status+', expected '+status);
@@ -80,6 +95,40 @@ export default {
       const done=await readJob();
       check(calls===2&&done?.state==='done'&&done.result==='Gespeicherte Antwort','Missing saved background answer');
     }finally{globalThis.fetch=original;delete env.NVIDIA_API_KEY}
+
+    // End the first viewer, then replay the complete response without re-posting the prompt.
+    env.NVIDIA_API_KEY='runtime-test';
+    const id=crypto.randomUUID(),path='/api/chat-reply?id='+id;
+    const start={cookie:access,headers:{'x-nemo-reply':id},body:{stream:true,messages:[{role:'user',content:'Hallo'}]}};
+    await request('/api/chat',202,start);
+    await request('/api/chat',409,start);
+    const viewer=await request(path,200,{cookie:access});
+    const reader=viewer.body.getReader();
+    check(new TextDecoder().decode((await reader.read()).value).startsWith('data: Hallo'),'Expected first chunk');
+    await reader.cancel();
+    await new Promise(resolve=>setTimeout(resolve,500));
+    const replay=await request(path,200,{cookie:access});
+    check((await replay.text())==='data: Hallo\n\ndata: '+'x'.repeat(250000)+'\n\ndata: [DONE]\n\n','Incomplete replay');
+    await request(path,204,{cookie:access,method:'DELETE'});
+    await request(path,410,{cookie:access});
+    // No browser ever attaches to the first job. Stop the second while its
+    // provider is still generating, and verify that late output is discarded.
+    const unseen=crypto.randomUUID(),aborted=crypto.randomUUID();
+    for(const key of [unseen,aborted]){
+      await request('/api/chat',202,{...start,headers:{'x-nemo-reply':key}});
+    }
+    const stopPath='/api/chat-reply?id='+aborted;
+    const early=(await request(stopPath,200,{cookie:access})).body.getReader();
+    await early.read();
+    await early.cancel();
+    await request(stopPath,204,{cookie:access,method:'DELETE'});
+    await new Promise(resolve=>setTimeout(resolve,500));
+    await request(stopPath,410,{cookie:access});
+    const unseenResult=await request('/api/chat-reply?id='+unseen,200,{cookie:access});
+    check((await unseenResult.text()).endsWith('data: [DONE]\n\n'),'Expected completion without any viewer');
+    await request('/api/chat-reply?id='+crypto.randomUUID(),404,{cookie:access});
+    await request('/api/chat-reply?id=invalid',400,{cookie:access});
+    delete env.NVIDIA_API_KEY;
 
     const renewed=await request('/api/auth/refresh',200,{cookie:refresh,body:{}});
     const newAccess=renewed.headers.getSetCookie()[0].split(';')[0];

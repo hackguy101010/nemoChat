@@ -435,6 +435,108 @@ test('Project planner saves a schedule and opens results over an untouched proje
   assert.equal(page.url(),base+'/');
 });
 
+async function durableChat(t,onRead){
+  const starts=[],reads=[],stops=[];
+  const {page}=await openChat(t,false,(params,route)=>{
+    const id=route.request().headers()['x-nemo-reply'];
+    starts.push({id,params});
+    return route.fulfill({status:202,headers:{'x-nemo-reply':'accepted'},json:{accepted:true}});
+  });
+  await page.route(base+'/api/chat-reply**',async route=>{
+    const req=route.request(),id=new URL(req.url()).searchParams.get('id');
+    if(req.method()==='DELETE'){
+      stops.push(id);
+      return route.fulfill({status:204});
+    }
+    reads.push(id);
+    return onRead(route,reads.length);
+  });
+  await page.fill('#t','Erzähle eine Geschichte vom Mond.');
+  await page.click('#sd');
+  return {page,starts,reads,stops};
+}
+
+const moonAnswer={contentType:'text/event-stream',body:[
+  {delta:{reasoning_content:'Entwurf'}},{delta:{content:'Der Mond '}},
+  {delta:{content:'leuchtet.'},finish_reason:'stop'}
+].map(choice=>'data: '+JSON.stringify({choices:[choice]})+'\n\n').join('')+'data: [DONE]\n\n'};
+
+test('Durable text survives closing the page, replays once and remains in the next message context',async t=>{
+  const first=Promise.withResolvers();
+  const {page,starts,reads,stops}=await durableChat(t,async(route,n)=>{
+    if(n===1){await first.promise;return route.abort().catch(()=>{})}
+    return route.fulfill(moonAnswer);
+  });
+  await page.waitForSelector('#reply-state:visible');
+  assert.match(starts[0].id,/^[a-f0-9-]{36}$/);
+  assert.equal(starts[0].params.messages.at(-1).content,'Erzähle eine Geschichte vom Mond.');
+  assert.equal(starts[0].params.chat_template_kwargs.enable_thinking,true);
+  await page.route(base+'/away',route=>route.fulfill({contentType:'text/html',body:'<title>Pause</title>'}));
+  await page.goto(base+'/away');
+  first.resolve();
+  await page.goto(base);
+  await page.click('.chat-name');
+  await page.getByText('Der Mond leuchtet.',{exact:true}).waitFor();
+  await page.waitForSelector('#activity[hidden]',{state:'attached'});
+  assert.equal(starts.length,1);
+  assert.deepEqual(reads,[starts[0].id,starts[0].id]);
+  assert.deepEqual(stops,[]);
+  assert.equal(await page.locator('.w.a').count(),1);
+  assert.equal(await page.textContent('.w.a .tp'),'Entwurf');
+  await page.reload();
+  await page.click('.chat-name');
+  await page.getByText('Der Mond leuchtet.',{exact:true}).waitFor();
+  assert.equal(reads.length,2);
+  await page.fill('#t','Weiter');
+  await page.click('#sd');
+  await page.waitForSelector('.w.a:nth-child(4) .act');
+  assert.ok(starts[1].params.messages.some(m=>m.role==='assistant'&&m.content==='Der Mond leuchtet.'));
+});
+
+test('Durable text reconnects on transport failure without a second generation',async t=>{
+  const {page,starts,reads,stops}=await durableChat(t,(route,n)=>n===1?route.abort():route.fulfill(moonAnswer));
+  await page.getByText('Der Mond leuchtet.',{exact:true}).waitFor();
+  assert.equal(starts.length,1);
+  assert.deepEqual(reads,[starts[0].id,starts[0].id]);
+  assert.deepEqual(stops,[]);
+});
+
+test('Durable text keeps its receipt while offline and resumes on the online event',async t=>{
+  const {page,starts,reads,stops}=await durableChat(t,(route,n)=>n<3?route.fulfill({status:503}):route.fulfill(moonAnswer));
+  await page.waitForSelector('[data-a="resume-reply"]');
+  assert.equal(await page.isDisabled('#sd'),true);
+  assert.equal(reads.length,2);
+  await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+  await page.getByText('Der Mond leuchtet.',{exact:true}).waitFor();
+  assert.equal(starts.length,1);
+  assert.deepEqual(reads,[starts[0].id,starts[0].id,starts[0].id]);
+  assert.deepEqual(stops,[]);
+});
+
+test('Durable text does not execute tools from a replay',async t=>{
+  const {page,starts}=await durableChat(t,(route,n)=>n===1?route.abort():route.fulfill(answer({
+    tool_calls:[{id:'tool',type:'function',function:{name:'generate_image',arguments:'{}'}}]
+  })));
+  await page.getByText(/Es wurde nach dem Schließen nicht ausgeführt/).waitFor();
+  assert.equal(starts.length,1);
+  assert.ok(await page.isVisible('[data-a="rg"]'));
+});
+
+test('Durable text stop cancels the server job and does not reconnect on reload',async t=>{
+  const hold=Promise.withResolvers();
+  const {page,starts,reads,stops}=await durableChat(t,async route=>{await hold.promise;await route.abort().catch(()=>{})});
+  await page.waitForSelector('#reply-state:visible');
+  await page.click('#stop-answer');
+  await page.waitForSelector('#activity[hidden]',{state:'attached'});
+  hold.resolve();
+  assert.deepEqual(stops,[starts[0].id]);
+  await page.reload();
+  await page.click('.chat-name');
+  await page.getByText('Generierung gestoppt.').waitFor();
+  assert.equal(reads.length,1);
+  assert.equal(starts.length,1);
+});
+
 test('Background job is retrieved after leaving the page while queued',async t=>{
   const {page}=await openChat(t);
   let job,done=false;
@@ -2725,14 +2827,14 @@ test('Session in Chromium migrates settings, refreshes across tabs and logs in w
 });
 
 test('Routing runs the deployed bundle in workerd with temporary D1 and scheduled jobs',()=>{
-  const {compatibility_date,compatibility_flags}=JSON.parse(readFileSync('wrangler.jsonc','utf8'));
+  const {compatibility_date,compatibility_flags,durable_objects,migrations}=JSON.parse(readFileSync('wrangler.jsonc','utf8'));
   const config=join(buildDir,'wrangler.json');
   buildSync({
     stdin:{contents:readFileSync('tests/worker-runtime.mjs','utf8'),loader:'js',resolveDir:buildDir},
     bundle:true,format:'esm',outfile:join(buildDir,'entry.mjs')
   });
   writeFileSync(config,JSON.stringify({
-    name:'nemo-test',main:'entry.mjs',no_bundle:true,compatibility_date,compatibility_flags,
+    name:'nemo-test',main:'entry.mjs',no_bundle:true,compatibility_date,compatibility_flags,durable_objects,migrations,
     d1_databases:[{binding:'DB',database_name:'nemo-test',database_id:'00000000-0000-0000-0000-000000000001'}]
   }));
   const binary=createRequire(import.meta.resolve('wrangler'))('workerd').default;
@@ -2743,10 +2845,10 @@ test('Routing requires a session and same origin across owner endpoints, includi
   const {env,login}=authFixture(t);
   const [cookie]=cookies(await login());
   const routes={
-    GET:['ping','calendar-config','drive-config','gmail-config','project-files','projects','task-plans','ssh-job','ssh-resource','unknown'],
+    GET:['chat-reply','ping','calendar-config','drive-config','gmail-config','project-files','projects','task-plans','ssh-job','ssh-resource','unknown'],
     POST:['chat','image','sync','search','cloudflare-docs','learn','deepwiki','places','outlook','speech','browser-product','browser-wikipedia',
       'browser-page','github','github/account','task-push','ssh-access','shares'],
-    PUT:['project-files','projects','task-plans'],PATCH:['task-plans','ssh-access'],DELETE:['projects','ssh-resource']
+    PUT:['project-files','projects','task-plans'],PATCH:['task-plans','ssh-access'],DELETE:['chat-reply','projects','ssh-resource']
   };
   for(const [method,paths] of Object.entries(routes)){
     for(const path of paths){

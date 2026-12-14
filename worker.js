@@ -1,3 +1,4 @@
+export { ChatReply } from './chat-reply.js';
 import { Hono } from 'hono';
 import { routePath } from 'hono/route';
 import { registerPages } from './web.js';
