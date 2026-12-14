@@ -1,6 +1,14 @@
 # Offene Praxistests
 
-Stand v23.5 · 14. Dezember 2026
+Stand v23.6 · 14. Dezember 2026
+
+## Bilder, Eingabefeld und Hintergrundaufträge
+
+- [x] Bild per Plus-Menü und automatisch über das Chatmodell in Chromium angezeigt. Die Modellantworten waren simuliert. Auch fehlende Bindung, ungültige Daten und Überlastung geprüft.
+- [x] Breite des Eingabefelds bei 320, 390, 1024 und 1440 Pixeln getestet.
+- [x] In der lokalen Worker-Laufzeit einen Textauftrag mit D1 angenommen, danach ohne aktiven Chat über den Zeitgeber mit simulierter Modellantwort ausgeführt und das Ergebnis separat abgerufen. In Chromium das Verlassen und erneute Öffnen des Chats mit simuliertem Auftrag geprüft.
+- [ ] Angemeldet auf Cloudflare ein Bild über **Plus → Bild erzeugen** erstellen und anschließend mit automatischer Werkzeugwahl ausprobieren.
+- [ ] Auf dem eigenen Gerät einen Hintergrundauftrag bestätigen lassen, den PC in den Energiesparmodus versetzen und nach dem Aufwecken das Ergebnis öffnen.
 
 ## Tools
 

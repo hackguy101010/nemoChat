@@ -132,26 +132,25 @@ api.post('/search',async c=>{
 });
 
 api.post('/image',async c=>{
-  const req=c.req.raw,env=c.env;
-  if (!env.NVIDIA_API_KEY) return json({ error: 'NVIDIA_API_KEY ist in Cloudflare nicht gesetzt.' }, 500);
-  let p;
-  try { p = String((await req.json()).prompt || '').slice(0, 2000); } catch { return json({ error: 'Ungültige Anfrage.' }, 400); }
-  if (!p.trim()) return json({ error: 'Leere Bildbeschreibung.' }, 400);
-  const h = { authorization: 'Bearer ' + env.NVIDIA_API_KEY, accept: 'application/json' };
-  let r;
-  try {
-    r = await fetch('https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.1-schnell', { method: 'POST', signal: req.signal, headers: { ...h, 'content-type': 'application/json' }, body: JSON.stringify({ prompt: p, width: 1024, height: 1024, steps: 4 }) });
-    for (let i = 0; r.status === 202 && r.headers.get('nvcf-reqid') && i < 25; i++) {
-      await new Promise(ok => setTimeout(ok, 1500));
-      r = await fetch('https://api.nvcf.nvidia.com/v2/nvcf/pexec/status/' + r.headers.get('nvcf-reqid'), { headers: h });
-    }
-  } catch (e) { return json({ error: 'NVIDIA nicht erreichbar: ' + e.message }, 502); }
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) return json({ error: 'Bilderzeugung fehlgeschlagen (' + r.status + '): ' + detail(j.detail ?? j.error?.message ?? j.message ?? j.title ?? '').slice(0, 300) }, 502);
-  const a = j.artifacts?.[0];
-  if (!a?.base64) return json({ error: 'Keine Bilddaten erhalten.' }, 502);
-  if (a.finishReason && a.finishReason !== 'SUCCESS') return json({ error: 'Bild wurde blockiert (' + a.finishReason + ').' }, 422);
-  return json({ image: 'data:' + (a.base64.startsWith('iVBOR') ? 'image/png' : 'image/jpeg') + ';base64,' + a.base64 });
+  const req=c.req.raw,ai=c.env.AI;
+  const input=await req.json().catch(()=>null);
+  const prompt=typeof input?.prompt==='string'?input.prompt.trim().slice(0,2000):'';
+  if(!prompt)return json({error:'Bitte gib eine Bildbeschreibung ein.'},400);
+  if(!ai?.run)return json({error:'Cloudflare Workers AI ist für die Bilderzeugung nicht eingerichtet.'},503);
+  req.signal.throwIfAborted();
+  let image;
+  try{
+    const result=await ai.run('@cf/black-forest-labs/flux-1-schnell',{prompt,steps:4});
+    image=result?.image;
+  }catch(e){
+    if(e?.httpCode===429||e?.status===429)
+      return json({error:'Cloudflare Workers AI ist ausgelastet oder das Bilderlimit ist erreicht. Bitte später erneut versuchen.'},429);
+    return json({error:'Cloudflare Workers AI konnte das Bild nicht erzeugen. Bitte prüfe die Beschreibung oder versuche es später erneut.'},502);
+  }
+  const type=typeof image==='string'&&(image.startsWith('/9j/')?'jpeg':image.startsWith('iVBORw0KGgo')?'png':null);
+  if(!type||!/^[A-Za-z0-9+\/]+={0,2}$/.test(image))
+    return json({error:'Cloudflare Workers AI hat keine gültigen Bilddaten geliefert.'},502);
+  return json({image:'data:image/'+type+';base64,'+image});
 });
 
 api.post('/sync',async c=>{

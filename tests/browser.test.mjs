@@ -435,6 +435,35 @@ test('Project planner saves a schedule and opens results over an untouched proje
   assert.equal(page.url(),base+'/');
 });
 
+test('Background job is retrieved after leaving the page while queued',async t=>{
+  const {page}=await openChat(t);
+  let job,done=false;
+  await page.route(base+'/api/task-plans**',route=>{
+    const req=route.request(),params=new URL(req.url()).searchParams;
+    if(req.method()==='POST'){
+      job=req.postDataJSON();
+      return route.fulfill({status:202,json:{id:job.id}});
+    }
+    if(!params.has('background'))return route.fulfill({json:{plans:[]}});
+    const runs=params.get('background')===job.id?[{id:7,planId:job.id,state:done?'done':'queued',
+      result:done?'Antwort nach der Rückkehr':'',sources:[]}]:[];
+    return route.fulfill({json:{runs}});
+  });
+  await page.click('#toolsToggle');
+  await page.click('#background-tool');
+  await page.fill('#t','Schreibe einen Zweizeiler.');
+  await page.click('#sd');
+  await page.getByText('Hintergrundauftrag · In der Warteschlange').waitFor();
+  assert.equal(job.task,'Schreibe einen Zweizeiler.');
+  await page.route(base+'/away',route=>route.fulfill({contentType:'text/html',body:'<title>Pause</title>'}));
+  await page.goto(base+'/away');
+  done=true;
+  await page.goto(base);
+  await page.click('.chat-name');
+  await page.getByText('Antwort nach der Rückkehr').waitFor();
+  await page.getByText('Hintergrundauftrag · Fertig').waitFor();
+});
+
 test('Background job details open in the planner without leaving the active chat',async t=>{
   const {page}=await openChat(t);
   await mockPlans(page,[{id:'job',task:'Reisehinweise',revision:1,background:true}]);
@@ -475,6 +504,75 @@ function command(action){
 }
 const answer=message=>({json:{choices:[{message,finish_reason:message.tool_calls?'tool_calls':'stop'}]}});
 const offersMap=params=>params.tools?.some(t=>t.function.name==='control_map')||false;
+
+test('Image generation uses only the configured Workers AI binding and rejects invalid responses',async()=>{
+  const send=(prompt,run)=>fixtureFetch(new Request(base+'/api/image',{method:'POST',
+    headers:{cookie:ownerCookie,origin:base,'content-type':'application/json','x-nemo-auth':'1'},
+    body:JSON.stringify({prompt})}),{AI:run?{run}:undefined});
+  for(const prompt of [null,42,'   ',{}])assert.equal((await send(prompt)).status,400);
+  assert.equal((await send('Mond')).status,503);
+  const calls=[];
+  const image=await send('  '+'x'.repeat(2200),async(...args)=>{calls.push(args);return {image:'/9j/2Q=='}});
+  assert.equal(image.status,200);
+  assert.deepEqual(calls,[['@cf/black-forest-labs/flux-1-schnell',{prompt:'x'.repeat(2000),steps:4}]]);
+  assert.equal((await image.json()).image,'data:image/jpeg;base64,/9j/2Q==');
+  for(const value of [undefined,'<html>','/9j/ invalid']){
+    assert.equal((await send('Mond',async()=>({image:value}))).status,502);
+  }
+  for(const httpCode of [429,500]){
+    const failure=await send('Mond',async()=>{throw Object.assign(new Error('private info'),{httpCode})});
+    assert.equal(failure.status,httpCode===429?429:502);
+    const message=(await failure.json()).error;
+    assert.match(message,/Cloudflare/);
+    assert.doesNotMatch(message,/private info/);
+  }
+});
+
+test('Image generation displays the image from the Worker in manual and automatic mode',async t=>{
+  const rounds=[],calls=[];
+  const {page}=await openChat(t,false,(params,route)=>{
+    rounds.push(params);
+    const tool={id:'img',type:'function',function:{name:'generate_image',arguments:JSON.stringify({prompt:'A green boat'})}};
+    return route.fulfill(answer(rounds.length===1?{tool_calls:[tool]}:{content:'Dein Boot ist fertig.'}));
+  });
+  const image=(await imageFixture(page,32,32)).buffer.toString('base64');
+  await page.route(base+'/api/image',async route=>{
+    const req=route.request();
+    const res=await fixtureFetch(new Request(req.url(),{method:'POST',headers:await req.allHeaders(),body:req.postDataBuffer()}),
+      {AI:{run:async(model,input)=>{calls.push(input.prompt);return {image}}}});
+    await route.fulfill({status:res.status,json:await res.json()});
+  });
+  await page.click('#toolsToggle');
+  await page.click('#im');
+  assert.match(await page.innerText('#image-help'),/Cloudflare Workers AI/);
+  await page.fill('#t','Ein rotes Boot');
+  await page.click('#sd');
+  await page.waitForFunction(()=>document.querySelector('.gen img')?.naturalWidth===32);
+  assert.equal(rounds.length,0);
+  await page.fill('#t','Erzeuge ein grünes Boot');
+  await page.click('#sd');
+  await page.getByText('Dein Boot ist fertig.').waitFor();
+  await page.waitForFunction(()=>document.querySelectorAll('.gen img')[1]?.naturalWidth===32);
+  assert.deepEqual(calls,['Ein rotes Boot','A green boat']);
+  assert.ok(rounds[0].tools.some(tool=>tool.function.name==='generate_image'));
+  assert.match(rounds[0].messages[0].content,/generate_image.*Cloudflare Workers AI/);
+  assert.ok(rounds[1].messages.some(m=>m.role==='tool'&&m.content.includes('Bild erzeugt')));
+});
+
+test('Composer fills the available chat pane on desktop and phone',async t=>{
+  const {page}=await openChat(t);
+  for(const width of [1440,1024,390,320]){
+    await page.setViewportSize({width,height:800});
+    const layout=await page.evaluate(()=>{
+      const rect=selector=>document.querySelector(selector).getBoundingClientRect();
+      return {left:rect('#toolsToggle').left-rect('main').left,right:rect('main').right-rect('#sd').right,
+        before:rect('#t').left-rect('#toolsToggle').right,after:rect('#effort').left-rect('#t').right,
+        input:rect('#t').width,overflow:document.documentElement.scrollWidth>innerWidth};
+    });
+    assert.ok([layout.left,layout.right].every(gap=>gap>=0&&gap<=16),JSON.stringify({width,layout}));
+    assert.ok(!layout.overflow&&layout.before<=9&&layout.after<=9&&layout.input>(width===1440?680:100),JSON.stringify({width,layout}));
+  }
+});
 
 test('Nemo can change the visible map once and gets no measurement data',async t=>{
   const rounds=[];

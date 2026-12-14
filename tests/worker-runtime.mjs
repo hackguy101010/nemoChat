@@ -61,6 +61,26 @@ export default {
       check(clip.headers.get('content-type')==='audio/wav'&&(await clip.arrayBuffer()).byteLength===60,'Audio response corrupted');
     }finally{globalThis.fetch=original;delete env.NVIDIA_API_KEY}
 
+    // End the client request before starting the cron handler, then read the result in a new request.
+    const job=crypto.randomUUID();
+    const accepted=await request('/api/task-plans',202,{cookie:access,body:{
+      id:job,task:'Schreibe einen Zweizeiler.',context:[],zone:'Europe/Berlin'
+    }});
+    check((await accepted.json()).id===job,'Expected durable job acknowledgement');
+    async function readJob(){
+      const response=await request('/api/task-plans?background='+job,200,{cookie:access});
+      return (await response.json()).runs[0];
+    }
+    check((await readJob())?.state==='queued','Expected queued background job');
+    env.NVIDIA_API_KEY='runtime-test';
+    try{
+      let calls=0;
+      globalThis.fetch=async()=>Response.json({choices:[{message:{content:++calls===1?'{"query":null}':'Gespeicherte Antwort'}}]});
+      await worker.scheduled({scheduledTime:Date.now()},env,ctx);
+      const done=await readJob();
+      check(calls===2&&done?.state==='done'&&done.result==='Gespeicherte Antwort','Missing saved background answer');
+    }finally{globalThis.fetch=original;delete env.NVIDIA_API_KEY}
+
     const renewed=await request('/api/auth/refresh',200,{cookie:refresh,body:{}});
     const newAccess=renewed.headers.getSetCookie()[0].split(';')[0];
     await request('/api/ping',200,{cookie:newAccess});

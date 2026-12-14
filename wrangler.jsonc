@@ -3,6 +3,7 @@
   "main": "worker.js",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["fetch_redirect_error"],
+  "ai": { "binding": "AI" },
   "browser": { "binding": "BROWSER" },
   "build": { "command": "node office/build.mjs", "watch_dir": ["office/frame.js", "office/frame.html", "office/build.mjs", "place-map.html", "nemo-ssh-status.py"] },
   "assets": { "directory": "./office/public", "html_handling": "auto-trailing-slash", "not_found_handling": "none" },

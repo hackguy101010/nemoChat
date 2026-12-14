@@ -10,6 +10,8 @@ Unter **Einstellungen → Verbindung & Limits → Passkey hinzufügen** kannst d
 
 ## Ausprobieren
 
+- Über **Plus → Bild erzeugen** ein Motiv beschreiben und senden. FLUX.1 Schnell läuft bei Cloudflare Workers AI. Bei aktivierten automatischen Tool-Aufrufen kann Nemo das Werkzeug auch selbst wählen.
+- Für Text oder Recherche vor dem Schließen des Tabs **Plus → Im Hintergrund bearbeiten** wählen und die Speicherbestätigung abwarten. Bei normalen Nachrichten und Bildern kann die Antwort beim Schließen oder im Energiesparmodus verloren gehen.
 - Unter **Einstellungen → Tools** lassen sich **Automatische Tool-Aufrufe** und **SSH-Rechner verwenden** getrennt schalten. Mit **Speichern** bestätigen. **SSH-Rechner einrichten** öffnet dieselben Optionen wie **Plus → SSH-Rechner**. Änderungen der Kopplung und Freigaben gelten direkt im SSH-Dialog. [Tools und SSH](ROADMAP.md#tools--v235)
 
 - Unter **Plus → Wetter & Verkehr** z. B. **Beides**, `Dresden` und `Leipzig` wählen. **Abrufen** zeigt die Vorhersage und Meldungen zu deutschen Autobahnen. **Briefing planen** öffnet den Zeitplan zur Prüfung.
@@ -38,4 +40,4 @@ Die Oberfläche liegt in `chat.html`. Der Worker in `worker.js` nutzt Hono und b
 2. Mit `npm test` die [lokalen Tests](tests/README.md) einschließlich Wrangler-Build ausführen. Für lokale Entwicklung mit `npm run dev` die Werte aus `.dev.vars.example` in einer lokalen `.dev.vars` setzen.
 3. Die bestehende Cloudflare-Installation veröffentlicht Änderungen an `main` automatisch. Nach dem Build die Seite neu laden, die Version und die geänderten Funktionen prüfen.
 
-Eine eigene Installation benötigt die Bindungen aus `wrangler.jsonc`, darunter eine D1-Datenbank als `DB` und Browser Rendering als `BROWSER`. `NVIDIA_API_KEY` und `APP_PASSWORD` in Cloudflare hinterlegen. Verwende ein langes, zufälliges App-Passwort und speichere es als Worker-Secret. Der Worker legt die Anmeldetabellen und den zufälligen Schlüsselanteil in D1 automatisch an. Ein zusätzliches Worker-Secret `JWT_SECRET` ist optional. Nach der Anmeldung lässt sich die Verbindung unter **Einstellungen → Verbindung & Limits → Testen** prüfen.
+Eine eigene Installation benötigt die Bindungen aus `wrangler.jsonc`, darunter eine D1-Datenbank als `DB`, Browser Rendering als `BROWSER` und Workers AI als `AI` für Bilder. Die Bilderzeugung nutzt das [Workers-AI-Kontingent](https://developers.cloudflare.com/workers-ai/platform/pricing/) des Cloudflare-Kontos. `NVIDIA_API_KEY` und `APP_PASSWORD` in Cloudflare hinterlegen. Verwende ein langes, zufälliges App-Passwort und speichere es als Worker-Secret. Der Worker legt die Anmeldetabellen und den zufälligen Schlüsselanteil in D1 automatisch an. Ein zusätzliches Worker-Secret `JWT_SECRET` ist optional. Nach der Anmeldung lässt sich die Verbindung unter **Einstellungen → Verbindung & Limits → Testen** prüfen.

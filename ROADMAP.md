@@ -51,6 +51,7 @@ Stand 14. Dezember 2026 · Diese Übersicht enthält geplante Erweiterungen und 
 - [x] **v23.3** · [Stimmenauswahl](#stimmenauswahl--v233) mit Suche, Gruppen und Hörproben für KI- und Browserstimmen in Chat, Bericht und Player.
 - [x] **v23.4** · [Vorlesehinweis](#vorlesehinweis--v234) mit Ausblendoption und eigener Tab für Stimmen in den Einstellungen.
 - [x] **v23.5** · [Tools](#tools--v235) als eigener Tab mit Schaltern für automatische Tool-Aufrufe und SSH sowie einem zweiten Zugang zur SSH-Verwaltung.
+- [x] **v23.6** · [Bilderzeugung und Eingabefeld](#bilderzeugung-und-eingabefeld--v236) mit FLUX.1 Schnell auf Cloudflare Workers AI und breiterer Texteingabe.
 
 ### Passwortmanager für Assistenten und Agenten
 
@@ -71,7 +72,7 @@ Ab jetzt gibt es für Nutzer genau zwei Versionsbestandteile **X.Y**. Bereits ve
 - **Y** steigt pro veröffentlichtem Update mit Fehlerbehebungen, Verbesserungen oder kleineren Unterfunktionen. Mehrere Testschritte für denselben Ausbau bleiben innerhalb derselben Hauptversion. Auch reine Fehlerkorrekturen erhalten keine dritte Zahl.
 - Änderungen nur an der Roadmap, Dokumentation oder Testliste lassen die App-Version unverändert.
 
-Die SSH-Erweiterung folgte als **v19.7** auf **v19.6**. Die Chatfreigaben kamen mit **v20.0**, die erweiterte Bildanalyse mit **v21.0**. Die neue Anmeldung mit Passkeys ist **v22.0**. Die Umstellung der Routen auf Hono folgte als **v22.1**. Wetter, Verkehr und Vorlesen kamen mit **v23.0**. Die KI-Stimmen folgten mit **v23.1**. **v23.2** zeigt die Verarbeitungsorte und Empfänger an. **v23.3** ergänzt die durchsuchbare Stimmenauswahl. **v23.4** verschiebt sie in die Einstellungen. **v23.5** ergänzt den Tab Tools.
+Die SSH-Erweiterung folgte als **v19.7** auf **v19.6**. Die Chatfreigaben kamen mit **v20.0**, die erweiterte Bildanalyse mit **v21.0**. Die neue Anmeldung mit Passkeys ist **v22.0**. Die Umstellung der Routen auf Hono folgte als **v22.1**. Wetter, Verkehr und Vorlesen kamen mit **v23.0**. Die KI-Stimmen folgten mit **v23.1**. **v23.2** zeigt die Verarbeitungsorte und Empfänger an. **v23.3** ergänzt die durchsuchbare Stimmenauswahl. **v23.4** verschiebt sie in die Einstellungen. **v23.5** ergänzt den Tab Tools. **v23.6** wechselt den Bilddienst und verbreitert das Eingabefeld.
 
 ## Eingabe und Hinweise · v9.6
 
@@ -553,7 +554,7 @@ Im Modellmenü und unter **Einstellungen → Modell & Antworten → Welche Daten
 | Funktion | Empfänger und Daten |
 | --- | --- |
 | Nemotron 3 Ultra, Nemotron 3.5 Super VL, Kimi K3.1 Pro und eigene Modell-IDs | NVIDIA erhält die Modellanfrage mit Nachrichten und Anweisungen sowie je nach Auftrag Bildern, Dateiauszügen, Projektdaten und Werkzeugergebnissen. Moonshot AI entwickelt Kimi. Nemo nutzt dafür die NVIDIA-API. |
-| Bildanalyse und Bilderzeugung | Der Browser erstellt den Bildausschnitt lokal. Die Bildvorschau geht beim Senden an das Bildmodell bei NVIDIA. Für FLUX.1 Schnell erhält NVIDIA die Beschreibung, ggf. mit Projektfakten. |
+| Bildanalyse und Bilderzeugung | Der Browser erstellt den Bildausschnitt lokal. Die Bildvorschau geht beim Senden an das Bildmodell bei NVIDIA. Seit v23.6 erhält Cloudflare Workers AI für FLUX.1 Schnell die Bildbeschreibung, ggf. mit Projektfakten. Bei automatischer Werkzeugwahl formuliert das Chatmodell bei NVIDIA die Bildbeschreibung. |
 | Aufgaben und gemeinsame Chats | Die KI erfasst Zeitpläne mit dem gewählten Chatmodell. KI-Aufträge zur Laufzeit und KI-Antworten in geteilten Chats nutzen Nemotron 3 Ultra bei NVIDIA. Bei geteilten Chats erhält das Modell nur den gemeinsamen Textkontext. |
 | Wetter und Verkehr | **Plus → Wetter & Verkehr → Wer erhält welche Daten?** nennt je nach Eingabe Photon, Open-Meteo, OSRM, Overpass oder die Autobahn GmbH. Die [direkten Abfragen und Briefing-Befehle](#wetter-verkehr-und-vorlesen--v230) laufen ohne Chatmodell. Bei Fragen im Chat gehen die Frage und abgerufene Werkzeugergebnisse an NVIDIA. |
 
@@ -582,6 +583,14 @@ Unter **Einstellungen → Tools** steht **Automatische Tool-Aufrufe** ganz oben.
 - Bei aktivem SSH-Schalter kann man den SSH-Rechner wie bisher ausdrücklich auswählen, auch wenn automatische Tool-Aufrufe ausgeschaltet sind. Es gelten weiterhin die Freigaben des gekoppelten Rechners.
 - Beim Ausschalten bleiben Kopplung und bestehende Freigaben erhalten. Bereits gestartete Aufträge können weiterlaufen. Die Verwaltung bleibt zugänglich, etwa um eine Verbindung zu trennen.
 - **SSH-Rechner einrichten** und **Plus → SSH-Rechner** öffnen denselben Dialog für Kopplung, Status, Zugriffsrechte, Chat-Aufträge und Anleitungen. Änderungen in diesem Dialog werden direkt wirksam. **Abbrechen** in den Einstellungen macht sie nicht rückgängig.
+
+## Bilderzeugung und Eingabefeld · v23.6
+
+Über **Plus → Bild erzeugen** lässt sich eine Bildbeschreibung direkt senden. Wenn automatische Tool-Aufrufe aktiv sind, kann das Chatmodell das Werkzeug für einen Bildwunsch selbst aufrufen. Beide Wege verwenden [FLUX.1 Schnell](https://developers.cloudflare.com/workers-ai/models/flux-1-schnell/) über die Bindung `AI` des Cloudflare Workers. Die bisherige NVIDIA-Adresse für die Bilderzeugung entfällt. Die Bildanalyse bleibt unverändert.
+
+Das Eingabefeld nutzt den verfügbaren Platz zwischen dem Plus und den Bedienelementen rechts. Anhänge, Hinweise und Statusmeldungen folgen der Breite des Chatbereichs. Der Verlauf behält seine Lesebreite.
+
+Wenn du den Tab schließen oder den PC in den Energiesparmodus versetzen möchtest, wähle für Text- und Rechercheaufträge **Plus → Im Hintergrund bearbeiten**. Warte vor dem Schließen auf die Speicherbestätigung oder den Status „In der Warteschlange“. Der Worker speichert den Auftrag in D1 und prüft die Warteschlange jede Minute. Das Ergebnis erscheint beim erneuten Öffnen des Chats und unter **Geplante Aufgaben → Einmalige Hintergrundaufträge**. Normale Antworten und Bilder werden ohne diesen Hintergrundauftrag verarbeitet und können bei einem Verbindungsabbruch verloren gehen. Die Bilderzeugung ist im Hintergrundmodus nicht verfügbar.
 
 ## Update zur Roadmap · Weitere Bereiche im Tab Tools
 
