@@ -1,6 +1,6 @@
 # Offene Praxistests
 
-Stand v19.7 · 13. Dezember 2026
+Stand v19.7 · 14. Dezember 2026
 
 ## GitHub
 
@@ -40,7 +40,7 @@ Die automatisierten Tests verwenden simulierte Google-Antworten. Der Praxistest 
 
 ## Zurückgestellte Funktionen
 
-GitHub und Google Drive bleiben im Plus-Menü verfügbar. Die weitere Entwicklung folgt später. Die SSH-Weiterentwicklung ist seit v19.6 wieder aktiv.
+GitHub und Google Drive bleiben im Plus-Menü verfügbar. Die weitere Entwicklung folgt später. Die [SSH-Praxistests für v19.7](#ssh-v197-später-am-eigenen-rechner-testen) sind für später vorgemerkt.
 
 ## Google Drive
 
@@ -70,11 +70,46 @@ Relevante Dateien sind [drive.client.js](drive.client.js), [chat.html](chat.html
 - [x] Eigenes Programm für die Zeitzone im Terminal freigegeben und `UTC (+0000)` in Nemo erhalten.
 - [x] Mit v19.6 Git per APT auf dem SSH-Ziel installiert und anschließend per SSH die Version `git version 2.47.3` abgefragt. Beide Aufrufe lieferten Exitcode 0.
 
-**In v19.7 umgesetzt, am eigenen Gerät noch zu prüfen**
+### SSH v19.7 später am eigenen Rechner testen
 
-- [ ] **SSH-Kontext.** Auf „Möchtest du die Version prüfen?“ nach einer Git-Installation mit „JA“ antworten. Genau eine SSH-Abfrage der Git-Version erwarten. Bei einem Themenwechsel soll Nemo wieder frei unter den normalen Werkzeugen wählen.
-- [ ] **Bestätigungen.** Die Erklärung unter „Wann brauche ich einen Terminalcode?“ mit der Antwort auf „Was kannst du per SSH machen?“ vergleichen. Eingebaute Leseabfragen laufen direkt. Eigene Programme und Adminaktionen benötigen jedes Mal den Terminalcode.
-- [ ] **Deinstallation.** Auf einem dafür vorgesehenen Debian-Testsystem den [aktuellen Helfer](nemo-ssh-status.py) mit `--jobs --max-mode admin --allow-remove` starten. Ohne zusätzlichen Haken darf Nemo auch als Administrator keine Paketentfernung anfordern. Nach dem Aktivieren zunächst einen Auftrag mit Enter ohne Code ablehnen. Nur für ein entbehrliches Testpaket einen neuen Auftrag bestätigen, das Ergebnis am Ziel prüfen und die Freigabe zurücknehmen.
+**Noch offen.** Der Praxistest für Folgeantworten und das Entfernen von Paketen ist auf später verschoben. Git muss für den ersten Test weder neu installiert noch entfernt werden.
+
+#### Helfer starten
+
+1. Beende den bisherigen Befehlshelfer mit **Strg+C**. Lade den [aktuellen Helfer](nemo-ssh-status.py) in einen neuen Ordner. Alternativ kannst du ihn dort mit folgendem Befehl herunterladen.
+
+   ```bash
+   curl -fLO https://nemo-chat.hackguy-101010.workers.dev/nemo-ssh-status.py
+   ```
+
+2. Für den bisherigen SSH-Alias `localhost` genügt zum Lesen der erste Befehl. Für den späteren Deinstallationstest beende den Helfer und nutze den zweiten Befehl auf einem dafür vorgesehenen Debian-Testsystem. Ersetze bei einem anderen Ziel `localhost` durch den passenden Alias.
+
+   **Nur lesen**
+
+   ```bash
+   python3 nemo-ssh-status.py localhost --jobs
+   ```
+
+   **Administration mit optionaler Deinstallation**
+
+   ```bash
+   python3 nemo-ssh-status.py localhost --jobs --max-mode admin --allow-remove
+   ```
+
+3. Füge den Befehlscode aus Nemo nur im Terminal des Helfers ein. Falls er fehlt, kannst du unter **Plus → SSH-Rechner** den bisherigen Befehlszugang widerrufen und erneut aktivieren. Lass das Terminal offen.
+4. Öffne [Nemo Chat](https://nemo-chat.hackguy-101010.workers.dev/) und wähle **Plus → SSH-Rechner → Aktualisieren**. Jede neue Helfersitzung beginnt mit **Nur lesen**. Die Startoptionen legen die maximal möglichen Rechte fest. Die gespeicherte Freigabe gilt für alle Chats dieser Verbindung.
+
+#### Folgeantworten und Bestätigungen
+
+- [ ] **SSH-Kontext prüfen.** Aktiviere in den Einstellungen **Werkzeuge automatisch nutzen**. Wähle **Plus → SSH-Rechner → Auftrag im Chat schreiben** und sende „Zeige mir die Zeitzone. Schließe mit der Frage ‚Möchtest du die Git-Version prüfen?‘ ab.“ Antworte im selben Chat nur mit „JA“. Erwarte genau eine SSH-Abfrage mit `git --version` und keinen Browser-Python-Aufruf. Wechsle anschließend das Thema und prüfe, dass Nemo wieder die normalen Werkzeuge wählen kann.
+- [ ] **Bestätigungen vergleichen.** Frage „Was kannst du per SSH machen?“ und vergleiche die Antwort mit **Wann brauche ich einen Terminalcode?** Die eingebauten Versions- und Zeitzonenabfragen sowie freigegebene Python-Rechnungen und Pandoc-Umwandlungen laufen direkt. Jedes eigene Programm und jede Adminaktion brauchen einen neuen Einmalcode. Ein „Ja“ im Chat erteilt keine Rechte.
+
+#### Deinstallation schrittweise prüfen
+
+- [ ] **Sperre prüfen.** Starte den Helfer mit dem zweiten Befehl und aktualisiere den SSH-Dialog. Wähle **Administration** und **Administration freigeben**. Lass **Deinstallationen erlauben** ausgeschaltet. Eine Anfrage wie „Deinstalliere per SSH das Paket git“ darf keinen Entfernungsauftrag auslösen.
+- [ ] **Ablehnen testen.** Aktiviere den Haken **Deinstallationen erlauben** und wähle **Mit Deinstallationen freigeben**. Nenne im Chat ausdrücklich ein entbehrliches, installiertes Testpaket. Prüfe Ziel und Paketname bei `/usr/bin/dpkg --remove` im Terminal. Drücke Enter ohne Code. Das Paket muss installiert bleiben.
+- [ ] **Optional tatsächlich entfernen.** Nur wenn das Testpaket wirklich entfernt werden darf, fordere die Entfernung erneut an. Prüfe den Auftrag und gib den angezeigten Einmalcode innerhalb von 30 Sekunden im Terminal ein. Kontrolliere Exitcode und Paketstatus auf dem Ziel. Die eingebaute Aktion fordert weder `purge` noch `autoremove` an.
+- [ ] **Rechte zurücknehmen.** Entferne den Haken und wähle **Deinstallationen sperren**. Wechsle anschließend zu **Nur lesen** und speichere mit **Freigabe übernehmen**. Wartende Aufträge verfallen. Laufende Programme können weiterarbeiten.
 
 **Weitere Tests mit dem [Helfer für v19.7](nemo-ssh-status.py)**
 
