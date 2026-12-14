@@ -592,3 +592,15 @@ Für spätere Versionen sind unter **Einstellungen → Tools** folgende Bereiche
 - [ ] Passwortmanager mit separater Freigabe je Chat
 - [ ] Lokale Ordner mit getrennten Lese- und Schreibrechten
 - [ ] Terminal-Sandbox auf dem eigenen PC. Für die Umsetzung bleibt die ausdrückliche Genehmigung erforderlich.
+
+## Benutzerdefinierte Modelle
+
+### Erstes Update · Eigener API-Endpunkt und API-Schlüssel
+
+- [ ] Benutzerdefinierte Modelle als eigene Einträge anlegen, bearbeiten und im Chat auswählen. Für jeden Eintrag einen Anzeigenamen, die Modell-ID, die URL des API-Endpunkts und den API-Schlüssel hinterlegen. In dieser ersten Ausbaustufe ist ausschließlich die API-Anbindung mit eigener URL und Schlüssel vorgesehen.
+- [ ] Den Schlüssel geschützt speichern und nur an den zugehörigen Endpunkt senden. In der Modellauswahl anzeigen, wo das Modell läuft und welcher Dienst die Chatdaten erhält. Unbekannte Angaben klar kennzeichnen.
+
+### Späteres Update · Kontoanmeldung und lokale Erkennung
+
+- [ ] Claude und ChatGPT als benutzerdefinierte Modelle über die Anmeldung beim jeweiligen Anbieter einbinden. Nutzer sollen weder eine Endpunkt-URL noch einen API-Schlüssel eingeben müssen. Vor der Umsetzung prüfen, welche offiziellen Anmeldeverfahren den Modellzugriff aus Nemo erlauben.
+- [ ] Eine lokal laufende Ollama-Instanz und ihre installierten Modelle automatisch erkennen. Nutzer können gefundene Modelle direkt übernehmen und im Chat als lokal auswählen, ohne URL oder API-Schlüssel einzugeben.
