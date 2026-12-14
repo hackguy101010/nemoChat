@@ -13,7 +13,7 @@ function placeResult(feature) {
   const url=objectType && Number.isSafeInteger(p.osm_id) && p.osm_id>0
     ? 'https://www.openstreetmap.org/'+objectType+'/'+p.osm_id
     : 'https://www.openstreetmap.org/?mlat='+lat+'&mlon='+lon+'#map=16/'+lat+'/'+lon;
-  return { title, address, url, lat, lon, area:p.type==='city'||p.osm_value==='city',
+  return { title, address, url, lat, lon, countryCode:p.countrycode, area:p.type==='city'||p.osm_value==='city',
     content:[address,'Koordinaten: '+lat+', '+lon].filter(Boolean).join('\n') };
 }
 

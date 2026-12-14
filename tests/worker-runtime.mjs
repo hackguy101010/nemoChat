@@ -31,6 +31,23 @@ export default {
     await request('/api/projects',200,{cookie:access});
     await request('/api/task-plans',200,{cookie:access});
 
+    // Exercise a due traffic briefing inside workerd with a fixed, local feed.
+    await request('/api/outlook',400,{cookie:access,body:{kind:'traffic',place:'A4',day:7}});
+    const scheduledTime=Date.now()-1000;
+    await env.DB.prepare("INSERT INTO task_plans(id,task,days_mask,local_time,time_zone,revision,updated_at,enabled,next_at) VALUES('road','/verkehr A4',127,'07:00','Europe/Berlin',1,?,1,?)")
+      .bind(scheduledTime,scheduledTime).run();
+    const original=globalThis.fetch;
+    try{
+      globalThis.fetch=async url=>{
+        const service=String(url).split('/').at(-1);
+        return Response.json({[service]:service==='warning'?[{title:'A4 lokal',delayTimeValue:'8'}]:[]});
+      };
+      await worker.scheduled({scheduledTime},env,ctx);
+      const run=await env.DB.prepare("SELECT state,result,sources FROM task_runs WHERE plan_id='road'").first();
+      check(run?.state==='done'&&run.result.includes('+8 Min.')&&run.sources.includes('Autobahn GmbH'),'Missing traffic briefing');
+      check(/\d{4}-\d\d-\d\d \d\d:\d\d/.test(run.result),'Invalid Berlin time');
+    }finally{globalThis.fetch=original}
+
     const renewed=await request('/api/auth/refresh',200,{cookie:refresh,body:{}});
     const newAccess=renewed.headers.getSetCookie()[0].split(';')[0];
     await request('/api/ping',200,{cookie:newAccess});

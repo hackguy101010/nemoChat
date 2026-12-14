@@ -2,7 +2,7 @@
 
 ## Geplante Erweiterungen
 
-Stand 14. Dezember 2026 · Die folgenden zehn Punkte sind für schrittweise, einzeln prüfbare Erweiterungen vorgemerkt. Reihenfolge und Versionsnummern sind offen. Die [offenen Praxistests](OFFENE_ARBEITEN.md) bleiben separat erfasst.
+Stand 14. Dezember 2026 · Diese Übersicht enthält geplante Erweiterungen und bereits umgesetzte Punkte. Reihenfolge und Versionsnummern sind offen. Die [offenen Praxistests](OFFENE_ARBEITEN.md) bleiben separat erfasst.
 
 ### Persönlicher KI-Assistent im Chat
 
@@ -41,11 +41,11 @@ Stand 14. Dezember 2026 · Die folgenden zehn Punkte sind für schrittweise, ein
 
 ### Wetter- und Verkehrs-APIs
 
-- [ ] Wettervorhersagen und aktuelle Verkehrsdaten für gewählte Orte, Strecken und Zeiten abrufen. Quelle und Datenstand anzeigen. Die Ergebnisse sollen auch für Briefings und Erinnerungen verfügbar sein.
+- [x] **v23.0** · Wettervorhersagen und aktuelle Verkehrsdaten für gewählte Orte, Strecken und Zeiten abrufen. Quelle und Datenstand anzeigen. Die Ergebnisse sollen auch für Briefings und Erinnerungen verfügbar sein.
 
 ### Text-to-Speech
 
-- [ ] Die vorhandene Vorlesefunktion im Browser für längere Antworten und mobile Geräte prüfen und erweitern. Mögliche Bedienoptionen sind Stimmenauswahl, Sprechtempo, Pause und Fortsetzen.
+- [x] **v23.0** · Lange Antworten und Wetter- und Verkehrsberichte abschnittsweise vorlesen, Stimme und Tempo wählen, pausieren und fortsetzen. Die mobile Bedienung ist mit Touch-Simulation geprüft. Hörtests auf echten Geräten sind offen.
 
 ### Passwortmanager für Assistenten und Agenten
 
@@ -66,7 +66,7 @@ Ab jetzt gibt es für Nutzer genau zwei Versionsbestandteile **X.Y**. Bereits ve
 - **Y** steigt pro veröffentlichtem Update mit Fehlerbehebungen, Verbesserungen oder kleineren Unterfunktionen. Mehrere Testschritte für denselben Ausbau bleiben innerhalb derselben Hauptversion. Auch reine Fehlerkorrekturen erhalten keine dritte Zahl.
 - Änderungen nur an der Roadmap, Dokumentation oder Testliste lassen die App-Version unverändert.
 
-Die SSH-Erweiterung folgte als **v19.7** auf **v19.6**. Die Chatfreigaben kamen mit **v20.0**, die erweiterte Bildanalyse mit **v21.0**. Die neue Anmeldung mit Passkeys ist **v22.0**. Die Umstellung der Routen auf Hono folgt als **v22.1**.
+Die SSH-Erweiterung folgte als **v19.7** auf **v19.6**. Die Chatfreigaben kamen mit **v20.0**, die erweiterte Bildanalyse mit **v21.0**. Die neue Anmeldung mit Passkeys ist **v22.0**. Die Umstellung der Routen auf Hono folgte als **v22.1**. Wetter, Verkehr und Vorlesen kommen mit **v23.0**.
 
 ## Eingabe und Hinweise · v9.6
 
@@ -477,3 +477,36 @@ Der Worker prüft die Sitzung zentral vor den geschützten Routen. `auth.js` ver
 Die privaten API-Routen haben eine gemeinsame Prüfung für Herkunft und Sitzung. Für die Bedienung bleibt alles beim Alten. Bereits ausgestellte Sitzungen und registrierte Passkeys bleiben verwendbar. Für das Update sind keine neuen Cloudflare-Einstellungen erforderlich.
 
 Der [Framework-Vergleich](BACKEND.md) dokumentiert die Entscheidung und beschreibt, wo weitere Routen registriert werden. Die automatisierten Tests prüfen jetzt auch die Cloudflare-Laufzeit mit einer temporären lokalen D1-Datenbank.
+
+## Wetter, Verkehr und Vorlesen · v23.0
+
+Öffne **Plus → Wetter & Verkehr**. Wähle **Wetter**, **Verkehr** oder **Beides** und gib einen öffentlichen Ort ein. Für eine Strecke ergänze das Ziel. **Verkehr** akzeptiert auch eine einzelne deutsche Autobahn wie `A4`. Der Dialog zeigt den ersten Treffer der Ortssuche. Prüfe bei gleichnamigen Orten die Region und ergänze bei Bedarf die Postleitzahl.
+
+- **Wetter** zeigt für jeden gewählten Ort Temperatur, Wetterlage, Wind, Niederschlagswahrscheinlichkeit, die folgenden bis zu vier Stunden und eine aufklappbare Siebentagesübersicht. Die Tageswerte stehen für Tiefst- und Höchsttemperatur sowie die höchste stündliche Niederschlagswahrscheinlichkeit. Die gewählte Uhrzeit gilt jeweils am Ort. Bei einer Strecke gelten die Angaben für Start und Ziel zur gewählten Ortszeit. Nemo berechnet keine Ankunftszeit.
+- **Verkehr** berücksichtigt deutsche Autobahnen in beiden Richtungen. Bei einem Ort werden Meldungen im Umkreis von etwa 20 km gefiltert, bei Strecken nahe den vom Routenplaner ermittelten Autobahnabschnitten. Nemo prüft bis zu vier Autobahnen und zeigt maximal zwölf Meldungen. Verzögerungen gehören zur jeweiligen Fahrtrichtung und Meldung. Die tatsächliche Verkehrslage kann abweichen. Eine leere Liste bestätigt keine freie Fahrt.
+- **Jetzt** zeigt bei Verkehr auch aktuelle Warnungen, soweit verfügbar mit Geschwindigkeit und Zeitverlust. Für spätere Stunden in Berliner Zeit zeigt Nemo nur Sperrungen und Baustellen mit passendem Zeitfenster. Eine Stauvorhersage ist damit nicht möglich. Fehlende Daten und Ausfälle einzelner Dienste sind ausgewiesen.
+- **In Entwurf** ergänzt die aktuelle Nachricht mit Bericht und Quellen. Der Text wird erst beim Senden an das Chatmodell übergeben. Im normalen Chat kann Nemo bei aktivierten Werkzeugen selbst Daten abrufen, etwa auf „Wie wird das Wetter in Dresden morgen um 8 Uhr?“ oder „Gibt es aktuell Staus zwischen Dresden und Leipzig?“.
+- **Briefing planen** öffnet einen ungespeicherten Vorschlag für täglich 07:00 Uhr. Prüfe Wochentage, Zeitzone, Ausführungszeit und Aktivierung. Erst **Speichern** übernimmt den Zeitplan. Bei jeder Ausführung ruft Nemo die Daten neu ab. Ergebnisse und Benachrichtigungen verwenden die vorhandenen geplanten Aufgaben. Für Benachrichtigungen muss das Gerät dort angemeldet sein.
+
+### Beispiele für den Zeitplan
+
+| Auftrag | Ergebnis beim Ausführen |
+| --- | --- |
+| `/wetter Dresden` | Aktuelles Wetter mit Wochenüberblick |
+| `/verkehr A4` | Aktuelle Meldungen für die A4 |
+| `/fahrt Dresden → Leipzig` | Wetter an beiden Orten und aktueller Autobahnverkehr |
+| `/fahrt Dresden → Leipzig \| +1 08:00` | Wetter und bekannte Baustellen und Sperrungen für morgen um 08:00 Uhr |
+
+Den Befehl als ganzen Auftrag verwenden. Hinter dem senkrechten Strich steht der relative Tag von `+0` bis `+6` mit voller Stunde. So bleibt „morgen“ auch bei wiederkehrenden Aufträgen korrekt. Die Ausführungszeit des Briefings ist davon unabhängig. Wähle für den aktuellen Verkehr einen Auftrag ohne Zeitangabe. Diese Befehle brauchen weder Modellschlüssel noch Projekt- oder Chatkontext.
+
+### Datenquellen und Privatsphäre
+
+- Die bestehende Ortssuche über [Photon](https://photon.komoot.io/) erhält die Suchbegriffe. [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright) liefern die Kartengrundlage. Für die Streckenberechnung erhält [OSRM von FOSSGIS](https://routing.openstreetmap.de/) die Koordinaten von Start und Ziel. [Overpass](https://overpass-api.de/) erhält für die Umkreissuche den gerundeten Ort. Bei Ausfall gibt es für einige Städte eine gekennzeichnete Auswahl wichtiger Autobahnen.
+- Wetterdaten von [Open-Meteo](https://open-meteo.com/) unter [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Nemo fragt Koordinaten ab, rundet Modellwerte und übersetzt Wettercodes. Für die private Nutzung ist kein neuer Schlüssel erforderlich. Bei einer anderen Nutzung die [Nutzungsbedingungen](https://open-meteo.com/en/terms) prüfen.
+- Der [Verkehrsdienst der Autobahn GmbH](https://www.autobahn.de/betrieb-verkehr/baustellenkarte) erhält Autobahnnummern. Nemo filtert die Meldungen im Worker. Die Ansicht zeigt die Abrufzeit, bei Verkehr zusätzlich den ältesten verfügbaren HTTP-Zeitstempel. Beginn und Ende beziehen sich auf das Ereignis. Antworten mit mehr als 15 Minuten altem HTTP-Datum verwirft Nemo. Der Worker darf Wetterantworten fünf Minuten und Verkehrsmeldungen eine Minute zwischenspeichern.
+
+### Sprachausgabe
+
+Unter einer Antwort oder im Bericht **Vorlesen** wählen. Die Leiste bleibt beim Scrollen erreichbar. Stimme und Sprechtempo von 0,75× bis 2× merkt sich der Browser auf diesem Gerät. Nur die beiden Einstellungen werden dafür gespeichert. Codeblöcke, Formeln und lange Links werden beim Vorlesen gekürzt. **Pause** und **Fortsetzen** verwenden die letzte gemeldete Wortgrenze. Ohne Wortgrenzen beginnt der aktuelle kurze Abschnitt erneut. **Stopp**, ein Chatwechsel oder das Schließen des Berichts beendet die Wiedergabe.
+
+Nemo nutzt die Sprachausgabe des Browsers. Stimmen und Verfügbarkeit hängen vom Betriebssystem ab. Die automatische Auswahl bevorzugt lokale deutsche Stimmen. Bei Online-Stimmen kann der Sprachdienst den Text verarbeiten.

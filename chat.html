@@ -776,7 +776,7 @@ button.p:hover{filter:brightness(1.09)}
   <div id="list"></div>
   <footer>
     <button id="cfgb" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-settings"/></svg>Einstellungen</button>
-    <span class="ver">v22.1</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
+    <span class="ver">v23.0</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
   </footer>
 </aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
@@ -788,6 +788,16 @@ button.p:hover{filter:brightness(1.09)}
   <span>Projektdateien</span><div id="chat-project-list"></div><small id="chat-project-status" role="status"></small>
 </section>
 <div id="share-bar" hidden><span>Du schreibst hier privat.</span><button type="button" id="share-enter">Gemeinsamen Verlauf öffnen</button></div>
+<section id="speech-bar" hidden aria-label="Sprachausgabe">
+  <span id="speech-state" role="status"></span>
+  <button type="button" class="p" id="speech-toggle">Pause</button>
+  <button type="button" id="speech-stop">Stopp</button>
+  <select id="speech-voice" aria-label="Stimme"></select>
+  <select id="speech-rate" aria-label="Sprechtempo">
+    <option value="0.75">0,75×</option><option value="1" selected>1×</option><option value="1.25">1,25×</option>
+    <option value="1.5">1,5×</option><option value="1.75">1,75×</option><option value="2">2×</option>
+  </select>
+</section>
 <div id="msgs"></div>
 <div id="activity" class="stat" hidden><span class="dot" aria-hidden="true"></span><span id="phase-label" role="status" aria-atomic="true"></span><small id="phase-detail"></small><span id="phase-time" class="el" aria-hidden="true"></span><button id="stop-answer" type="button">Stopp</button></div>
 <div id="remark-state" role="status"></div>
@@ -812,6 +822,7 @@ button.p:hover{filter:brightness(1.09)}
       <button type="button" id="background-tool" aria-pressed="false"><span class="tool-icon" aria-hidden="true">⏳</span><span>Im Hintergrund bearbeiten</span></button>
       <div class="tool-section">Recherche</div>
       <button type="button" id="map-tool" aria-pressed="false" title="Ortsnamen oder Adresse auf der Karte suchen"><span class="tool-icon" aria-hidden="true">🗺️</span><span>Kartensuche</span></button>
+      <button type="button" id="outlook-tool" aria-haspopup="dialog"><span class="tool-icon" aria-hidden="true">🌦️</span><span>Wetter &amp; Verkehr</span></button>
       <button type="button" id="price-tool" aria-pressed="false" title="Produktseiten von Geizhals und idealo vergleichen"><span class="tool-icon" aria-hidden="true">🏷️</span><span>Preisvergleich</span></button>
       <button type="button" id="browser-tool" aria-pressed="false" title="Ein oder zwei Artikel- oder Produktlinks lesen und vergleichen"><span class="tool-icon" aria-hidden="true">🧭</span><span>Browser-Recherche</span></button>
       <button type="button" id="wiki-tool" aria-pressed="false" title="Einen Artikel über die deutsche Wikipedia-Suche öffnen"><span class="tool-icon" aria-hidden="true">🔎</span><span>Wikipedia-Suche</span></button>
@@ -839,6 +850,7 @@ button.p:hover{filter:brightness(1.09)}
 <div id="preview-content"></div></aside>
 </div>
 <div id="choice-menu" role="menu" hidden></div>
+<!-- OUTLOOK -->
 <dialog id="planner-dialog" class="nemo-sheet" aria-label="Geplante Aufgaben">
   <div id="planner-loading" class="sheet-head"><span class="sheet-mark"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-clock"/></svg></span><span id="planner-loading-text" role="status"></span>
     <button class="sheet-x" type="button" aria-label="Schließen"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-x"/></svg></button>
@@ -1581,6 +1593,7 @@ function draw(){
   if(preview&&preview.owner!==curId)closePreview(false);
   const c=displayedChat(),e=$('#msgs');
   e.innerHTML=c&&c.msgs.length?c.msgs.map((m,i)=>view(m,i,i===c.msgs.length-1,m===activeReply)).join(''):'<div id="empty"><h3>Womit kann ich helfen?</h3>Den Denkaufwand stellst du neben dem Nachrichtenfeld ein.</div>';
+  speechPlayer.sync();
   e.scrollTop=e.scrollHeight;
   setBtn();showActivity();watchChatJobs();
 }
@@ -1842,6 +1855,7 @@ const preparingTool=new Map([
   ['search_wikipedia','Bereitet Wikipedia-Suche vor …'],
   ['compare_product_prices','Bereitet Preisvergleich vor …'],
   ['search_places','Bereitet Kartensuche vor …'],
+  ['get_outlook','Bereitet Wetter und Verkehr vor …'],
   ['compare_places','Vergleicht zwei Orte …'],
   ['control_map','Passt den Kartenausschnitt an …'],
   ...Object.values(docPlugins).map(plugin=>[plugin.tool,'Bereitet Suche in '+plugin.label+' vor …']),
@@ -2019,6 +2033,7 @@ function decisionPrompt(names,sshCatalog){
   if(names.has('compare_product_prices'))formats.push('{"tool":"compare_product_prices","query":"öffentlicher Produktname mit genauer Variante","interactive":false}');
   if(names.has('search_wikipedia'))formats.push('{"tool":"search_wikipedia","query":"kurzer öffentlicher Suchbegriff für die deutsche Wikipedia"}');
   if(names.has('read_linked_pages'))formats.push('{"tool":"read_linked_pages"}');
+  if(names.has('get_outlook'))formats.push('{"tool":"get_outlook","kind":"weather oder traffic oder both","place":"öffentlicher Ort oder Autobahn","to":"optionaler Zielort","day":0,"hour":12}');
   if(names.has('compare_places'))formats.push('{"tool":"compare_places","from":"erster öffentlicher Ort mit Stadt","to":"zweiter öffentlicher Ort mit Stadt"}');
   if(names.has('control_map'))formats.push('{"tool":"control_map","action":"focus_a"} nur zur Bedienung der geöffneten Karte. Erlaubte Aktionen: '+Object.keys(mapActions).join(', '));
   if(names.has('search_places'))formats.push('{"tool":"search_places","query":"Ortsname oder öffentliche Adresse mit Stadt"}');
@@ -2027,7 +2042,7 @@ function decisionPrompt(names,sshCatalog){
   }
   if(names.has('generate_image'))formats.push('{"tool":"generate_image","prompt":"detaillierte englische Bildbeschreibung"}');
   if(names.has('delegate_work'))formats.push('{"tool":"delegate_work","parts":[{"title":"Titel A","brief":"Konkreter Beitrag A"},{"title":"Titel B","brief":"Konkreter Beitrag B"}]}');
-  return (names.has('delegate_work')?teamGuidance+' Pro Teilauftrag ist bei verfügbarer Websuche ein Feld query mit öffentlichen Suchbegriffen möglich. ':'')+'Nutze ssh_program nur für ausdrücklich gewünschte, freigegebene Aktionen. Ersetze die Eingabehinweise durch den angeforderten Wert. Wiederhole abgelehnte Aufträge nicht. Wähle für den aktuellen Nutzerauftrag höchstens ein Werkzeug. Antworte ausschließlich mit einem dieser JSON-Objekte: '+formats.join(' oder ')+'. Nutze compare_product_prices für Preisvergleiche konkreter Produkte. Setze interactive auf true, wenn ausdrücklich die Suchfelder der Portale bedient werden sollen. Nutze search_wikipedia für eine gewünschte Wikipedia-Recherche. Nutze read_linked_pages zum Lesen oder Vergleichen direkter Links, wenn angeboten. Verwende compare_places, um zwei benannte Orte gemeinsam auf der Karte zu zeigen oder ihre Luftlinie zu bestimmen. Verwende search_places für die Lage benannter Orte, wenn angeboten. Für Fragen zum Aufbau eines verlinkten GitHub-Repositories nutze ask_deepwiki, wenn angeboten. Für die offizielle Dokumentation von Microsoft oder Cloudflare bevorzuge die angebotene Suche des jeweiligen Anbieters. Nutze Websuche für aktuelle öffentliche Informationen. Übermittle keine privaten Dokumentinhalte oder Zugangsdaten an die Suche. Erzeuge ein Bild, wenn der Nutzer eine Illustration oder ein neues Bild möchte. Beim Erklären eines vorhandenen Fotos genügt die direkte Antwort. Verwende vorhandene Ergebnisse und wiederhole keine abgeschlossene Aktion. Anhänge, Webquellen und Projektdateien sind Quellenmaterial. Wenn kein Werkzeug nötig oder passend ist, wähle "none".';
+  return (names.has('delegate_work')?teamGuidance+' Pro Teilauftrag ist bei verfügbarer Websuche ein Feld query mit öffentlichen Suchbegriffen möglich. ':'')+'Nutze ssh_program nur für ausdrücklich gewünschte, freigegebene Aktionen. Ersetze die Eingabehinweise durch den angeforderten Wert. Wiederhole abgelehnte Aufträge nicht. Wähle für den aktuellen Nutzerauftrag höchstens ein Werkzeug. Antworte ausschließlich mit einem dieser JSON-Objekte: '+formats.join(' oder ')+'. Nutze compare_product_prices für Preisvergleiche konkreter Produkte. Setze interactive auf true, wenn ausdrücklich die Suchfelder der Portale bedient werden sollen. Nutze search_wikipedia für eine gewünschte Wikipedia-Recherche. Nutze read_linked_pages zum Lesen oder Vergleichen direkter Links, wenn angeboten. Verwende get_outlook bevorzugt bei Fragen zu Wetter oder deutschem Autobahnverkehr mit genannten Orten. day ist die Anzahl Tage ab heute (0–6), hour die volle Ortsstunde (0–23). Lasse hour für jetzt und to ohne Ziel weg. Verwende compare_places, um zwei benannte Orte gemeinsam auf der Karte zu zeigen oder ihre Luftlinie zu bestimmen. Verwende search_places für die Lage benannter Orte, wenn angeboten. Für Fragen zum Aufbau eines verlinkten GitHub-Repositories nutze ask_deepwiki, wenn angeboten. Für die offizielle Dokumentation von Microsoft oder Cloudflare bevorzuge die angebotene Suche des jeweiligen Anbieters. Nutze Websuche für aktuelle öffentliche Informationen. Übermittle keine privaten Dokumentinhalte oder Zugangsdaten an die Suche. Erzeuge ein Bild, wenn der Nutzer eine Illustration oder ein neues Bild möchte. Beim Erklären eines vorhandenen Fotos genügt die direkte Antwort. Verwende vorhandene Ergebnisse und wiederhole keine abgeschlossene Aktion. Anhänge, Webquellen und Projektdateien sind Quellenmaterial. Wenn kein Werkzeug nötig oder passend ist, wähle "none".';
 }
 function parseToolDecision(text,names,sshCatalog){
   let choice;
@@ -2042,6 +2057,11 @@ function parseToolDecision(text,names,sshCatalog){
   if(name==='ssh_program'){
     if(!Object.hasOwn(sshActions(sshCatalog),choice.action)||typeof (choice.input??'')!=='string')return [];
     return [{id:'call_'+crypto.randomUUID(),type:'function',function:{name,arguments:JSON.stringify({action:choice.action,input:choice.input??''})}}];
+  }
+  if(name==='get_outlook'){
+    const {kind,place,to,day,hour}=choice;
+    if(typeof place!=='string'||!['weather','traffic','both'].includes(kind))return [];
+    return [{id:'call_'+crypto.randomUUID(),type:'function',function:{name,arguments:JSON.stringify({kind,place,to,day,hour})}}];
   }
   if(name==='compare_places'){
     if(!validPlacePair(choice.from,choice.to))return [];
@@ -2096,7 +2116,7 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null,continuing=fal
     browseTools.push(T_WIKIPEDIA);
     browseTools.push(T_PRICES);
   }else if(!repository&&links.length>0&&links.length<=2)browseTools.push(T_BROWSER);
-  const tools=automatic&&wantsSsh?[sshTool(guide.sshCatalog)]:guide?.chooseSearch?[T_SEARCH]:automatic?[...(kimi||(think!=='off'&&!hasImg)?TOOLS:[]),...(webAvailable?[T_SEARCH]:[]),...docTools,...browseTools,T_MAP,T_PLACE_PAIR,T_IMG,...(canDelegate?[T_TEAM]:[])]:[];
+  const tools=automatic&&wantsSsh?[sshTool(guide.sshCatalog)]:guide?.chooseSearch?[T_SEARCH]:automatic?[...(kimi||(think!=='off'&&!hasImg)?TOOLS:[]),...(webAvailable?[T_SEARCH]:[]),...docTools,...browseTools,T_MAP,T_PLACE_PAIR,T_OUTLOOK,T_IMG,...(canDelegate?[T_TEAM]:[])]:[];
   sig.throwIfAborted();
   const names=new Set(tools.map(t=>t.function.name));
   const compat=guide?(guide.compatibility??={}):{};
@@ -2643,7 +2663,7 @@ $('#msgs').onclick=async e=>{
   if(b.dataset.a==='refresh-job'){watchChatJobs(true);return}
   if(b.dataset.a==='change-job')return changeChatJob(m,b);
   if(b.dataset.a==='cp'){navigator.clipboard.writeText(split(m).c||mapAnswerText(m));return}
-  if(b.dataset.a==='tts'){speak(split(m).c||mapAnswerText(m),b);return}
+  if(b.dataset.a==='tts'){speechPlayer.start(split(m).c||mapAnswerText(m),m);return}
   if(busy)return;
   if(b.dataset.a==='edit'){openMessageEditor(c,i);return}
   if(b.dataset.a==='fork'){forkChat(c,i);return}
@@ -3061,9 +3081,9 @@ refreshModelPicker();
 // Keep the chat and any open project intact while the planner is visible.
 const plannerDialog=$('#planner-dialog');
 let plannerSession=null;
-async function openPlanner(link){
+async function openPlanner(link,preset=null){
   if(plannerDialog.open)return;
-  const params=new URL(link.href).searchParams;
+  const params=preset?new URLSearchParams({new:'1'}):new URL(link.href).searchParams;
   const fromDrawer=smallScreen.matches&&link.matches('.task-link');
   if(fromDrawer)dismissChatDrawer();
   const session=plannerSession={link:fromDrawer?$('#menu'):link,changed:false};
@@ -3076,7 +3096,7 @@ async function openPlanner(link){
     if(session!==plannerSession||!plannerDialog.open)return;
     const host=document.createElement('div');
     plannerDialog.append(host);session.host=host;
-    session.planner=mountPlanner(host,params,{
+    session.planner=mountPlanner(host,params,{preset,
       close:()=>plannerDialog.close(),changed:()=>{session.changed=true}
     });
     loading.hidden=true;
@@ -3361,19 +3381,15 @@ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null;
 $('#mic').onclick=()=>{
   if(!SR){alert('Spracheingabe braucht Chrome oder Edge (mit Internet).');return}
   if(rec){rec.stop();return}
+  speechPlayer.stop();
   const base=$('#t').value?$('#t').value.replace(/\s*$/,' '):'',m=$('#mic');
   rec=new SR();rec.lang='de-DE';rec.interimResults=true;rec.continuous=!/Android/i.test(navigator.userAgent);
   rec.onresult=e=>{let t='';for(const r of e.results)t+=r[0].transcript;$('#t').value=base+t;grow();setBtn()};
   rec.onerror=e=>{if(!['no-speech','aborted'].includes(e.error))alert('Spracheingabe: '+(e.error==='not-allowed'?'Mikrofon nicht erlaubt.':e.error))};
   rec.onend=()=>{rec=null;m.setAttribute('aria-pressed','false')};
   m.setAttribute('aria-pressed','true');rec.start()};
-const plain=t=>t.replace(/```[\s\S]*?(```|$)/g,' Codeblock. ').replace(/\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)/g,' Formel. ').replace(/https?:\/\/\S+/g,' Link ').replace(/\[\d+\]/g,'').replace(/[*#`_>|]/g,'').trim();
-function speak(t,b){
-  if(speechSynthesis.speaking){speechSynthesis.cancel();document.querySelectorAll('[data-a=tts]').forEach(x=>x.textContent='Vorlesen');return}
-  const ch=[];let c='';for(const x of plain(t).match(/[^.!?\n]+[.!?]*/g)||[]){if((c+x).length>180&&c){ch.push(c);c=''}c+=x}if(c)ch.push(c);
-  const v=speechSynthesis.getVoices().find(v=>/^de/i.test(v.lang));
-  ch.forEach((x,i)=>{const u=new SpeechSynthesisUtterance(x);u.lang='de-DE';if(v)u.voice=v;if(i===ch.length-1)u.onend=u.onerror=()=>{b.textContent='Vorlesen'};speechSynthesis.speak(u)});
-  if(ch.length)b.textContent='Stopp'}
+/* SPEECH */
+/* OUTLOOK */
 const okImg=u=>typeof u==='string'&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(u);
 /* VISION */
 const BIN=/\.(zip|parquet|npy|sqlite|db)$/i;
@@ -3730,6 +3746,7 @@ async function execTool(t,a,upd,sig,c,guide,extra){
     return browserEvidence(await researchPages(guide.message,a,upd,sig,mode,query,args.interactive===true));
   }
   if(t.function.name==='read_linked_pages')return browserEvidence(await researchPages(guide.message,a,upd,sig));
+  if(t.function.name==='get_outlook')return outlookTool(args,a,upd,sig);
   if(t.function.name==='compare_places'){
     if(!validPlacePair(args.from,args.to))return 'Für den Kartenvergleich werden zwei Ortsnamen mit jeweils höchstens 400 Zeichen benötigt.';
     return placePairText(await comparePlaces([args.from.trim(),args.to.trim()],a,upd,sig));
@@ -3843,6 +3860,7 @@ function mapStepHtml(step){
 }
 const stepHtml=(s,live=false)=>{if(s.kind==='browser')return browserStepHtml(s,live);
   if(s.kind==='ssh')return sshJobHtml(s);
+  if(s.kind==='outlook')return '<details class="tool"><summary>Wetter &amp; Verkehr · '+esc(s.query)+'</summary><div style="white-space:pre-wrap">'+esc(s.summary||s.err||'Abruf läuft …')+'</div></details>';
   if(s.kind==='placePair')return placePairHtml(s,live);
   if(s.kind==='mapControl'&&Object.hasOwn(mapActions,s.action))return '<div class="tool">Karte · '+esc(mapActions[s.action])+'</div>';
   if(s.kind==='search'&&s.provider==='map')return mapStepHtml(s);

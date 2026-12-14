@@ -11,7 +11,7 @@ function loadMarkdown(){
   });
 }
 
-export function mountPlanner(host,linkParams,{close,changed}={}){
+export function mountPlanner(host,linkParams,{close,changed,preset}={}){
 const root=host.shadowRoot||host.attachShadow({mode:'open'});
 const lifecycle=new AbortController();
 const embedded=Boolean(close);
@@ -417,7 +417,14 @@ async function refresh(message=''){
     $('background-list').hidden=!background.childElementCount;
     $('plans').replaceChildren(fragment);$('background-plans').replaceChildren(background);
     if(!draft)status(message);
-    if(startNew&&!draft&&!requestedPlan){startNew=false;resetUrl();openEditor()}
+    if(startNew&&!draft&&!requestedPlan){
+      startNew=false;resetUrl();openEditor();
+      if(preset){
+        review({task:preset,days:week,time:'07:00',zone:browserZone,enabled:true},
+          'Wähle die Tage und Uhrzeit. Der Abruf wird erst mit dem Speichern aktiv.');
+        dirty=true;
+      }
+    }
     if(requestedPlan && !draft){
       const plan=plans.find(p=>p.id===requestedPlan);requestedPlan=null;
       if(plan && Number.isSafeInteger(requestedRun) && requestedRun>0 && requestedRun<Number.MAX_SAFE_INTEGER)openHistory(plan,requestedRun);

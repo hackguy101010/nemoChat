@@ -17,6 +17,9 @@ import chatAgents from './chat-agents.client.js';
 import shareOwner from './share-owner.client.js';
 import sharedClient from './shared-view.client.js';
 import sharedView from './shared-view.html';
+import outlookClient from './outlook.client.js';
+import speechClient from './speech.client.js';
+import outlookView from './outlook-view.html';
 import visionClient from './vision.client.js';
 import chatPage from './chat.html';
 import plannerPage from './aufgaben.html';
@@ -33,6 +36,9 @@ FILES['/sw.js'] = {t:'text/javascript; charset=utf-8', b:serviceWorker};
 FILES['/assets/shared-chat.js'] = {t:'text/javascript; charset=utf-8',b:sharedClient+'\nstartGuest();'};
 
 const chatHtml=chatPage
+  .replace('/* OUTLOOK */',()=>outlookClient)
+  .replace('/* SPEECH */',()=>speechClient)
+  .replace('<!-- OUTLOOK -->',()=>outlookView)
   .replace('/* VISION */',()=>visionClient)
   .replace('<!-- SHARED VIEW -->',()=>sharedView)
   .replace('/* CHAT SHARING */',()=>sharedClient+'\n'+shareOwner)

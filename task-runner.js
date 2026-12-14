@@ -1,3 +1,4 @@
+import { scheduledOutlook, getOutlook } from './outlook.js';
 import { completion, search, retryable, isTransportError } from './task-model.js';
 import { checkActiveRun, delegationPrompt, readParts, planParts, executeParts } from './task-agents.js';
 import { nextOccurrence } from './task-clock.js';
@@ -57,6 +58,12 @@ async function projectBackground(db,run,plan) {
 }
 
 async function executeTask(env, run) {
+  const request=scheduledOutlook(run.task);
+  if(request){
+    await checkActiveRun(env.DB,run);
+    const report=await getOutlook(request).catch(error=>{throw retryable(error.message)});
+    return {result:report.summary,sources:report.sources};
+  }
   if (!env.NVIDIA_API_KEY) throw new Error('Der KI-Schlüssel fehlt in Cloudflare.');
   const localFormat = new Intl.DateTimeFormat('de-DE',{timeZone:run.zone,dateStyle:'full',timeStyle:'short'});
   const context = 'Geplanter Termin: ' + localFormat.format(run.scheduled_at) + ' (' + run.zone +

@@ -1,6 +1,14 @@
 # Offene Praxistests
 
-Stand v22.1 · 14. Dezember 2026
+Stand v23.0 · 14. Dezember 2026
+
+## Wetter, Verkehr und Vorlesen
+
+- [x] Öffentliche Daten für Dresden und Leipzig sowie Autobahnmeldungen für die A4 geprüft. Ausfall der Umkreissuche für Dresden mit gekennzeichneter Auswahl abgefangen.
+- [x] Lokalen Aufgabenlauf mit Testdaten und temporärer D1-Datenbank sowie Vorlesen im simulierten Mobilbrowser geprüft.
+- [ ] Nach der Anmeldung auf Cloudflare unter **Plus → Wetter & Verkehr** eigene Strecke und Ort kontrollieren. Für eine spätere Stunde nur geplante Maßnahmen erwarten.
+- [ ] Bei Bedarf ein Briefing mit dem eigenen Gerät bis zur Benachrichtigung testen und anschließend wieder deaktivieren.
+- [ ] Auf Android und iOS eine lange Antwort und einen Bericht anhören. Beim Scrollen Stimme und Tempo wechseln, pausieren, fortsetzen und stoppen. Auch ohne installierte deutsche Stimme prüfen.
 
 ## Anmeldung und Passkeys
 

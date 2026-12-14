@@ -2576,7 +2576,7 @@ test('Routing requires a session and same origin across owner endpoints, includi
   const [cookie]=cookies(await login());
   const routes={
     GET:['ping','calendar-config','drive-config','gmail-config','project-files','projects','task-plans','ssh-job','ssh-resource','unknown'],
-    POST:['chat','image','sync','search','cloudflare-docs','learn','deepwiki','places','browser-product','browser-wikipedia',
+    POST:['chat','image','sync','search','cloudflare-docs','learn','deepwiki','places','outlook','browser-product','browser-wikipedia',
       'browser-page','github','github/account','task-push','ssh-access','shares'],
     PUT:['project-files','projects','task-plans'],PATCH:['task-plans','ssh-access'],DELETE:['projects','ssh-resource']
   };
@@ -2679,4 +2679,257 @@ test('Routing rejects invalid payloads and keeps unexpected internal errors priv
   }
   assert.equal(logs.mock.callCount(),2);
   assert.doesNotMatch(JSON.stringify(logs.mock.calls.map(call=>call.arguments)),/test-private|nemo-access/);
+});
+
+const travelFixture={
+  fetchedAt:'2026-12-14T08:30:00Z',summary:'Wetterbericht aus Dresden · 7 °C\nA4 · +8 Min.',
+  warnings:['Beide Richtungen prüfen.'],sources:[{title:'Wetterdaten',url:'https://open-meteo.com/'}],
+  weather:[{label:'Dresden, Sachsen, Deutschland',timezone:'Europe/Berlin',
+    selected:{temp:7,wind:12,rain:35,time:'2026-12-15T08:00',condition:'Heiter'},
+    hours:Array.from({length:4},(_,i)=>({time:'2026-12-15T'+(10+i)+':00',temp:i+3,rain:10})),
+    days:Array.from({length:7},(_,i)=>({date:'2026-12-'+(14+i),min:1,max:10,rain:55,condition:'Überwiegend klar'}))}],
+  traffic:{when:'2026-12-15T08:00',planned:true,label:'Dresden → Leipzig',scope:'A4 · A14',
+    items:[{title:'A4 <img src=x>',type:'Baustelle',direction:'Dresden → Leipzig',info:'Fahrbahnerneuerung',period:'bis Freitag'}]}
+};
+test('Travel mobile weather, route, draft and briefing review without auto-saving',async t=>{
+  const {page,requests}=await openChat(t,true);
+  const calls=[];
+  await page.route(base+'/api/outlook',route=>{
+    calls.push(route.request().postDataJSON());
+    return route.fulfill({json:travelFixture});
+  });
+  await page.fill('#t','Mein Entwurf');
+  const open=async()=>{await page.click('#toolsToggle');await page.click('#outlook-tool')};
+  await open();
+  await page.click('[data-kind=both]');
+  await page.fill('#out-place','Dresden');
+  await page.fill('#out-to','Leipzig');
+  await page.selectOption('#out-day','1');
+  assert.equal(await page.inputValue('#out-hour'),'12');
+  await page.selectOption('#out-hour','8');
+  await page.click('#out-submit');
+  await page.waitForSelector('#out-results article');
+  assert.deepEqual(calls,[{kind:'both',place:'Dresden',to:'Leipzig',day:1,hour:8}]);
+  await page.click('#out-results summary');
+  assert.equal(await page.locator('#out-results .out-day:visible').count(),7);
+  assert.equal(await page.locator('#out-results img').count(),0);
+  assert.match(await page.innerText('#out-results'),/A4 <img/);
+  assert.equal(await page.locator('#out-results a').getAttribute('href'),'https://open-meteo.com/');
+  await page.setViewportSize({width:320,height:620});
+  assert.equal(await page.locator('#outlook-dialog .sheet-body').evaluate(el=>el.scrollWidth<=el.clientWidth),true);
+  await page.click('#out-draft');
+  assert.match(await page.inputValue('#t'),/^Mein Entwurf\n\nWetterbericht.*\nA4/);
+  assert.ok(!requests.includes('/api/chat'));
+  await open();
+  await page.click('#out-submit');
+  await page.click('#out-plan');
+  await page.waitForSelector('#review-form');
+  assert.equal(await page.inputValue('#task'),'/fahrt Dresden → Leipzig | +1 08:00');
+  assert.equal(await page.inputValue('#time'),'07:00');
+  assert.equal(await page.locator('#days input:checked').count(),7);
+  assert.equal(requests.filter(r=>r==='/api/task-plans').length,1);
+});
+
+test('Travel changes discard stale results, preserve partial errors and permit retry',async t=>{
+  const {page}=await openChat(t);
+  let tries=0;
+  await page.route(base+'/api/outlook',route=>++tries===1?route.fulfill({status:502,json:{error:'Wetterdienst nicht erreichbar.'}}):route.fulfill({json:travelFixture}));
+  await page.click('#toolsToggle');await page.click('#outlook-tool');
+  await page.fill('#out-place','Dresden');await page.click('#out-submit');
+  await page.getByText('Wetterdienst nicht erreichbar.').waitFor();
+  await page.click('#out-submit');await page.locator('#out-actions').waitFor();
+  await page.fill('#out-place','Bonn');
+  assert.equal(await page.isVisible('#out-actions'),false);
+  assert.equal(await page.innerText('#out-results'),'');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.isVisible('#outlook-dialog'),false);
+});
+
+test('Travel automatic chat tool records report, sources and selected time',async t=>{
+  const rounds=[],calls=[];
+  const data={kind:'weather',place:'Dresden',day:1,hour:8};
+  const {page}=await openChat(t,false,(params,route)=>{
+    rounds.push(params);
+    return route.fulfill(answer(rounds.length===1?{tool_calls:[{id:'forecast',type:'function',function:{name:'get_outlook',arguments:JSON.stringify(data)}}]}:{content:'Morgen sind es sieben Grad.'}));
+  });
+  await page.route(base+'/api/outlook',route=>{
+    calls.push(route.request().postDataJSON());return route.fulfill({json:travelFixture});
+  });
+  await page.fill('#t','Wie wird morgen um 8 Uhr das Wetter in Dresden?');await page.click('#sd');
+  await page.getByText('Morgen sind es sieben Grad.').waitFor();
+  assert.ok(rounds[0].tools.some(t=>t.function.name==='get_outlook'));
+  assert.deepEqual(calls,[data]);
+  assert.match(rounds[1].messages.find(m=>m.role==='tool').content,/Wetterbericht aus Dresden/);
+  assert.match(await page.locator('#msgs details.tool').textContent(),/7 °C/);
+});
+
+async function fakeSpeech(page){
+  await page.addInitScript(()=>{
+    const synth=new EventTarget();
+    window.spoken=[];window.availableVoices=[];
+    synth.getVoices=()=>window.availableVoices;
+    synth.speak=u=>window.spoken.push(u);
+    synth.cancel=()=>{window.spoken.at(-1)?.onerror({error:'canceled'})};
+    Object.defineProperty(window,'speechSynthesis',{value:synth});
+    Object.defineProperty(window,'SpeechSynthesisUtterance',{value:class {constructor(text){this.text=text}}});
+  });
+  await page.reload();
+}
+
+test('Speech mobile handles long answers, changing voices, pause, stale events, stop and preferences',async t=>{
+  const {page}=await openChat(t,true,(params,route)=>route.fulfill(answer({content:'Hallo Welt. Dies ist ein Test. [Name](https://example.org) '+('Wort '.repeat(130))+'x'.repeat(370)+'\n\n```js\ngeheim();\n```'})));
+  await fakeSpeech(page);
+  await page.fill('#t','Test');await page.click('#sd');
+  await page.click('[data-a=tts]');
+  assert.equal(await page.evaluate(()=>spoken.length),1);
+  await page.evaluate(()=>{
+    availableVoices.push({name:'Anna',lang:'de-DE',voiceURI:'anna',localService:true});
+    speechSynthesis.dispatchEvent(new Event('voiceschanged'));
+    spoken[0].onboundary({charIndex:6});
+  });
+  await page.click('#speech-toggle');
+  assert.equal(await page.innerText('#speech-toggle'),'Fortsetzen');
+  await page.selectOption('#speech-voice','anna');
+  await page.selectOption('#speech-rate','1.5');
+  await page.evaluate(()=>spoken[0].onend());
+  assert.equal(await page.evaluate(()=>spoken.length),1);
+  await page.click('#speech-toggle');
+  assert.deepEqual(await page.evaluate(()=>[spoken[1].text.startsWith('Welt.'),spoken[1].voice.name,spoken[1].rate]),[true,'Anna',1.5]);
+  assert.ok(await page.locator('#speech-bar').evaluate(el=>el.scrollWidth<=el.clientWidth));
+  const parts=await page.evaluate(()=>{
+    while(!document.getElementById('speech-bar').hidden&&spoken.length<50)spoken.at(-1).onend();
+    return spoken.slice(1).map(u=>u.text);
+  });
+  assert.ok(parts.length>5&&parts.every(p=>p.length<=155));
+  assert.doesNotMatch(parts.join(' '),/example.org|geheim/);
+  assert.equal(await page.isVisible('#speech-bar'),false);
+  await page.click('[data-a=tts]');await page.click('#speech-stop');
+  const before=await page.evaluate(()=>spoken.length);
+  await page.evaluate(()=>spoken.at(-1).onend());
+  assert.equal(await page.evaluate(()=>spoken.length),before);
+  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('nc.speech'))),{voice:'anna',rate:'1.5'});
+  await page.click('[data-a=tts]');
+  await page.click('#menu');await page.click('#nw');
+  assert.equal(await page.isVisible('#speech-bar'),false);
+});
+
+test('Speech report player works inside dialog and recovers when unavailable',async t=>{
+  const {page}=await openChat(t);
+  await fakeSpeech(page);
+  await page.route(base+'/api/outlook',route=>route.fulfill({json:travelFixture}));
+  await page.click('#toolsToggle');await page.click('#outlook-tool');await page.fill('#out-place','Dresden');await page.click('#out-submit');
+  await page.click('#out-read');
+  assert.match(await page.evaluate(()=>spoken[0].text),/Wetterbericht/);
+  assert.ok(await page.isVisible('#outlook-dialog #speech-bar'));
+  await page.selectOption('#speech-rate','1.25');
+  assert.equal(await page.evaluate(()=>spoken.at(-1).rate),1.25);
+  assert.ok(await page.isVisible('#out-results'));
+  await page.evaluate(()=>spoken.at(-1).onerror({error:'synthesis-failed'}));
+  await page.getByText(/Vorlesen fehlgeschlagen/).waitFor();
+  await page.click('#speech-stop');await page.click('#out-read');
+  await page.click('#out-close');
+  await page.waitForSelector('main #speech-bar',{state:'attached'});
+  assert.equal(await page.isVisible('#speech-bar'),false);
+});
+
+function travelAPI(t){
+  const calls=[];
+  const now=new Date(),date=now.toISOString().slice(0,10),tomorrow=new Date(+now+86400000).toISOString().slice(0,10);
+  const event={title:'A4 | Dresden',subtitle:'Dresden -> Chemnitz',coordinate:{long:13.6,lat:51.06},
+    delayTimeValue:'8',averageSpeed:'35',startTimestamp:new Date(+now-1200000).toISOString(),description:['- Stockender Verkehr']};
+  const feed={
+    warning:[event,{...event,title:'A4 Köln',coordinate:{long:7,lat:51}},
+      {...event,title:'Vorbei',endTimestamp:new Date(+now-5000).toISOString()},
+      {...event,title:'Später',future:true}],
+    closure:[{...event,title:'Sperrung West',description:['Ende: 31.12.99 um 09:00 Uhr','Arbeiten']},
+      {...event,title:'Abgelaufen',description:['Ende: 01.01.20 um 10:00 Uhr']},
+      {...event,title:'Ende unbekannt',description:[]}],
+    roadworks:[]
+  };
+  t.mock.method(globalThis,'fetch',async(input,init)=>{
+    const u=new URL(input);
+    calls.push({u,init});
+    if(u.hostname==='photon.komoot.io'){
+      const name=u.searchParams.get('q');
+      return Response.json({features:name==='Unbekannt'?[]:[{geometry:{type:'Point',coordinates:name==='Dresden'?[13.7,51.06]:[12.4,51.3]},
+        properties:{countrycode:name==='Paris'?'FR':'DE',name,type:'city'}}]});
+    }
+    if(u.hostname==='api.open-meteo.com'){
+      const time=[date+'T12:00',tomorrow+'T08:00',tomorrow+'T09:00'];
+      return Response.json({timezone:'Europe/Berlin',current:{time:date+'T12:15',temperature_2m:8,wind_speed_10m:5,weather_code:3},
+        hourly:{time,temperature_2m:[7,4,5],precipitation_probability:[0,80,40],weather_code:[3,71,61],wind_speed_10m:[0,11,12]},
+        daily:{time:[date,tomorrow],weather_code:[3,71],temperature_2m_max:[12,5],temperature_2m_min:[0,-2],precipitation_probability_max:[10,80]}});
+    }
+    if(u.hostname==='overpass-api.de')return Response.json({elements:[{tags:{ref:'A 4'}},{tags:{ref:'A 4; B 6'}}]});
+    if(u.hostname==='routing.openstreetmap.de')return Response.json({routes:[{distance:120300,legs:[{steps:[
+      {ref:'A 4; E 40',distance:7000,geometry:{coordinates:[[13.7,51.06],[13.4,51.06]]}},
+      {ref:'B 6',distance:90,geometry:{coordinates:[[13.4,51.06],[12.4,51.3]]}}
+    ]}]}]});
+    if(u.hostname==='verkehr.autobahn.de'){
+      const service=u.pathname.split('/').at(-1);
+      return feed[service]?Response.json({[service]:feed[service]},{headers:{date:feed.date||new Date().toUTCString()}}):new Response('busy',{status:503});
+    }
+    throw Error('Unexpected public service');
+  });
+  const request=(body,cookie=ownerCookie)=>fixtureFetch(new Request(base+'/api/outlook',
+    {method:'POST',headers:{cookie,origin:base,'content-type':'application/json'},body:JSON.stringify(body)}));
+  return {request,calls,feed};
+}
+
+test('Travel Worker filters roads and expired reports, includes current speeds and tolerates a failed feed',async t=>{
+  const {request,calls,feed}=travelAPI(t);
+  feed.roadworks=null;
+  const response=await request({kind:'both',place:'Dresden',to:'Leipzig'});
+  assert.equal(response.status,200);
+  assert.equal(response.headers.get('cache-control'),'no-store');
+  const r=await response.json();
+  assert.equal(r.weather.length,2);
+  assert.equal(r.weather[0].selected.rain,0);
+  assert.deepEqual(r.traffic.roads,['A4']);
+  assert.match(r.traffic.scope,/120 km/);
+  assert.equal(r.traffic.items.length,3);
+  assert.match(r.summary,/Stockender Verkehr · Ø 35 km\/h · \+8 Min/);
+  assert.doesNotMatch(r.summary,/Köln|Später|Abgelaufen|Vorbei/);
+  assert.match(r.summary,/Nicht abrufbar · A4 Baustelle/);
+  assert.ok(r.sources.some(s=>s.title.includes('Open-Meteo')));
+  assert.equal(calls.filter(c=>c.u.hostname==='verkehr.autobahn.de').length,3);
+  assert.ok(calls.every(c=>!c.init.headers?.cookie&&!c.init.headers?.authorization));
+});
+test('Travel Worker resolves a future hour and skips live jams and works without an end',async t=>{
+  const {request,calls}=travelAPI(t);
+  const r=await (await request({kind:'both',place:'Dresden',day:1,hour:8})).json();
+  assert.equal(r.weather[0].selected.temp,4);
+  assert.equal(r.weather[0].selected.condition,'Schneefall');
+  assert.match(r.weather[0].selected.time,/T08:00$/);
+  assert.equal(r.weather[0].hours[0].wind,12);
+  assert.equal(r.traffic.planned,true);
+  assert.deepEqual(r.traffic.items.map(i=>i.title),['Sperrung West']);
+  assert.match(r.summary,/Keine Stauprognose/);
+  assert.ok(!calls.some(c=>c.u.pathname.endsWith('/warning')));
+});
+test('Travel Worker enforces owner, validates input and distinguishes missing coverage from no reports',async t=>{
+  const {request,calls,feed}=travelAPI(t);
+  const road={kind:'traffic',place:'A 4'};
+  assert.equal((await request(road,'')).status,401);
+  for(const body of [null,{}, {...road,place:'https://test.invalid'}, {...road,day:-1},{...road,hour:24},
+    {...road,kind:'both'},{...road,day:'2'},{...road,to:'Dresden'}]){
+    assert.equal((await request(body)).status,400);
+  }
+  assert.equal(calls.length,0);
+  const abroad=await (await request({kind:'both',place:'Paris'})).json();
+  assert.equal(abroad.weather.length,1);assert.equal(abroad.traffic,null);
+  assert.match(abroad.summary,/deutsche Autobahnen/);
+  const missing=await (await request({kind:'both',place:'Unbekannt',to:'Leipzig'})).json();
+  assert.equal(missing.traffic,null);
+  assert.equal(missing.weather[0].label,'Leipzig');
+  assert.match(missing.summary,/nicht gefunden/);
+  calls.length=0;feed.warning=[];feed.closure=[];
+  const r=await (await request(road)).json();
+  assert.match(r.summary,/Freie Fahrt ist damit nicht bestätigt/);
+  assert.ok(calls.every(c=>c.u.pathname.startsWith('/o/autobahn/A4/services/')));
+  assert.ok(r.traffic.asOf);
+  feed.date=new Date(Date.now()-3600000).toUTCString();
+  assert.equal((await request(road)).status,502);
+  feed.warning=feed.closure=feed.roadworks=null;
+  assert.equal((await request(road)).status,502);
 });

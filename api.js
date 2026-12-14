@@ -1,3 +1,4 @@
+import { getOutlook, OutlookInputError } from './outlook.js';
 import { Hono } from 'hono';
 import { signedIn, unauthorized } from './auth.js';
 import { readBrowserPage, searchBrowserWikipedia, compareProductPage } from './browser-reader.js';
@@ -28,6 +29,12 @@ api.use('*',async (c,next)=>{
   await next();
 });
 
+api.post('/outlook',async c=>{
+  const req=c.req.raw;
+  const input=await req.json().catch(()=>null);
+  try{return json(await getOutlook(input,req.signal))}
+  catch(e){return json({error:e.message},e instanceof OutlookInputError?400:502)}
+});
 api.all('/shares',c=>chatShares(c.req.raw,c.env,true));
 api.post('/github',c=>readGitHub(c.req.raw,c.env));
 api.post('/github/account',c=>manageAccount(c.req.raw,c.env));
