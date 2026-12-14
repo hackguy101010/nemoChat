@@ -2,16 +2,17 @@ const speechPlayer=(()=>{
   const {voices:names,limit}=JSON.parse('/* VOICE_CONFIG */');
   const bar=$('#speech-bar'),toggle=$('#speech-toggle'),state=$('#speech-state'),
     voice=$('#speech-voice'),rate=$('#speech-rate'),stopButton=$('#speech-stop'),fallback=$('#speech-fallback');
-  const dialog=$('#voice-dialog'),choice=$('#voice-choice'),sample=$('#voice-preview'),status=$('#voice-status');
-  const device=$('#voice-device'),deviceButton=$('#voice-browser'),location=$('#speech-location');
+  const dialog=$('#voice-dialog'),list=$('#voice-list'),query=$('#voice-query'),filters=$('#voice-filters'),
+    sample=$('#voice-preview'),status=$('#voice-status'),applyButton=$('#voice-apply'),details=$('#voice-details'),
+    location=$('#speech-location');
   const synth=window.speechSynthesis,settings=ld('nc.speech',{});
   let wanted=settings.voice||'',magpie=names.includes(settings.magpie)?settings.magpie:'',
     voices=[],session=null,active=null,player=null,pending=null,preview=null,sampleBlocked=false;
   if([...rate.options].some(o=>o.value===settings.rate))rate.value=settings.rate;
   const id=v=>v.voiceURI||v.name+'|'+v.lang;
   const aiId=name=>'magpie:'+name;
-  for(const name of names)choice.add(new Option(name,name));
   function remember(){
+    settings.voice=wanted;
     try{L.setItem('nc.speech',JSON.stringify({voice:wanted,rate:rate.value,...(magpie?{magpie}:{})}))}catch{}
   }
   function browserVoice(key){
@@ -38,50 +39,147 @@ const speechPlayer=(()=>{
       (namedProvider(v)?'Anbieter laut Stimmname.':'Der Browser nennt keinen Anbieter.');
     return 'Der Browser meldet keinen Verarbeitungsort. Der Text kann an einen unbekannten Cloud-Dienst gehen.';
   }
-  function describeDevice(){
-    const v=browserVoice(device.value);
-    device.disabled=!synth||!window.SpeechSynthesisUtterance;
-    deviceButton.disabled=device.disabled||device.selectedIndex<0;
-    $('#voice-device-place').textContent=deviceButton.disabled?'Nicht verfügbar':place(v);
-    $('#voice-device-info').textContent=device.disabled?'Dieser Browser unterstützt keine Sprachausgabe.':
-      deviceButton.disabled?'Diese Stimme fehlt. Wähle eine andere Stimme aus.':browserInfo(v);
+  const canSpeak=!!(synth&&window.SpeechSynthesisUtterance);
+  const browserId=key=>'browser:'+key;
+  const sortNames=new Intl.Collator('de',{sensitivity:'base',numeric:true});
+  const languageNames=typeof Intl.DisplayNames==='function'?new Intl.DisplayNames('de',{type:'language'}):null;
+  function language(tag){
+    if(!tag)return 'Sprache unbekannt';
+    try{return languageNames?.of(tag.replaceAll('_','-'))||tag}catch{return tag}
   }
+  const normalized=value=>value.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/ß/g,'ss').replaceAll('_','-');
   function refresh(){
     try{voices=synth?.getVoices()||[]}catch{voices=[]}
-    voices=[...voices].sort((a,b)=>Number(/^de/i.test(b.lang))-Number(/^de/i.test(a.lang))||a.name.localeCompare(b.name));
-    fillChoices();
-  }
-  function fillChoices(){
-    voice.replaceChildren();
-    if(magpie){
-      const group=document.createElement('optgroup');group.label='KI-Stimmen · NVIDIA Magpie';
-      for(const name of names)group.append(new Option(name+' · NVIDIA-Cloud',aiId(name)));
-      voice.append(group);
-    }
-    const group=document.createElement('optgroup');group.label='Browserstimmen';
-    const auto=browserVoice('');
-    group.append(new Option('Automatisch · '+voiceLabel(auto),''));
-    for(const v of voices)group.append(new Option(voiceLabel(v)+' · '+v.lang,id(v)));
-    device.replaceChildren(group.cloneNode(true));
-    device.value=pending?.browserKey??wanted;
-    describeDevice();
-    // Keep an ongoing reading tied to the voice announced at its start,
-    // even when the browser updates its list between two paragraphs.
-    if(session&&!magpie){
-      if(!wanted){
-        group.firstChild.textContent='Automatisch · '+voiceLabel(session.browser);
-      }else if(!browserVoice(wanted)&&session.browser){
-        group.append(new Option(voiceLabel(session.browser),wanted));
-      }
-    }
-    voice.append(group);
-    voice.value=magpie?aiId(magpie):wanted;
+    voices=[...voices].sort((a,b)=>sortNames.compare(a.name,b.name));
+    if(pending)fillChoices();
     mark();
   }
   synth?.addEventListener?.('voiceschanged',refresh);
-  device.onchange=()=>{
-    if(pending)pending.browserKey=device.value;
-    describeDevice();
+
+  function voiceGroups(){
+    const ai={key:'ai',title:'KI-Stimmen',hint:'Deutsch · NVIDIA-Cloud',items:[]};
+    const local={key:'local',title:'Lokal',hint:'Auf diesem Gerät',items:[]};
+    const cloud={key:'cloud',title:'Cloud',hint:'Browserstimmen',items:[]};
+    const unknown={key:'unknown',title:'Ort unbekannt',hint:'Browserstimmen',items:[]};
+    for(const name of [...names].sort(sortNames.compare)){
+      ai.items.push({key:aiId(name),name,ai:name,place:'Cloud · NVIDIA',tags:'Magpie de-DE'});
+    }
+    if(canSpeak){
+      const devices=voices.map(v=>({v,language:language(v.lang),german:/^de(?:[-_]|$)/i.test(v.lang)}));
+      devices.sort((a,b)=>Number(b.german)-Number(a.german)||sortNames.compare(a.language,b.language)||sortNames.compare(a.v.name,b.v.name));
+      const auto=browserVoice('');
+      for(const {v,language:lang,automatic} of [{v:auto,language:language(auto?.lang||'de-DE'),automatic:true},...devices]){
+        const group=v?.localService===true?local:v?.localService===false?cloud:unknown;
+        const key=automatic?'':id(v);
+        const description=[automatic&&v?.name,lang,group===cloud&&(namedProvider(v)||'Anbieter unbekannt')];
+        group.items.push({key:browserId(key),browserKey:key,device:v,name:automatic?'Automatisch':v.name,
+          place:place(v),detail:description.filter(Boolean).join(' · '),tags:'Browser '+(v?.lang||'de-DE')});
+      }
+    }
+    return [ai,local,cloud,unknown];
+  }
+  function fillChoices(){
+    const focused=list.contains(document.activeElement);
+    const top=list.scrollTop;
+    list.replaceChildren();
+    pending.groups=voiceGroups();
+    for(const group of pending.groups){
+      const section=group.section=document.createElement('section');
+      const heading=document.createElement('h4'),hint=document.createElement('small'),rows=document.createElement('div');
+      heading.id='voice-heading-'+group.key;
+      section.setAttribute('aria-labelledby',heading.id);
+      group.label=document.createElement('span');
+      hint.textContent=group.hint;
+      heading.append(group.label,hint);
+      if(group.key==='ai')rows.className='voice-grid';
+      for(const item of group.items){
+        const row=item.row=$('#voice-option').content.firstElementChild.cloneNode(true);
+        const input=item.input=row.querySelector('input');
+        input.value=item.key;
+        input.setAttribute('aria-label',[item.name,item.detail,item.place].filter(Boolean).join(', '));
+        row.querySelector('.voice-name').textContent=item.name;
+        row.querySelector('small').textContent=item.detail||'';
+        item.search=normalized([item.name,item.detail,item.place,item.tags,group.title,group.hint].join(' '));
+        rows.append(row);
+      }
+      section.append(heading,rows);list.append(section);
+    }
+    const empty=pending.empty=document.createElement('p');
+    empty.className='voice-empty';empty.setAttribute('role','status');list.append(empty);
+    filterChoices();
+    list.scrollTop=top;
+    if(focused)(list.querySelector(':checked')||query).focus();
+  }
+  function filterChoices(){
+    const words=normalized(query.value).trim().split(/\s+/);
+    $('#voice-clear').hidden=!query.value;
+    for(const b of filters.children)b.setAttribute('aria-pressed',String(b.dataset.filter===pending.filter));
+    let total=0,selected=null,missing=true;
+    for(const group of pending.groups){
+      const match=pending.filter==='all'||group.key===pending.filter||(pending.filter==='cloud'&&group.key==='ai');
+      let count=0;
+      for(const item of group.items){
+        const visible=match&&words.every(word=>item.search.includes(word));
+        item.row.hidden=!visible;
+        item.input.disabled=!visible;
+        item.input.checked=visible&&item.key===pending.key;
+        if(visible)count++;
+        if(item.key===pending.key)missing=false;
+        if(item.input.checked)selected=item;
+      }
+      group.section.hidden=!count;
+      group.label.textContent=group.title+' ('+count+')';
+      total+=count;
+    }
+    pending.empty.hidden=!!total;
+    pending.empty.textContent=total?'':query.value?'Keine Stimme gefunden. Ändere die Suche oder den Filter.':
+      pending.filter==='local'?'Der Browser meldet keine lokalen Stimmen.':'Keine Stimme verfügbar.';
+    describeChoice(selected,missing);
+  }
+  function describeChoice(item,missing=false){
+    const previous=pending.selected;
+    if(item?.key!==previous?.key||item?.device!==previous?.device)stopSample();
+    pending.selected=item;
+    sample.disabled=applyButton.disabled=!item;
+    details.hidden=!item;
+    if(!item){
+      details.open=false;
+      status.textContent=missing?'Deine gespeicherte Stimme fehlt. Wähle eine andere Stimme aus.':
+        pending.empty.hidden?'Wähle eine Stimme aus.':'';
+      return;
+    }
+    if(!previous)status.textContent='';
+    $('#voice-selected').textContent=item.name;
+    $('#voice-place').textContent=item.place;
+    $('#voice-info').textContent=item.ai?
+      'Über Cloudflare erhält NVIDIA Magpie für die Hörprobe nur den Beispielsatz, beim Vorlesen den Text in Abschnitten. Beides nutzt dein NVIDIA-Kontingent.':
+      browserInfo(item.device);
+  }
+  list.onchange=e=>{
+    pending.key=e.target.value;
+    filterChoices();
+    e.target.closest('label').scrollIntoView({block:'nearest'});
+  };
+  list.onkeydown=e=>{
+    if(e.key==='Enter'){e.preventDefault();e.target.click()}
+  };
+  function search(){
+    filterChoices();list.scrollTop=0;
+  }
+  query.oninput=search;
+  $('#voice-clear').onclick=()=>{query.value='';search();query.focus()};
+  query.onkeydown=e=>{
+    if(e.key==='Escape'&&query.value){e.preventDefault();$('#voice-clear').click()}
+    if(e.key==='ArrowDown'||e.key==='Enter'){
+      e.preventDefault();
+      const match=list.querySelector(':checked')||list.querySelector('input:enabled');
+      match?.focus();
+      if(e.key==='Enter')match?.click();
+    }
+  };
+  filters.onclick=e=>{
+    if(!e.target.dataset.filter)return;
+    pending.filter=e.target.dataset.filter;search();
   };
 
   function plainText(text){
@@ -90,7 +188,9 @@ const speechPlayer=(()=>{
       .replace(/!?\[([^\]]*)\]\([^)]+\)/g,'$1').replace(/https?:\/\/\S+/g,' Link ')
       .replace(/\[\d+\]/g,'').replace(/[*#`_>|]/g,' ')
       .replace(/([a-zäöüß\d)])\s*\n+/gi,'$1. ').replace(/\s+/g,' ').trim();
-    if(!magpie)return plain;
+    return magpie?spokenUnits(plain):plain;
+  }
+  function spokenUnits(plain){
     return plain.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g,'$3.$2.$1')
       .replace(/(\d)\s*°C\b/g,'$1 Grad Celsius').replace(/(\d)\s*°/g,'$1 Grad ')
       .replace(/(\d)\s*%/g,'$1 Prozent').replace(/(\d)\s*km\/h\b/g,'$1 Kilometer pro Stunde')
@@ -199,6 +299,9 @@ const speechPlayer=(()=>{
     fallback.textContent='Browserstimme · '+place(preferred||browserVoice(''));
     if(session){
       const v=session.browser;
+      const title=magpie||v?.name||'Automatisch';
+      if(voice.firstElementChild.textContent!==title)voice.firstElementChild.textContent=title;
+      voice.setAttribute('aria-label','Stimme ändern, '+title);
       const current=magpie?'Cloud · NVIDIA Magpie über Cloudflare':
         v?.localService===false&&namedProvider(v)?place(v)+' (laut Stimmname)':voiceLabel(v);
       if(location.textContent!==current)location.textContent=current;
@@ -211,8 +314,9 @@ const speechPlayer=(()=>{
     try{synth.cancel()}catch{}
   }
   function stopSample(){
-    preview?.stop();preview=null;sampleBlocked=false;
-    sample.textContent='Hörprobe abspielen';status.textContent='';
+    const current=preview;preview=null;sampleBlocked=false;
+    current?.stop();
+    sample.textContent='Hörprobe';status.textContent='';
   }
   function stop(){
     stopSample();pending=null;
@@ -291,39 +395,78 @@ const speechPlayer=(()=>{
     toggle.hidden=false;rate.hidden=false;voice.hidden=false;fallback.hidden=true;
     stopButton.textContent='Stopp';
     session={parts:chunks(plainText(text)),index:0,offset:0,paused:false,message,browser};
-    fillChoices();
+    mark();
     if(!session.parts.length)return error('Diese Antwort enthält keinen vorlesbaren Text.');
     play();
   }
   function choose(text,message=null,host=null){
-    stop();pending={text,message,host,browserKey:wanted};refresh();
-    choice.value=magpie||names[0];
+    // In the player, keep the current position and the user's pause setting.
+    const editing=!!session&&session.message===message&&!voice.hidden;
+    const resume=editing&&!session.paused;
+    if(!editing)stop();
+    else if(resume){session.paused=true;play()}
+    const useBrowser=!magpie&&(editing||wanted||settings.voice==='');
+    const key=useBrowser?browserId(wanted):aiId(magpie||names[0]);
+    pending={text,message,host,editing,resume,key,filter:'all'};
+    query.value='';details.open=false;
+    applyButton.textContent=editing?'Übernehmen':'Vorlesen';
+    refresh();
     dialog.showModal();
-    dialog.querySelector('.sheet-body').scrollTop=0;
+    list.scrollTop=0;
+    pending.selected?.row.scrollIntoView({block:'nearest'});
   }
-  function apply(name){
-    if(!pending)return;
-    const {text,message,host}=pending;
-    magpie=name;remember();start(text,message,host);
+  function dismiss(){
+    const resume=pending?.resume;
+    stopSample();pending=null;dialog.close();
+    if(resume&&session&&!session.failed){session.paused=false;play()}
   }
   function sync(){
     const message=session?.message||pending?.message;
     if(message&&!displayedChat()?.msgs.includes(message))stop();
     else mark();
   }
-  $('#voice-close').onclick=stop;
-  dialog.oncancel=()=>{stopSample();pending=null};
-  $('#voice-apply').onclick=()=>apply(choice.value);
-  deviceButton.onclick=()=>{wanted=device.value;apply('')};
-  choice.onchange=stopSample;
+  $('#voice-close').onclick=dismiss;
+  dialog.oncancel=e=>{e.preventDefault();dismiss()};
+  applyButton.onclick=()=>{
+    if(!pending?.selected)return;
+    const {text,message,host,selected,editing,resume}=pending;
+    const name=selected.ai||'',key=selected.browserKey??wanted;
+    if(editing){
+      if(name===magpie&&key===wanted&&(name||session.browser===selected.device)&&!session.failed)return dismiss();
+      stopSample();pending=null;dialog.close();
+      if(resume)session.paused=false;
+      changeVoice(name,key);
+    }else{
+      magpie=name;wanted=key;remember();start(text,message,host);
+    }
+  };
   sample.onclick=()=>{
+    const item=pending?.selected;
+    if(!item)return;
     if(preview&&sampleBlocked){sampleBlocked=false;preview.play();return}
     if(preview){stopSample();return}
-    preview=audioReader([$('#voice-sample-text').textContent],choice.value,1,(event,_,message)=>{
+    const text=$('#voice-sample-text').textContent;
+    sample.textContent='Stopp';
+    if(!item.ai){
+      try{
+        const u=new SpeechSynthesisUtterance(text);
+        if(item.device)u.voice=item.device;
+        u.lang=item.device?.lang||'de-DE';
+        const clip=preview={stop:()=>synth.cancel()};
+        u.onend=u.onerror=e=>{
+          if(preview!==clip)return;
+          preview=null;stopSample();
+          if(e?.error)status.textContent='Hörprobe nicht verfügbar.';
+        };
+        synth.speak(u);
+      }catch{stopSample();status.textContent='Hörprobe nicht verfügbar.'}
+      return;
+    }
+    preview=audioReader([text],item.ai,1,(event,_,message)=>{
       if(event==='error'||event==='done'){stopSample();status.textContent=message||'';return}
-      if(event==='blocked'){sampleBlocked=true;sample.textContent='Hörprobe starten';status.textContent='';return}
+      if(event==='blocked'){sampleBlocked=true;sample.textContent='Starten';status.textContent='';return}
       status.textContent=event==='loading'?'Hörprobe wird erzeugt …':'';
-      sample.textContent='Hörprobe stoppen';
+      sample.textContent='Stopp';
     });
     preview.play();
   };
@@ -333,19 +476,17 @@ const speechPlayer=(()=>{
     const s=session,wasAI=!!magpie;
     cancel();magpie=name;wanted=key;
     if(s)s.browser=browserVoice(key);
-    remember();fillChoices();
+    remember();mark();
     if(!s)return;
-    if(wasAI&&!magpie){
-      s.parts=chunks(s.parts.slice(s.index).join(' '));s.index=0;s.offset=0;
+    if(wasAI!==!!magpie){
+      const rest=s.parts.slice(s.index).join(' ').slice(s.offset);
+      s.parts=chunks(magpie?spokenUnits(rest):rest);s.index=0;s.offset=0;
     }
     if(s.failed)s.paused=false;
     play();
   }
   fallback.onclick=()=>changeVoice('',browserVoice(wanted)?wanted:'');
-  voice.onchange=()=>{
-    const name=magpie&&names.find(n=>aiId(n)===voice.value);
-    changeVoice(name||'',name?wanted:voice.value);
-  };
+  voice.onclick=()=>{if(session)choose(null,session.message)};
   rate.onchange=()=>{
     remember();
     if(magpie)player?.setRate(Number(rate.value));

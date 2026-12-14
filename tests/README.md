@@ -52,3 +52,7 @@ Die Tests installieren oder entfernen keine Pakete auf einem SSH-Ziel und änder
 ## Lokal oder Cloud
 
 Mit `node --test --test-name-pattern='Travel|Speech|Model picker' tests/browser.test.mjs` lassen sich die Anzeigen in Modellauswahl, Wetterdialog, Stimmendialog und Player prüfen. Die simulierten Browserstimmen decken lokale und entfernte Dienste, fehlende Anbieterangaben, eine verspätete Stimmenliste sowie den Ausfall einer gespeicherten Stimme ab. Beim Auswählen einer Browserstimme soll keine Magpie-Anfrage entstehen. Die Tests können weder den tatsächlichen Empfänger einer Browserstimme noch deren Klang auf dem Gerät überprüfen.
+
+## Stimmenauswahl
+
+Mit `node --test --test-name-pattern='Speech picker' tests/browser.test.mjs` die Suche und den Wechsel im Player prüfen. Die Tests simulieren eine verspätete Stimmenliste, verschiedene Sprachen, unbekannte Angaben und lange Namen. Sie prüfen die Reihenfolge, Filter, Umlaute und Sprachkürzel, einen leeren Suchtreffer, die Browserhörprobe und das Schließen ohne Speichern. Der Wechsel während einer Pause muss die Wortposition übernehmen. Die Layoutprüfung umfasst 320 × 560, 670 × 340 und 1280 × 800 Pixel.

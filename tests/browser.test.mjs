@@ -2793,6 +2793,108 @@ async function fakeSpeech(page){
   await page.reload();
 }
 
+async function pickVoice(page,key){
+  await page.check('#voice-list input[value="'+key+'"]');
+}
+async function switchVoice(page,key){
+  await page.click('#speech-voice');
+  await pickVoice(page,key);
+  await page.click('#voice-apply');
+}
+
+test('Speech picker groups, sorts and searches delayed browser voices without starting playback',async t=>{
+  const {page,requests}=await openChat(t,true);
+  await fakeSpeech(page);
+  await page.fill('#t','Stimmen testen');await page.click('#sd');await page.click('[data-a=voices]');
+  const names=()=>page.locator('#voice-list .voice-name:visible').allTextContents();
+  const filter=key=>page.click('#voice-filters [data-filter="'+key+'"]');
+  await filter('ai');
+  assert.deepEqual(await names(),['Aria','Diego','Isabela','Jason','Leo','Louise','Mia','Pascal','Ray','Sofia']);
+  await filter('local');
+  assert.match(await page.innerText('#voice-list'),/keine lokalen Stimmen/);
+  await page.fill('#voice-query','är');
+  await page.evaluate(()=>{
+    availableVoices.push(
+      {name:'Anna',lang:'en-US',voiceURI:'anna',localService:true},
+      {name:'Zora',lang:'de-DE',voiceURI:'zora',localService:true},
+      {name:'Google Katja',lang:'de-DE',voiceURI:'katja',localService:false},
+      {name:'Bärbel',lang:'de_DE',voiceURI:'barbel',localService:true},
+      {name:'Ohne Ort',lang:'ungültig!',voiceURI:'unknown'},
+      {name:'Microsoft '+ 'K'.repeat(65),lang:'fr-FR',voiceURI:'ms',localService:false});
+    speechSynthesis.dispatchEvent(new Event('voiceschanged'));
+  });
+  assert.equal(await page.inputValue('#voice-query'),'är');
+  assert.deepEqual(await names(),['Automatisch','Bärbel']);
+  await page.click('#voice-clear');
+  assert.deepEqual(await names(),['Automatisch','Bärbel','Zora','Anna']);
+  await filter('cloud');
+  assert.equal((await names()).length,12);
+  await page.fill('#voice-query','deutsch GOOGLE');
+  assert.deepEqual(await names(),['Google Katja']);
+  await page.fill('#voice-query','Magpie pas');
+  assert.deepEqual(await names(),['Pascal']);
+  await page.keyboard.press('Enter');
+  assert.equal(await page.innerText('#voice-selected'),'Pascal');
+  await page.fill('#voice-query','xyz');
+  assert.match(await page.innerText('#voice-list'),/Keine Stimme gefunden/);
+  assert.ok(await page.isDisabled('#voice-apply'));
+  assert.ok(await page.isDisabled('#voice-preview'));
+  await page.keyboard.press('Escape');
+  assert.equal(await page.inputValue('#voice-query'),'');
+  assert.ok(await page.isVisible('#voice-dialog'));
+  await filter('all');
+  assert.equal((await names()).at(-1),'Ohne Ort');
+  await page.fill('#voice-query','barbel de-DE');
+  await pickVoice(page,'browser:barbel');
+  assert.equal(await page.innerText('#voice-place'),'Lokal');
+  await page.click('#voice-preview');
+  assert.deepEqual(await page.evaluate(()=>[spoken[0].text,spoken[0].voice.name]),
+    [await page.textContent('#voice-sample-text'),'Bärbel']);
+  await page.click('#voice-clear');
+  await pickVoice(page,'browser:ms');
+  assert.equal(await page.innerText('#voice-preview'),'Hörprobe');
+  for(const [width,height] of [[320,560],[670,340],[1280,800]]){
+    await page.setViewportSize({width,height});
+    assert.ok(await page.locator('#voice-dialog').evaluate(dialog=>{
+      const rect=dialog.querySelector('#voice-apply').getBoundingClientRect();
+      return rect.bottom<=innerHeight&&dialog.scrollHeight<=dialog.clientHeight&&
+        [dialog,...dialog.querySelectorAll('.sheet-body,.sheet-foot,.settings-tabs')].every(el=>el.clientWidth>=el.scrollWidth);
+    }),width+'px');
+  }
+  await page.click('#voice-close');
+  assert.equal(await page.evaluate(()=>localStorage.getItem('nc.speech')),null);
+  assert.ok(!requests.includes('/api/speech'));
+});
+
+test('Speech picker cancels edits, keeps position and supports moving from browser to AI while paused',async t=>{
+  const {page}=await openChat(t,false,(params,route)=>route.fulfill(answer({content:'Anfang. Jetzt 5 °C in Berlin.'})));
+  await monitorAudio(page);
+  const calls=[];
+  await page.route(base+'/api/speech',r=>{
+    calls.push(r.request().postDataJSON());
+    return r.fulfill({contentType:'audio/wav',body:testWave(5)});
+  });
+  await page.fill('#t','Wetter');await page.click('#sd');await page.click('[data-a=tts]');
+  await page.evaluate(()=>spoken[0].onboundary({charIndex:8}));
+  await page.click('#speech-voice');await pickVoice(page,'magpie:Leo');
+  await page.keyboard.press('Escape');
+  assert.deepEqual(await page.evaluate(()=>spoken.map(u=>u.text)),['Anfang. Jetzt 5 °C in Berlin.','Jetzt 5 °C in Berlin.']);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('nc.speech')),null);
+  await page.click('#speech-toggle');
+  await switchVoice(page,'magpie:Leo');
+  assert.equal(await page.innerText('#speech-toggle'),'Fortsetzen');
+  assert.equal(calls.length,0);
+  await page.click('#speech-toggle');
+  await page.waitForFunction(()=>window.clips[0]?.currentTime>0);
+  assert.deepEqual(calls,[{voice:'Leo',text:'Jetzt 5 Grad Celsius in Berlin.'}]);
+  await page.click('#speech-voice');
+  assert.ok(await page.evaluate(()=>clips[0].paused));
+  await page.click('#voice-close');
+  await page.waitForFunction(()=>!clips[0].paused);
+  assert.equal(calls.length,1);
+  await page.click('#speech-stop');
+});
+
 test('Speech discloses local, remote and unknown processing before selection and during playback',async t=>{
   const {page,requests}=await openChat(t,true);
   await fakeSpeech(page);
@@ -2801,7 +2903,8 @@ test('Speech discloses local, remote and unknown processing before selection and
   await page.waitForSelector('[data-a=tts]');
   assert.match(await page.innerText('[data-a=tts]'),/Ort unbekannt/);
   await page.click('[data-a=voices]');
-  assert.match(await page.innerText('#voice-device-info'),/unbekannten Cloud-Dienst/);
+  await pickVoice(page,'browser:');
+  assert.match(await page.textContent('#voice-info'),/unbekannten Cloud-Dienst/);
   await page.evaluate(()=>{
     availableVoices.push(
       {name:'Google Deutsch',lang:'de-DE',voiceURI:'google',localService:false},
@@ -2811,21 +2914,21 @@ test('Speech discloses local, remote and unknown processing before selection and
       {name:'Unklar',lang:'de-DE',voiceURI:'unknown'});
     speechSynthesis.dispatchEvent(new Event('voiceschanged'));
   });
-  assert.equal(await page.innerText('#voice-device-place'),'Lokal');
-  assert.match(await page.innerText('#voice-device-info'),/diesem Gerät/);
+  assert.equal(await page.innerText('#voice-place'),'Lokal');
+  assert.match(await page.textContent('#voice-info'),/diesem Gerät/);
   for(const [key,expected] of [['google','Cloud · Google'],['ms','Cloud · Microsoft'],
     ['remote','Cloud · Anbieter unbekannt'],['unknown','Ort unbekannt'],['device','Lokal']]){
-    await page.selectOption('#voice-device',key);
-    assert.equal(await page.innerText('#voice-device-place'),expected);
-    assert.ok((await page.textContent('#voice-device option:checked')).includes(expected));
+    await pickVoice(page,'browser:'+key);
+    assert.equal(await page.innerText('#voice-place'),expected);
+    assert.ok((await page.getAttribute('#voice-list input:checked','aria-label')).includes(expected));
   }
   assert.ok(await page.locator('#voice-dialog .sheet-body').evaluate(el=>el.scrollWidth<=el.clientWidth));
   assert.equal(await page.evaluate(()=>spoken.length),0);
   assert.equal(await page.evaluate(()=>localStorage.getItem('nc.speech')),null);
-  await page.click('#voice-browser');
+  await page.click('#voice-apply');
   assert.equal(await page.evaluate(()=>spoken.at(-1).voice.voiceURI),'device');
   assert.equal(await page.innerText('#speech-location'),'Lokal · Zoe');
-  await page.selectOption('#speech-voice','ms');
+  await switchVoice(page,'browser:ms');
   assert.equal(await page.evaluate(()=>spoken.at(-1).voice.voiceURI),'ms');
   assert.match(await page.innerText('#speech-location'),/Cloud · Microsoft.*laut Stimmname/);
   await page.click('#speech-stop');
@@ -2835,8 +2938,8 @@ test('Speech discloses local, remote and unknown processing before selection and
   await page.fill('#out-place','Dresden');await page.click('#out-submit');
   await page.waitForSelector('#out-read');
   assert.match(await page.innerText('#out-read'),/Cloud · Microsoft/);
-  await page.click('#out-voices');await page.selectOption('#voice-device','remote');
-  await page.click('#voice-browser');
+  await page.click('#out-voices');await pickVoice(page,'browser:remote');
+  await page.click('#voice-apply');
   assert.match(await page.innerText('#outlook-dialog #speech-location'),/Cloud · Anbieter unbekannt/);
   assert.ok(!requests.includes('/api/speech'));
 });
@@ -2849,7 +2952,7 @@ test('Speech asks for a new selection when a saved local voice disappears',async
     speechSynthesis.dispatchEvent(new Event('voiceschanged'));
   });
   await page.fill('#t','Test');await page.click('#sd');await page.click('[data-a=voices]');
-  await page.selectOption('#voice-device','anna');await page.click('#voice-browser');
+  await pickVoice(page,'browser:anna');await page.click('#voice-apply');
   await page.evaluate(()=>{
     availableVoices.splice(0,1,{name:'Google Deutsch',lang:'de-DE',voiceURI:'google',localService:false});
     speechSynthesis.dispatchEvent(new Event('voiceschanged'));
@@ -2859,12 +2962,12 @@ test('Speech asks for a new selection when a saved local voice disappears',async
   assert.match(await page.innerText('[data-a=tts]'),/Stimme wählen/);
   await page.click('[data-a=tts]');
   assert.ok(await page.isVisible('#voice-dialog'));
-  assert.ok(await page.isDisabled('#voice-browser'));
-  assert.match(await page.textContent('#voice-device-info'),/Stimme fehlt/);
+  assert.ok(await page.isDisabled('#voice-apply'));
+  assert.match(await page.textContent('#voice-status'),/Stimme fehlt/);
   await page.evaluate(()=>speechSynthesis.dispatchEvent(new Event('voiceschanged')));
-  assert.ok(await page.isDisabled('#voice-browser'));
-  await page.selectOption('#voice-device','google');
-  assert.equal(await page.textContent('#voice-device-place'),'Cloud · Google');
+  assert.ok(await page.isDisabled('#voice-apply'));
+  await pickVoice(page,'browser:google');
+  assert.equal(await page.textContent('#voice-place'),'Cloud · Google');
   assert.equal(await page.evaluate(()=>spoken.length),1);
   assert.ok(!requests.includes('/api/speech'));
 });
@@ -2882,7 +2985,7 @@ test('Speech mobile handles long answers, changing voices, pause, stale events, 
   });
   await page.click('#speech-toggle');
   assert.equal(await page.innerText('#speech-toggle'),'Fortsetzen');
-  await page.selectOption('#speech-voice','anna');
+  await switchVoice(page,'browser:anna');
   await page.selectOption('#speech-rate','1.5');
   await page.evaluate(()=>spoken[0].onend());
   assert.equal(await page.evaluate(()=>spoken.length),1);
@@ -3097,23 +3200,26 @@ test('Speech Magpie mobile preview is separate, plays a WAV, remembers the voice
     return r.fulfill({contentType:'audio/wav',body:wave});
   });
   await page.fill('#t','Meine persönliche Frage');await page.click('#sd');await page.click('[data-a=voices]');
-  assert.equal(await page.locator('#voice-choice option').count(),10);
-  assert.match(await page.textContent('label[for=voice-choice]'),/Magpie.*Cloud · NVIDIA/);
-  assert.match(await page.innerText('#voice-ai-info'),/Cloudflare.*NVIDIA.*Beispielsatz/);
+  assert.equal(await page.locator('#voice-list .voice-grid input').count(),10);
+  assert.match(await page.textContent('#voice-heading-ai'),/KI-Stimmen.*Deutsch · NVIDIA-Cloud/);
+  assert.equal(await page.innerText('#voice-place'),'Cloud · NVIDIA');
+  await page.click('#voice-details summary');
+  assert.match(await page.innerText('#voice-info'),/Cloudflare.*NVIDIA.*Beispielsatz/);
+  await page.click('#voice-details summary');
   assert.equal(calls.length,0);
-  await page.selectOption('#voice-choice','Pascal');
+  await pickVoice(page,'magpie:Pascal');
   await page.click('#voice-preview');
   await page.waitForFunction(()=>window.clips[0]?.currentTime>0);
   assert.equal(calls.length,1);assert.equal(calls[0].voice,'Pascal');
   assert.equal(calls[0].text,await page.textContent('#voice-sample-text'));
   assert.doesNotMatch(calls[0].text,/Antworttext|persönliche/);
-  await page.selectOption('#voice-choice','Mia');
+  await pickVoice(page,'magpie:Mia');
   assert.deepEqual(await page.evaluate(()=>[clips[0].paused,released.length,localStorage.getItem('nc.speech')]),[true,1,null]);
   await page.click('#voice-apply');
   await page.waitForFunction(()=>window.clips[1]?.currentTime>0);
   assert.equal(calls.length,2);
   assert.equal(calls[1].voice,'Mia');
-  assert.equal(await page.inputValue('#speech-voice'),'magpie:Mia');
+  assert.equal(await page.innerText('#speech-voice'),'Mia');
   assert.match(await page.innerText('#speech-location'),/Cloud · NVIDIA Magpie über Cloudflare/);
   assert.match(calls[1].text,/Nur mein Antworttext/);
   assert.doesNotMatch(calls[1].text,/persönliche|example.org|privat/);
@@ -3125,7 +3231,7 @@ test('Speech Magpie mobile preview is separate, plays a WAV, remembers the voice
   await page.click('#speech-toggle');
   await page.waitForFunction(()=>!clips[1].paused);
   assert.equal(calls.length,2);
-  await page.selectOption('#speech-voice','magpie:Aria');
+  await switchVoice(page,'magpie:Aria');
   await page.waitForFunction(()=>window.clips[2]?.currentTime>0);
   assert.equal(calls[2].voice,'Aria');
   await page.click('#speech-stop');
@@ -3137,7 +3243,7 @@ test('Speech Magpie mobile preview is separate, plays a WAV, remembers the voice
   await page.click('[data-a=tts]');
   await page.waitForFunction(()=>window.clips[0]?.currentTime>0);
   assert.equal(calls[3].voice,'Aria');
-  await page.selectOption('#speech-voice','');
+  await switchVoice(page,'browser:');
   assert.ok(await page.evaluate(()=>clips[0].paused&&spoken.length===1));
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('nc.speech')).magpie),undefined);
 });
@@ -3185,11 +3291,11 @@ test('Speech Magpie cancels delayed work and offers a browser fallback after pro
       init.signal.addEventListener('abort',()=>reject(init.signal.reason));
     }):send(url,init);
   });
-  await page.click('#out-voices');await page.click('#voice-preview');
+  await page.click('#out-voices');await pickVoice(page,'magpie:Mia');await page.click('#voice-preview');
   await page.keyboard.press('Escape');
   assert.equal(await page.evaluate(()=>speechRequest.aborted),true);
   assert.ok(await page.isVisible('#outlook-dialog'));
-  await page.click('#out-voices');await page.click('#voice-apply');
+  await page.click('#out-voices');await pickVoice(page,'magpie:Mia');await page.click('#voice-apply');
   assert.equal(await page.evaluate(()=>speechRequest.aborted),false);
   await page.click('#out-close');
   await page.waitForFunction(()=>speechRequest.aborted);

@@ -48,6 +48,7 @@ Stand 14. Dezember 2026 · Diese Übersicht enthält geplante Erweiterungen und 
 - [x] **v23.0** · Lange Antworten und Wetter- und Verkehrsberichte abschnittsweise vorlesen, Stimme und Tempo wählen, pausieren und fortsetzen. Die mobile Bedienung ist mit Touch-Simulation geprüft. Hörtests auf echten Geräten sind offen.
 - [x] **v23.1** · [Deutsche KI-Stimmen mit Hörprobe](#ki-stimmen--v231) für Antworten und Berichte.
 - [x] **v23.2** · [Lokal oder Cloud](#lokal-oder-cloud--v232) bei der Stimm- und Modellauswahl anzeigen. Vor dem Wetter- oder Verkehrsabruf erklären, wer welche Angaben erhält.
+- [x] **v23.3** · [Stimmenauswahl](#stimmenauswahl--v233) mit Suche, Gruppen und Hörproben für KI- und Browserstimmen in Chat, Bericht und Player.
 
 ### Passwortmanager für Assistenten und Agenten
 
@@ -68,7 +69,7 @@ Ab jetzt gibt es für Nutzer genau zwei Versionsbestandteile **X.Y**. Bereits ve
 - **Y** steigt pro veröffentlichtem Update mit Fehlerbehebungen, Verbesserungen oder kleineren Unterfunktionen. Mehrere Testschritte für denselben Ausbau bleiben innerhalb derselben Hauptversion. Auch reine Fehlerkorrekturen erhalten keine dritte Zahl.
 - Änderungen nur an der Roadmap, Dokumentation oder Testliste lassen die App-Version unverändert.
 
-Die SSH-Erweiterung folgte als **v19.7** auf **v19.6**. Die Chatfreigaben kamen mit **v20.0**, die erweiterte Bildanalyse mit **v21.0**. Die neue Anmeldung mit Passkeys ist **v22.0**. Die Umstellung der Routen auf Hono folgte als **v22.1**. Wetter, Verkehr und Vorlesen kamen mit **v23.0**. Die KI-Stimmen folgten mit **v23.1**. **v23.2** zeigt die Verarbeitungsorte und Empfänger an.
+Die SSH-Erweiterung folgte als **v19.7** auf **v19.6**. Die Chatfreigaben kamen mit **v20.0**, die erweiterte Bildanalyse mit **v21.0**. Die neue Anmeldung mit Passkeys ist **v22.0**. Die Umstellung der Routen auf Hono folgte als **v22.1**. Wetter, Verkehr und Vorlesen kamen mit **v23.0**. Die KI-Stimmen folgten mit **v23.1**. **v23.2** zeigt die Verarbeitungsorte und Empfänger an. **v23.3** ergänzt die durchsuchbare Stimmenauswahl.
 
 ## Eingabe und Hinweise · v9.6
 
@@ -515,10 +516,10 @@ Nemo nutzt die Sprachausgabe des Browsers. Stimmen und Verfügbarkeit hängen vo
 
 ## KI-Stimmen · v23.1
 
-1. Unter einer Antwort oder im Wetter- und Verkehrsbericht **KI-Stimmen** öffnen. Aus zehn deutschen Stimmen wählen, etwa Mia, Pascal oder Aria. Die Hörprobe liest einen festen Beispielsatz vor. Beim Wechsel der Stimme endet die laufende Probe.
-2. **Mit KI vorlesen** startet die Wiedergabe des gewählten Textes. Danach steht die Stimme neben **Vorlesen**. Die Auswahl gilt auf diesem Gerät auch für weitere Chats und Berichte.
+1. Unter einer Antwort oder im Wetter- und Verkehrsbericht **Stimmen → KI** öffnen. Aus zehn deutschen Stimmen wählen, etwa Mia, Pascal oder Aria. Die Hörprobe liest einen festen Beispielsatz vor. Beim Wechsel der Stimme endet die laufende Probe.
+2. **Vorlesen** startet die Wiedergabe des gewählten Textes. Danach steht die Stimme neben **Vorlesen**. Die Auswahl gilt auf diesem Gerät auch für weitere Chats und Berichte.
 3. In der Leiste lassen sich Stimme und Tempo ändern. Eine neue Stimme beginnt am Anfang des laufenden Abschnitts. Beim Ändern des Tempos und nach **Pause → Fortsetzen** läuft dieselbe Aufnahme weiter. Blockiert das Gerät den automatischen Start, **Fortsetzen** antippen.
-4. Über **KI-Stimmen → Browserstimme → Mit Browserstimme vorlesen** oder die Stimmenliste im Player zurückwechseln. Damit endet die Nutzung von Magpie für künftige Vorlesevorgänge, bis erneut eine KI-Stimme gewählt wird.
+4. Über **Stimmen** eine Browserstimme wählen oder im Player auf den Stimmnamen tippen und die neue Stimme mit **Übernehmen** bestätigen. Damit endet die Nutzung von Magpie für künftige Vorlesevorgänge, bis erneut eine KI-Stimme gewählt wird.
 
 ### Verarbeitung und Verfügbarkeit
 
@@ -532,7 +533,7 @@ Wenn die KI-Stimme nicht verfügbar ist, kann man die Anfrage wiederholen oder z
 
 ## Lokal oder Cloud · v23.2
 
-**Vorlesen** zeigt schon vor dem Start, wo die Sprachausgabe erfolgt. Unter **KI-Stimmen** kannst du eine deutsche Magpie-Stimme oder eine Browserstimme auswählen. Erst **Mit KI vorlesen** oder **Mit Browserstimme vorlesen** startet die Wiedergabe deiner Antwort oder des Berichts. Beim Wechsel aktualisiert der Player die Angabe.
+**Vorlesen** zeigt schon vor dem Start, wo die Sprachausgabe erfolgt. Unter **Stimmen** kannst du eine deutsche Magpie-Stimme oder eine Browserstimme auswählen. Im Auswahlfenster startet erst **Vorlesen** die Wiedergabe deiner Antwort oder des Berichts. Beim Wechsel aktualisiert der Player die Angabe.
 
 | Anzeige | Was mit dem Vorlesetext geschieht |
 | --- | --- |
@@ -555,3 +556,13 @@ Im Modellmenü und unter **Einstellungen → Modell & Antworten → Welche Daten
 | Wetter und Verkehr | **Plus → Wetter & Verkehr → Wer erhält welche Daten?** nennt je nach Eingabe Photon, Open-Meteo, OSRM, Overpass oder die Autobahn GmbH. Die [direkten Abfragen und Briefing-Befehle](#wetter-verkehr-und-vorlesen--v230) laufen ohne Chatmodell. Bei Fragen im Chat gehen die Frage und abgerufene Werkzeugergebnisse an NVIDIA. |
 
 Die Anzeige benötigt keine zusätzlichen Berechtigungen oder Cloudflare-Einstellungen.
+
+## Stimmenauswahl · v23.3
+
+Unter einer Antwort oder im Wetter- und Verkehrsbericht **Stimmen** öffnen. Im Player auf den Stimmnamen tippen. Das Fenster zeigt beim ersten Öffnen die KI-Stimme Mia und später deine bestätigte Wahl. Die direkte Schaltfläche **Vorlesen** nutzt ohne gespeicherte Wahl weiterhin die automatische Browserstimme.
+
+- **Alle** zeigt die zehn KI-Stimmen in alphabetischer Reihenfolge. Darunter stehen die Browserstimmen nach Verarbeitungsort gruppiert. Innerhalb jeder Gruppe kommen deutsche Stimmen zuerst, dann weitere Sprachen. **Automatisch** steht bei der Stimme, die der Browser aktuell verwenden würde.
+- **KI** zeigt die deutschen Magpie-Stimmen. **Lokal** enthält nur vom Browser als lokal gemeldete Stimmen. **Cloud** umfasst NVIDIA und die als entfernt gemeldeten Browserstimmen. Stimmen ohne eindeutige Angabe findest du unter **Alle → Ort unbekannt**.
+- Die Suche filtert auf deinem Gerät. Du kannst mehrere Wörter kombinieren, etwa `Deutsch Microsoft` oder `Magpie Mia`. Die Suche bleibt erhalten, wenn der Browser Stimmen nachlädt. Das Kreuz im Suchfeld löscht die Eingabe.
+- Wähle eine Stimme aus. Über den Knöpfen siehst du den [Verarbeitungsort](#lokal-oder-cloud--v232). Tippe auf die Zeile für weitere Angaben und den Beispielsatz. **Hörprobe** liest nur diesen Satz und speichert keine Auswahl.
+- Mit **Vorlesen** startest du den Text und speicherst die Wahl auf dem Gerät. Im Player heißt der Knopf **Übernehmen**. Eine vorher pausierte Wiedergabe bleibt pausiert. Beim Schließen ohne Bestätigung bleibt die bisherige Stimme erhalten.

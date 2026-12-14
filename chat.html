@@ -493,8 +493,8 @@ button.p:hover{filter:brightness(1.09)}
 .nemo-sheet ::selection{background:color-mix(in srgb,var(--accent) 32%,transparent);color:var(--ink)}
 #dg .sheet-head{border-bottom:0;padding-bottom:14px}
 .settings-tabs{margin:0 var(--gutter);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;background:var(--bg);border:1px solid var(--line);border-radius:13px}
-.settings-tabs button[role=tab]{padding:6px;min-height:38px;border-color:transparent;color:var(--subtle)}
-.settings-tabs button[role=tab][aria-selected=true]{background:var(--panel);color:var(--accent);box-shadow:0 1px 4px #07162b21;border:1px solid var(--line)}
+.settings-tabs button[role=tab],#voice-filters button{padding:6px;min-height:38px;border-color:transparent;color:var(--subtle)}
+.settings-tabs button[role=tab][aria-selected=true],#voice-filters button[aria-pressed=true]{background:var(--panel);color:var(--accent);box-shadow:0 1px 4px #07162b21;border:1px solid var(--line)}
 #tv{color:var(--accent);background:var(--wash);font-weight:650;font-variant-numeric:tabular-nums;padding:2px 8px;border-radius:7px}
 #tp{appearance:none;display:block;height:20px;margin:0;cursor:pointer;padding:0;border:none;background:linear-gradient(to right,var(--accent) var(--fill),var(--edge) var(--fill)) center / 100% 5px no-repeat}
 #tp::-webkit-slider-thumb{appearance:none;height:17px;width:17px;border-radius:50%;background:var(--accent);border:2px solid var(--panel);box-shadow:0 1px 4px #0004}
@@ -523,7 +523,7 @@ button.p:hover{filter:brightness(1.09)}
   .sheet-body{padding-block:16px;gap:15px}
   .sheet-foot{padding-block:12px;gap:6px}.sheet-foot button{padding:8px 10px;font-size:13px}
   .nemo-sheet input:not([type=checkbox],[type=range]),.nemo-sheet textarea,#chat-project{font-size:16px}
-  .settings-tabs button[role=tab]{font-size:13px;padding:5px 1px}
+  .settings-tabs button[role=tab],#voice-filters button{font-size:13px;padding:5px 1px}
   .settings-tabs .ui-icon{display:none}
   .nemo-sheet .sheet-option{padding:12px;gap:8px}
   .wait-line{gap:8px}.wait-box{padding:12px}
@@ -546,7 +546,7 @@ button.p:hover{filter:brightness(1.09)}
 @media(forced-colors:active){
   .nemo-sheet .sheet-switch,#tp{appearance:auto}
   .sheet-switch:before{display:none}
-  .settings-tabs button[role=tab][aria-selected=true]{border:2px solid Highlight}
+  .settings-tabs button[role=tab][aria-selected=true],#voice-filters button[aria-pressed=true]{border:2px solid Highlight}
 }
 /* Shared picker surfaces and the in-chat task planner */
 #planner-dialog{width:min(720px,95vw);max-width:95vw;--planner-height:calc(var(--ceiling) - 2px);overflow:hidden}
@@ -597,7 +597,7 @@ button.p:hover{filter:brightness(1.09)}
 #choice-menu button span{min-width:0;overflow-wrap:anywhere}
 #choice-menu small{display:block;color:var(--subtle);font-size:12px;font-weight:400}
 #choice-menu button[aria-checked=true]{background:var(--wash);color:var(--accent)}
-#choice-menu button[aria-checked=true]:after{content:"";flex:none;width:6px;height:12px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 4px 4px auto}
+#choice-menu button[aria-checked=true]:after,#voice-list .voice-option:has(:checked):after{content:"";flex:none;width:6px;height:12px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 4px 4px auto}
 #choice-menu .choice-edit{border-top:1px solid var(--line);margin-top:5px;color:var(--accent)}
 @container(max-width:620px){
   #effort>span{display:none}
@@ -620,16 +620,48 @@ button.p:hover{filter:brightness(1.09)}
   #f #mic,#toolsToggle,#sd{width:32px;min-width:32px}
 }
 @media(prefers-reduced-motion:no-preference){#choice-menu:not([hidden]),#toolsPanel:not([hidden]){animation:sheet-in .12s ease-out}}
-#voice-dialog label{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
-#voice-dialog select{width:100%;min-width:0;font-size:16px;min-height:44px;background:var(--bg);color:var(--ink);border:1px solid var(--edge);border-radius:10px;padding:8px 10px;text-overflow:ellipsis}
-#voice-dialog .voice-sample{background:var(--wash);padding:12px 14px;border-radius:14px;margin:12px 0}
-#voice-sample-text{font-size:15px;line-height:1.45;margin:0 0 10px}
-#voice-preview{background:var(--panel)}
+#voice-dialog .sheet-layout{height:min(680px,var(--ceiling))}
+#voice-dialog .sheet-head{border:0;padding-bottom:0}
+.voice-search{flex:none;position:relative;margin:14px var(--gutter) 10px;display:flex;align-items:center}
+.voice-search>.ui-icon{position:absolute;left:12px;color:var(--subtle)}
+#voice-dialog #voice-query{padding-inline:38px 36px}
+#voice-query::-webkit-search-cancel-button{display:none}
+#voice-clear{position:absolute;right:4px}
+#voice-filters{grid-template-columns:repeat(4,minmax(0,1fr))}
+#voice-list{flex:1;min-height:100px;gap:4px;padding-block:4px 14px;scroll-padding:40px 8px 8px}
+#voice-list h4{position:sticky;top:-4px;z-index:1;display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin:0;padding:10px 0 6px;background:var(--panel)}
+#voice-list h4 small{margin:0;text-align:right;font-size:12px}
+#voice-list .voice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#voice-list .voice-option{position:relative;display:flex;align-items:center;gap:8px;cursor:pointer;margin:0;padding:8px 11px;min-height:42px;border-radius:10px;border:1px solid transparent;overflow-wrap:anywhere}
+#voice-list .voice-grid label{border-color:var(--line)}
+#voice-list .voice-option input{position:absolute;opacity:0;inset:0;height:100%;margin:0;cursor:pointer}
+#voice-list .voice-option small{margin:1px 0 0;font-size:12px}
+#voice-list .voice-option small:empty{display:none}
+#voice-list .voice-option:hover{background:var(--bg)}
+#voice-list .voice-option:has(:checked){background:var(--wash);color:var(--accent);border-color:transparent}
+#voice-list .voice-option:has(:focus-visible){outline:2px solid var(--accent)}
+#voice-list .voice-empty{margin:20px auto;text-align:center;color:var(--subtle)}
+#voice-dialog .sheet-foot{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding-block:12px}
+#voice-details,#voice-status{grid-column:1/-1;min-width:0;margin:0;overflow-wrap:anywhere}
+#voice-details summary{display:flex;align-items:center;gap:8px;cursor:pointer;min-height:30px}
+#voice-details summary::-webkit-details-marker{display:none}
+#voice-details[open] svg{transform:rotate(180deg)}
+#voice-selected{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#voice-place{margin-left:auto;color:var(--accent);font-size:13px;font-weight:600;flex:none}
+#voice-dialog [hidden]{display:none}
 #voice-status:empty{display:none}
-#voice-dialog .voice-alternative{border-top:1px solid var(--line);padding-top:16px}
-#voice-dialog .voice-tag{color:var(--accent);font-size:12px;background:var(--wash);border-radius:8px;padding:4px 8px}
-#voice-apply,#voice-browser{width:100%}
-#voice-browser{margin-top:10px}
+@media(max-height:500px){
+  .voice-search{margin-block:6px}
+  #voice-dialog .sheet-foot{padding-block:6px}
+  #voice-list{padding-bottom:7px}
+}
+@media(min-width:560px) and (max-height:500px){
+  #voice-dialog{width:min(690px,94vw);--gutter:16px}
+  #voice-dialog .sheet-layout{display:grid;grid-template-columns:52% 48%;grid-template-rows:auto auto 1fr auto}
+  #voice-dialog :is(.sheet-head,.sheet-foot,#voice-list){grid-column:1/-1}
+  #voice-dialog .voice-search{margin-right:8px}
+  #voice-filters{margin-left:0;align-self:center}
+}
 #speech-location{flex:1 0 100%;min-width:0;font-size:13px;color:var(--subtle);overflow-wrap:anywhere;line-height:1.35}
 #model-data summary{cursor:pointer;color:var(--accent);font-size:13px;margin-top:8px}
 #model-data small{overflow-wrap:anywhere}
@@ -790,7 +822,7 @@ button.p:hover{filter:brightness(1.09)}
   <div id="list"></div>
   <footer>
     <button id="cfgb" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-settings"/></svg>Einstellungen</button>
-    <span class="ver">v23.2</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
+    <span class="ver">v23.3</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
   </footer>
 </aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
@@ -807,7 +839,9 @@ button.p:hover{filter:brightness(1.09)}
   <button type="button" class="p" id="speech-toggle">Pause</button>
   <button type="button" id="speech-fallback" hidden>Browserstimme</button>
   <button type="button" id="speech-stop">Stopp</button>
-  <select id="speech-voice" aria-label="Stimme" aria-describedby="speech-location"></select>
+  <button type="button" id="speech-voice" aria-haspopup="dialog" aria-controls="voice-dialog" aria-describedby="speech-location">
+    <span></span><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-down"/></svg>
+  </button>
   <select id="speech-rate" aria-label="Sprechtempo">
     <option value="0.75">0,75×</option><option value="1" selected>1×</option><option value="1.25">1,25×</option>
     <option value="1.5">1,5×</option><option value="1.75">1,75×</option><option value="2">2×</option>
@@ -871,28 +905,36 @@ button.p:hover{filter:brightness(1.09)}
   <div class="sheet-layout">
     <div class="sheet-head">
       <span class="sheet-mark" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4"/></svg></span>
-      <h3 id="voice-heading">Stimmen zum Vorlesen</h3>
+      <h3 id="voice-heading">Stimme wählen</h3>
       <button type="button" class="sheet-x" id="voice-close" aria-label="Schließen"><svg class="ui-icon" viewBox="0 0 24 24"><use href="#ui-x"/></svg></button>
     </div>
-    <div class="sheet-body">
-      <div>
-        <label for="voice-choice">Magpie · Deutsch <span class="voice-tag">Cloud · NVIDIA</span></label>
-        <select id="voice-choice" aria-describedby="voice-ai-info" autofocus></select>
-        <small id="voice-ai-info">Über Cloudflare erhält NVIDIA für die Hörprobe nur den Beispielsatz, beim Vorlesen den Text in Abschnitten. Beides nutzt dein NVIDIA-Kontingent.</small>
-        <div class="voice-sample">
-          <p id="voice-sample-text">Guten Morgen! Schön, dass du da bist. Was möchtest du heute als Erstes wissen?</p>
-          <button id="voice-preview" type="button" aria-describedby="voice-ai-info">Hörprobe abspielen</button>
-          <small id="voice-status" role="status"></small>
-        </div>
-        <button type="button" class="p" id="voice-apply" aria-describedby="voice-ai-info">Mit KI vorlesen</button>
-      </div>
-      <div class="voice-alternative">
-        <label for="voice-device">Browserstimme <span class="voice-tag" id="voice-device-place"></span></label>
-        <select id="voice-device" aria-describedby="voice-device-info"></select>
-        <small id="voice-device-info" role="status"></small>
-        <button type="button" id="voice-browser" aria-describedby="voice-device-info">Mit Browserstimme vorlesen</button>
-      </div>
-      <small>Nemo merkt sich die zuletzt verwendete Stimme auf diesem Gerät.</small>
+    <div class="voice-search">
+      <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+      <input id="voice-query" type="search" autocomplete="off" spellcheck="false" aria-label="Stimmen durchsuchen" placeholder="Name, Sprache, Anbieter" aria-controls="voice-list">
+      <button id="voice-clear" class="sheet-x" type="button" aria-label="Suche löschen" hidden><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-x"/></svg></button>
+    </div>
+    <div class="settings-tabs" id="voice-filters" role="group" aria-label="Stimmen filtern">
+      <button type="button" data-filter="all" aria-pressed="true">Alle</button>
+      <button type="button" data-filter="ai" aria-pressed="false">KI</button>
+      <button type="button" data-filter="local" aria-pressed="false">Lokal</button>
+      <button type="button" data-filter="cloud" aria-pressed="false">Cloud</button>
+    </div>
+    <div id="voice-list" class="sheet-body" role="radiogroup" aria-label="Verfügbare Stimmen"></div>
+    <template id="voice-option">
+      <label class="voice-option">
+        <input type="radio" name="voice">
+        <span><span class="voice-name"></span><small></small></span>
+      </label>
+    </template>
+    <div class="sheet-foot">
+      <details id="voice-details">
+        <summary><strong id="voice-selected"></strong><span id="voice-place"></span><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-down"/></svg></summary>
+        <small id="voice-info"></small>
+        <small>Hörprobe „<span id="voice-sample-text">Guten Morgen! Schön, dass du da bist. Was möchtest du heute als Erstes wissen?</span>“</small>
+      </details>
+      <small id="voice-status" role="status"></small>
+      <button id="voice-preview" type="button" aria-describedby="voice-place voice-info">Hörprobe</button>
+      <button id="voice-apply" type="button" class="p" aria-describedby="voice-place voice-info">Vorlesen</button>
     </div>
   </div>
 </dialog>
@@ -1643,7 +1685,7 @@ function view(m,i,last,live){
     +(m.steps||[]).map(s=>s.kind==='team'?chatTeamHtml(s,live):stepHtml(s,live)).join('')+'<div>'+md(c,RUNS.get(m))+'</div>'+(m.images||[]).filter(okImg).map(u=>'<div class="gen"><button class="file-thumb" type="button" data-picture="Erzeugtes Bild.'+(u.startsWith('data:image/jpeg;')?'jpg':u.startsWith('data:image/webp;')?'webp':'png')+'" aria-label="Erzeugtes Bild in der Vorschau öffnen"><img alt="Erzeugtes Bild" src="'+u+'"></button><a download="bild.jpg" href="'+u+'">Speichern</a></div>').join('')
     +(m.pdfSources?.length?'<details class="think"><summary>PDF-Kontext</summary>'+m.pdfSources.map(f=>'<div><strong>'+esc(f.name)+'</strong> · '+esc(f.info)+'</div>').join('')+'</details>':'')
     +(sources?.length?'<div class="src">Quellen: '+sources.map((s,i)=>'<a href="'+esc(s.url)+'" target="_blank" rel="noopener">['+(i+1)+'] '+esc((s.title||s.url).slice(0,40))+'</a>').join('')+'</div>':'')+(m.note?'<div class="think">'+esc(m.note)+'</div>':'')+(m.err?'<div class="err">'+esc(m.err)+'</div>':'')
-    +(live?'':'<div class="act">'+(m.backgroundJob&&job?.state!=='done'?'':'<button data-a="cp">Kopieren</button><button data-a="tts">Vorlesen</button><button data-a="voices" aria-haspopup="dialog">KI-Stimmen</button>')+branchButton+(last&&canContinueReply(m)?'<button data-a="continue"'+disabled+'>Antwort fortsetzen</button>':'')+(last&&!m.backgroundJob?'<button data-a="rg"'+disabled+'>Neu generieren</button>':'')+(m.model?'<span class="meta" title="'+esc(m.model)+'">'+esc(modelNames.get(m.model)||m.model)+'</span>':'')+(m.dur?'<span class="meta">'+m.dur+' s</span>':'')+'</div>')+'</div>';
+    +(live?'':'<div class="act">'+(m.backgroundJob&&job?.state!=='done'?'':'<button data-a="cp">Kopieren</button><button data-a="tts">Vorlesen</button><button data-a="voices" aria-haspopup="dialog">Stimmen</button>')+branchButton+(last&&canContinueReply(m)?'<button data-a="continue"'+disabled+'>Antwort fortsetzen</button>':'')+(last&&!m.backgroundJob?'<button data-a="rg"'+disabled+'>Neu generieren</button>':'')+(m.model?'<span class="meta" title="'+esc(m.model)+'">'+esc(modelNames.get(m.model)||m.model)+'</span>':'')+(m.dur?'<span class="meta">'+m.dur+' s</span>':'')+'</div>')+'</div>';
 }
 function draw(){
   if(preview&&preview.owner!==curId)closePreview(false);

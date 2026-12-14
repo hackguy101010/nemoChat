@@ -33,7 +33,9 @@
 #outlook-dialog .sheet-foot button{flex:auto}
 #speech-bar:not([hidden]){display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 14px;background:var(--wash);border-bottom:1px solid var(--line);font-size:14px;max-height:40dvh;overflow:auto}
 #speech-bar button,#speech-bar select{min-height:40px;padding:6px 10px;font-size:14px}
-#speech-voice{flex:1 1 144px;max-width:300px}
+#speech-voice{flex:1 1 144px;max-width:300px;min-width:0;display:flex;align-items:center;gap:6px;background:var(--bg);border-color:var(--edge);border-radius:10px}
+#speech-voice span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:auto}
+#speech-voice .ui-icon{width:15px;height:15px;color:var(--subtle)}
 #speech-state{font-variant-numeric:tabular-nums;flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
 #outlook-dialog #speech-bar:not([hidden]){flex:none}
 #outlook-dialog #speech-bar:not([hidden])+#out-actions :is(#out-read,#out-voices){display:none}
@@ -82,7 +84,7 @@
     <div class="sheet-foot" id="out-actions" hidden>
       <button type="button" id="out-draft">In Entwurf</button>
       <button type="button" id="out-read">Vorlesen</button>
-      <button type="button" id="out-voices" aria-haspopup="dialog">KI-Stimmen</button>
+      <button type="button" id="out-voices" aria-haspopup="dialog">Stimmen</button>
       <button type="button" id="out-plan" class="p">Briefing planen</button>
     </div>
   </form>

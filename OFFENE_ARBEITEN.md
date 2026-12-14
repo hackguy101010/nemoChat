@@ -1,18 +1,23 @@
 # Offene Praxistests
 
-Stand v23.2 · 14. Dezember 2026
+Stand v23.3 · 14. Dezember 2026
+
+## Stimmenauswahl
+
+- [x] In Chromium Suche mit mehreren Wörtern, Sortierung, Filter, nachgeladene Stimmen, leere Trefferliste, Hörproben, Abbruch und Stimmwechsel in der Pause geprüft. Das Fenster im hellen und dunklen Design, im Hochformat, im Querformat und am Desktop kontrolliert.
+- [ ] Auf dem eigenen Handy mit geöffneter Bildschirmtastatur nach einer Stimme suchen, die Hörprobe starten und im Player die Stimme wechseln. Im Querformat mit langen Stimmnamen wiederholen.
 
 ## Lokal oder Cloud
 
 - [x] In Chromium mit simulierten Browserstimmen geprüft, dass die Auswahl zwischen lokal, Cloud und unbekannt unterscheidet. Die Anzeige nennt auch bei Kimi und eigenen Modell-IDs die NVIDIA-Cloud.
-- [ ] Auf Windows und Android unter **KI-Stimmen** die angebotenen Browserstimmen vergleichen. Eine lokale Stimme vor dem Vorlesen wählen, die Angabe im Player prüfen und einen Wetterbericht mit derselben Stimme öffnen.
+- [ ] Auf Windows und Android unter **Stimmen** die angebotenen Browserstimmen vergleichen. Eine lokale Stimme vor dem Vorlesen wählen, die Angabe im Player prüfen und einen Wetterbericht mit derselben Stimme öffnen.
 - [ ] Unter **Wetter & Verkehr → Wer erhält welche Daten?** einen Ort mit einer Strecke und der direkten Autobahnabfrage A4 vergleichen. Die Liste soll sich schon vor dem Abruf ändern.
 
 ## KI-Stimmen
 
 - [x] NVIDIA-Anfrage mit Testschlüssel, deutsche Stimmnamen, Sitzungsschutz und Audioantwort lokal geprüft. Die mobile Simulation spielt WAV-Testdateien ab und prüft Pause, Fortsetzen, Wechsel und Abbruch.
-- [ ] Mit dem produktiven NVIDIA-Zugang unter **KI-Stimmen** je eine Hörprobe mit Mia und Pascal abspielen. Aussprache, Klang und Verzögerung auf dem eigenen Gerät vergleichen.
-- [ ] **Mit KI vorlesen** mit einer längeren Antwort testen. Danach bei einem Wetterbericht die gespeicherte Stimme und den Wechsel über **Browserstimme** prüfen.
+- [ ] Mit dem produktiven NVIDIA-Zugang unter **Stimmen → KI** je eine Hörprobe mit Mia und Pascal abspielen. Aussprache, Klang und Verzögerung auf dem eigenen Gerät vergleichen.
+- [ ] Eine längere Antwort mit einer KI-Stimme vorlesen lassen. Danach bei einem Wetterbericht die gespeicherte Stimme und den Wechsel zu einer Browserstimme im Player prüfen.
 
 ## Wetter, Verkehr und Vorlesen
 
