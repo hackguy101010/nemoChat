@@ -1,0 +1,45 @@
+// Copied beside the bundled Worker by the test runner. Only a temporary D1 is bound.
+import worker from './local.mjs';
+
+export default {
+  async test(controller,bindings,ctx){
+    const env={DB:bindings.DB,APP_PASSWORD:crypto.randomUUID()};
+    const origin='https://nemo.test';
+    const check=(ok,message)=>{if(!ok)throw new Error(message)};
+    async function request(path,status,{cookie='',body}={}){
+      const response=await worker.fetch(new Request(origin+path,{
+        method:body?'POST':'GET',
+        headers:{origin,cookie,'content-type':'application/json','x-nemo-auth':'1'},
+        body:body?JSON.stringify(body):undefined
+      }),env,ctx);
+      check(response.status===status,path+' returned '+response.status+', expected '+status);
+      return response;
+    }
+
+    await request('/api/ping',401);
+    const login=await request('/api/auth/login',200,{body:{password:env.APP_PASSWORD}});
+    const cookies=login.headers.getSetCookie();
+    check(cookies.length===3,'Expected separate access, refresh and challenge cookies');
+    const [access,refresh]=cookies.map(c=>c.split(';')[0]);
+    const ping=await request('/api/ping',200,{cookie:access});
+    check((await ping.json()).sync,'D1 unavailable');
+    const saved=await request('/api/sync',200,{cookie:access,body:{
+      since:0,chats:[{id:'sample',ts:Date.now(),data:'sample chat'}]
+    }});
+    check((await saved.json()).chats[0]?.data==='sample chat','D1 synchronization failed');
+    await request('/api/auth/register/options',200,{cookie:access,body:{}});
+    await request('/api/projects',200,{cookie:access});
+    await request('/api/task-plans',200,{cookie:access});
+
+    const renewed=await request('/api/auth/refresh',200,{cookie:refresh,body:{}});
+    const newAccess=renewed.headers.getSetCookie()[0].split(';')[0];
+    await request('/api/ping',200,{cookie:newAccess});
+    await request('/api/auth/refresh',401,{cookie:refresh,body:{}});
+    await request('/api/ping',401,{cookie:newAccess});
+
+    // An empty task queue should exercise the scheduled handler without providers.
+    await env.DB.prepare('UPDATE auth_spent SET expires=0').run();
+    await worker.scheduled({scheduledTime:Math.floor(Date.now()/3600000)*3600000},env,ctx);
+    check(!(await env.DB.prepare('SELECT 1 FROM auth_spent').first()),'Hourly cleanup did not run');
+  }
+};

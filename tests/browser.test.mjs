@@ -4,14 +4,15 @@ import {generateKeyPairSync,timingSafeEqual,verify} from 'node:crypto';
 import {after, before, test} from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {mkdtempSync, readFileSync, rmSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {buildSync} from 'esbuild';
 import {chromium} from 'playwright';
 
-let browser, worker;
+let browser, worker, buildDir;
 import {base,postAuth,cookies,memoryD1} from './auth-helper.mjs';
 const authDb=memoryD1();
 let ownerCookie;
@@ -34,23 +35,25 @@ before(async()=>{
   // Node's Web Crypto lacks the Workers-specific comparison method.
   crypto.subtle.timingSafeEqual??=timingSafeEqual;
   // Exercise the real asset build and Wrangler text imports, without a deployment or credentials.
-  const dir=mkdtempSync(join(tmpdir(),'nemo-test-'));
-  try{
-    execFileSync(process.execPath,['node_modules/wrangler/bin/wrangler.js','deploy','--dry-run','--outdir',dir],{
-      env:{...process.env,WRANGLER_SEND_METRICS:'false',WRANGLER_HIDE_BANNER:'true'}
-    });
-    const output=join(dir,'local.mjs');
-    buildSync({stdin:{contents:readFileSync(join(dir,'worker.js'),'utf8'),loader:'js',resolveDir:dir},
-      bundle:true,format:'esm',outfile:output,loader:{'.html':'text','.js':'text'}});
-    worker=(await import(pathToFileURL(output))).default;
-  }finally{rmSync(dir,{recursive:true,force:true})}
+  buildDir=mkdtempSync(join(tmpdir(),'nemo-test-'));
+  execFileSync(process.execPath,['node_modules/wrangler/bin/wrangler.js','deploy','--dry-run','--outdir',buildDir],{
+    env:{...process.env,WRANGLER_SEND_METRICS:'false',WRANGLER_HIDE_BANNER:'true'}
+  });
+  const output=join(buildDir,'local.mjs');
+  buildSync({stdin:{contents:readFileSync(join(buildDir,'worker.js'),'utf8'),loader:'js',resolveDir:buildDir},
+    bundle:true,format:'esm',outfile:output,loader:{'.html':'text','.js':'text'}});
+  worker=(await import(pathToFileURL(output))).default;
   const login=await postAuth(worker,{APP_PASSWORD:'test',DB:authDb},'login',{password:'test'});
   assert.equal(login.status,200);
   [ownerCookie]=cookies(login);
   browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
 });
 
-after(async()=>{authDb.close();await browser?.close()});
+after(async()=>{
+  if(buildDir)rmSync(buildDir,{recursive:true,force:true});
+  authDb.close();
+  await browser?.close();
+});
 
 async function openChat(t,mobile=false,reply,timezoneId){
   const page=await browser.newPage({serviceWorkers:'block',viewport:mobile?{width:390,height:800}:{width:1280,height:800},
@@ -2551,4 +2554,129 @@ test('Session in Chromium migrates settings, refreshes across tabs and logs in w
   assert.deepEqual(traffic.filter(r=>r.body?.includes(env.APP_PASSWORD)).map(r=>r.path),['/api/auth/login']);
   assert.ok(traffic.every(r=>!r.header&&!r.body?.includes('legacy')&&(!r.refresh||r.path.startsWith('/api/auth/'))));
   assert.deepEqual(errors,[]);
+});
+
+test('Routing runs the deployed bundle in workerd with temporary D1 and scheduled jobs',()=>{
+  const {compatibility_date,compatibility_flags}=JSON.parse(readFileSync('wrangler.jsonc','utf8'));
+  const config=join(buildDir,'wrangler.json');
+  buildSync({
+    stdin:{contents:readFileSync('tests/worker-runtime.mjs','utf8'),loader:'js',resolveDir:buildDir},
+    bundle:true,format:'esm',outfile:join(buildDir,'entry.mjs')
+  });
+  writeFileSync(config,JSON.stringify({
+    name:'nemo-test',main:'entry.mjs',no_bundle:true,compatibility_date,compatibility_flags,
+    d1_databases:[{binding:'DB',database_name:'nemo-test',database_id:'00000000-0000-0000-0000-000000000001'}]
+  }));
+  const binary=createRequire(import.meta.resolve('wrangler'))('workerd').default;
+  execFileSync(binary,['test','--experimental','--data-dir',join(buildDir,'local-state'),config],{timeout:30000});
+});
+
+test('Routing requires a session and same origin across owner endpoints, including unknown routes',async t=>{
+  const {env,login}=authFixture(t);
+  const [cookie]=cookies(await login());
+  const routes={
+    GET:['ping','calendar-config','drive-config','gmail-config','project-files','projects','task-plans','ssh-job','ssh-resource','unknown'],
+    POST:['chat','image','sync','search','cloudflare-docs','learn','deepwiki','places','browser-product','browser-wikipedia',
+      'browser-page','github','github/account','task-push','ssh-access','shares'],
+    PUT:['project-files','projects','task-plans'],PATCH:['task-plans','ssh-access'],DELETE:['projects','ssh-resource']
+  };
+  for(const [method,paths] of Object.entries(routes)){
+    for(const path of paths){
+      const send=headers=>worker.fetch(new Request(base+'/api/'+path,{method,headers}),env);
+      const guest=await send({});
+      assert.equal(guest.status,401,method+' '+path);
+      assert.equal(guest.headers.get('x-nemo-session'),'expired');
+      assert.equal((await send({cookie,origin:'https://other.test'})).status,403,path);
+      assert.equal((await send({cookie,'sec-fetch-site':'cross-site'})).status,403,path);
+    }
+  }
+});
+
+test('Routing keeps page aliases, exact API paths, callbacks and public assets distinct',async t=>{
+  const {env,login,read}=authFixture(t);
+  const [cookie]=cookies(await login());
+  for(const path of ['/','/index.html','/aufgaben','/aufgaben/']){
+    const res=await read(path,cookie);
+    assert.equal(res.status,200);
+    assert.match(res.headers.get('cache-control'),/no-store/);
+    const html=await res.text();
+    assert.doesNotMatch(html,/id="login"/);
+    assert.match(html,path.startsWith('/aufgaben')?/Geplante Aufgaben/:/id="cfgb"/);
+  }
+  for(const path of ['/geteilt','/geteilt/']){
+    const res=await read(path);
+    assert.match(res.headers.get('content-security-policy'),/frame-ancestors 'none'/);
+    assert.match(await res.text(),/Geteilter Chat/);
+  }
+  for(const path of ['/sw.js','/assets/nemo-session.js','/assets/task-planner.js']){
+    const res=await read(path);
+    assert.equal(res.headers.get('cache-control'),'no-cache');
+    assert.match(res.headers.get('content-type'),/javascript/);
+  }
+  for(const path of ['/api/unknown','/api/ping/','/api/drive-config/','/api/projects/','/api/ssh-agent/','/api/%70ing']){
+    const res=await read(path,cookie);
+    assert.equal(res.status,404,path);
+    assert.deepEqual(await res.json(),{error:'Nicht gefunden.'});
+    assert.equal(res.headers.get('cache-control'),'no-store');
+  }
+  assert.equal((await read('/api/ping?test=1',cookie)).status,200);
+  assert.equal((await read('/api/ssh-agent')).status,405);
+  assert.equal((await read('/api/ssh-report')).status,405);
+  assert.equal((await read('/api/shared')).status,403);
+  const head=await worker.fetch(new Request(base+'/api/github/callback',{method:'HEAD'}),env);
+  assert.equal(head.status,401);
+  assert.equal(head.body,null);
+});
+
+test('Routing preserves streaming, cancellation and provider response headers',async t=>{
+  const {env,login}=authFixture(t);
+  const [cookie]=cookies(await login());
+  env.NVIDIA_API_KEY='local-test';
+  const client=new AbortController();
+  let signal,cancelled=false;
+  const calls=t.mock.method(globalThis,'fetch',async(url,init)=>{
+    signal=init.signal;
+    assert.equal(init.headers.accept,'text/event-stream');
+    assert.equal(init.headers.cookie,undefined);
+    const stream=new ReadableStream({
+      start(controller){controller.enqueue(new TextEncoder().encode('data: first\n\n'))},
+      cancel(){cancelled=true}
+    });
+    return new Response(stream,{headers:{'content-type':'text/event-stream','retry-after':'7'}});
+  });
+  const result=await worker.fetch(new Request(base+'/api/chat',{method:'POST',headers:{cookie,origin:base},
+    signal:client.signal,body:JSON.stringify({stream:true,messages:[]})}),env);
+  assert.equal(calls.mock.callCount(),1);
+  assert.equal(result.status,200);
+  assert.equal(result.headers.get('content-type'),'text/event-stream');
+  assert.equal(result.headers.get('cache-control'),'no-store');
+  assert.equal(result.headers.get('retry-after'),'7');
+  const reader=result.body.getReader();
+  assert.equal(new TextDecoder().decode((await reader.read()).value),'data: first\n\n');
+  client.abort();
+  assert.ok(signal.aborted);
+  await reader.cancel();
+  assert.ok(cancelled);
+});
+
+test('Routing rejects invalid payloads and keeps unexpected internal errors private',async t=>{
+  const {env,login,read}=authFixture(t);
+  const [cookie]=cookies(await login());
+  env.NVIDIA_API_KEY='local-test';
+  for(const path of ['/api/chat','/api/sync']){
+    for(const input of ['null','[]','{']){
+      const res=await worker.fetch(new Request(base+path,{method:'POST',headers:{cookie},body:input}),env);
+      assert.equal(res.status,400);
+    }
+  }
+  const logs=t.mock.method(console,'error',()=>{});
+  t.mock.method(env.DB,'prepare',()=>{throw new Error('test-private-data')});
+  for(const path of ['/api/ping','/']){
+    const res=await read(path+'?q=test-private-query',cookie);
+    assert.equal(res.status,500);
+    assert.match(res.headers.get('cache-control'),/no-store/);
+    assert.doesNotMatch(await res.text(),/test-private/);
+  }
+  assert.equal(logs.mock.callCount(),2);
+  assert.doesNotMatch(JSON.stringify(logs.mock.calls.map(call=>call.arguments)),/test-private|nemo-access/);
 });

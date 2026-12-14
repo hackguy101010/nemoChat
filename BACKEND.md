@@ -1,0 +1,38 @@
+# Backend von Nemo Chat
+
+## Entscheidung für v22.1
+
+Nemo nutzt [Hono](https://developers.cloudflare.com/workers/framework-guides/web-apps/more-web-frameworks/hono/) 5.0.3 in der Standardvariante. Die Cloudflare-Installation behält ihren Worker, die D1-Datenbank und den Zeitplan. Anmeldung, Cookies, Passkeys und API-Adressen bleiben erhalten.
+
+Die wichtigste Anforderung war, dass neue private Routen automatisch hinter der Prüfung von Herkunft und Sitzung liegen. Außerdem sollten die vorhandenen Funktionen direkt mit `Request`, `Response` und den Cloudflare-Bindungen weiterarbeiten. Das ist besonders wichtig für laufende Chatantworten, Uploads, mehrere Cookies pro Antwort und getrennte Zugänge für Gäste und Helfer.
+
+## Vergleich am 14. Dezember 2026
+
+Ausgangspunkt war [v22.0](https://github.com/hackguy101010/nemoChat/commit/3d3708b6e02fd0f38ca0ddd22048743a21b69f42). Für den Vergleich wurden die vorhandenen Handler in lokale Prototypen eingebunden. Alle Varianten bestanden 22 grundlegende Prüfungen in `workerd`. Ein zweiter Durchlauf prüfte Statuscode, Sitzungshinweis, Cache-Control und Inhaltstyp von 31 Aufrufen jeweils mit und ohne Anmeldung. Getrennte Tests prüften Cookie-Ausgabe, Rotation, Wiederverwendung des Refresh-Tokens und die Weitergabe des ersten Streaming-Abschnitts.
+
+| Variante | Abweichungen bei 62 Aufrufen | Mehrgröße gzip im Prototyp | Median für 6.000 lokale Anfragen |
+| --- | ---: | ---: | ---: |
+| Bisheriger Worker | Referenz | 0 KiB | 72,1 ms |
+| Hono Standard 5.0.3 | 0 | 11,3 KiB | 79,5 ms |
+| Hono Tiny 5.0.3 | 0 | 7,0 KiB | 79,9 ms |
+| Hono Quick 5.0.3 | 0 | 10,0 KiB | 84,4 ms |
+| itty-router 5.0.24 | 6 | 0,9 KiB | 91,7 ms |
+| H3 2.1.1 | 5 | 14,9 KiB | 82,6 ms |
+
+Die Zeiten stammen aus neun Messläufen nach einem Aufwärmlauf unter `workerd` 2026-12-08. Jeder Lauf rief zwölf Pfade je 500-mal ohne Sitzung auf und las die Antworten. Die Messung erfasst vor allem Routing und frühe Ablehnungen. Sie sagt wenig über die Dauer von Modellantworten, Datenbankabfragen oder Netzwerkanfragen aus. Kleine Zeitunterschiede liegen innerhalb der Streuung. Die Prototypen wurden einheitlich mit esbuild gebündelt. Die endgültigen Wrangler-Builds von v22.0 und v22.1 wogen komprimiert 546,81 und 557,90 KiB.
+
+- Der alte Worker war im lokalen Test am schnellsten. Mit jeder Sonderregel wurde die Reihenfolge der Pfadvergleiche in einer einzigen Funktion schwerer zu überblicken.
+- Alle drei Hono-Varianten behielten die geprüften Pfadgrenzen bei. Die [Standardvariante](https://hono.dev/docs/concepts/routers) wählt einen zum Routensatz passenden Router. Für die wachsende API war uns diese Flexibilität die rund vier zusätzlichen KiB gegenüber Tiny wert.
+- [itty-router](https://itty.dev/itty-router/getting-started) war die kleinste Bibliothek. Wie [H3](https://h3.dev/guide) ordnete der Prototyp einige URLs mit abschließendem Schrägstrich anders zu. Beispielsweise erreichte `/api/ping/` mit Sitzung den Handler für `/api/ping`. Für identisches Verhalten wären zusätzliche Regeln nötig gewesen. Die Abweichungen belegen keine Umgehung der Anmeldung.
+- [Express](https://developers.cloudflare.com/workers/tutorials/deploy-an-express-app/) läuft auf Workers über die Node.js-Schnittstelle. Ein Wechsel hätte eine Anpassung der vorhandenen Web-API-Handler erfordert. [Elysia](https://elysiajs.com/integrations/cloudflare-worker) kennzeichnet seinen Cloudflare-Adapter als experimentell. Beide wurden vor den Laufzeittests anhand dieser Kriterien ausgeschieden.
+
+## Prüfung des Versionswechsels
+
+In einem lokalen Chromium-Test wurden unter v22.0 eine Sitzung und ein virtueller Passkey eingerichtet. Bei unverändertem Browserprofil und gleicher Testdatenbank wurde auf den gebauten Worker v22.1 gewechselt. Die bestehende Sitzung, die Erneuerung aus dem noch geöffneten Aufgaben-Tab und die anschließende Anmeldung mit dem bisherigen Passkey funktionierten. Der Test verwendete keine produktiven Zugangsdaten.
+
+## Neue Routen hinzufügen
+
+1. Private Funktionen in [api.js](api.js) nach `api.use('*', …)` registrieren. Die Gruppe läuft unter `/api`. Ein Eintrag für `/projects` bedient also `/api/projects`. Die gemeinsame Prüfung läuft vor dem Lesen des Anfrageinhalts. So kann der Browser nach einer abgelaufenen Sitzung die Anfrage einmal wiederholen.
+2. [worker.js](worker.js) registriert die separaten Zugänge für Anmeldung, Gastfreigaben, SSH-Helfer und den GitHub-Rückruf. Jeder hat eigene Prüfungen. Der Worker behält außerdem seinen separaten `scheduled`-Handler. Bei neuen Ausnahmen die Zugriffsgrenzen ausdrücklich testen.
+3. [web.js](web.js) liefert Login, Chat, Aufgaben, Gastseite und öffentliche Dateien aus. Nur die beiden privaten Seiten durchlaufen die Seitensitzungsprüfung. Chat und Aufgaben dürfen nie in der öffentlichen Dateitabelle stehen.
+4. Über [die lokalen Tests](tests/README.md) das Verhalten mit und ohne Sitzung, bei fremder Herkunft sowie mit ungültigen Eingaben prüfen. Externe Dienste werden in den automatisierten Tests simuliert.

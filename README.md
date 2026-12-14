@@ -25,7 +25,7 @@ Die Version steht unten in der Seitenleiste. Unter Windows lässt sich die App �
 
 Für neue Veröffentlichungen gilt die [Versionierung X.Y](ROADMAP.md#versionierung). Bei einem Update für Nutzer die Versionsanzeige in `chat.html` und `login.html` sowie die Clientversion in `docs-mcp.js` gemeinsam aktualisieren.
 
-Die Oberfläche liegt in `chat.html`, der Worker in `worker.js`. Die Aufgabenansicht, Werkzeuge und Vorschauen haben eigene Dateien. Beim Build erstellt `office/build.mjs` die statischen Assets. Verwende für Änderungen das vollständige Repository.
+Die Oberfläche liegt in `chat.html`. Der Worker in `worker.js` nutzt Hono und bindet die Seiten aus `web.js` und die geschützte API aus `api.js` ein. [Framework-Vergleich und Anleitung für neue Routen](BACKEND.md) Die Aufgabenansicht, Werkzeuge und Vorschauen haben eigene Dateien. Beim Build erstellt `office/build.mjs` die statischen Assets. Verwende für Änderungen das vollständige Repository.
 
 1. Abhängigkeiten mit `npm install` und Chromium mit `npx playwright install chromium` installieren.
 2. Mit `npm test` die [lokalen Tests](tests/README.md) einschließlich Wrangler-Build ausführen. Für lokale Entwicklung mit `npm run dev` die Werte aus `.dev.vars.example` in einer lokalen `.dev.vars` setzen.

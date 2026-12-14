@@ -66,7 +66,7 @@ Ab jetzt gibt es für Nutzer genau zwei Versionsbestandteile **X.Y**. Bereits ve
 - **Y** steigt pro veröffentlichtem Update mit Fehlerbehebungen, Verbesserungen oder kleineren Unterfunktionen. Mehrere Testschritte für denselben Ausbau bleiben innerhalb derselben Hauptversion. Auch reine Fehlerkorrekturen erhalten keine dritte Zahl.
 - Änderungen nur an der Roadmap, Dokumentation oder Testliste lassen die App-Version unverändert.
 
-Die SSH-Erweiterung folgte als **v19.7** auf **v19.6**. Die Chatfreigaben kamen mit **v20.0**, die erweiterte Bildanalyse mit **v21.0**. Die neue Anmeldung mit Passkeys ist **v22.0**. Kleinere Verbesserungen folgen als **v22.1**, **v22.2** und so weiter.
+Die SSH-Erweiterung folgte als **v19.7** auf **v19.6**. Die Chatfreigaben kamen mit **v20.0**, die erweiterte Bildanalyse mit **v21.0**. Die neue Anmeldung mit Passkeys ist **v22.0**. Die Umstellung der Routen auf Hono folgt als **v22.1**.
 
 ## Eingabe und Hinweise · v9.6
 
@@ -470,4 +470,10 @@ Nemo hat weiterhin einen gemeinsamen Zugang pro Installation. Jeder dafür regis
 
 Die vorhandenen Bindungen `APP_PASSWORD` und `DB` sind erforderlich. Der Worker erstellt seine Tabellen mit dem Präfix `auth_` und erzeugt einmalig 32 zufällige Bytes pro D1-Datenbank. Daraus, aus dem Worker-Secret `APP_PASSWORD`, einem optionalen zusätzlichen `JWT_SECRET` und dem Ursprung der Installation leitet er über HKDF den Signierschlüssel ab. Der fertige Schlüssel wird weder ins Repository geschrieben noch an den Browser gesendet. Beim Ändern der Secrets oder Wechsel der Domain gelten frühere Sitzungen und Passkeys dort nicht mehr. Die Anmeldung mit dem aktuellen App-Passwort bleibt möglich. Passkeys anschließend neu einrichten.
 
-Der Einstiegspunkt in `worker.js` prüft die Sitzung zentral vor den geschützten Routen. `auth.js` verarbeitet Anmeldung, Erneuerung und Passkeys. `session.client.js` übernimmt die Browserseite. [Wrangler](https://developers.cloudflare.com/workers/wrangler/) dient der lokalen Entwicklung, dem Build und der Veröffentlichung des Workers. Die Anwendungslogik läuft im Worker.
+Der Worker prüft die Sitzung zentral vor den geschützten Routen. `auth.js` verarbeitet Anmeldung, Erneuerung und Passkeys. `session.client.js` übernimmt die Browserseite. [Wrangler](https://developers.cloudflare.com/workers/wrangler/) dient der lokalen Entwicklung, dem Build und der Veröffentlichung des Workers. Die Anwendungslogik läuft im Worker.
+
+## Backend mit Hono · v22.1
+
+Die privaten API-Routen haben eine gemeinsame Prüfung für Herkunft und Sitzung. Für die Bedienung bleibt alles beim Alten. Bereits ausgestellte Sitzungen und registrierte Passkeys bleiben verwendbar. Für das Update sind keine neuen Cloudflare-Einstellungen erforderlich.
+
+Der [Framework-Vergleich](BACKEND.md) dokumentiert die Entscheidung und beschreibt, wo weitere Routen registriert werden. Die automatisierten Tests prüfen jetzt auch die Cloudflare-Laufzeit mit einer temporären lokalen D1-Datenbank.
