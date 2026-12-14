@@ -52,6 +52,7 @@ Stand 14. Dezember 2026 · Diese Übersicht enthält geplante Erweiterungen und 
 - [x] **v23.4** · [Vorlesehinweis](#vorlesehinweis--v234) mit Ausblendoption und eigener Tab für Stimmen in den Einstellungen.
 - [x] **v23.5** · [Tools](#tools--v235) als eigener Tab mit Schaltern für automatische Tool-Aufrufe und SSH sowie einem zweiten Zugang zur SSH-Verwaltung.
 - [x] **v23.6** · [Bilderzeugung und Eingabefeld](#bilderzeugung-und-eingabefeld--v236) mit FLUX.1 Schnell auf Cloudflare Workers AI und breiterer Texteingabe.
+- [x] **v23.7** · [Kompakte Eingabezeile](#kompakte-eingabezeile--v237) mit Tacho, Mikrofon und Sendepfeil.
 
 ### Passwortmanager für Assistenten und Agenten
 
@@ -72,7 +73,7 @@ Ab jetzt gibt es für Nutzer genau zwei Versionsbestandteile **X.Y**. Bereits ve
 - **Y** steigt pro veröffentlichtem Update mit Fehlerbehebungen, Verbesserungen oder kleineren Unterfunktionen. Mehrere Testschritte für denselben Ausbau bleiben innerhalb derselben Hauptversion. Auch reine Fehlerkorrekturen erhalten keine dritte Zahl.
 - Änderungen nur an der Roadmap, Dokumentation oder Testliste lassen die App-Version unverändert.
 
-Die SSH-Erweiterung folgte als **v19.7** auf **v19.6**. Die Chatfreigaben kamen mit **v20.0**, die erweiterte Bildanalyse mit **v21.0**. Die neue Anmeldung mit Passkeys ist **v22.0**. Die Umstellung der Routen auf Hono folgte als **v22.1**. Wetter, Verkehr und Vorlesen kamen mit **v23.0**. Die KI-Stimmen folgten mit **v23.1**. **v23.2** zeigt die Verarbeitungsorte und Empfänger an. **v23.3** ergänzt die durchsuchbare Stimmenauswahl. **v23.4** verschiebt sie in die Einstellungen. **v23.5** ergänzt den Tab Tools. **v23.6** wechselt den Bilddienst und verbreitert das Eingabefeld.
+Die SSH-Erweiterung folgte als **v19.7** auf **v19.6**. Die Chatfreigaben kamen mit **v20.0**, die erweiterte Bildanalyse mit **v21.0**. Die neue Anmeldung mit Passkeys ist **v22.0**. Die Umstellung der Routen auf Hono folgte als **v22.1**. Wetter, Verkehr und Vorlesen kamen mit **v23.0**. Die KI-Stimmen folgten mit **v23.1**. **v23.2** zeigt die Verarbeitungsorte und Empfänger an. **v23.3** ergänzt die durchsuchbare Stimmenauswahl. **v23.4** verschiebt sie in die Einstellungen. **v23.5** ergänzt den Tab Tools. **v23.6** wechselt den Bilddienst und verbreitert das Eingabefeld. **v23.7** zentriert die Eingabezeile und fasst die Bedienelemente rechts als Symbole zusammen.
 
 ## Eingabe und Hinweise · v9.6
 
@@ -591,6 +592,10 @@ Unter **Einstellungen → Tools** steht **Automatische Tool-Aufrufe** ganz oben.
 Das Eingabefeld nutzt den verfügbaren Platz zwischen dem Plus und den Bedienelementen rechts. Anhänge, Hinweise und Statusmeldungen folgen der Breite des Chatbereichs. Der Verlauf behält seine Lesebreite.
 
 Wenn du den Tab schließen oder den PC in den Energiesparmodus versetzen möchtest, wähle für Text- und Rechercheaufträge **Plus → Im Hintergrund bearbeiten**. Warte vor dem Schließen auf die Speicherbestätigung oder den Status „In der Warteschlange“. Der Worker speichert den Auftrag in D1 und prüft die Warteschlange jede Minute. Das Ergebnis erscheint beim erneuten Öffnen des Chats und unter **Geplante Aufgaben → Einmalige Hintergrundaufträge**. Normale Antworten und Bilder werden ohne diesen Hintergrundauftrag verarbeitet und können bei einem Verbindungsabbruch verloren gehen. Die Bilderzeugung ist im Hintergrundmodus nicht verfügbar.
+
+## Kompakte Eingabezeile · v23.7
+
+Die Eingabezeile sitzt mittig im Chat und ist höchstens 960 Pixel breit. Auf schmalen Bildschirmen nutzt sie den verfügbaren Platz. Rechts am Textfeld stehen Tacho, Mikrofon und Sendepfeil. Der Tacho zeigt die aktuelle Denkstufe mit seinem Zeiger an. Ein Klick oder Tipp öffnet die Auswahl. Wenn du mit der Maus über dem Tacho bleibst, erscheint der Name der Stufe. Screenreader lesen ihn ebenfalls vor.
 
 ## Update zur Roadmap · Weitere Bereiche im Tab Tools
 

@@ -348,21 +348,21 @@ test('Model picker and effort menu fit a phone, persist choices and support the 
   await page.locator('#choice-menu button').filter({hasText:'Kimi K3.1 Pro'}).tap();
   assert.equal(await page.textContent('#model-value'),'Kimi K3.1 Pro');
   assert.equal(await gauge.getAttribute('data-level'),'low');
-  assert.equal(await page.textContent('#effort-value'),'Niedrig');
+  assert.equal(await page.getAttribute('#th','aria-label'),'Denkaufwand, Niedrig');
   await page.tap('#th');
   await page.locator('#choice-menu button').filter({hasText:'Hoch'}).tap();
   await page.reload();
   const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('nc.cfg')));
   assert.equal(saved.model,'moonshotai/kimi-k3.1-pro');
   assert.equal(saved.think,'full');
-  assert.equal(await page.textContent('#effort-value'),'Hoch');
+  assert.equal(await page.getAttribute('#th','aria-label'),'Denkaufwand, Hoch');
   assert.equal(await gauge.getAttribute('data-level'),'full');
   await page.press('#chat-model','ArrowDown');
   await page.waitForSelector('#choice-menu [aria-checked=true]:focus');
   await page.keyboard.press('Home');
   await page.keyboard.press('Enter');
   assert.equal(await page.textContent('#model-value'),'Nemotron 3 Ultra');
-  assert.equal(await page.textContent('#effort-value'),'Voll');
+  assert.equal(await page.getAttribute('#th','aria-label'),'Denkaufwand, Voll');
   assert.equal(await gauge.getAttribute('data-level'),'full');
   await page.tap('#th');
   await page.keyboard.press('Escape');
@@ -559,19 +559,35 @@ test('Image generation displays the image from the Worker in manual and automati
   assert.ok(rounds[1].messages.some(m=>m.role==='tool'&&m.content.includes('Bild erzeugt')));
 });
 
-test('Composer fills the available chat pane on desktop and phone',async t=>{
+test('Composer centers a compact row with accessible icon buttons and room for text',async t=>{
   const {page}=await openChat(t);
-  for(const width of [1440,1024,390,320]){
+  await page.getByRole('button',{name:'Denkaufwand, Mittel'}).waitFor();
+  await page.getByRole('button',{name:'Senden',exact:true}).waitFor();
+  assert.equal(await page.getAttribute('#th','title'),'Denkaufwand · Mittel');
+  assert.equal(await page.innerText('#th'),'');
+  assert.equal(await page.locator('#th svg').count(),1);
+  for(const width of [1920,1440,1280,1024,768,390,320]){
     await page.setViewportSize({width,height:800});
     const layout=await page.evaluate(()=>{
       const rect=selector=>document.querySelector(selector).getBoundingClientRect();
-      return {left:rect('#toolsToggle').left-rect('main').left,right:rect('main').right-rect('#sd').right,
-        before:rect('#t').left-rect('#toolsToggle').right,after:rect('#effort').left-rect('#t').right,
-        input:rect('#t').width,overflow:document.documentElement.scrollWidth>innerWidth};
+      const items=['#toolsToggle','#t','#th','#mic','#sd'].map(rect);
+      return {left:items[0].left-rect('main').left,right:rect('main').right-items.at(-1).right,
+        gaps:items.slice(1).map((r,i)=>r.left-items[i].right),
+        centers:items.map(r=>r.top+r.height/2),input:rect('#t').width,row:rect('#f').width,
+        overflow:document.documentElement.scrollWidth>innerWidth};
     });
-    assert.ok([layout.left,layout.right].every(gap=>gap>=0&&gap<=16),JSON.stringify({width,layout}));
-    assert.ok(!layout.overflow&&layout.before<=9&&layout.after<=9&&layout.input>(width===1440?680:100),JSON.stringify({width,layout}));
+    const details=JSON.stringify({width,layout});
+    assert.ok(layout.left>=0&&Math.abs(layout.left-layout.right)<1&&layout.row<=960,details);
+    assert.ok(layout.gaps.every(gap=>gap>=4&&gap<=6)&&Math.max(...layout.centers)-Math.min(...layout.centers)<1,details);
+    assert.ok(!layout.overflow&&layout.input>(width>=1440?700:150),details);
+    if(width>=1280)assert.ok(layout.left>=50,details);
+    if(width<=390)assert.ok(layout.left<=8,details);
   }
+  await page.setViewportSize({width:1440,height:800});
+  await page.click('#th');
+  await page.getByRole('menuitemradio',{name:'Voll'}).click();
+  assert.equal(await page.getAttribute('#th','title'),'Denkaufwand · Voll');
+  assert.equal(await page.getAttribute('#th .effort-gauge','data-level'),'full');
 });
 
 test('Nemo can change the visible map once and gets no measurement data',async t=>{

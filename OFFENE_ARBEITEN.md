@@ -1,6 +1,10 @@
 # Offene Praxistests
 
-Stand v23.6 · 14. Dezember 2026
+Stand v23.7 · 14. Dezember 2026
+
+## Kompakte Eingabezeile
+
+- [x] Zentrierung und Abstand der Symbole in Chromium bei sieben Fensterbreiten von 320 bis 1920 Pixeln geprüft. Die Auswahl der Denkstufe per Maus, Touch und Tastatur getestet.
 
 ## Bilder, Eingabefeld und Hintergrundaufträge
 

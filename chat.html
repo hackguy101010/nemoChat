@@ -61,7 +61,8 @@ main{flex:1;display:flex;flex-direction:column;min-width:0}
 #edit-effect,.edit-feedback{font-size:13px;color:var(--mute);margin:6px 0}.edit-feedback{text-align:right}.act button{font-size:12px;padding:3px 9px;color:var(--mute)}
 .err{color:var(--err);border:1px solid var(--err);border-radius:8px;padding:8px 12px;margin-top:8px;font-size:14px}
 #empty{max-width:760px;margin:12vh auto 0;color:var(--mute)}#empty h3{color:var(--ink);font-size:22px;margin:0 0 6px}
-#f{display:flex;gap:8px;align-items:flex-end;width:100%;margin:0 auto;padding:10px 14px 14px}
+#f,#chips,#remark-state,#attachState,#activity,main>[id$="-help"]{width:100%;max-width:clamp(680px,90%,960px);margin-inline:auto}
+#f{display:flex;gap:6px;align-items:center;padding:10px 14px 14px}
 #message-box{position:relative;flex:1;min-width:0}
 #input-icon{position:absolute;top:12px;left:10px;line-height:1.45;font-size:15px;pointer-events:none}
 #t{display:block;width:100%;min-width:0;resize:none;max-height:200px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:11px 12px 11px 37px;font:inherit}
@@ -250,7 +251,7 @@ dialog input,dialog textarea{width:100%;font:inherit;background:var(--bg);color:
 
 @media(max-width:760px){#side{position:fixed;inset:0 auto 0 0;z-index:5;transform:translateX(-100%);transition:transform .2s;width:min(300px,85vw);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}#side.open{transform:none}#menu{display:inline-block}}
 @media(prefers-reduced-motion:reduce){#side{transition:none}}
-#chips{margin:0 auto;width:100%;padding:0 14px;display:flex;flex-wrap:wrap;gap:6px}
+#chips{padding:0 14px;display:flex;flex-wrap:wrap;gap:6px}
 .chip{display:inline-block;font-size:13px;background:var(--user);border-radius:8px;padding:3px 9px;margin:0 0 6px}.u .chip{background:var(--panel);display:block;margin:6px 0 0;width:fit-content}
 #chips .vision-chip{max-width:100%;display:flex;align-items:center;gap:6px;border:1px solid var(--edge);padding:4px 6px 4px 4px;background:var(--panel);border-radius:13px}
 #chips .vision-chip button{background:transparent;min-height:36px;border-radius:8px;display:flex;align-items:center;gap:7px;min-width:0}
@@ -288,7 +289,6 @@ dialog input,dialog textarea{width:100%;font:inherit;background:var(--bg);color:
 #chips b{cursor:pointer;opacity:.6;font-weight:400}
 .a .katex{font-size:1.1em}.a .katex-display{margin:.8em 0;overflow-x:auto;overflow-y:hidden;padding:2px 0}
 .src{margin-top:8px;font-size:13px;color:var(--mute)}.src a{color:var(--accent);margin-right:8px}
-#f{align-items:center}
 #f .ib{padding:9px 10px;line-height:1}
 #f .ib[aria-pressed=true]{background:var(--accent);color:var(--on);border-color:var(--accent)}
 #tools{position:relative;flex:none}
@@ -305,14 +305,12 @@ h3 .brand-icon{width:22px;height:22px}
 #toolsPanel [aria-pressed=true]{color:var(--accent);font-weight:600}
 #toolsPanel [aria-pressed=true]:after{content:"";width:5px;height:10px;margin:0 6px 3px auto;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
 #stop-answer{flex:none;font-size:13px;padding:4px 9px}
-#remark-state:not(:empty){width:100%;margin:0 auto;padding:0 14px;color:var(--mute);font-size:13px}
+#remark-state:not(:empty){padding:0 14px;color:var(--mute);font-size:13px}
 .user-remark{margin-top:7px;padding-top:5px;border-top:1px solid var(--line)}
 .user-remark small{display:block;color:var(--mute)}
-#effort{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--mute)}
-#attachState:not(:empty){width:100%;padding:0 14px;margin:0 auto;font-size:13px;color:var(--mute)}
+#attachState:not(:empty){padding:0 14px;font-size:13px;color:var(--mute)}
 #f [disabled]{opacity:.6}
-@media(max-width:950px){#effort>span{display:none}}
-@media(max-width:520px){#f{gap:4px;padding:8px}#input-icon{top:10px;left:7px}#t{padding:9px 5px 9px 30px}#toolsToggle{min-width:32px}#th{font-size:13px}#f .ib,#sd{padding:8px 5px}}
+@media(max-width:520px){#input-icon{top:10px;left:7px}#t{padding:9px 5px 9px 30px}}
 .ver{font-size:12px;color:var(--mute);margin-left:10px}
 .rn{right:78px}.run{margin-top:8px}.run img{max-width:100%;background:#fff;border-radius:8px;margin-top:6px;display:block}.code pre.o{margin-top:6px;max-height:300px}
 .th{max-height:140px;max-width:100%;border-radius:8px;display:block;margin-top:6px}.gen img{max-width:100%;border-radius:10px;display:block;margin-top:6px}.gen a{font-size:13px;color:var(--accent)}
@@ -331,7 +329,6 @@ h3 .brand-icon{width:22px;height:22px}
 .stat .el{font-variant-numeric:tabular-nums}.meta{margin-left:auto;font-size:12px;color:var(--mute);align-self:center}
 @media(prefers-reduced-motion:reduce){.stat .dot{animation:none}}
 main{container-type:inline-size}
-@container(max-width:520px){#effort>span{display:none}#f{gap:4px;padding:8px}#toolsToggle{min-width:32px}#th{font-size:13px}#f .ib,#sd{padding:8px 5px}}
 #menu{display:inline-block}#close-sidebar{display:none}
 .divider{flex:0 0 8px;cursor:col-resize;touch-action:none;position:relative;background:var(--bg)}
 .divider:after{content:"";position:absolute;inset:0 3px;background:var(--line)}
@@ -566,15 +563,14 @@ button.p:hover{filter:brightness(1.09)}
 #planner-loading{min-height:110px}
 #planner-loading .sheet-x{flex:none}
 .choice-trigger,#menu,#f .ib,#toolsToggle,#sd{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:8px 10px;gap:7px;line-height:1.35}
-#menu,#toolsToggle,#f #mic{flex:none;width:40px;padding:0}
+#menu,#toolsToggle,#f #mic,#th,#sd{flex:none;width:40px;padding:0}
 #menu,#f .ib,#toolsToggle,#th{background:var(--panel)}
 #menu:hover,#toolsToggle:hover,#mic:hover,.choice-trigger:hover,#chat-model:hover{background:var(--wash);color:var(--accent)}
-#menu .ui-icon,#toolsToggle .ui-icon,#mic .ui-icon{width:20px;height:20px}
+#menu .ui-icon,#toolsToggle .ui-icon,#mic .ui-icon,#sd .ui-icon{width:20px;height:20px}
 #input-icon{color:var(--subtle)}
 #input-icon .ui-icon{width:16px;height:16px}
-#effort{gap:7px;color:var(--subtle)}
-#sd{border-radius:11px;font-size:14px;font-weight:600;padding-inline:14px}
-#sd .ui-icon{display:none}
+#sd{border-radius:11px}
+#sd span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #t{border-radius:14px}
 #t:focus{border-color:var(--accent);outline:0;box-shadow:0 0 0 3px var(--wash)}
 #toolsPanel{width:min(266px,calc(100vw - 32px));font-size:14px;max-height:min(65dvh,530px);overscroll-behavior:contain}
@@ -599,8 +595,8 @@ button.p:hover{filter:brightness(1.09)}
 }
 .effort-gauge .needle{transform-box:view-box;transform-origin:50% 62.5%;transform:rotate(var(--angle))}
 @media(prefers-reduced-motion:no-preference){#th .needle{transition:transform .18s ease-out}}
-.choice-trigger .ui-icon:last-child{width:15px;height:15px;color:var(--subtle)}
-.choice-trigger[aria-expanded=true] .ui-icon:last-child{transform:rotate(180deg)}
+#chat-model .ui-icon:last-child{width:15px;height:15px;color:var(--subtle)}
+#chat-model[aria-expanded=true] .ui-icon:last-child{transform:rotate(180deg)}
 #chat-model[aria-expanded=true],#th[aria-expanded=true],#toolsToggle[aria-expanded=true]{border-color:var(--accent);background:var(--wash);box-shadow:0 0 0 3px var(--wash)}
 #choice-menu{position:fixed;z-index:15;width:min(298px,calc(100vw - 16px));background:var(--panel);border:1px solid var(--edge);border-radius:16px;padding:6px;box-shadow:var(--lift),0 12px 40px #020e1a1c;overflow:auto;overscroll-behavior:contain}
 #choice-menu.compact{width:min(204px,calc(100vw - 16px))}
@@ -612,25 +608,15 @@ button.p:hover{filter:brightness(1.09)}
 #choice-menu button[aria-checked=true]{background:var(--wash);color:var(--accent)}
 #choice-menu button[aria-checked=true]:after,#voice-list .voice-option:has(:checked):after{content:"";flex:none;width:6px;height:12px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 4px 4px auto}
 #choice-menu .choice-edit{border-top:1px solid var(--line);margin-top:5px;color:var(--accent)}
-@container(max-width:620px){
-  #effort>span{display:none}
-  #th .effort-gauge{width:18px;height:18px}
-  #th{padding:6px 8px;gap:4px}
-}
 @container(max-width:520px){
   #f{gap:5px;padding:8px}
-  #toolsToggle,#f #mic,#sd,#menu{width:36px;min-width:36px;min-height:38px;flex:none;padding:0}
-  #sd .ui-icon{display:block;width:20px;height:20px}
-  #sd span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-  #th,#chat-model{font-size:13px;gap:4px;padding-inline:7px}
-  #chat-model{max-width:53%}
+  #toolsToggle,#th,#f #mic,#sd,#menu{width:36px;min-width:36px;min-height:38px}
+  #chat-model{font-size:13px;gap:4px;padding-inline:7px;max-width:53%}
   #chat-model .ui-icon:first-child{display:none}
 }
 @container(max-width:380px){
-  #th{font-size:12px;padding-inline:5px}
-  #th .ui-icon:last-child{display:none}
   #f{padding-inline:6px;gap:4px}
-  #f #mic,#toolsToggle,#sd{width:32px;min-width:32px}
+  #f #mic,#toolsToggle,#th,#sd{width:32px;min-width:32px}
 }
 @media(prefers-reduced-motion:no-preference){#choice-menu:not([hidden]),#toolsPanel:not([hidden]){animation:sheet-in .12s ease-out}}
 #voice-dialog .sheet-layout{height:min(680px,var(--ceiling))}
@@ -835,7 +821,7 @@ button.p:hover{filter:brightness(1.09)}
   <div id="list"></div>
   <footer>
     <button id="cfgb" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-settings"/></svg>Einstellungen</button>
-    <span class="ver">v23.6</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
+    <span class="ver">v23.7</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
   </footer>
 </aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
@@ -902,7 +888,7 @@ button.p:hover{filter:brightness(1.09)}
     </div>
   </div>
   <div id="message-box"><span id="input-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-write"/></svg></span><textarea id="t" rows="1" placeholder="Nachricht schreiben …" aria-label="Nachricht"></textarea></div>
-  <div id="effort"><span>Denkaufwand</span><button type="button" id="th" class="choice-trigger" aria-haspopup="menu" aria-controls="choice-menu" aria-expanded="false" title="Denkaufwand"><svg class="ui-icon effort-gauge" data-level="medium" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-gauge"/><path class="needle" d="M12 15V8"/></svg><span id="effort-value"></span><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-down"/></svg></button></div>
+  <button type="button" id="th" class="choice-trigger" aria-haspopup="menu" aria-controls="choice-menu" aria-expanded="false" title="Denkaufwand"><svg class="ui-icon effort-gauge" data-level="medium" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-gauge"/><path class="needle" d="M12 15V8"/></svg></button>
   <button type="button" class="ib" id="mic" aria-pressed="false" title="Spracheingabe" aria-label="Spracheingabe"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-mic"/></svg></button>
   <button id="sd" class="p"><span>Senden</span><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-send"/></svg></button>
 </form>
@@ -3141,7 +3127,7 @@ function refreshModelPicker(){
   const options=effortOptions(),level=options.has(cfg.think)?cfg.think:'medium';
   const effort=options.get(level);
   effortGauge.dataset.level=gaugeLevel(level);
-  $('#effort-value').textContent=effort;
+  effortButton.title='Denkaufwand · '+effort;
   effortButton.setAttribute('aria-label','Denkaufwand, '+effort);
 }
 function selectChatModel(id){
