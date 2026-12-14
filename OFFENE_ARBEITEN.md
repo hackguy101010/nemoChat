@@ -1,6 +1,15 @@
 # Offene Praxistests
 
-Stand v19.7 · 14. Dezember 2026
+Stand v20.0 · 14. Dezember 2026
+
+## Chats teilen
+
+[Bedienung und Grenzen der Chatfreigabe](ROADMAP.md#einzelne-chats-per-link-teilen--v200)
+
+- [ ] Einen Testchat mit zwei Nachrichten und zwei unkritischen Dateien öffnen. Unter **⋯ → Chat teilen** eine Nachricht abwählen, eine Datei freigeben, **Nur ansehen** wählen und den Link in einem privaten Browserfenster ohne Anmeldung öffnen. Es dürfen nur der gewählte Titel, die freigegebenen Texte und die ausgewählte Datei erscheinen.
+- [ ] Einen zweiten Link mit **Mitarbeiten** in einem getrennten Gastfenster öffnen. Zuerst ohne KI schreiben, danach mit **Nemo antwortet mit** eine kurze Frage stellen. Im ursprünglichen Chat **Gemeinsamen Verlauf öffnen** und antworten. Beide Gäste sollen die neuen Beiträge sehen. Der Leselink darf keine Schreibmöglichkeit bieten.
+- [ ] Im privaten Eingabefeld weiterschreiben. Diese Nachricht darf bei keinem Gast erscheinen. Prüfen, dass weder andere Chats noch private Projektdateien oder Werkzeuge zugänglich sind.
+- [ ] Den Mitarbeitslink widerrufen und beide Gastfenster aktualisieren. Nur der Leselink darf noch funktionieren. Mit einem befristeten Link nach Ablauf auch den Download testen. Schließlich den gemeinsamen Verlauf löschen und prüfen, dass der private Chat erhalten bleibt.
 
 ## GitHub
 

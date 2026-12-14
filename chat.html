@@ -180,6 +180,39 @@ dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);bor
 #drive-dialog small{display:block;color:var(--mute)}
 #drive-dialog button:not([hidden]){display:block;margin-top:12px;width:100%}
 #drive-dialog a{color:var(--accent)}
+#shared-dialog{width:min(900px,96vw);max-width:96vw;max-height:92dvh;border-radius:20px;overflow:hidden;padding:0}
+#share-bar:not([hidden]){display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 12px;font-size:13px;padding:7px;background:var(--wash);border-bottom:1px solid var(--line)}
+#share-bar button{color:var(--accent);font-size:13px;padding:6px 10px}
+#chat-settings #share-chat{justify-content:flex-start;background:var(--bg);border-color:var(--line)}
+#share-chat span:last-child{margin-left:auto;font-size:20px;line-height:1}
+#share-dialog{width:min(580px,95vw)}
+#share-options{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+#share-options fieldset{margin:0;min-width:0;border:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#share-options legend{font-weight:600;margin-bottom:7px}
+#share-options fieldset label,#share-ack,#share-preview label{display:flex;gap:8px;align-items:flex-start;padding:11px;border:1px solid var(--line);border-radius:11px;cursor:pointer;margin:0}
+#share-options input:is([type=radio],[type=checkbox]){flex:none;width:16px;height:16px;margin:2px 0;accent-color:var(--accent)}
+#share-options fieldset label:has(:checked),#share-created{background:var(--wash);border-color:var(--accent)}
+#share-options #share-hours{display:flex;flex-wrap:wrap}
+#share-hours input{position:absolute;opacity:0}
+#share-options #share-hours label{font-size:13px;padding:8px 11px}
+#share-hours label:focus-within{outline:2px solid var(--accent)}
+#share-ack{font-weight:400;background:var(--bg)}
+#share-created{padding:14px;border:1px solid var(--accent);border-radius:12px}
+#share-created>div,#share-links>div{display:flex;align-items:center;gap:8px;margin:6px 0}
+#share-links button{margin-left:auto}
+#share-existing h4{margin-top:12px}
+#share-links button,#share-delete,#share-feedback[data-error]{color:var(--err)}
+#share-review{background:var(--bg);padding:11px 13px;border-radius:11px;border:1px solid var(--line)}
+#share-review summary{font-weight:600;cursor:pointer}
+#share-selection{margin-top:8px}
+#share-preview{max-height:32dvh;overflow:auto;overscroll-behavior:contain}
+#share-preview label{font-weight:400;white-space:pre-wrap;overflow-wrap:anywhere;display:flex;margin-top:8px;background:var(--panel)}
+#share-preview label:has(:disabled){cursor:default}
+#share-preview strong{display:block;color:var(--accent);font-size:12px}
+#share-preview img{max-width:100%;max-height:100px;display:block}
+#share-preview span{min-width:0}
+#share-feedback:empty{display:none}
+@media(max-width:440px){#share-options fieldset{grid-template-columns:1fr}#shared-dialog{width:98vw;max-width:98vw}}
 #ssh-dialog{width:min(540px,94vw);max-height:90dvh;overflow:auto;overscroll-behavior:contain}
 #ssh-dialog [hidden]{display:none!important}
 #ssh-dialog .ssh-head{display:flex;align-items:center;gap:10px}
@@ -554,6 +587,7 @@ button.p:hover{filter:brightness(1.09)}
   <defs>
     <g id="ui-settings"><path d="m9.5 4 .6-2h3.8l.6 2 2.3 1.3 2-.4 1.9 3.3-1.4 1.6v3.9l1.4 1.8-1.9 3.3-2.1-.4-2.2 1.3-.6 2.3h-3.8l-.6-2.3-2.2-1.3-2.1.4-1.9-3.3 1.4-1.8V9.8L3.3 8.2l1.9-3.3 2 .4z"/><circle cx="12" cy="12" r="3.3"/></g>
     <path id="ui-x" d="m6 6 12 12M6 18 18 6"/>
+    <g id="ui-share"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4m-6.8 7 6.8 4"/></g>
     <path id="ui-chat" d="M7 17.5 3 21V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v6.5a4 4 0 0 1-4 4zM8 8.5h8M8 12.5h5"/>
     <path id="ui-pin" d="m15 3 6 6m-5-5-7 6-4 .5L4 12l8 8 1.5-1 .5-4 6-7M8 16l-5 5"/>
     <path id="ui-folder" d="M3 7a2 2 0 0 1 2-2h4l2.5 2.5H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
@@ -701,7 +735,7 @@ button.p:hover{filter:brightness(1.09)}
   <div id="list"></div>
   <footer>
     <button id="cfgb" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-settings"/></svg>Einstellungen</button>
-    <span class="ver">v19.7</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
+    <span class="ver">v20.0</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
   </footer>
 </aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
@@ -712,6 +746,7 @@ button.p:hover{filter:brightness(1.09)}
 <section id="chat-project-files" aria-label="Projektdateien" hidden>
   <span>Projektdateien</span><div id="chat-project-list"></div><small id="chat-project-status" role="status"></small>
 </section>
+<div id="share-bar" hidden><span>Du schreibst hier privat.</span><button type="button" id="share-enter">Gemeinsamen Verlauf öffnen</button></div>
 <div id="msgs"></div>
 <div id="activity" class="stat" hidden><span class="dot" aria-hidden="true"></span><span id="phase-label" role="status" aria-atomic="true"></span><small id="phase-detail"></small><span id="phase-time" class="el" aria-hidden="true"></span><button id="stop-answer" type="button">Stopp</button></div>
 <div id="remark-state" role="status"></div>
@@ -1084,6 +1119,51 @@ button.p:hover{filter:brightness(1.09)}
 
   </div>
 </dialog>
+<dialog id="shared-dialog" aria-label="Gemeinsam schreiben"><!-- SHARED VIEW --></dialog>
+<dialog id="share-dialog" class="nemo-sheet" aria-labelledby="share-heading">
+  <div class="sheet-layout">
+    <header class="sheet-head"><span class="sheet-mark"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-share"/></svg></span>
+      <h3 id="share-heading">Chat teilen</h3><button class="sheet-x" type="button" aria-label="Freigaben schließen"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-x"/></svg></button>
+    </header>
+    <div class="sheet-body">
+      <section id="share-created" hidden><label for="share-url">Dein Link · jetzt kopieren</label>
+        <div><input id="share-url" type="text" readonly autocomplete="off" spellcheck="false"><button id="share-copy" class="p" type="button">Kopieren</button></div>
+        <small>Der Link wird nur jetzt angezeigt. Du kannst später weitere Links erstellen.</small>
+      </section>
+      <div id="share-feedback" role="status"></div>
+      <div id="share-options" hidden>
+        <section id="share-existing" hidden>
+          <button type="button" id="share-open">Gemeinsamen Verlauf öffnen</button>
+          <h4>Aktive Links</h4><div id="share-links"></div>
+        </section>
+        <section>
+          <label for="share-title">Für Gäste sichtbarer Titel</label><input id="share-title" maxlength="120" type="text" autocomplete="off">
+          <small id="share-notice"></small>
+        </section>
+        <details id="share-review" open>
+          <summary id="share-count">Vorschau</summary>
+          <div id="share-selection"><button type="button" id="share-all">Alle Texte</button> <button type="button" id="share-none">Auswahl aufheben</button></div>
+          <div id="share-preview"></div>
+        </details>
+        <fieldset><legend>Zugriff über diesen Link</legend>
+          <label><input type="radio" name="share-role" value="view" checked><span>Nur ansehen<small>Lesen und freigegebene Dateien laden</small></span></label>
+          <label><input type="radio" name="share-role" value="edit"><span>Mitarbeiten<small>Zusätzlich schreiben und Nemo fragen</small></span></label>
+        </fieldset>
+        <fieldset id="share-hours"><legend>Gültigkeit</legend>
+          <label><input name="share-ttl" type="radio" value="1">1 Std.</label>
+          <label><input name="share-ttl" type="radio" value="24">1 Tag</label>
+          <label><input name="share-ttl" type="radio" value="168" checked>7 Tage</label>
+          <label><input name="share-ttl" type="radio" value="720">30 Tage</label>
+          <label><input name="share-ttl" type="radio" value="0">Unbefristet</label>
+        </fieldset>
+        <small id="share-cost" hidden>Bis zu 30 KI-Anfragen pro Tag und Link über dein Modellkonto. Gäste haben keinen Werkzeugzugriff.</small>
+        <label id="share-ack"><input type="checkbox" id="share-checked" autocomplete="off"><span>Ich habe die Vorschau geprüft. Jeder mit dem Link erhält ohne Passwort Zugriff auf diese Inhalte und neue gemeinsame Beiträge.</span></label>
+        <button id="share-delete" type="button" hidden>Gemeinsamen Verlauf und alle Links löschen</button>
+      </div>
+    </div>
+    <footer class="sheet-foot"><button type="button" id="share-back">Zurück</button><button type="button" id="share-create" class="p" disabled>Link erstellen</button></footer>
+  </div>
+</dialog>
 <dialog id="chat-settings" class="nemo-sheet" aria-labelledby="chat-settings-heading">
   <form id="chat-details" class="sheet-layout" novalidate>
     <header class="sheet-head">
@@ -1106,6 +1186,7 @@ button.p:hover{filter:brightness(1.09)}
         </button>
         <div id="project-choices" role="group" aria-labelledby="chat-project-label" hidden></div>
       </div>
+      <button id="share-chat" class="sheet-option" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-share"/></svg><span>Chat teilen</span><span aria-hidden="true">›</span></button>
       <label class="sheet-option" for="pin-chat"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-pin"/></svg><span>Oben anpinnen</span><input id="pin-chat" type="checkbox" class="sheet-switch"></label>
     </div>
     <footer class="sheet-foot">
@@ -1547,6 +1628,7 @@ function side(){
   $('#ttl').textContent=cur()?.title||'Neuer Chat';
   const p=projectById(cur()?.projectId),badge=$('#current-project');
   badge.hidden=!p;badge.textContent=p?.name||'';
+  showSharedBar();
   syncChatFileStrip(cur()?.projectId||null);
 }
 $('#current-project').onclick=()=>{const p=projectById(cur()?.projectId);if(p)openProject(p)};
@@ -2585,6 +2667,7 @@ $('#new-project').onclick=()=>openProject();
 
 const chatDialog=$('#chat-settings'),nameInput=$('#chat-name'),pinInput=$('#pin-chat');
 let editingChat=null;
+/* CHAT SHARING */
 const projectButton=$('#chat-project'),choices=$('#project-choices'),projectPicker=$('#project-picker');
 function toggleChoices(show){
   choices.hidden=!show;projectButton.setAttribute('aria-expanded',String(show));
@@ -2681,12 +2764,13 @@ chatDialog.onclose=()=>{
 };
 $('#delete-chat').onclick=async()=>{
   const edit=editingChat,c=chats.find(item=>item.id===edit?.id);
-  if(!c||!await confirmRemoval('Chat löschen?','„'+c.title+'“ und alle Nachrichten in diesem Chat werden dauerhaft gelöscht.','Chat löschen'))return;
+  if(!c||!await confirmRemoval('Chat löschen?','„'+c.title+'“ und alle Nachrichten in diesem Chat werden dauerhaft gelöscht. Auch der gemeinsame Verlauf und seine Links werden beim Serverabgleich gelöscht.','Chat löschen'))return;
   if(!chatDialog.open||editingChat!==edit||!chats.includes(c))return;
   releasePython(c.msgs);composerDrafts.delete(c.id);
   chats=chats.filter(item=>item!==c);addTomb(c.id,c.ts);
   if(curId===c.id){curId=null;docs=[];$('#t').value='';grow();chips()}
   chatDialog.close();save();side();draw();
+  if(sharedChats.has(c.id))void sync();
 };
 $('#list').onclick=e=>{
   const startButton=e.target.closest('[data-start-project]');

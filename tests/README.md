@@ -24,6 +24,10 @@ Die Anmeldung wird mit einem simulierten OAuth-Server und einer lokalen SQLite-D
 
 Die Tests für gemeinsame GitHub-Änderungen prüfen einen gemischten Commit mit zwei bearbeiteten Dateien, einer neuen Datei und einer Löschung. Weitere Fälle decken doppelte Pfade, Rechteentzug, unvollständige Modellantworten, Manipulation der Dateiliste und Änderungen am Branch ab. Der mobile Test prüft den Ordnerwechsel, den gemeinsamen Auftrag, das Verwerfen der Vorschau nach dem Entfernen einer Datei und die abschließende Bestätigung.
 
+## Chats teilen
+
+`node --test --test-name-pattern="Chat sharing" tests/browser.test.mjs` prüft die Freigabe mit einer lokalen SQLite-Datenbank und drei isolierten Browserseiten. Die Tests decken die Auswahl von Nachrichten und Dateikopien, die Trennung von Chats und Rollen, unberechtigte API-Zugriffe, den Widerruf in einem offenen Fenster, Ablauf, Löschung und einen konkurrierenden Schreibversuch ab. Ein simulierter Modelldienst prüft den begrenzten Kontext, das Tageslimit und einen Widerruf während einer laufenden Anfrage. Echte Modellaufrufe und das Teilen mit anderen Personen sind separate [Praxistests](../OFFENE_ARBEITEN.md#chats-teilen).
+
 ## SSH-Rechte
 
 - `node --test --test-name-pattern=SSH tests/browser.test.mjs` prüft den gebauten Worker, die SQL-Abfragen mit SQLite und das mobile Menü. Simulierte Anfragen durchlaufen die Kopplung, die lokale Obergrenze, Änderungen und Widerruf, eine abgelehnte Freigabe, die einmalige Auftragsbestätigung und die Rückgabe des Ergebnisses in den Chat.

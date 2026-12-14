@@ -1,0 +1,54 @@
+<style>
+#shared-surface{--paper:#fff;--ground:#f3f5f8;--stroke:#dce1e9;--aqua:#0b6e78;--caption:#526176;--type:#151a22;--mine:#e0edf3;--contrast:white;color-scheme:light dark;
+  color:var(--type);background:var(--ground);font:16px/1.55 system-ui,sans-serif;display:flex;flex-direction:column;height:100dvh;min-height:0;isolation:isolate}
+@media(prefers-color-scheme:dark){#shared-surface{--paper:#151b23;--ground:#0e1217;--stroke:#303b48;--aqua:#47c1ce;--caption:#a1adbe;--type:#e7eaf0;--mine:#1c303e;--contrast:#07252b}}
+#shared-surface,#shared-surface *{box-sizing:border-box}
+#shared-surface [hidden]{display:none!important}
+#shared-surface :is(header,footer){background:var(--paper);padding:14px max(16px,calc((100% - 800px)/2));border-block:1px solid var(--stroke)}
+#shared-surface header{display:flex;gap:12px;align-items:center;padding-top:max(14px,env(safe-area-inset-top))}
+#shared-surface header div{flex:1;min-width:0}
+#shared-surface h1{font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0}
+#shared-surface small,#shared-state{font-size:13px;color:var(--caption)}
+#shared-surface header small,#shared-surface article strong:first-child{color:var(--aqua);font-weight:650}
+#shared-surface button{cursor:pointer;min-height:40px;padding:8px 13px;border:1px solid var(--stroke);border-radius:11px;color:var(--type);background:var(--paper);font:600 14px system-ui;overflow-wrap:anywhere}
+#shared-surface header button{display:grid;place-items:center;min-width:40px;padding:8px}
+#shared-surface header svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+#shared-surface button:hover{border-color:var(--aqua)}
+#shared-surface button:disabled{opacity:.55;cursor:default}
+#shared-log{overflow:auto;flex:1;overscroll-behavior:contain}
+#shared-log>div{max-width:820px;margin:auto;padding:14px}
+#shared-files{display:flex;flex-wrap:wrap;gap:8px}
+#shared-stream article{max-width:91%;width:fit-content;margin:14px 0;padding:12px 16px;border:1px solid var(--stroke);border-radius:16px 16px 16px 4px;background:var(--paper);overflow-wrap:anywhere}
+#shared-stream .own{margin-left:auto;background:var(--mine);border-radius:16px 16px 4px}
+#shared-stream article>strong{font-size:13px}
+#shared-stream article div{overflow:auto;max-width:100%}
+#shared-stream :is(p,pre,ul,ol){margin:.35em 0}
+#shared-stream :is(h1,h2,h3){font-size:1.12em;margin:.4em 0;white-space:normal}
+#shared-stream pre{padding:10px;background:var(--ground);border-radius:10px;overflow:auto}
+#shared-stream table{border-collapse:collapse}
+#shared-stream :is(th,td){border:1px solid var(--stroke);padding:5px}
+#shared-surface footer{padding-bottom:max(14px,env(safe-area-inset-bottom))}
+#shared-surface form{display:flex;align-items:end;gap:8px;margin:6px 0}
+#shared-surface textarea{flex:1;min-width:0;border-radius:12px;background:var(--ground);color:var(--type);border:1px solid var(--stroke);font:inherit;resize:vertical;min-height:48px;max-height:24dvh;padding:10px}
+#shared-surface textarea:focus{outline:2px solid var(--aqua)}
+#shared-surface button[type=submit]{background:var(--aqua);border:0;color:var(--contrast);height:48px}
+#shared-surface label{display:flex;align-items:center;gap:7px;font:14px system-ui;cursor:pointer;margin:0}
+#shared-surface input{width:17px;height:17px;accent-color:var(--aqua)}
+#shared-state{margin:4px 0;overflow-wrap:anywhere}
+#shared-state[data-error]{color:#cc4d44}
+#shared-dialog #shared-surface{height:min(820px,89dvh)}
+</style>
+<section id="shared-surface" aria-label="Gemeinsamer Chat">
+  <header><div><small id="shared-access">Nemo Chat · Geteilt</small><h1 id="shared-title">Gemeinsamer Verlauf</h1></div>
+    <button id="shared-reload" type="button" aria-label="Verlauf aktualisieren" title="Aktualisieren"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5v6h-6M4 19v-6h6M20 11a8 8 0 0 0-14-4M4 13a8 8 0 0 0 14 4"/></svg></button>
+    <button id="shared-close" type="button" hidden aria-label="Schließen" title="Schließen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+  </header>
+  <div id="shared-log"><div><div id="shared-files"></div><div id="shared-stream" role="log" aria-live="polite"></div></div></div>
+  <footer>
+    <div id="shared-compose" hidden>
+      <label><input id="shared-ai" type="checkbox" checked> Nemo antwortet mit</label>
+      <form><textarea id="shared-input" rows="1" maxlength="4000" aria-label="Gemeinsame Nachricht" placeholder="An alle im Chat …" required></textarea><button type="submit">Senden</button></form>
+    </div>
+    <div id="shared-state" role="status">Verlauf wird geladen …</div>
+  </footer>
+</section>

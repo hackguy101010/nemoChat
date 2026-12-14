@@ -2,7 +2,7 @@
 
 ## Geplante Erweiterungen
 
-Stand 13. Dezember 2026 · Die folgenden zwölf Punkte sind für schrittweise, einzeln prüfbare Erweiterungen vorgemerkt. Reihenfolge und Versionsnummern sind offen. Die [offenen Praxistests](OFFENE_ARBEITEN.md) bleiben separat erfasst.
+Stand 14. Dezember 2026 · Die folgenden elf Punkte sind für schrittweise, einzeln prüfbare Erweiterungen vorgemerkt. Reihenfolge und Versionsnummern sind offen. Die [offenen Praxistests](OFFENE_ARBEITEN.md) bleiben separat erfasst.
 
 ### Persönlicher KI-Assistent im Chat
 
@@ -60,14 +60,7 @@ Stand 13. Dezember 2026 · Die folgenden zwölf Punkte sind für schrittweise, e
 
 - [ ] Ein Werkzeug zur Bereitstellung von Websites auf Cloudflare ergänzen. Vor dem Veröffentlichen Konto, Zielprojekt, Dateien und Änderungen anzeigen. Erst nach Freigabe hochladen und danach Adresse und Status der Website anzeigen. Die vorhandene Dokumentationssuche bleibt separat verfügbar.
 
-### Einzelne Chats per Link teilen
-
-- [ ] Über **⋯ → Chat teilen** genau einen Chat auswählen und vor der Freigabe prüfen, welche Nachrichten und Anhänge Gäste sehen. Beide Freigabearten funktionieren ohne Nemo-Passwort und ohne eigenes Konto.
-- [ ] **Nur ansehen** lässt Gäste den freigegebenen Verlauf lesen. Sie können weder Nachrichten senden oder ändern noch KI-Antworten auslösen.
-- [ ] **Mitarbeiten** lässt Gäste im selben Chat eigene Nachrichten hinzufügen und gemeinsam mit der KI weiterschreiben. Nur der Eigentümer verwaltet die Freigabe und darf den Chat löschen.
-- [ ] **Zugriff begrenzen.** Jeder Link erhält eine eigene, zufällige Zugangskennung mit festem Chat und Recht. Der Server prüft beides bei jeder Anfrage, auch bei Anhängen und KI-Aufrufen. Die Gastansicht erhält weder das App-Passwort noch Zugangsdaten, andere Chats, private Projektinhalte, Einstellungen oder verbundene Werkzeuge wie SSH und Gmail. Diese Grenzen gelten auch für den Modellkontext.
-- [ ] **Freigaben verwalten.** Vor dem Teilen darauf hinweisen, dass jeder mit dem Link die zugehörigen Rechte nutzen kann. Links einzeln widerrufen oder befristen. Nach Widerruf oder Ablauf dürfen auch bereits geöffnete Gastansichten keine weiteren Inhalte abrufen oder senden.
-- [ ] **Prüfen.** Beide Rollen in getrennten Gastfenstern testen. Lesezugriffe auf einen anderen Chat und dessen Dateien, Schreibversuche über den Leselink und Zugriffe mit widerrufenen Links müssen serverseitig scheitern.
+Das Teilen einzelner Chats ist mit [v20.0](#einzelne-chats-per-link-teilen--v200) umgesetzt. Der Test mit echten Geräten steht noch aus.
 
 ## Versionierung
 
@@ -77,7 +70,7 @@ Ab jetzt gibt es für Nutzer genau zwei Versionsbestandteile **X.Y**. Bereits ve
 - **Y** steigt pro veröffentlichtem Update mit Fehlerbehebungen, Verbesserungen oder kleineren Unterfunktionen. Mehrere Testschritte für denselben Ausbau bleiben innerhalb derselben Hauptversion. Auch reine Fehlerkorrekturen erhalten keine dritte Zahl.
 - Änderungen nur an der Roadmap, Dokumentation oder Testliste lassen die App-Version unverändert.
 
-Bei der aktuellen SSH-Arbeit folgen auf **v19.6** zum Beispiel **v19.7** und **v19.8**. Das nächste große Funktionspaket beginnt bei **v20.0**. Seine ersten Korrekturen und Erweiterungen erscheinen als **v20.1**, **v20.2** und so weiter.
+Die SSH-Erweiterung folgte als **v19.7** auf **v19.6**. Mit den Chatfreigaben beginnt **v20.0**. Weitere Korrekturen und kleinere Erweiterungen erscheinen als **v20.1**, **v20.2** und so weiter.
 
 ## Eingabe und Hinweise · v9.6
 
@@ -424,6 +417,26 @@ Der Helfer zeigt Ziel und Argumente an. Prüfe beides. Gib den angezeigten Code 
 5. Entferne den Haken und wähle **Deinstallationen sperren** oder kehre zu **Nur lesen** zurück und speichere. Dies verwirft wartende Aufträge für alle Chats der Verbindung. Ein laufender Auftrag kann weiterarbeiten.
 
 Die eingebaute Aktion benötigt Python 3, `dpkg-query` und `dpkg` auf dem Ziel. Sie prüft den Paketstatus und lehnt unter anderem als essenziell oder geschützt markierte Pakete ab. Sie fordert weder `purge` noch `autoremove` an und erzwingt keine Entfernung bei Abhängigkeitskonflikten. Windows-Ziele unterstützen sie nicht. Eigene Programme und Skripte können unabhängig davon Nebenwirkungen haben. Prüfe ihre Funktion vor der Aufnahme in die lokale Programmliste und jeden Aufruf vor der Freigabe.
+
+## Einzelne Chats per Link teilen · v20.0
+
+### Link erstellen
+
+1. Öffne in der Chatliste **⋯ → Chat teilen**. Prüfe den sichtbaren Titel und öffne die Vorschau. Entferne Haken bei Nachrichten, die privat bleiben sollen. Anhänge und erzeugte Bilder sind standardmäßig abgewählt. Bis zu acht verfügbare Dateien mit zusammen 5 MiB sind möglich.
+2. **Nur ansehen** erlaubt das Lesen der gemeinsamen Beiträge und das Herunterladen der freigegebenen Dateien. Mit **Mitarbeiten** können Gäste zusätzlich Textnachrichten schicken und optional mit Nemo weiterschreiben. Die KI nutzt die gemeinsamen Texte, keine Dateien, privaten Projekte, sonstigen Chats oder Werkzeuge.
+3. Wähle eine Stunde, einen Tag, sieben Tage (Standard), 30 Tage oder unbefristeten Zugang. Bestätige die Auswahl und wähle **Link erstellen → Kopieren**. Jeder mit dem Link kann seine Rechte ohne Konto und App-Passwort nutzen. Teile ihn nur mit den gewünschten Personen. Die vollständige Adresse wird nur beim Erstellen angezeigt.
+
+### Gemeinsam schreiben
+
+Jeder Chat hat höchstens einen gemeinsamen Verlauf. Alle seine Links zeigen dieselbe Auswahl und die späteren gemeinsamen Beiträge. Über **Gemeinsamen Verlauf öffnen** kannst du mit deinen Gästen schreiben. Das normale Eingabefeld im privaten Chat bleibt privat. Bearbeiten oder Löschen einer einzelnen privaten Nachricht ändert eine bereits freigegebene Kopie nicht.
+
+Der gemeinsame Verlauf aktualisiert sich bei sichtbarem Tab alle zehn Sekunden und über den Aktualisieren-Knopf. Beim Schreiben ist **Nemo antwortet mit** abschaltbar. Pro Mitarbeitslink sind 30 KI-Anfragen je UTC-Kalendertag möglich. Sie nutzen das im Worker konfigurierte Modellkonto. Wenn sich der Verlauf beim Schreiben geändert hat, bleibt der Entwurf erhalten. Prüfe den neuen Stand, bevor du erneut sendest.
+
+### Zugriff beenden
+
+Unter **⋯ → Chat teilen → Aktive Links** lässt sich jeder Link einzeln widerrufen. Du erkennst ihn an Rolle, Kurzkennung und Erstellungszeit. Bereits heruntergeladene oder kopierte Inhalte lassen sich dadurch nicht zurückholen. **Gemeinsamen Verlauf und alle Links löschen** entfernt den geteilten Bereich samt Dateikopien. Du kannst danach eine neue Auswahl veröffentlichen. Beim Löschen des gesamten Chats entfernt der Server die Freigabe mit dem nächsten erfolgreichen Abgleich.
+
+Der Worker nutzt die bestehende Datenbankbindung `DB`. Er speichert eine eigene Auswahl für diesen Chat und je Link einen Hash der Zufallskennung. Die Kennung steht im URL-Fragment der Gastseite `/geteilt`. Die Gast-API prüft sie pro Abruf, Download und Nachricht sowie erneut vor dem Speichern der KI-Antwort. Die Verwaltungs-API erfordert das App-Passwort. Denkprozesse, Werkzeugprotokolle, private Dateikennungen und Einstellungen werden nicht automatisch übernommen. **Prüfe die ausgewählten Texte und Dateien auf private Angaben**, auch wenn sie aus KI-Antworten stammen.
 
 ## Zurückgestellte Arbeiten
 

@@ -1944,3 +1944,213 @@ test('SSH local read ceiling cannot be raised through the dialog',async t=>{
   assert.match(await page.innerText('#ssh-remove-help'),/--allow-remove/);
   assert.equal((await fixture.catalog()).mode,'read');
 });
+
+function sharingFixture(t) {
+  const db=new DatabaseSync(':memory:');
+  db.exec('PRAGMA foreign_keys=ON');
+  t.after(()=>db.close());
+  const env={APP_PASSWORD:'test',NVIDIA_API_KEY:'secret-model-key',DB:{
+    async batch(stmts){
+      db.exec('BEGIN');
+      try{const values=stmts.map(stmt=>stmt.run());db.exec('COMMIT');return values}
+      catch(e){db.exec('ROLLBACK');throw e}
+    }
+  }};
+  // D1 prepares statements lazily, including schema batches.
+  env.DB.prepare=sql=>{
+    const bind=(...args)=>({first:()=>db.prepare(sql).get(...args),
+      all:()=>({results:db.prepare(sql).all(...args)}),run:()=>({meta:db.prepare(sql).run(...args)})});
+    return {...bind(),bind};
+  };
+  const handle=req=>worker.fetch(req,env);
+  async function send(path,auth,body,status=200) {
+    const form=body instanceof FormData;
+    const r=await handle(new Request(base+path,{method:'POST',headers:{authorization:auth,...(form?{}:{'content-type':'application/json'})},
+      body:form?body:JSON.stringify(body)}));
+    const data=r.headers.get('content-type')?.includes('octet-stream')?await r.text():await r.json();
+    assert.equal(r.status,status,path+' '+JSON.stringify(data).slice(0,200));
+    return data;
+  }
+  const owner=(body,status)=>send('/api/shares','Bearer test',body,status);
+  const guest=(token,body,status)=>send('/api/shared','Share '+token,body,status);
+  const create=(chat,role='view')=>{
+    const form=new FormData();
+    form.append('data',JSON.stringify({chat,action:'create',hours:24,role,title:'Vorschau '+chat,projectId:'privat',
+      messages:[{role:'user',content:'Hallo '+chat,docs:[{text:'Privater Text'}]},
+        {role:'assistant',content:'Willkommen',reasoning:'Denktext',steps:[{secret:'Werkzeugdaten'}]}]}));
+    form.append('file',new Blob(['Datei '+chat]),chat+'.txt');
+    return owner(form,201);
+  };
+  async function route(r){
+    const req=r.request(),res=await handle(new Request(req.url(),{method:req.method(),headers:req.headers(),body:req.postDataBuffer()||undefined}));
+    return r.fulfill({status:res.status,headers:Object.fromEntries(res.headers),body:Buffer.from(await res.arrayBuffer())});
+  }
+  return {db,env,owner,guest,create,route,handle,send};
+}
+
+test('Chat sharing isolates visitors, files, password, model permissions and revocation by link',async t=>{
+  const {db,owner,guest,create,send,handle}=sharingFixture(t);
+  const a=await create('alpha'),b=await create('beta','edit');
+  assert.match(a.token,/^[a-f0-9]{64}$/);
+  assert.notEqual(a.token,b.token);
+  const state=await owner({action:'manage',chat:'alpha'});
+  const edit=await owner({action:'issue',chat:'alpha',room:state.room,rev:state.rev,hours:168,role:'edit'},201);
+  const read={action:'read'},view=await guest(a.token,read),other=await guest(b.token,read);
+  assert.deepEqual(view.messages,[{author:'owner',text:'Hallo alpha'},{author:'ai',text:'Willkommen'}]);
+  assert.equal(view.role,'view');
+  assert.deepEqual(Object.keys(view).sort(),['files','messages','rev','role','title']);
+  assert.ok(!JSON.stringify(await owner({action:'manage',chat:'alpha'})).includes(a.token));
+  assert.ok(!JSON.stringify(db.prepare('SELECT * FROM share_links').all()).includes(a.token));
+  assert.equal(await guest(a.token,{action:'file',file:view.files[0].id}),'Datei alpha');
+  await guest(a.token,{action:'file',file:other.files[0].id},404);
+  await guest(a.token,{action:'read',chat:'beta'},403);
+  await guest(a.token,{action:'send',text:'Hallo',ai:true,rev:1},403);
+  await guest(edit.token,{action:'send',text:'Test',ai:true,rev:1,tools:['ssh']},403);
+  for(const action of ['delete','manage','revoke','issue','index','create'])await guest(edit.token,{action},403);
+  for(const path of ['/api/sync','/api/chat','/api/shares','/api/ssh-access','/api/project-files','/api/projects','/api/gmail-config'])
+    await send(path,'Bearer '+edit.token,{action:'manage'},401);
+  const foreign=await handle(new Request(base+'/api/shared',{method:'POST',headers:{origin:'https://outside.test',authorization:'Share '+edit.token}}));
+  assert.equal(foreign.status,403);
+  await guest('0'.repeat(64),read,404);
+  await guest(edit.token,{action:'send',text:'Ein Gastbeitrag',ai:false,rev:1});
+  assert.equal((await guest(a.token,read)).messages.at(-1).author,'guest');
+  assert.equal((await owner({action:'read',room:state.room,chat:'alpha'})).messages.at(-1).text,'Ein Gastbeitrag');
+  await guest(edit.token,{action:'send',text:'konflikt',ai:false,rev:1},409);
+  await owner({action:'revoke',chat:'alpha',room:state.room,link:a.id});
+  await guest(a.token,read,404);
+  await guest(a.token,{action:'file',file:view.files[0].id},404);
+  assert.equal((await guest(edit.token,read)).role,'edit');
+  db.prepare('UPDATE share_links SET expires=1 WHERE id=?').run(edit.id);
+  await guest(edit.token,{action:'read',rev:2},404);
+  await guest(edit.token,{action:'send',text:'zu spät',ai:true,rev:2},404);
+  db.prepare('INSERT INTO chats(id,del) VALUES (?,1)').run('alpha');
+  assert.equal((await owner({action:'manage',chat:'alpha'})).room,null);
+  assert.equal(db.prepare('SELECT count(*) n FROM share_parts').get().n,1);
+  assert.equal((await guest(b.token,read)).title,'Vorschau beta');
+  db.prepare('INSERT INTO chats(id,del) VALUES (?,0)').run('beta');
+  const second=await owner({action:'manage',chat:'beta'});
+  await owner({action:'issue',chat:'different',room:second.room,rev:second.rev,hours:168,role:'view'},409);
+  await owner({action:'issue',chat:'beta',room:second.room,rev:second.rev,hours:168,role:'admin'},400);
+  await owner({action:'delete',room:second.room,chat:'beta'});
+  await guest(b.token,read,404);
+  assert.equal(db.prepare('SELECT count(*) n FROM share_links').get().n,0);
+  assert.equal(db.prepare('SELECT count(*) n FROM chats WHERE del=0').get().n,1);
+  const c=await create('beta');
+  db.prepare('UPDATE chats SET del=1 WHERE id=?').run('beta');
+  await guest(c.token,read,404);
+  assert.equal(db.prepare('SELECT count(*) n FROM share_parts').get().n,0);
+});
+
+test('Chat sharing sends only visible text to Nemo, checks quota and rejects revoked in-flight writes',async t=>{
+  const {db,owner,guest,create}=sharingFixture(t);
+  const a=await create('eins','edit'),b=await create('zwei','edit');
+  const before=await owner({action:'manage',chat:'eins'});
+  let calls=0,body;
+  t.mock.method(globalThis,'fetch',async(url,params)=>{
+    body=JSON.parse(params.body);calls++;
+    if(calls===2)await owner({action:'revoke',room:before.room,chat:'eins',link:a.id});
+    return Response.json({choices:[{message:{content:'<think>versteckt</think>Gemeinsame Antwort'}}]});
+  });
+  const turn={action:'send',text:'Bitte antworte',ai:true,rev:1};
+  await guest(a.token,turn);
+  assert.equal(body.tools,undefined);
+  assert.deepEqual(body.messages.slice(1).map(m=>m.content),['Hallo eins','Willkommen','Bitte antworte']);
+  assert.doesNotMatch(JSON.stringify(body),/zwei|Privater Text|Denktext|Werkzeugdaten|secret-model-key|eins\.txt/);
+  const current=await guest(a.token,{action:'read'});
+  assert.equal(current.messages.at(-1).text,'Gemeinsame Antwort');
+  db.exec('UPDATE share_rooms SET next_send=0');
+  await guest(a.token,{...turn,rev:current.rev},404);
+  assert.deepEqual((await owner({action:'manage',chat:'eins'})).messages,current.messages);
+  db.prepare('UPDATE share_links SET calls=30,day=? WHERE id=?').run(Math.floor(Date.now()/86400000),b.id);
+  await guest(b.token,turn,429);
+  assert.equal(calls,2);
+});
+
+test('Chat sharing on mobile previews the selection and connects owner, reader and collaborator in isolated pages',async t=>{
+  const f=sharingFixture(t);
+  const {page}=await openChat(t,true);
+  await page.route(base+'/api/shares',f.route);
+  await page.evaluate(()=>{
+    localStorage.setItem('nc.chats',JSON.stringify([{id:'active',title:'Plan für Dresden',ts:42,projectId:'privat',msgs:[
+      {role:'user',content:'Ein privater Satz',docs:[{name:'Foto.png',img:'data:image/png;base64,QUJD'}]},
+      {role:'assistant',content:'Hallo Dresden',reasoning:'Nicht freigeben',steps:[{kind:'ssh',label:'privat'}]}
+    ]}]));
+  });
+  await page.reload();
+  await page.tap('#menu');await page.tap('.chat-options');await page.tap('#share-chat');
+  await page.waitForSelector('#share-options:visible');
+  assert.equal(await page.isDisabled('#share-create'),true);
+  assert.equal(await page.isChecked('#share-preview label:nth-child(2) input'),false);
+  await page.uncheck('#share-preview label:first-child input');
+  await page.check('#share-preview label:nth-child(2) input');
+  assert.equal(await page.locator('#share-dialog').evaluate(d=>d.scrollWidth<=d.clientWidth+1),true);
+  await page.check('#share-checked');
+  await page.tap('#share-create');
+  await page.waitForSelector('#share-open:visible');
+  const viewURL=await page.inputValue('#share-url');
+  assert.match(viewURL,/\/geteilt#[a-f0-9]{64}$/);
+  await page.check('[name=share-role][value=edit]');
+  await page.check('#share-checked');
+  await page.tap('#share-create');
+  await page.waitForSelector('#share-links>div:nth-child(2)');
+  const editURL=await page.inputValue('#share-url');
+  assert.notEqual(editURL,viewURL);
+  async function visit(url,mobile) {
+    const visitor=await browser.newPage({serviceWorkers:'block',viewport:mobile?{width:320,height:710}:{width:920,height:700}});
+    visitor.setDefaultTimeout(4500);
+    const errors=[],paths=[];
+    visitor.on('pageerror',e=>errors.push(e.message));
+    t.after(async()=>{await visitor.close();assert.deepEqual(errors,[]);assert.ok(paths.every(path=>[base+'/geteilt',base+'/assets/shared-chat.js',base+'/assets/task-markdown.js',base+'/api/shared'].includes(path)))});
+    await visitor.route('**/*',r=>{
+      const path=r.request().url();
+      paths.push(path);
+      if(!path.startsWith(base+'/'))return r.abort();
+      return f.route(r);
+    });
+    await visitor.goto(url);
+    await visitor.getByText('Hallo Dresden',{exact:true}).waitFor();
+    assert.doesNotMatch(await visitor.innerText('body'),/Ein privater Satz|Nicht freigeben|Passwort/);
+    assert.equal(await visitor.evaluate(()=>localStorage.length),0);
+    assert.equal(await visitor.evaluate(()=>document.body.scrollWidth<=innerWidth+1),true);
+    return visitor;
+  }
+  const viewer=await visit(viewURL,true),editor=await visit(editURL,false);
+  assert.equal(await viewer.isVisible('#shared-compose'),false);
+  assert.match(await viewer.innerText('#shared-files'),/Foto.png/);
+  const download=viewer.waitForEvent('download');
+  await viewer.click('#shared-files button');
+  const file=await download;
+  assert.equal(file.suggestedFilename(),'Foto.png');
+  assert.equal(readFileSync(await file.path(),'utf8'),'ABC');
+  await page.tap('#share-open');
+  await page.waitForSelector('#shared-compose:visible');
+  assert.equal(await page.locator('#shared-dialog').evaluate(d=>d.scrollWidth<=d.clientWidth+1),true);
+  await page.uncheck('#shared-ai');
+  await page.fill('#shared-input','Öffentliche Antwort');
+  await page.tap('#shared-compose button');
+  await page.getByText('Öffentliche Antwort',{exact:true}).waitFor();
+  await editor.click('#shared-reload');
+  await editor.getByText('Öffentliche Antwort',{exact:true}).waitFor();
+  await editor.uncheck('#shared-ai');
+  await editor.fill('#shared-input','Gastbeitrag <img src=x>');
+  await editor.click('#shared-compose button');
+  await editor.getByText('Gastbeitrag <img src=x>',{exact:true}).waitFor();
+  await viewer.click('#shared-reload');
+  await viewer.getByText('Gastbeitrag <img src=x>',{exact:true}).waitFor();
+  await page.tap('#shared-reload');
+  await page.getByText('Gastbeitrag <img src=x>',{exact:true}).waitFor();
+  await page.tap('#shared-close');
+  await page.locator('#share-links>div').filter({hasText:'Mitarbeiten'}).locator('button').tap();
+  await page.tap('#remove-confirm');
+  await page.waitForFunction(()=>document.querySelectorAll('#share-links>div').length===1);
+  await editor.click('#shared-reload');
+  await editor.getByText('Zugriff beendet',{exact:true}).waitFor();
+  assert.equal(await editor.locator('#shared-stream article').count(),0);
+  await viewer.click('#shared-reload');
+  assert.equal(await viewer.isVisible('#shared-title'),true);
+  await page.tap('#share-back');await page.tap('#cancel-chat');
+  await page.tap('.chat-name');
+  await page.tap('#share-enter');
+  await page.getByText('Gastbeitrag <img src=x>',{exact:true}).waitFor();
+});
+

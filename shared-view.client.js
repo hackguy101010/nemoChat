@@ -1,0 +1,123 @@
+async function shareRequest(endpoint,authorization,body,signal) {
+  const isForm=body instanceof FormData;
+  const response=await fetch(endpoint,{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',
+    signal:AbortSignal.any([signal,AbortSignal.timeout(100000)]),
+    headers:{authorization,...(isForm?{}:{'content-type':'application/json'})},body:isForm?body:JSON.stringify(body)});
+  if (response.ok && body.action==='file') return response.blob();
+  const result=await response.json().catch(()=>null);
+  if (!response.ok||!result) throw Object.assign(new Error(result?.error||'Die Anfrage ist fehlgeschlagen.'),{status:response.status});
+  return result;
+}
+
+function mountShared(call,close) {
+  const root=document.getElementById('shared-surface'),find=s=>root.querySelector(s);
+  const title=find('#shared-title'),stream=find('#shared-stream'),files=find('#shared-files'),log=find('#shared-log');
+  const compose=find('#shared-compose'),state=find('#shared-state'),input=find('textarea'),form=find('form'),reload=find('#shared-reload');
+  const life=new AbortController(),signal=life.signal;
+  let rev=null,reading=false,sending=false,hint='',expired=false;
+  title.textContent='Gemeinsamer Verlauf';
+  stream.replaceChildren();files.replaceChildren();input.value='';compose.hidden=true;
+  find('#shared-access').textContent='Nemo Chat · Geteilt';
+  find('#shared-close').hidden=!close;
+  if (close) find('#shared-close').onclick=close;
+  reload.disabled=false;
+  let md;
+  function note(text,error=false) {
+    state.textContent=text;state.toggleAttribute('data-error',error);
+  }
+  function report(error) {
+    if (signal.aborted) return;
+    if (error.status===404||error.status===401) {
+      expired=true;compose.hidden=true;reload.disabled=true;
+      title.textContent='Zugriff beendet';stream.replaceChildren();files.replaceChildren();
+      find('#shared-access').textContent='Nemo Chat';input.value='';
+    }
+    note(error.message||'Keine Verbindung. Bitte erneut versuchen.',true);
+  }
+  async function download(f,button) {
+    button.disabled=true;
+    try {
+      const file=await call({action:'file',file:f.id},signal);
+      if (expired||signal.aborted) return;
+      const link=document.createElement('a');
+      link.href=URL.createObjectURL(file);link.download=f.name;link.click();
+      setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+    } catch (error) {report(error)}
+    finally {button.disabled=false}
+  }
+  function display(data) {
+    const near=rev===null||log.scrollHeight-log.scrollTop-log.clientHeight<110;
+    const owner=data.role==='owner',view=data.role==='view';
+    title.textContent=data.title;
+    find('#shared-access').textContent='Nemo Chat · '+(owner?'Eigentümer':view?'Nur ansehen':'Mitarbeiten');
+    compose.hidden=view;
+    hint=view?'Nur ansehen · Neue Beiträge erscheinen automatisch.':
+      'Alle mit Link sehen neue Beiträge. Nemo nutzt nur gemeinsame Texte.'+(owner?'':' Bis zu 30 KI-Anfragen pro Tag und Link.');
+    if (rev===null) for (const f of data.files) {
+      const button=document.createElement('button');
+      button.type='button';button.textContent='↓ '+f.name+' · '+Math.ceil(f.size/1024)+' KB';
+      button.onclick=()=>download(f,button);files.append(button);
+    }
+    md??=window.markdownit?.({html:false,linkify:false,breaks:true}).disable(['image','link','autolink']);
+    for (const m of data.messages.slice(stream.children.length)) {
+      const article=document.createElement('article'),label=document.createElement('strong'),text=document.createElement('div');
+      label.textContent=({owner:'Eigentümer',guest:'Gast',ai:'Nemo'})[m.author];
+      if (m.author==='owner') article.className='own';
+      if (md&&m.author==='ai') text.innerHTML=md.render(m.text);
+      else {text.textContent=m.text;text.style.whiteSpace='pre-wrap'}
+      article.append(label,text);stream.append(article);
+    }
+    rev=data.rev;
+    if (near) log.scrollTop=log.scrollHeight;
+  }
+  async function read(manual=false) {
+    if (reading||sending||expired||signal.aborted) return;
+    reading=true;
+    try {
+      const data=await call({action:'read',rev},signal);
+      if (expired||signal.aborted||sending||data.rev<rev) return;
+      if (!data.unchanged) display(data);
+      if(manual||!state.hasAttribute('data-error'))note(hint);
+    } catch(error) {report(error)}
+    finally {reading=false}
+  }
+  reload.onclick=()=>read(true);
+  input.onkeydown=e=>{
+    if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!matchMedia('(pointer:coarse)').matches){e.preventDefault();form.requestSubmit()}
+  };
+  form.onsubmit=async e=>{
+    e.preventDefault();
+    if (sending||expired||signal.aborted||compose.hidden||!input.value.trim()) return;
+    const ai=find('#shared-ai').checked;
+    sending=true;input.readOnly=true;find('[type=submit]').disabled=true;
+    note(ai?'Nemo antwortet …':'Nachricht wird gesendet …');
+    try {
+      await call({action:'send',rev,text:input.value,ai},signal);
+      if (signal.aborted||expired) return;
+      input.value='';note(hint);log.scrollTop=log.scrollHeight;
+    } catch(error) {report(error)}
+    finally {
+      if (!signal.aborted) {
+        sending=false;input.readOnly=false;find('[type=submit]').disabled=false;
+        await read();if (!expired&&!signal.aborted) input.focus();
+      }
+    }
+  };
+  input.readOnly=false;find('[type=submit]').disabled=false;
+  note('Verlauf wird geladen …');
+  const timer=setInterval(()=>{if(!document.hidden)void read()},10000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void read()},{signal});
+  void read();
+  return ()=>{
+    life.abort();clearInterval(timer);stream.replaceChildren();files.replaceChildren();
+    compose.hidden=true;input.value='';form.onsubmit=input.onkeydown=reload.onclick=null;
+  };
+}
+
+function startGuest() {
+  // The fragment never enters the request URL. No account data or browser storage is needed.
+  window.addEventListener('hashchange',()=>location.reload());
+  window.addEventListener('pageshow',event=>{if(event.persisted)location.reload()});
+  const token=location.hash.slice(1);
+  mountShared((body,signal)=>shareRequest('/api/shared','Share '+(/^[0-9a-f]{64}$/.test(token)?token:'invalid'),body,signal));
+}
