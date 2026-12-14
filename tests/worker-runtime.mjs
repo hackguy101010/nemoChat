@@ -48,6 +48,19 @@ export default {
       check(/\d{4}-\d\d-\d\d \d\d:\d\d/.test(run.result),'Invalid Berlin time');
     }finally{globalThis.fetch=original}
 
+    // Test multipart synthesis and the binary response in the Worker runtime.
+    env.NVIDIA_API_KEY='runtime-test';
+    try{
+      globalThis.fetch=async (url,init)=>{
+        const form=await new Request(url,init).formData();
+        check(form.get('voice')==='Magpie-Multilingual.DE-DE.Pascal','Wrong voice');
+        check(form.get('text')==='Hörprobe üöä','Unicode lost');
+        return new Response('RIFF1234WAVE'+'0'.repeat(48),{headers:{'content-type':'audio/wav'}});
+      };
+      const clip=await request('/api/speech',200,{cookie:access,body:{text:'Hörprobe üöä',voice:'Pascal'}});
+      check(clip.headers.get('content-type')==='audio/wav'&&(await clip.arrayBuffer()).byteLength===60,'Audio response corrupted');
+    }finally{globalThis.fetch=original;delete env.NVIDIA_API_KEY}
+
     const renewed=await request('/api/auth/refresh',200,{cookie:refresh,body:{}});
     const newAccess=renewed.headers.getSetCookie()[0].split(';')[0];
     await request('/api/ping',200,{cookie:newAccess});

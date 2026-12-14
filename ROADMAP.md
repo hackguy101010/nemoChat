@@ -46,6 +46,7 @@ Stand 14. Dezember 2026 · Diese Übersicht enthält geplante Erweiterungen und 
 ### Text-to-Speech
 
 - [x] **v23.0** · Lange Antworten und Wetter- und Verkehrsberichte abschnittsweise vorlesen, Stimme und Tempo wählen, pausieren und fortsetzen. Die mobile Bedienung ist mit Touch-Simulation geprüft. Hörtests auf echten Geräten sind offen.
+- [x] **v23.1** · [Deutsche KI-Stimmen mit Hörprobe](#ki-stimmen--v231) für Antworten und Berichte.
 
 ### Passwortmanager für Assistenten und Agenten
 
@@ -66,7 +67,7 @@ Ab jetzt gibt es für Nutzer genau zwei Versionsbestandteile **X.Y**. Bereits ve
 - **Y** steigt pro veröffentlichtem Update mit Fehlerbehebungen, Verbesserungen oder kleineren Unterfunktionen. Mehrere Testschritte für denselben Ausbau bleiben innerhalb derselben Hauptversion. Auch reine Fehlerkorrekturen erhalten keine dritte Zahl.
 - Änderungen nur an der Roadmap, Dokumentation oder Testliste lassen die App-Version unverändert.
 
-Die SSH-Erweiterung folgte als **v19.7** auf **v19.6**. Die Chatfreigaben kamen mit **v20.0**, die erweiterte Bildanalyse mit **v21.0**. Die neue Anmeldung mit Passkeys ist **v22.0**. Die Umstellung der Routen auf Hono folgte als **v22.1**. Wetter, Verkehr und Vorlesen kommen mit **v23.0**.
+Die SSH-Erweiterung folgte als **v19.7** auf **v19.6**. Die Chatfreigaben kamen mit **v20.0**, die erweiterte Bildanalyse mit **v21.0**. Die neue Anmeldung mit Passkeys ist **v22.0**. Die Umstellung der Routen auf Hono folgte als **v22.1**. Wetter, Verkehr und Vorlesen kamen mit **v23.0**. Die KI-Stimmen folgen mit **v23.1**.
 
 ## Eingabe und Hinweise · v9.6
 
@@ -510,3 +511,20 @@ Den Befehl als ganzen Auftrag verwenden. Hinter dem senkrechten Strich steht der
 Unter einer Antwort oder im Bericht **Vorlesen** wählen. Die Leiste bleibt beim Scrollen erreichbar. Stimme und Sprechtempo von 0,75× bis 2× merkt sich der Browser auf diesem Gerät. Nur die beiden Einstellungen werden dafür gespeichert. Codeblöcke, Formeln und lange Links werden beim Vorlesen gekürzt. **Pause** und **Fortsetzen** verwenden die letzte gemeldete Wortgrenze. Ohne Wortgrenzen beginnt der aktuelle kurze Abschnitt erneut. **Stopp**, ein Chatwechsel oder das Schließen des Berichts beendet die Wiedergabe.
 
 Nemo nutzt die Sprachausgabe des Browsers. Stimmen und Verfügbarkeit hängen vom Betriebssystem ab. Die automatische Auswahl bevorzugt lokale deutsche Stimmen. Bei Online-Stimmen kann der Sprachdienst den Text verarbeiten.
+
+## KI-Stimmen · v23.1
+
+1. Unter einer Antwort oder im Wetter- und Verkehrsbericht **KI-Stimmen** öffnen. Aus zehn deutschen Stimmen wählen, etwa Mia, Pascal oder Aria. Die Hörprobe liest einen festen Beispielsatz vor. Beim Wechsel der Stimme endet die laufende Probe.
+2. **KI verwenden** startet die Wiedergabe des gewählten Textes. Danach steht die Stimme neben **Vorlesen**. Die Auswahl gilt auf diesem Gerät auch für weitere Chats und Berichte.
+3. In der Leiste lassen sich Stimme und Tempo ändern. Eine neue Stimme beginnt am Anfang des laufenden Abschnitts. Beim Ändern des Tempos und nach **Pause → Fortsetzen** läuft dieselbe Aufnahme weiter. Blockiert das Gerät den automatischen Start, **Fortsetzen** antippen.
+4. Über **KI-Stimmen → Browserstimme** oder die Stimmenliste im Player zurückwechseln. Damit endet die Nutzung von Magpie für künftige Vorlesevorgänge, bis erneut eine KI-Stimme gewählt wird.
+
+### Verarbeitung und Verfügbarkeit
+
+Für die [Sprachausgabe von NVIDIA Magpie](https://build.nvidia.com/nvidia/magpie-tts-multilingual/api) verwendet der Worker den vorhandenen `NVIDIA_API_KEY`. Die [Stimmen für Deutsch](https://docs.nvidia.com/nim/speech/latest/reference/support-matrix/tts.html) werden über die geschützte Route `POST /api/speech` angefragt. Der Schlüssel bleibt im Worker. Für den gewählten Text und für Hörproben wird das NVIDIA-Kontingent genutzt. Zugriff und Verfügbarkeit hängen vom NVIDIA-Konto ab.
+
+Nemo sendet den vorzulesenden Text in kurzen Abschnitten an NVIDIA. Projektdateien, Denkprozess und Gesprächsverlauf werden nicht mitgeschickt. Angaben, die bereits in der Antwort selbst stehen, sind Teil des vorgelesenen Textes. Für vertrauliche Antworten empfiehlt sich eine lokale Browserstimme. Mit „online“ gekennzeichnete Browserstimmen können ebenfalls einen externen Dienst nutzen.
+
+Der Player lädt höchstens einen Folgeabschnitt vor. Bei **Stopp**, Stimmwechsel und Chatwechsel verwirft er die temporären Audiodaten und bricht ausstehende Anfragen ab. Bereits an NVIDIA übermittelte Abschnitte können dabei schon verarbeitet worden sein. Das Vorlesen speichert auf dem Gerät nur Stimme und Tempo als Einstellung.
+
+Wenn die KI-Stimme nicht verfügbar ist, kann man die Anfrage wiederholen oder zur Browserstimme wechseln. Bei einem abgelehnten Zugriff die Freigabe für Magpie im NVIDIA-Konto prüfen. Den Schlüssel nur in Cloudflare hinterlegen.

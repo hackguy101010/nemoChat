@@ -1,3 +1,4 @@
+import { germanVoices, speechLimit } from './speech.js';
 import { signedIn } from './auth.js';
 import loginPage from './login.html';
 import sessionClient from './session.client.js';
@@ -37,7 +38,7 @@ FILES['/assets/shared-chat.js'] = {t:'text/javascript; charset=utf-8',b:sharedCl
 
 const chatHtml=chatPage
   .replace('/* OUTLOOK */',()=>outlookClient)
-  .replace('/* SPEECH */',()=>speechClient)
+  .replace('/* SPEECH */',()=>speechClient.replace('/* VOICE_CONFIG */',JSON.stringify({voices:germanVoices,limit:speechLimit})))
   .replace('<!-- OUTLOOK -->',()=>outlookView)
   .replace('/* VISION */',()=>visionClient)
   .replace('<!-- SHARED VIEW -->',()=>sharedView)

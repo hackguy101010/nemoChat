@@ -620,6 +620,14 @@ button.p:hover{filter:brightness(1.09)}
   #f #mic,#toolsToggle,#sd{width:32px;min-width:32px}
 }
 @media(prefers-reduced-motion:no-preference){#choice-menu:not([hidden]),#toolsPanel:not([hidden]){animation:sheet-in .12s ease-out}}
+#voice-dialog label{display:block}
+#voice-choice{width:100%;font-size:16px;min-height:44px;background:var(--bg);color:var(--ink);border:1px solid var(--edge);border-radius:10px;padding:8px 12px}
+#voice-dialog .voice-sample{background:var(--wash);padding:16px;border-radius:14px}
+#voice-sample-text{font-size:16px;line-height:1.55;margin:0 0 14px}
+#voice-preview{background:var(--panel)}
+#voice-status:empty{display:none}
+#voice-dialog .sheet-foot button{flex:auto}
+#speech-bar [hidden]{display:none}
 </style>
 </head>
 <body>
@@ -776,7 +784,7 @@ button.p:hover{filter:brightness(1.09)}
   <div id="list"></div>
   <footer>
     <button id="cfgb" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-settings"/></svg>Einstellungen</button>
-    <span class="ver">v23.0</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
+    <span class="ver">v23.1</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
   </footer>
 </aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
@@ -791,6 +799,7 @@ button.p:hover{filter:brightness(1.09)}
 <section id="speech-bar" hidden aria-label="Sprachausgabe">
   <span id="speech-state" role="status"></span>
   <button type="button" class="p" id="speech-toggle">Pause</button>
+  <button type="button" id="speech-fallback" hidden>Browserstimme</button>
   <button type="button" id="speech-stop">Stopp</button>
   <select id="speech-voice" aria-label="Stimme"></select>
   <select id="speech-rate" aria-label="Sprechtempo">
@@ -850,6 +859,31 @@ button.p:hover{filter:brightness(1.09)}
 <div id="preview-content"></div></aside>
 </div>
 <div id="choice-menu" role="menu" hidden></div>
+<dialog id="voice-dialog" class="nemo-sheet" aria-labelledby="voice-heading">
+  <div class="sheet-layout">
+    <div class="sheet-head">
+      <span class="sheet-mark" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4"/></svg></span>
+      <h3 id="voice-heading">KI-Stimmen</h3>
+      <button type="button" class="sheet-x" id="voice-close" aria-label="Schließen"><svg class="ui-icon" viewBox="0 0 24 24"><use href="#ui-x"/></svg></button>
+    </div>
+    <div class="sheet-body">
+      <div>
+        <label for="voice-choice">Deutsch · NVIDIA Magpie</label>
+        <select id="voice-choice" autofocus></select>
+      </div>
+      <div class="voice-sample">
+        <p id="voice-sample-text">Guten Morgen! Schön, dass du da bist. Was möchtest du heute als Erstes wissen?</p>
+        <button id="voice-preview" type="button">Hörprobe abspielen</button>
+        <small id="voice-status" role="status"></small>
+      </div>
+      <small>Für die Hörprobe erhält NVIDIA nur den Beispielsatz. Mit „KI verwenden“ sendet Nemo beim Vorlesen den ausgewählten Text abschnittsweise an NVIDIA. Das verbraucht API-Kontingent. Deine Wahl gilt auf diesem Gerät, bis du wieder eine Browserstimme wählst.</small>
+    </div>
+    <div class="sheet-foot">
+      <button type="button" id="voice-browser">Browserstimme</button>
+      <button type="button" class="p" id="voice-apply">KI verwenden</button>
+    </div>
+  </div>
+</dialog>
 <!-- OUTLOOK -->
 <dialog id="planner-dialog" class="nemo-sheet" aria-label="Geplante Aufgaben">
   <div id="planner-loading" class="sheet-head"><span class="sheet-mark"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-clock"/></svg></span><span id="planner-loading-text" role="status"></span>
@@ -1587,7 +1621,7 @@ function view(m,i,last,live){
     +(m.steps||[]).map(s=>s.kind==='team'?chatTeamHtml(s,live):stepHtml(s,live)).join('')+'<div>'+md(c,RUNS.get(m))+'</div>'+(m.images||[]).filter(okImg).map(u=>'<div class="gen"><button class="file-thumb" type="button" data-picture="Erzeugtes Bild.'+(u.startsWith('data:image/jpeg;')?'jpg':u.startsWith('data:image/webp;')?'webp':'png')+'" aria-label="Erzeugtes Bild in der Vorschau öffnen"><img alt="Erzeugtes Bild" src="'+u+'"></button><a download="bild.jpg" href="'+u+'">Speichern</a></div>').join('')
     +(m.pdfSources?.length?'<details class="think"><summary>PDF-Kontext</summary>'+m.pdfSources.map(f=>'<div><strong>'+esc(f.name)+'</strong> · '+esc(f.info)+'</div>').join('')+'</details>':'')
     +(sources?.length?'<div class="src">Quellen: '+sources.map((s,i)=>'<a href="'+esc(s.url)+'" target="_blank" rel="noopener">['+(i+1)+'] '+esc((s.title||s.url).slice(0,40))+'</a>').join('')+'</div>':'')+(m.note?'<div class="think">'+esc(m.note)+'</div>':'')+(m.err?'<div class="err">'+esc(m.err)+'</div>':'')
-    +(live?'':'<div class="act">'+(m.backgroundJob&&job?.state!=='done'?'':'<button data-a="cp">Kopieren</button><button data-a="tts">Vorlesen</button>')+branchButton+(last&&canContinueReply(m)?'<button data-a="continue"'+disabled+'>Antwort fortsetzen</button>':'')+(last&&!m.backgroundJob?'<button data-a="rg"'+disabled+'>Neu generieren</button>':'')+(m.model?'<span class="meta" title="'+esc(m.model)+'">'+esc(modelNames.get(m.model)||m.model)+'</span>':'')+(m.dur?'<span class="meta">'+m.dur+' s</span>':'')+'</div>')+'</div>';
+    +(live?'':'<div class="act">'+(m.backgroundJob&&job?.state!=='done'?'':'<button data-a="cp">Kopieren</button><button data-a="tts">Vorlesen</button><button data-a="voices" aria-haspopup="dialog">KI-Stimmen</button>')+branchButton+(last&&canContinueReply(m)?'<button data-a="continue"'+disabled+'>Antwort fortsetzen</button>':'')+(last&&!m.backgroundJob?'<button data-a="rg"'+disabled+'>Neu generieren</button>':'')+(m.model?'<span class="meta" title="'+esc(m.model)+'">'+esc(modelNames.get(m.model)||m.model)+'</span>':'')+(m.dur?'<span class="meta">'+m.dur+' s</span>':'')+'</div>')+'</div>';
 }
 function draw(){
   if(preview&&preview.owner!==curId)closePreview(false);
@@ -2663,6 +2697,7 @@ $('#msgs').onclick=async e=>{
   if(b.dataset.a==='refresh-job'){watchChatJobs(true);return}
   if(b.dataset.a==='change-job')return changeChatJob(m,b);
   if(b.dataset.a==='cp'){navigator.clipboard.writeText(split(m).c||mapAnswerText(m));return}
+  if(b.dataset.a==='voices'){speechPlayer.choose(split(m).c||mapAnswerText(m),m);return}
   if(b.dataset.a==='tts'){speechPlayer.start(split(m).c||mapAnswerText(m),m);return}
   if(busy)return;
   if(b.dataset.a==='edit'){openMessageEditor(c,i);return}

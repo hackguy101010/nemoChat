@@ -1,6 +1,12 @@
 # Offene Praxistests
 
-Stand v23.0 · 14. Dezember 2026
+Stand v23.1 · 14. Dezember 2026
+
+## KI-Stimmen
+
+- [x] NVIDIA-Anfrage mit Testschlüssel, deutsche Stimmnamen, Sitzungsschutz und Audioantwort lokal geprüft. Die mobile Simulation spielt WAV-Testdateien ab und prüft Pause, Fortsetzen, Wechsel und Abbruch.
+- [ ] Mit dem produktiven NVIDIA-Zugang unter **KI-Stimmen** je eine Hörprobe mit Mia und Pascal abspielen. Aussprache, Klang und Verzögerung auf dem eigenen Gerät vergleichen.
+- [ ] **KI verwenden** mit einer längeren Antwort testen. Danach bei einem Wetterbericht die gespeicherte Stimme und den Wechsel über **Browserstimme** prüfen.
 
 ## Wetter, Verkehr und Vorlesen
 

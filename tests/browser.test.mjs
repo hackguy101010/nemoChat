@@ -2576,7 +2576,7 @@ test('Routing requires a session and same origin across owner endpoints, includi
   const [cookie]=cookies(await login());
   const routes={
     GET:['ping','calendar-config','drive-config','gmail-config','project-files','projects','task-plans','ssh-job','ssh-resource','unknown'],
-    POST:['chat','image','sync','search','cloudflare-docs','learn','deepwiki','places','outlook','browser-product','browser-wikipedia',
+    POST:['chat','image','sync','search','cloudflare-docs','learn','deepwiki','places','outlook','speech','browser-product','browser-wikipedia',
       'browser-page','github','github/account','task-push','ssh-access','shares'],
     PUT:['project-files','projects','task-plans'],PATCH:['task-plans','ssh-access'],DELETE:['projects','ssh-resource']
   };
@@ -2932,4 +2932,192 @@ test('Travel Worker enforces owner, validates input and distinguishes missing co
   assert.equal((await request(road)).status,502);
   feed.warning=feed.closure=feed.roadworks=null;
   assert.equal((await request(road)).status,502);
+});
+
+// Short mono WAV fixtures exercise actual HTML audio decoding, not a second
+// speechSynthesis mock. No API credentials, device speaker or network needed.
+function testWave(seconds=0.15){
+  const hz=22050,n=Math.round(hz*seconds),bytes=Buffer.alloc(44+2*n);
+  bytes.write('RIFF');bytes.writeUInt32LE(bytes.length-8,4);bytes.write('WAVEfmt ',8);
+  bytes.writeUInt32LE(16,16);bytes.writeUInt16LE(1,20);bytes.writeUInt16LE(1,22);
+  bytes.writeUInt32LE(hz,24);bytes.writeUInt32LE(hz*2,28);bytes.writeUInt16LE(2,32);
+  bytes.writeUInt16LE(16,34);bytes.write('data',36);bytes.writeUInt32LE(n*2,40);
+  for(let i=0;i<n;i++)bytes.writeInt16LE(Math.round(600*Math.sin(440*2*Math.PI*i/hz)),44+2*i);
+  return bytes;
+}
+test('Speech Magpie Worker uses only German voices and rejects bad responses without passing secrets',async t=>{
+  const {env,login}=authFixture(t);
+  const [cookie]=cookies(await login());
+  const request=body=>worker.fetch(new Request(base+'/api/speech',{method:'POST',
+    headers:{origin:base,cookie,'content-type':'application/json'},body:JSON.stringify(body)}),env);
+  const input={voice:'Mia',text:'Guten Morgen, wie geht es dir?'};
+  assert.equal((await request(input)).status,503);
+  env.NVIDIA_API_KEY='local-model-key';
+  let reply;
+  const calls=t.mock.method(globalThis,'fetch',async()=>reply);
+  for(const body of [null,{},[],{...input,voice:'elsewhere'},{...input,text:'   '},{...input,text:'A'.repeat(321)}]){
+    assert.equal((await request(body)).status,400);
+  }
+  assert.equal(calls.mock.callCount(),0);
+  const audio=testWave();
+  reply=new Response(audio,{headers:{'content-type':'audio/wav','x-provider-secret':'hidden'}});
+  const result=await request({...input,history:'private',url:'https://example.org'});
+  assert.equal(result.status,200);
+  assert.equal(result.headers.get('content-type'),'audio/wav');
+  assert.match(result.headers.get('cache-control'),/no-store/);
+  assert.equal(result.headers.get('x-provider-secret'),null);
+  assert.deepEqual(Buffer.from(await result.arrayBuffer()),audio);
+  const [url,init]=calls.mock.calls[0].arguments;
+  assert.equal(url,'https://877104f7-e885-42b9-8de8-f6e4c6303969.invocation.api.nvcf.nvidia.com/v1/audio/synthesize');
+  assert.equal(init.redirect,'error');
+  assert.equal(init.headers.authorization,'Bearer local-model-key');
+  assert.equal(init.headers.cookie,undefined);
+  assert.deepEqual(Object.fromEntries(init.body),{voice:'Magpie-Multilingual.DE-DE.Mia',language:'de-DE',
+    encoding:'LINEAR_PCM',sample_rate_hz:'22050',text:input.text});
+  for(const [status,expected] of [[200,502],[202,503],[401,503],[403,503],[429,429],[500,503]]){
+    reply=new Response('sensitive technical information local-model-key',{status});
+    const error=await request(input);
+    assert.equal(error.status,expected);
+    assert.doesNotMatch(await error.text(),/technical|local-model-key/);
+  }
+  reply=new Response(audio,{headers:{'content-length':'8000000'}});
+  assert.equal((await request(input)).status,502);
+});
+
+async function monitorAudio(page){
+  await page.addInitScript(()=>{
+    window.clips=[];window.released=[];
+    const AudioElement=Audio,revoke=URL.revokeObjectURL.bind(URL);
+    window.Audio=class extends AudioElement{
+      constructor(){super();clips.push(this)}
+    };
+    URL.revokeObjectURL=url=>{released.push(url);revoke(url)};
+  });
+  await fakeSpeech(page);
+}
+test('Speech Magpie mobile preview is separate, plays a WAV, remembers the voice and supports returning to browser speech',async t=>{
+  const {page}=await openChat(t,true,(params,route)=>route.fulfill(answer({content:'Nur mein Antworttext. [Nemo](https://example.org)\n\n```js\nprivat();\n```'})));
+  await monitorAudio(page);
+  const calls=[],wave=testWave(5);
+  await page.route(base+'/api/speech',r=>{
+    calls.push(r.request().postDataJSON());
+    return r.fulfill({contentType:'audio/wav',body:wave});
+  });
+  await page.fill('#t','Meine persönliche Frage');await page.click('#sd');await page.click('[data-a=voices]');
+  assert.equal(await page.locator('#voice-choice option').count(),10);
+  assert.equal(calls.length,0);
+  await page.selectOption('#voice-choice','Pascal');
+  await page.click('#voice-preview');
+  await page.waitForFunction(()=>window.clips[0]?.currentTime>0);
+  assert.equal(calls.length,1);assert.equal(calls[0].voice,'Pascal');
+  assert.equal(calls[0].text,await page.textContent('#voice-sample-text'));
+  assert.doesNotMatch(calls[0].text,/Antworttext|persönliche/);
+  await page.selectOption('#voice-choice','Mia');
+  assert.deepEqual(await page.evaluate(()=>[clips[0].paused,released.length,localStorage.getItem('nc.speech')]),[true,1,null]);
+  await page.click('#voice-apply');
+  await page.waitForFunction(()=>window.clips[1]?.currentTime>0);
+  assert.equal(calls.length,2);
+  assert.equal(calls[1].voice,'Mia');
+  assert.match(calls[1].text,/Nur mein Antworttext/);
+  assert.doesNotMatch(calls[1].text,/persönliche|example.org|privat/);
+  assert.equal(await page.evaluate(()=>spoken.length),0);
+  await page.click('#speech-toggle');
+  assert.ok(await page.evaluate(()=>clips[1].paused));
+  await page.selectOption('#speech-rate','1.25');
+  assert.equal(await page.evaluate(()=>clips[1].playbackRate),1.25);
+  await page.click('#speech-toggle');
+  await page.waitForFunction(()=>!clips[1].paused);
+  assert.equal(calls.length,2);
+  await page.selectOption('#speech-voice','magpie:Aria');
+  await page.waitForFunction(()=>window.clips[2]?.currentTime>0);
+  assert.equal(calls[2].voice,'Aria');
+  await page.click('#speech-stop');
+  assert.equal(await page.evaluate(()=>released.length),3);
+  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('nc.speech'))),{voice:'',magpie:'Aria',rate:'1.25'});
+  await page.reload();
+  await page.fill('#t','Eine neue Frage');await page.click('#sd');
+  await page.click('[data-a=tts]');
+  await page.waitForFunction(()=>window.clips[0]?.currentTime>0);
+  assert.equal(calls[3].voice,'Aria');
+  await page.selectOption('#speech-voice','');
+  assert.ok(await page.evaluate(()=>clips[0].paused&&spoken.length===1));
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('nc.speech')).magpie),undefined);
+});
+
+test('Speech Magpie speaks every section once, preloads one, and releases completed audio',async t=>{
+  const content='Morgen erwartet dich ein sonniger Tag. '.repeat(24).trim();
+  const {page}=await openChat(t,false,(params,route)=>route.fulfill(answer({content})));
+  await monitorAudio(page);
+  const calls=[];
+  await page.route(base+'/api/speech',r=>{
+    calls.push(r.request().postDataJSON());
+    return r.fulfill({contentType:'audio/wav',body:testWave(calls.length===1?1:.15)});
+  });
+  await page.fill('#t','Hallo');await page.click('#sd');await page.click('[data-a=voices]');await page.click('#voice-apply');
+  await page.waitForFunction(()=>clips[0]?.currentTime>.08);
+  await page.click('#speech-toggle');
+  assert.equal(calls.length,2);
+  await page.click('#speech-toggle');
+  await page.waitForSelector('#speech-bar',{state:'hidden',timeout:8500});
+  assert.ok(calls.length>=4);
+  assert.ok(calls.every(c=>c.text.length<=320&&c.voice==='Mia'));
+  assert.equal(calls.map(c=>c.text).join(' '),content);
+  assert.equal(await page.evaluate(()=>released.length),calls.length);
+});
+
+test('Speech Magpie cancels delayed work and offers a browser fallback after provider limits in a report',async t=>{
+  const {page}=await openChat(t,true);
+  await monitorAudio(page);
+  await page.route(base+'/api/outlook',route=>route.fulfill({json:travelFixture}));
+  await page.route(base+'/api/speech',route=>route.fulfill({status:429,json:{error:'NVIDIA-Limit erreicht.'}}));
+  await page.click('#toolsToggle');await page.click('#outlook-tool');await page.fill('#out-place','Dresden');await page.click('#out-submit');
+  await page.click('#out-voices');await page.click('#voice-apply');
+  await page.getByText('NVIDIA-Limit erreicht.').waitFor();
+  assert.ok(await page.locator('#speech-bar').evaluate(el=>el.clientHeight>=el.scrollHeight&&el.clientWidth>=el.scrollWidth));
+  assert.equal(await page.evaluate(()=>spoken.length),0);
+  await page.click('#speech-fallback');
+  assert.match(await page.evaluate(()=>spoken[0].text),/Wetterbericht/);
+  await page.click('#speech-stop');
+  await page.evaluate(()=>{
+    const send=window.nemoFetch;
+    window.nemoFetch=(url,init)=>url==='/api/speech'?new Promise((resolve,reject)=>{
+      window.speechRequest=init.signal;
+      init.signal.addEventListener('abort',()=>reject(init.signal.reason));
+    }):send(url,init);
+  });
+  await page.click('#out-voices');await page.click('#voice-preview');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(()=>speechRequest.aborted),true);
+  assert.ok(await page.isVisible('#outlook-dialog'));
+  await page.click('#out-voices');await page.click('#voice-apply');
+  assert.equal(await page.evaluate(()=>speechRequest.aborted),false);
+  await page.click('#out-close');
+  await page.waitForFunction(()=>speechRequest.aborted);
+  assert.equal(await page.isVisible('#speech-bar'),false);
+});
+
+test('Speech Magpie blocked playback reuses audio on user gesture and reads German units',async t=>{
+  const {page}=await openChat(t,true,(params,route)=>route.fulfill(answer({content:'Dresden → Leipzig · 2026-12-14\nWind 15 km/h, 9 °C und 20 % Niederschlag.'})));
+  await monitorAudio(page);
+  await page.evaluate(()=>{
+    const play=HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play=function(){
+      HTMLMediaElement.prototype.play=play;
+      return Promise.reject(new DOMException('Gesture required','NotAllowedError'));
+    };
+  });
+  const calls=[];
+  await page.route(base+'/api/speech',r=>{
+    calls.push(r.request().postDataJSON());
+    return r.fulfill({contentType:'audio/wav',body:testWave(1)});
+  });
+  await page.fill('#t','Wetter');await page.click('#sd');await page.click('[data-a=voices]');await page.click('#voice-apply');
+  await page.getByText('Zum Abspielen auf „Fortsetzen“ tippen.').waitFor();
+  assert.equal(await page.innerText('#speech-toggle'),'Fortsetzen');
+  await page.click('#speech-toggle');
+  await page.waitForFunction(()=>clips[0].currentTime>0);
+  assert.equal(calls.length,1);
+  assert.match(calls[0].text,/Dresden nach Leipzig, 14\.12\.2026/);
+  assert.match(calls[0].text,/15 Kilometer pro Stunde, 9 Grad Celsius und 20 Prozent/);
+  await page.click('#speech-stop');
 });

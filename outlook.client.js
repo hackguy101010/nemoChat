@@ -111,6 +111,7 @@ async function outlookTool(args,a,upd,signal){
     }catch(error){if(controller===request)status.textContent=error.message}
     finally{if(controller===request){submit.disabled=false;submit.textContent='Aktualisieren';controller=null}}
   };
+  $('#out-voices').onclick=()=>{if(report)speechPlayer.choose(report.summary,null,actions)};
   $('#out-read').onclick=()=>{if(report)speechPlayer.start(report.summary,null,actions)};
   $('#out-draft').onclick=()=>{
     if(!report)return;

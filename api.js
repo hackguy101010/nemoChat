@@ -1,3 +1,4 @@
+import { synthesizeSpeech } from './speech.js';
 import { getOutlook, OutlookInputError } from './outlook.js';
 import { Hono } from 'hono';
 import { signedIn, unauthorized } from './auth.js';
@@ -29,6 +30,7 @@ api.use('*',async (c,next)=>{
   await next();
 });
 
+api.post('/speech',c=>synthesizeSpeech(c.req.raw,c.env));
 api.post('/outlook',async c=>{
   const req=c.req.raw;
   const input=await req.json().catch(()=>null);
