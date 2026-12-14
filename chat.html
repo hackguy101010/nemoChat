@@ -250,6 +250,39 @@ dialog input,dialog textarea{width:100%;font:inherit;background:var(--bg);color:
 @media(prefers-reduced-motion:reduce){#side{transition:none}}
 #chips{max-width:760px;margin:0 auto;width:100%;padding:0 14px;display:flex;flex-wrap:wrap;gap:6px}
 .chip{display:inline-block;font-size:13px;background:var(--user);border-radius:8px;padding:3px 9px;margin:0 0 6px}.u .chip{background:var(--panel);display:block;margin:6px 0 0;width:fit-content}
+#chips .vision-chip{max-width:100%;display:flex;align-items:center;gap:6px;border:1px solid var(--edge);padding:4px 6px 4px 4px;background:var(--panel);border-radius:13px}
+#chips .vision-chip button{background:transparent;min-height:36px;border-radius:8px;display:flex;align-items:center;gap:7px;min-width:0}
+#chips .vision-chip button:hover{background:var(--wash);color:var(--accent)}
+#chips .vision-chip [data-doc]{flex:1;padding-left:0;text-align:left}
+#chips .vision-chip [data-doc] span{min-width:0}
+#chips .vision-chip [data-doc] strong,#chips .vision-chip [data-doc] small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:210px}
+#chips .vision-chip [data-doc] small{color:var(--subtle);font-size:12px}
+#chips .vision-chip img{width:37px;height:37px;border-radius:8px;object-fit:cover}
+#chips .vision-chip [data-vision]{background:var(--wash);color:var(--accent);font-weight:600;flex:none;padding:0 10px}
+#chips .vision-chip [data-x]{font-size:19px;color:var(--subtle);flex:none;padding:0 8px}
+#chips .vision-chip .ui-icon{margin:0;width:17px;height:17px}
+#chips .vision-invalid{color:var(--err);overflow-wrap:anywhere}
+.vision-detail{display:block;color:var(--subtle);margin:4px 0 0;font-size:12px}
+#vision-dialog{width:min(610px,95vw)}
+#vision-dialog .sheet-body{gap:13px;grid-auto-rows:max-content}
+#vision-dialog fieldset{margin:0;border:0;padding:0;min-width:0;display:flex;gap:6px;flex-wrap:wrap}
+#vision-dialog fieldset label{display:flex;align-items:center;gap:5px;margin:0;padding:8px 11px;background:var(--bg);border:1px solid var(--line);border-radius:10px;font-size:13px;cursor:pointer;position:relative}
+#vision-dialog fieldset input{position:absolute;width:1px;height:1px;opacity:0}
+#vision-dialog label:has(input:checked){color:var(--accent);background:var(--wash);border-color:var(--accent)}
+#vision-dialog fieldset label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:1px}
+#vision-name{font-weight:600;overflow-wrap:anywhere}
+#vision-area{display:grid;grid-template-columns:minmax(0,1fr);place-items:center;min-height:68px;padding:8px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}
+#vision-canvas{display:block;max-width:100%;max-height:min(37dvh,360px);touch-action:none;cursor:crosshair;outline-offset:3px}
+#vision-canvas:focus-visible{outline:2px solid var(--accent)}
+#vision-dialog .vision-line{display:flex;align-items:center;gap:8px;justify-content:space-between;flex-wrap:wrap}
+#vision-dialog .vision-line button{font-size:13px;min-height:34px;padding:6px 10px}
+#vision-dialog summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--accent)}
+#vision-dialog .vision-coords{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:8px}
+#vision-dialog .vision-coords input{padding:5px;min-height:36px;font-size:14px}
+#vision-dialog .vision-coords label{font-size:12px;margin:0}
+#vision-error{color:var(--err);font-size:13px}
+#vision-error:empty{display:none}
+@media(max-width:450px){#chips .vision-chip [data-doc] strong,#chips .vision-chip [data-doc] small{max-width:36vw}#vision-dialog fieldset label{padding:8px}#vision-canvas{max-height:min(28dvh,300px)}}
 #chips b{cursor:pointer;opacity:.6;font-weight:400}
 .a .katex{font-size:1.1em}.a .katex-display{margin:.8em 0;overflow-x:auto;overflow-y:hidden;padding:2px 0}
 .src{margin-top:8px;font-size:13px;color:var(--mute)}.src a{color:var(--accent);margin-right:8px}
@@ -588,6 +621,7 @@ button.p:hover{filter:brightness(1.09)}
     <g id="ui-settings"><path d="m9.5 4 .6-2h3.8l.6 2 2.3 1.3 2-.4 1.9 3.3-1.4 1.6v3.9l1.4 1.8-1.9 3.3-2.1-.4-2.2 1.3-.6 2.3h-3.8l-.6-2.3-2.2-1.3-2.1.4-1.9-3.3 1.4-1.8V9.8L3.3 8.2l1.9-3.3 2 .4z"/><circle cx="12" cy="12" r="3.3"/></g>
     <path id="ui-x" d="m6 6 12 12M6 18 18 6"/>
     <g id="ui-share"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4m-6.8 7 6.8 4"/></g>
+    <path id="ui-vision" d="M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3M7 9h10M7 12h10M7 15h6"/>
     <path id="ui-chat" d="M7 17.5 3 21V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v6.5a4 4 0 0 1-4 4zM8 8.5h8M8 12.5h5"/>
     <path id="ui-pin" d="m15 3 6 6m-5-5-7 6-4 .5L4 12l8 8 1.5-1 .5-4 6-7M8 16l-5 5"/>
     <path id="ui-folder" d="M3 7a2 2 0 0 1 2-2h4l2.5 2.5H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
@@ -735,7 +769,7 @@ button.p:hover{filter:brightness(1.09)}
   <div id="list"></div>
   <footer>
     <button id="cfgb" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-settings"/></svg>Einstellungen</button>
-    <span class="ver">v20.0</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
+    <span class="ver">v21.0</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
   </footer>
 </aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
@@ -972,6 +1006,38 @@ button.p:hover{filter:brightness(1.09)}
     <a id="drive-setup" href="https://github.com/hackguy101010/nemoChat/blob/main/INTEGRATIONEN.md" target="_blank" rel="noopener noreferrer">Direktzugriff einrichten</a>
   </div>
   <button id="drive-cancel" type="button">Schließen</button>
+</dialog>
+<dialog id="vision-dialog" class="nemo-sheet" aria-labelledby="vision-heading">
+  <form id="vision-form" class="sheet-layout">
+    <header class="sheet-head"><span class="sheet-mark"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-vision"/></svg></span>
+      <h3 id="vision-heading">Bildanalyse</h3>
+      <button class="sheet-x" type="button" aria-label="Bildanalyse schließen"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-x"/></svg></button>
+    </header>
+    <div class="sheet-body">
+      <div><div id="vision-name"></div><small id="vision-size"></small></div>
+      <div>
+        <fieldset id="vision-tasks" aria-label="Schwerpunkt"></fieldset>
+        <small id="vision-hint"></small>
+      </div>
+      <div id="vision-area"><canvas id="vision-canvas" tabindex="0" aria-label="Bildbereich markieren" aria-describedby="vision-help"></canvas></div>
+      <div class="vision-line">
+        <span id="vision-region" role="status"></span>
+        <div><button id="vision-zoom" type="button" disabled>Ausschnitt ansehen</button>
+        <button id="vision-reset" type="button" disabled>Ganzes Bild</button></div>
+      </div>
+      <div><small id="vision-help">Ziehe mit Finger oder Maus einen Rahmen. Nur der markierte Bereich wird angehängt. Ohne Auswahl bleibt das ganze Bild erhalten.</small></div>
+      <details id="vision-exact"><summary>Bereich in Pixeln festlegen</summary>
+        <div class="vision-coords">
+          <label>Links<input type="number" id="vision-x" required min="0" step="1" inputmode="numeric"></label>
+          <label>Oben<input type="number" id="vision-y" required min="0" step="1" inputmode="numeric"></label>
+          <label>Breite<input type="number" id="vision-w" required min="1" step="1" inputmode="numeric"></label>
+          <label>Höhe<input type="number" id="vision-h" required min="1" step="1" inputmode="numeric"></label>
+        </div>
+      </details>
+      <div id="vision-error" role="alert"></div>
+    </div>
+    <footer class="sheet-foot"><button type="button" id="vision-cancel">Abbrechen</button><button type="submit" class="p" id="vision-apply">Übernehmen</button></footer>
+  </form>
 </dialog>
 <dialog id="edit-message" aria-labelledby="edit-heading">
   <form id="edit-form">
@@ -1472,7 +1538,11 @@ function view(m,i,last,live){
     const draft=editDrafts.get(m);
     const attachments=(m.docs||[]).map((d,j)=>{
       const name=esc(d.name),attr=' type="button" data-doc="'+j+'" aria-label="Vorschau: '+name+'"';
-      if(okImg(d.img))return '<button class="file-thumb"'+attr+'><img class="th" alt="'+name+'" src="'+d.img+'"></button>';
+      if(okImg(d.img)){
+        const detail=[d.cropped?'Ausschnitt':'',visionTask(d)==='auto'?'':visionTasks[visionTask(d)][0]].filter(Boolean).join(' · ');
+        return '<button class="file-thumb"'+attr+'><img class="th" alt="'+name+'" src="'+d.img+'"></button>'+(detail?'<small class="vision-detail">'+detail+'</small>':'');
+      }
+      if(d.visionError||d.visionWidth)return '<span class="chip">'+name+' · Kein Bild für die KI verfügbar</span>';
       return previewable(docKind(d))?'<button class="file-action"'+attr+'>'+attachmentIcon+name+'</button>':'<span class="chip">'+attachmentIcon+name+'</span>';
     }).join('');
     return '<div class="w" data-i="'+i+'"><div class="u">'+esc(m.content)+attachments+(m.remarks||[]).map(text=>'<div class="user-remark"><small>Hinweis</small>'+esc(text)+'</div>').join('')+'</div>'
@@ -1816,9 +1886,10 @@ function modelHistory(messages){
       if(content)result.push({role:m.role,content});
       continue;
     }
-    const images=(m.docs||[]).filter(d=>d.img&&okImg(d.img));
-    const text=full(m);
-    const content=images.length?[{type:'text',text},...images.map(d=>({type:'image_url',image_url:{url:d.img}}))]:text;
+    const images=(m.docs||[]).filter(d=>okImg(d.img));
+    const missing=(m.docs||[]).filter(d=>d.visionWidth&&!okImg(d.img)).length;
+    const text=full(m)+(missing?'\nFür '+missing+' Bildanhänge ist keine Bildvorschau verfügbar. Bitte bei Bedarf um einen erneuten Upload.':'');
+    const content=images.length?[{type:'text',text},...visionParts(images)]:text;
     if(content)appendModelMessage(result,{role:'user',content});
   }
   return result;
@@ -1991,7 +2062,7 @@ function continuationReader(anchor){
 }
 async function stream(c,a,upd,sig,extra=[],final=false,guide=null,continuing=false){
   if(a.gen)return;
-  const hasImg=!!guide?.project?.photos.length||c.msgs.some(m=>(m.docs||[]).some(d=>d.img));
+  const hasImg=!!guide?.project?.photos.length||c.msgs.some(m=>m.docs?.some(d=>okImg(d.img)));
   const selected=guide?.model??cfg.model,think=continuing?'off':guide?.think??cfg.think;
   const prefix=continuing?split(a).c:'',anchor=continuing?continuationAnchor(prefix):'';
   const mdl=hasImg&&selected!==KIMI&&selected!==VLM?(cfg.vlm||VLM):(selected||'');
@@ -2041,7 +2112,7 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null,continuing=fal
     }
     const instructions=mode==='decide'?[decisionPrompt(names,guide?.sshCatalog),wantsSsh?sshGuidance(guide.sshCatalog):'',cfg.sys,a.sources?.length?'Für diesen Auftrag liegen bereits Websuchergebnisse vor.':''].filter(Boolean).join('\n\n'):sys+(mode==='native'?
       '\nNutze die angebotenen Werkzeuge, wenn sie für den Auftrag sinnvoll sind. Beantworte einfache Fragen direkt. Nutze Websuche für aktuelle Informationen und belege Ergebnisse mit [1], [2]. Erzeuge Bilder nur für einen bildlichen Auftrag. Beim Beschreiben eines Anhangs genügt die Bildanalyse. Wiederhole bereits erledigte Aufrufe nicht.'+(names.has('delegate_work')?' '+teamGuidance:''):'');
-    return [{role:'system',content:instructions},...messages];
+    return [{role:'system',content:hasImg?visionPolicy+'\n\n'+instructions:instructions},...messages];
   }
   const seconds=modelWait(id,guide?.waitSettings??cfg);
   async function receive(signal,progress,deadline,mode,timing,recovery){
@@ -2258,7 +2329,7 @@ const composerHints={
 };
 function setBtn(){
   const note=canAddRemark(),input=$('#t'),button=$('#sd');
-  button.disabled=busy?(!note||!input.value.trim()):pendingAttachments>0||(['map','browser','wiki','price','deepwiki','ssh','background'].includes(selectedTool)&&!input.value.trim());
+  button.disabled=busy?(!note||!input.value.trim()):pendingAttachments>0||((['map','browser','wiki','price','deepwiki','ssh','background','image'].includes(selectedTool)||docs.length&&docs.every(d=>d.visionError))&&!input.value.trim());
   button.querySelector('span').textContent=note?'Hinweis':selectedTool==='background'?'Beauftragen':'Senden';
   button.title=note?'Texthinweis zur laufenden Antwort senden':selectedTool==='background'?'Hintergrundauftrag starten':'Nachricht senden';
   $('#map-separator').disabled=!input.value.trim()||/→|->/.test(input.value);
@@ -2266,7 +2337,8 @@ function setBtn(){
   const hint=prompts[input.clientWidth<225?0:1];
   if(input.placeholder!==hint){input.placeholder=hint;if(!input.value)grow()}
   $('#stop-answer').disabled=!!ctl?.signal.aborted;
-  $('#attachState').textContent=pendingAttachments?'Anhang wird vorbereitet …':'';
+  $('#attachState').textContent=pendingAttachments?'Anhang wird vorbereitet …':
+    selectedTool==='image'&&docs.some(d=>okImg(d.img))?'„Bild erzeugen“ nutzt nur deine Textbeschreibung. Deaktiviere das Werkzeug für die Bildanalyse.':'';
   const guide=activeGuidance;
   let receipt='';
   if(note&&guide.message.remarks?.length>guide.start){
@@ -2319,7 +2391,7 @@ async function enqueueBackground(chat,index,signal){
 function send(text){
   if(busy||pendingAttachments)return;
   if(['map','browser','wiki','price','deepwiki','ssh'].includes(selectedTool)&&!text.trim())return;
-  text=text.trim()||(docs.length?'Fasse die angehängte Datei zusammen.':'');
+  text=text.trim()||(docs.length?visionQuestion(docs):'');
   if(!text)return;
   linkedProject=null;
   let c=cur();
@@ -2328,6 +2400,7 @@ function send(text){
   const mode=selectedTool;
   const portalSearch=mode==='price'&&$('#price-portal').checked;
   c.msgs.push({role:'user',content:text,mode,...(portalSearch?{portalSearch}:{}),...(docs.length?{docs}:{})});
+  for(const d of docs)visionOriginals.delete(d);
   docs=[];selectTool('chat');chips();
   return generateReply(c,mode);
 }
@@ -2445,7 +2518,7 @@ $('#f').onsubmit=e=>{
     if(addRemark(text)){input.value='';grow();setBtn()}
     return;
   }
-  if(pendingAttachments||(!text.trim()&&!docs.length))return;
+  if(pendingAttachments||(!text.trim()&&(!docs.length||docs.every(d=>d.visionError)||selectedTool==='image')))return;
   if(selectedTool==='background'&&(docs.length||!text.trim()||text.trim().length>2400)){
     input.setCustomValidity(docs.length?'Lege Dateien für diesen Auftrag zuerst im Projekt ab und entferne die Anhänge aus dem Entwurf.':'Gib einen Auftrag mit 1 bis 2400 Zeichen ein.');
     input.reportValidity();input.setCustomValidity('');return;
@@ -3114,10 +3187,11 @@ function requestText(m){
 }
 const CAP=150000,full=m=>requestText(m)+(m.docs||[]).filter(d=>d.text).map(d=>'\n\n--- Datei: '+(d.github?'GitHub '+JSON.stringify(d.github)+(d.cut?' (Auszug)':''):d.name)+' ---\n'+d.text).join('');
 function chips(){
-  updateInputIcon();$('#chips').innerHTML=docs.map((d,i)=>{
+  updateInputIcon();setBtn();$('#chips').innerHTML=docs.map((d,i)=>{
+    if(okImg(d.img)&&d.visionWidth)return visionChip(d,i);
     const label=esc(d.name)+(d.cut?' (gekürzt)':'');
     const name=previewable(docKind(d))?'<button type="button" data-doc="'+i+'" title="Vorschau öffnen">'+label+'</button>':label;
-    return '<span class="chip">'+name+' <button type="button" data-x="'+i+'" aria-label="'+esc(d.name)+' entfernen">×</button></span>';
+    return '<span class="chip">'+name+(d.visionError?' <span class="vision-invalid">Bild nicht lesbar · PNG oder JPEG wählen</span>':'')+' <button type="button" data-x="'+i+'" aria-label="'+esc(d.name)+' entfernen">×</button></span>';
   }).join('');
 }
 let pdfModule;
@@ -3211,7 +3285,7 @@ async function attachFiles(files,fromClipboard=false){
         let name=f.name;
         const kind=previewType(name,f.type);
         if(kind.startsWith('image/')){
-          const image=await shrink(f).catch(()=>null);
+          const image=await prepareVision(f).catch(()=>null);
           if(fromClipboard){
             const ext=f.type.split('/')[1]?.replace('jpeg','jpg').replace(/[^a-z0-9]/gi,'')||'png';
             const lastDot=name.lastIndexOf('.');
@@ -3221,7 +3295,7 @@ async function attachFiles(files,fromClipboard=false){
             const names=new Set([...history.flatMap(m=>m.docs||[]),...destination].map(d=>d.name));
             for(let i=2;names.has(name);i++)name=stem+'-'+i+suffix;
           }
-          destination.push({name,type:kind,...(image?{img:image}:{text:'[Bilddatei ohne Modellvorschau: '+name+']'}),fileId:crypto.randomUUID(),localFile:f});
+          destination.push({name,type:kind,...(image||{visionError:true,text:'[Bilddatei ohne Modellvorschau: '+name+'. Kein Bildinhalt verfügbar. Bitte um PNG oder JPEG.]'}),fileId:crypto.randomUUID(),localFile:f});
         }else{
           let value;
           if(kind==='application/pdf'){
@@ -3289,13 +3363,7 @@ function speak(t,b){
   ch.forEach((x,i)=>{const u=new SpeechSynthesisUtterance(x);u.lang='de-DE';if(v)u.voice=v;if(i===ch.length-1)u.onend=u.onerror=()=>{b.textContent='Vorlesen'};speechSynthesis.speak(u)});
   if(ch.length)b.textContent='Stopp'}
 const okImg=u=>typeof u==='string'&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(u);
-async function shrink(f){
-  const b=await createImageBitmap(f);
-  for(const m of[1024,768,512,320])for(const q of[.85,.7,.55]){
-    const s=Math.min(1,m/Math.max(b.width,b.height)),cv=document.createElement('canvas');cv.width=Math.round(b.width*s);cv.height=Math.round(b.height*s);
-    const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);x.drawImage(b,0,0,cv.width,cv.height);
-    const u=cv.toDataURL('image/jpeg',q);if(u.length<190000)return u}
-  throw new Error('Bild ist zu groß')}
+/* VISION */
 const BIN=/\.(zip|parquet|npy|sqlite|db)$/i;
 const PV=new Set(),isH=(l,c)=>/^(html?|svg)$/i.test(l)||(!l&&/^\s*<(!doctype html|html)/i.test(c));
 const pvHtml=c=>'<div class="pvb"><button data-v="pane">Seitenvorschau</button><button data-v="fs">Vollbild</button><button data-v="x">Schließen</button></div><iframe allowfullscreen sandbox="allow-scripts allow-forms allow-modals allow-popups" referrerpolicy="no-referrer" srcdoc="'+esc(c)+'"></iframe>';

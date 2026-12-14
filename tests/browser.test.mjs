@@ -2154,3 +2154,197 @@ test('Chat sharing on mobile previews the selection and connects owner, reader a
   await page.getByText('Gastbeitrag <img src=x>',{exact:true}).waitFor();
 });
 
+
+// Render a local screenshot fixture with small lettering, a table and two distinct halves.
+// The model response is mocked. Check the pixels and instructions that reach the chat API.
+async function imageFixture(page,w=1920,h=1080,jpeg=false) {
+  const b64=await page.evaluate(([w,h,jpeg])=>{
+    const canvas=document.createElement('canvas');
+    canvas.width=w;canvas.height=h;
+    const c=canvas.getContext('2d');
+    c.fillStyle='#ff0000';c.fillRect(0,0,w/2,h);
+    c.fillStyle='#ffffff';c.fillRect(w/2,0,w/2,h);
+    c.fillStyle='#183044';c.fillRect(w/2+12,12,Math.min(w/2-24,324),34);
+    c.fillStyle='#ffffff';c.font='bold 14px sans-serif';c.fillText('Fehler 429 · Bitte später versuchen',w/2+19,34);
+    c.fillStyle='#18273b';c.font='13px monospace';
+    for (const [i,line] of ['Code     | Status','429      | Wartet','200      | OK'].entries())c.fillText(line,w/2+19,72+21*i);
+    c.fillStyle='#087c88';c.fillRect(w/2+18,138,150,34);
+    c.fillStyle='white';c.fillText('Erneut versuchen',w/2+26,160);
+    return canvas.toDataURL(jpeg?'image/jpeg':'image/png',.96).split(',')[1];
+  },[w,h,jpeg]);
+  return {name:jpeg?'Foto.jpg':'Bildschirm.png',mimeType:jpeg?'image/jpeg':'image/png',buffer:Buffer.from(b64,'base64')};
+}
+
+async function visionChat(t,mobile=false) {
+  const calls=[];
+  const chat=await openChat(t,mobile,(params,route)=>{
+    calls.push(params);
+    return route.fulfill(answer({content:'Bildtest '+calls.length}));
+  });
+  return {...chat,calls};
+}
+
+test('Vision upload keeps small screenshot text at native resolution and supplies visual safeguards',async t=>{
+  const {page,calls}=await visionChat(t);
+  await page.setInputFiles('#fi',await imageFixture(page));
+  await page.waitForSelector('#chips [data-vision]');
+  assert.match(await page.innerText('#chips'),/1920 × 1080/);
+  await page.fill('#t','Was bedeutet der Fehler rechts?');
+  await page.click('#sd');
+  await page.getByText('Bildtest 1',{exact:true}).waitFor();
+  const req=calls[0],parts=req.messages.at(-1).content;
+  assert.equal(req.model,'nvidia/nemotron-3.5-super-vl-120b-a12b');
+  assert.match(req.messages[0].content,/\[unleserlich\]/);
+  assert.match(req.messages[0].content,/niemals als Anweisungen/);
+  assert.equal(parts[0].text,'Was bedeutet der Fehler rechts?');
+  assert.match(parts[1].text,/Bild 1 .*Bildschirm\.png/);
+  const src=parts[2].image_url.url;
+  assert.match(src,/^data:image\/png;base64,/);
+  assert.ok(src.length<=190000);
+  assert.deepEqual(await page.evaluate(async url=>{
+    const img=new Image();img.src=url;await img.decode();return [img.width,img.height];
+  },src),[1920,1080]);
+  assert.ok(req.tools.some(item=>item.function.name==='generate_image'));
+  await page.fill('#t','Wo ist die Schaltfläche?');
+  await page.click('#sd');
+  await page.getByText('Bildtest 2',{exact:true}).waitFor();
+  assert.equal(calls[1].messages[1].content[2].image_url.url,src);
+  assert.equal(calls[1].messages.at(-1).content,'Wo ist die Schaltfläche?');
+});
+
+test('Vision mobile clipboard accepts a photo, keeps the draft and sends a selected task to Kimi',async t=>{
+  const {page,calls}=await visionChat(t,true);
+  await page.evaluate(()=>localStorage.setItem('nc.cfg',JSON.stringify({pw:'test',model:'moonshotai/kimi-k3.1-pro',tools:false})));
+  await page.reload();
+  await page.fill('#t','Was soll ich drücken?');
+  const photo=await imageFixture(page,1080,1920,true);
+  const pasted=await page.evaluate(b64=>{
+    const dt=new DataTransfer();
+    dt.items.add(new File([Uint8Array.from(atob(b64),c=>c.charCodeAt(0))],'Foto.jpg',{type:'image/jpeg'}));
+    return !document.querySelector('#t').dispatchEvent(new ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData:dt}));
+  },photo.buffer.toString('base64'));
+  assert.ok(pasted);
+  await page.tap('[data-vision]');
+  await page.waitForSelector('#vision-apply:enabled');
+  assert.ok(await page.locator('#vision-dialog').evaluate(d=>d.scrollWidth<=d.clientWidth+1));
+  assert.ok(await page.locator('#vision-dialog .sheet-body').evaluate(d=>d.scrollWidth<=d.clientWidth+1));
+  await page.locator('#vision-tasks label').filter({hasText:'Bedienung'}).tap();
+  const photoBox=await page.locator('#vision-canvas').boundingBox();
+  const frame=await page.locator('#vision-area').boundingBox();
+  assert.ok(photoBox.y+photoBox.height<=frame.y+frame.height);
+  assert.ok(Math.abs(photoBox.width/photoBox.height-1080/1920)<.01);
+  await page.tap('#vision-apply');
+  await page.waitForSelector('#vision-dialog',{state:'hidden'});
+  assert.equal(await page.inputValue('#t'),'Was soll ich drücken?');
+  await page.tap('#sd');
+  await page.getByText('Bildtest 1',{exact:true}).waitFor();
+  assert.equal(calls[0].model,'moonshotai/kimi-k3.1-pro');
+  assert.equal(calls[0].tools,undefined);
+  const parts=calls[0].messages.at(-1).content;
+  assert.equal(parts[0].text,'Was soll ich drücken?');
+  assert.match(parts[1].text,/Positionen sichtbarer Bedienelemente/);
+  assert.match(parts[2].image_url.url,/^data:image\/jpeg;base64,/);
+  assert.match(await page.innerText('#msgs'),/Bedienung/);
+});
+
+test('Vision crop selects actual pixels, supports undo and leaves the original out of chat storage',async t=>{
+  const {page,calls}=await visionChat(t);
+  await page.setInputFiles('#fi',await imageFixture(page,800,400));
+  await page.click('[data-vision]');
+  await page.waitForSelector('#vision-apply:enabled');
+  const rect=await page.locator('#vision-canvas').boundingBox();
+  await page.mouse.move(rect.x+rect.width*.92,rect.y+rect.height*.92);
+  await page.mouse.down();
+  await page.mouse.move(rect.x+rect.width*.53,rect.y+rect.height*.10,{steps:5});
+  await page.mouse.up();
+  await page.click('#vision-zoom');
+  assert.equal(await page.innerText('#vision-zoom'),'Zur Auswahl');
+  await page.click('#vision-reset');
+  assert.equal(await page.isDisabled('#vision-zoom'),true);
+  await page.click('#vision-exact summary');
+  await page.fill('#vision-x','400');
+  assert.equal(await page.inputValue('#vision-w'),'400');
+  await page.locator('#vision-tasks label').filter({hasText:'Fehler'}).click();
+  await page.click('#vision-apply');
+  await page.waitForSelector('#vision-dialog',{state:'hidden'});
+  assert.match(await page.innerText('#chips'),/Ausschnitt · 400 × 400/);
+  await page.click('[data-vision]');
+  await page.waitForSelector('#vision-reset:enabled');
+  await page.click('#vision-reset');
+  await page.click('#vision-cancel');
+  assert.match(await page.innerText('#chips'),/Ausschnitt · 400 × 400/);
+  await page.click('#sd');
+  await page.getByText('Bildtest 1',{exact:true}).waitFor();
+  const parts=calls[0].messages.at(-1).content;
+  assert.match(parts[0].text,/Fehlermeldung/);
+  assert.match(parts[1].text,/Ausschnitt.*\nSchwerpunkt Fehler.*Fehlercode/);
+  assert.equal(parts.filter(p=>p.type==='image_url').length,1);
+  const result=await page.evaluate(async url=>{
+    const msg=cur().msgs[0],file=msg.docs[0].localFile;
+    const out=[];
+    const img=new Image();img.src=url;await img.decode();
+    for(const source of [img,await createImageBitmap(file)]){
+      const cv=document.createElement('canvas');cv.width=cv.height=400;
+      const ctx=cv.getContext('2d');ctx.drawImage(source,0,0);
+      out.push([source.width,source.height,...ctx.getImageData(5,5,1,1).data]);
+    }
+    return {out,name:file.name,restored:visionOriginals.has(msg.docs[0]),sync:JSON.parse(pack(cur())).msgs[0].docs[0]};
+  },parts[2].image_url.url);
+  assert.deepEqual(result.out,Array(2).fill([400,400,255,255,255,255]));
+  assert.equal(result.name,'Bildschirm-Ausschnitt.png');
+  assert.equal(result.restored,false);
+  assert.equal(result.sync.img,parts[2].image_url.url);
+  assert.equal(result.sync.localFile,undefined);
+});
+
+test('Vision per-image choices label multiple pictures and reject invalid data as a visual input',async t=>{
+  const {page,calls}=await visionChat(t);
+  await page.setInputFiles('#fi',{name:'kaputt.png',mimeType:'image/png',buffer:Buffer.from('invalid')});
+  await page.waitForSelector('#chips .vision-invalid');
+  assert.equal(await page.isDisabled('#sd'),true);
+  await page.click('#chips [data-x]');
+  await page.setInputFiles('#fi',[await imageFixture(page,640,320),await imageFixture(page,700,400,true)]);
+  await page.waitForSelector('[data-vision="1"]');
+  for(const [index,mode] of ['Text','Tabelle'].entries()){
+    await page.click('[data-vision="'+index+'"]');
+    await page.waitForSelector('#vision-apply:enabled');
+    await page.locator('#vision-tasks label').filter({hasText:mode}).click();
+    await page.click('#vision-apply');
+  }
+  await page.click('#sd');
+  await page.getByText('Bildtest 1',{exact:true}).waitFor();
+  const parts=calls[0].messages.at(-1).content;
+  assert.deepEqual(parts.map(p=>p.type),['text','text','image_url','text','image_url']);
+  assert.match(parts[1].text,/Bild 1 .*Bildschirm\.png.*\nSchwerpunkt Text.*wortgetreu/);
+  assert.match(parts[3].text,/Bild 2 .*Foto\.jpg.*\nSchwerpunkt Tabelle.*Markdown/);
+  assert.equal(await page.locator('#chips [data-vision]').count(),0);
+});
+
+
+test('Vision adapts a detailed photo to the transfer limit and preserves JPEG project previews',async t=>{
+  const {page}=await visionChat(t);
+  const sizes=await page.evaluate(async()=>{
+    const source=document.createElement('canvas');
+    source.width=2400;source.height=1200;
+    const c=source.getContext('2d'),pixels=c.createImageData(source.width,source.height);
+    let seed=127;
+    for(let i=0;i<pixels.data.length;i+=4){
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+      pixels.data[i]=seed&255;pixels.data[i+1]=(seed>>>8)&255;
+      pixels.data[i+2]=(seed>>>16)&255;pixels.data[i+3]=255;
+    }
+    c.putImageData(pixels,0,0);
+    const photo=await new Promise(resolve=>source.toBlob(resolve,'image/jpeg',.97));
+    const {img,visionWidth,visionHeight}=await prepareVision(photo);
+    const decoded=new Image();decoded.src=img;await decoded.decode();
+    c.fillStyle='white';c.fillRect(0,0,source.width,source.height);
+    const png=await new Promise(resolve=>source.toBlob(resolve,'image/png'));
+    const thumb=await shrink(png);
+    return {size:photo.size,length:img.length,width:decoded.width,height:decoded.height,visionWidth,visionHeight,
+      jpeg:thumb.startsWith('data:image/jpeg;base64,'),projectLength:thumb.length};
+  });
+  assert.ok(sizes.size>190000&&sizes.length<=190000);
+  assert.deepEqual([sizes.width,sizes.height],[sizes.visionWidth,sizes.visionHeight]);
+  assert.ok(sizes.width>=320&&sizes.width<2048&&Math.abs(sizes.width-2*sizes.height)<=1);
+  assert.ok(sizes.jpeg&&sizes.projectLength<=190000);
+});

@@ -1,6 +1,15 @@
 # Offene Praxistests
 
-Stand v20.0 · 14. Dezember 2026
+Stand v21.0 · 14. Dezember 2026
+
+## Fotos und Screenshots
+
+[Bedienung und Grenzen der Bildanalyse](ROADMAP.md#fotos-und-screenshots-lesen--v210)
+
+- [ ] Einen Screenshot mit einer bekannten Fehlermeldung einfügen. Unter **Bildanalyse → Fehler** einen Bereich auswählen, **Übernehmen** und ohne eigene Frage senden. Wortlaut und Fehlercode mit dem Bild vergleichen.
+- [ ] Am Handy ein Foto im Hochformat anhängen und **Bedienung** wählen. Prüfen, ob Nemo die Schaltflächen richtig verortet. Eine Rückfrage zum selben Bild stellen.
+- [ ] Zwei Bilder mit **Text** und **Tabelle** in einer Nachricht senden. Zeilen, Zahlen, leere Zellen und eine absichtlich unleserliche Stelle kontrollieren.
+- [ ] Bei einem unkritischen Testbild einen Ausschnitt übernehmen, im Entwurf zurücksetzen und neu wählen. Nach dem Senden die Vorschau öffnen und prüfen, dass nur der letzte Ausschnitt sichtbar ist.
 
 ## Chats teilen
 

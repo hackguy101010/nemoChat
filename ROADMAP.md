@@ -2,7 +2,7 @@
 
 ## Geplante Erweiterungen
 
-Stand 14. Dezember 2026 · Die folgenden elf Punkte sind für schrittweise, einzeln prüfbare Erweiterungen vorgemerkt. Reihenfolge und Versionsnummern sind offen. Die [offenen Praxistests](OFFENE_ARBEITEN.md) bleiben separat erfasst.
+Stand 14. Dezember 2026 · Die folgenden zehn Punkte sind für schrittweise, einzeln prüfbare Erweiterungen vorgemerkt. Reihenfolge und Versionsnummern sind offen. Die [offenen Praxistests](OFFENE_ARBEITEN.md) bleiben separat erfasst.
 
 ### Persönlicher KI-Assistent im Chat
 
@@ -43,10 +43,6 @@ Stand 14. Dezember 2026 · Die folgenden elf Punkte sind für schrittweise, einz
 
 - [ ] Wettervorhersagen und aktuelle Verkehrsdaten für gewählte Orte, Strecken und Zeiten abrufen. Quelle und Datenstand anzeigen. Die Ergebnisse sollen auch für Briefings und Erinnerungen verfügbar sein.
 
-### Fotos und Screenshots lesen
-
-- [ ] Die vorhandene Bildanalyse mit hochgeladenen und eingefügten Fotos sowie Screenshots gezielt testen und ausbauen. Texte, Fehlermeldungen, Tabellen und Bedienelemente erkennen, im Bild einordnen und unleserliche Stellen kennzeichnen.
-
 ### Text-to-Speech
 
 - [ ] Die vorhandene Vorlesefunktion im Browser für längere Antworten und mobile Geräte prüfen und erweitern. Mögliche Bedienoptionen sind Stimmenauswahl, Sprechtempo, Pause und Fortsetzen.
@@ -60,7 +56,7 @@ Stand 14. Dezember 2026 · Die folgenden elf Punkte sind für schrittweise, einz
 
 - [ ] Ein Werkzeug zur Bereitstellung von Websites auf Cloudflare ergänzen. Vor dem Veröffentlichen Konto, Zielprojekt, Dateien und Änderungen anzeigen. Erst nach Freigabe hochladen und danach Adresse und Status der Website anzeigen. Die vorhandene Dokumentationssuche bleibt separat verfügbar.
 
-Das Teilen einzelner Chats ist mit [v20.0](#einzelne-chats-per-link-teilen--v200) umgesetzt. Der Test mit echten Geräten steht noch aus.
+Umgesetzt sind das [Teilen einzelner Chats in v20.0](#einzelne-chats-per-link-teilen--v200) und die [Bildanalyse für Fotos und Screenshots in v21.0](#fotos-und-screenshots-lesen--v210). Die offenen Praxistests stehen in der [Testliste](OFFENE_ARBEITEN.md).
 
 ## Versionierung
 
@@ -70,7 +66,7 @@ Ab jetzt gibt es für Nutzer genau zwei Versionsbestandteile **X.Y**. Bereits ve
 - **Y** steigt pro veröffentlichtem Update mit Fehlerbehebungen, Verbesserungen oder kleineren Unterfunktionen. Mehrere Testschritte für denselben Ausbau bleiben innerhalb derselben Hauptversion. Auch reine Fehlerkorrekturen erhalten keine dritte Zahl.
 - Änderungen nur an der Roadmap, Dokumentation oder Testliste lassen die App-Version unverändert.
 
-Die SSH-Erweiterung folgte als **v19.7** auf **v19.6**. Mit den Chatfreigaben beginnt **v20.0**. Weitere Korrekturen und kleinere Erweiterungen erscheinen als **v20.1**, **v20.2** und so weiter.
+Die SSH-Erweiterung folgte als **v19.7** auf **v19.6**. Die Chatfreigaben kamen mit **v20.0**, die erweiterte Bildanalyse mit **v21.0**. Kleinere Verbesserungen folgen als **v21.1**, **v21.2** und so weiter.
 
 ## Eingabe und Hinweise · v9.6
 
@@ -438,6 +434,17 @@ Unter **⋯ → Chat teilen → Aktive Links** lässt sich jeder Link einzeln wi
 
 Der Worker nutzt die bestehende Datenbankbindung `DB`. Er speichert eine eigene Auswahl für diesen Chat und je Link einen Hash der Zufallskennung. Die Kennung steht im URL-Fragment der Gastseite `/geteilt`. Die Gast-API prüft sie pro Abruf, Download und Nachricht sowie erneut vor dem Speichern der KI-Antwort. Die Verwaltungs-API erfordert das App-Passwort. Denkprozesse, Werkzeugprotokolle, private Dateikennungen und Einstellungen werden nicht automatisch übernommen. **Prüfe die ausgewählten Texte und Dateien auf private Angaben**, auch wenn sie aus KI-Antworten stammen.
 
+## Fotos und Screenshots lesen · v21.0
+
+1. Hänge im Chat ein Foto oder einen Screenshot an oder füge ein kopiertes Bild ein. Du kannst direkt eine Frage dazu senden. Ohne eigene Frage erstellt Nemo einen passenden Auftrag.
+2. Unter **Bildanalyse** wählst du für jedes Bild einzeln **Automatisch**, **Text**, **Tabelle**, **Fehler** oder **Bedienung**. Die Auswahl erscheint am Anhang.
+3. Für kleine Schrift oder einen einzelnen Dialog ziehst du im Bild mit Finger oder Maus einen Rahmen auf. Mit den Pfeiltasten verschiebst du die Auswahl, mit Umschalt und Pfeiltasten änderst du ihre Größe. Unter **Bereich in Pixeln festlegen** lassen sich auch exakte Werte eingeben.
+4. Prüfe den Bereich mit **Ausschnitt ansehen** und wähle **Übernehmen**. Solange die Nachricht im Entwurf ist, kannst du über **Bildanalyse → Ganzes Bild → Übernehmen** zum Original zurückkehren. **Abbrechen** verwirft die aktuellen Änderungen.
+
+Bei einer Auswahl hängt Nemo nur den Ausschnitt als neue PNG-Datei an. Sie behält den ursprünglichen Dateinamen mit dem Zusatz „-Ausschnitt“. Das Original bleibt während der Bearbeitung im Browser. Am Anhang steht die Auflösung, die das Modell erhält. Nemo bereitet die Modellvorschau lokal mit höchstens 2.048 Pixeln an der längsten Seite, rund 2,4 Megapixeln und maximal 190.000 Zeichen pro Bild vor. Wenn möglich bleibt ein Screenshot als PNG verlustfrei. Fotos und größere Bilder können komprimiert oder verkleinert werden.
+
+Das Bildmodell soll unleserliche Stellen mit `[unleserlich]` markieren, Fehlermeldungen wörtlich zitieren und sichtbare Bedienelemente räumlich zuordnen. Vergleiche wichtige Zahlen und Codes mit dem Original. Die Erkennung hängt von Bildqualität und Modell ab. **Bild erzeugen** verarbeitet eine Textbeschreibung. Für die Analyse eines vorhandenen Bildes genügen der normale Chat und der Anhang.
+
 ## Zurückgestellte Arbeiten
 
-Die [Liste der offenen Praxistests](OFFENE_ARBEITEN.md) umfasst GitHub, Google Kalender, Gmail, Google Drive und SSH. Die Weiterentwicklung von GitHub und Drive ist zurückgestellt. Bei GitHub stehen ein eigener Branch für geprüfte Änderungen und ein anschließender Pull Request aus. Die bisherige Funktion für gemeinsame Commits bleibt verfügbar.
+Die [Liste der offenen Praxistests](OFFENE_ARBEITEN.md) umfasst Bildanalyse, Chatfreigaben, GitHub, Google Kalender, Gmail, Google Drive und SSH. Die Weiterentwicklung von GitHub und Drive ist zurückgestellt. Bei GitHub stehen ein eigener Branch für geprüfte Änderungen und ein anschließender Pull Request aus. Die bisherige Funktion für gemeinsame Commits bleibt verfügbar.

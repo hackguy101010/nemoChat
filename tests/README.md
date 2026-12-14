@@ -24,6 +24,10 @@ Die Anmeldung wird mit einem simulierten OAuth-Server und einer lokalen SQLite-D
 
 Die Tests für gemeinsame GitHub-Änderungen prüfen einen gemischten Commit mit zwei bearbeiteten Dateien, einer neuen Datei und einer Löschung. Weitere Fälle decken doppelte Pfade, Rechteentzug, unvollständige Modellantworten, Manipulation der Dateiliste und Änderungen am Branch ab. Der mobile Test prüft den Ordnerwechsel, den gemeinsamen Auftrag, das Verwerfen der Vorschau nach dem Entfernen einer Datei und die abschließende Bestätigung.
 
+## Fotos und Screenshots
+
+`node --test --test-name-pattern=Vision tests/browser.test.mjs` prüft das Anhängen und Einfügen von Testbildern, die mobile Ansicht, mehrere Schwerpunkte, unlesbare Dateien und Rückfragen. Die Tests dekodieren die tatsächlich gesendeten Bilddaten, prüfen Auflösung, Ausschnitt und Größenlimit und vergleichen sie mit dem gespeicherten Anhang. Ein weiterer Fall prüft die JPEG-Vorschau für Projekte. Der Modelldienst ist simuliert. Die Qualität der Texterkennung mit echten Modellen bleibt ein [Praxistest](../OFFENE_ARBEITEN.md#fotos-und-screenshots).
+
 ## Chats teilen
 
 `node --test --test-name-pattern="Chat sharing" tests/browser.test.mjs` prüft die Freigabe mit einer lokalen SQLite-Datenbank und drei isolierten Browserseiten. Die Tests decken die Auswahl von Nachrichten und Dateikopien, die Trennung von Chats und Rollen, unberechtigte API-Zugriffe, den Widerruf in einem offenen Fenster, Ablauf, Löschung und einen konkurrierenden Schreibversuch ab. Ein simulierter Modelldienst prüft den begrenzten Kontext, das Tageslimit und einen Widerruf während einer laufenden Anfrage. Echte Modellaufrufe und das Teilen mit anderen Personen sind separate [Praxistests](../OFFENE_ARBEITEN.md#chats-teilen).
