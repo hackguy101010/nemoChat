@@ -12,7 +12,19 @@ import {buildSync} from 'esbuild';
 import {chromium} from 'playwright';
 
 let browser, worker;
-const base='https://nemo.test';
+import {base,postAuth,cookies,memoryD1} from './auth-helper.mjs';
+const authDb=memoryD1();
+let ownerCookie;
+
+// Feature fixtures keep their isolated data and share one real signed-in session.
+function fixtureFetch(request,env={}){
+  const DB=env.DB?{
+    prepare:sql=>/\bauth_/.test(sql)?authDb.prepare(sql):env.DB.prepare(sql),
+    batch:stmts=>stmts[0].auth?authDb.batch(stmts):env.DB.batch(stmts)
+  }:authDb;
+  return worker.fetch(request,{APP_PASSWORD:'test',...env,DB});
+}
+
 const places=[
   {title:'Semperoper Dresden',lat:51.0545,lon:13.7352,url:'https://www.openstreetmap.org/node/1'},
   {title:'Frauenkirche Dresden',lat:51.0519,lon:13.7415,url:'https://www.openstreetmap.org/node/2'}
@@ -32,14 +44,18 @@ before(async()=>{
       bundle:true,format:'esm',outfile:output,loader:{'.html':'text','.js':'text'}});
     worker=(await import(pathToFileURL(output))).default;
   }finally{rmSync(dir,{recursive:true,force:true})}
+  const login=await postAuth(worker,{APP_PASSWORD:'test',DB:authDb},'login',{password:'test'});
+  assert.equal(login.status,200);
+  [ownerCookie]=cookies(login);
   browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
 });
 
-after(async()=>browser?.close());
+after(async()=>{authDb.close();await browser?.close()});
 
 async function openChat(t,mobile=false,reply,timezoneId){
   const page=await browser.newPage({serviceWorkers:'block',viewport:mobile?{width:390,height:800}:{width:1280,height:800},
     hasTouch:mobile,isMobile:mobile,timezoneId,locale:'de-DE'});
+  await page.context().addCookies([{url:base,name:ownerCookie.split('=')[0],value:ownerCookie.split('=')[1],secure:true,httpOnly:true,sameSite:'Strict'}]);
   const errors=[],queries=[],requests=[];
   page.setDefaultTimeout(4500);
   page.on('pageerror',e=>errors.push(e.message));
@@ -60,6 +76,7 @@ async function openChat(t,mobile=false,reply,timezoneId){
       queries.push(query);
       return route.fulfill({json:{results:places.filter(p=>p.title===query)}});
     }
+    if(path==='/api/auth/keys')return route.fulfill({json:{keys:[],fresh:true}});
     if(path.startsWith('/api/')){
       requests.push(path);
       if(path==='/api/sync')return route.fulfill({json:{now:Date.now(),chats:[]}});
@@ -70,7 +87,7 @@ async function openChat(t,mobile=false,reply,timezoneId){
       if(path==='/api/chat')return route.fulfill({json:{choices:[{message:{content:'Testantwort'}}]}});
       return route.abort();
     }
-    const response=await worker.fetch(new Request(url),{});
+    const response=await fixtureFetch(new Request(url,{headers:await req.allHeaders()}));
     return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
   });
   await page.addInitScript(()=>{
@@ -157,6 +174,7 @@ test('Nemo dialogs validate both settings tabs, preserve values and support keyb
   await page.click('#sv');
   await page.waitForSelector('#dg',{state:'hidden'});
   const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('nc.cfg')));
+  assert.equal(saved.pw,undefined);
   assert.equal(saved.sys,'Kurz und auf Deutsch');
   assert.equal(saved.temp,1.05);
   assert.equal(saved.tools,false);
@@ -199,12 +217,12 @@ test('Nemo dialogs fit narrow screens, cancel destructive actions and guide firs
   await checkWidth('#dg');
   await page.tap('#connection-tab');
   await checkWidth('#dg');
-  await page.fill('#pw','');
+  assert.ok(await page.isVisible('#logout'));
+  assert.ok(await page.isVisible('#key-add'));
   await page.tap('#sv');
   await page.reload();
-  await page.waitForSelector('#connection-tab[aria-selected=true]');
-  assert.ok(await page.isVisible('#pw'));
-  assert.match(await page.textContent('#st'),/Passwort/);
+  assert.equal(await page.locator('#pw').count(),0);
+  assert.equal(await page.evaluate(()=>Object.hasOwn(JSON.parse(localStorage.getItem('nc.cfg')),'pw')),false);
 });
 
 async function search(page,query){
@@ -553,7 +571,7 @@ test('Wide map keeps exact coordinates when switching between nearby points at t
 const googleEnv={APP_PASSWORD:'test',GOOGLE_PROJECT_NUMBER:'123456789',
   GOOGLE_CLIENT_ID:'123456789-demo.apps.googleusercontent.com',GOOGLE_PICKER_API_KEY:'AIza'+'X'.repeat(35)};
 async function configResponse(env,password){
-  return worker.fetch(new Request(base+'/api/drive-config',{headers:{authorization:'Bearer '+password}}),env);
+  return fixtureFetch(new Request(base+'/api/drive-config',{headers:{cookie:password==='test'?ownerCookie:''}}),env);
 }
 test('Only authorized clients get public Picker settings, never unrelated credentials',async()=>{
   assert.equal((await configResponse(googleEnv,'wrong')).status,401);
@@ -572,7 +590,7 @@ async function driveChat(t,{enabled=true,mobile=false,selection='picked',metadat
     if(req.url().startsWith(base))traffic.push(JSON.stringify([req.headers(),req.postData()]));
   });
   await page.route(base+'/api/drive-config',async route=>{
-    const response=await worker.fetch(new Request(route.request().url(),{headers:route.request().headers()}),
+    const response=await fixtureFetch(new Request(route.request().url(),{headers:await route.request().allHeaders()}),
       enabled?googleEnv:{APP_PASSWORD:'test'});
     await route.fulfill({status:response.status,json:await response.json()});
   });
@@ -839,8 +857,8 @@ test('Five sections remain connected after panning, zooming and fitting on a sma
 });
 
 test('Calendar config needs only a public client ID and Nemo authentication',async()=>{
-  const read=(password,env)=>worker.fetch(new Request(base+'/api/calendar-config',
-    {headers:{authorization:'Bearer '+password}}),{APP_PASSWORD:'test',...env});
+  const read=(password,env)=>fixtureFetch(new Request(base+'/api/calendar-config',
+    {headers:{cookie:password==='test'?ownerCookie:''}}),{APP_PASSWORD:'test',...env});
   assert.equal((await read('wrong',googleEnv)).status,401);
   assert.deepEqual(await (await read('test',{})).json(),{enabled:false});
   assert.equal((await read('test',{GOOGLE_CLIENT_ID:'invalid'})).status,400);
@@ -928,8 +946,8 @@ async function gmailChat(t,{demo=false,deny=false,hold=false,mode=""}={}){
     if(req.url().includes('tracker.invalid'))images.push(req.url());
     if(req.url().startsWith(base)&&JSON.stringify([req.headers(),req.url(),req.postData()]).includes('mail-test-token'))leaks.push(req.url());
   });
-  const config=env=>worker.fetch(new Request(base+'/api/gmail-config',{headers:{authorization:'Bearer test'}}),env);
-  assert.equal((await worker.fetch(new Request(base+'/api/gmail-config'),googleEnv)).status,401);
+  const config=env=>fixtureFetch(new Request(base+'/api/gmail-config',{headers:{cookie:ownerCookie}}),env);
+  assert.equal((await fixtureFetch(new Request(base+'/api/gmail-config'),googleEnv)).status,401);
   assert.deepEqual(await (await config(googleEnv)).json(),{enabled:true,clientId:googleEnv.GOOGLE_CLIENT_ID});
   await page.route(base+'/api/gmail-config',async r=>r.fulfill({json:await (await config(demo?{APP_PASSWORD:'test'}:googleEnv)).json()}));
   await page.route('https://accounts.google.com/gsi/client',r=>r.fulfill({contentType:'text/javascript',body:`
@@ -1147,7 +1165,7 @@ const ghCommit='a'.repeat(40),ghRoot='b'.repeat(40),ghFolder='c'.repeat(40),ghFi
 const ghEntry=(path,sha,type='blob',size=50)=>({path,sha,type,size,mode:type==='tree'?'040000':'100644'});
 const ghEnv={APP_PASSWORD:'test'};
 function ghRequest(body,password='test'){
-  return new Request(base+'/api/github',{method:'POST',headers:{authorization:'Bearer '+password,'content-type':'application/json'},body:JSON.stringify(body)});
+  return new Request(base+'/api/github',{method:'POST',headers:{cookie:password==='test'?ownerCookie:'','content-type':'application/json'},body:JSON.stringify(body)});
 }
 function ghService(t){
   const calls=[];
@@ -1175,7 +1193,7 @@ function ghService(t){
 
 test('GitHub validates requests, limits access and reports binary files and quota errors',async t=>{
   const calls=ghService(t);
-  const read=(params,password)=>worker.fetch(ghRequest({repo:'org/Demo',action:'open',...params},password),ghEnv);
+  const read=(params,password)=>fixtureFetch(ghRequest({repo:'org/Demo',action:'open',...params},password),ghEnv);
   assert.equal((await read({},'wrong')).status,401);
   for(const params of [{repo:'bad/..'},{action:'write'},{action:'tree',oid:'../other'},{branch:'one two'}]){
     assert.equal((await read(params)).status,400);
@@ -1199,7 +1217,7 @@ test('GitHub App signs the request and limits the token to one allowed repositor
     calls.length=0;
     const env={...ghEnv,GITHUB_CLIENT_ID:'test-client',GITHUB_INSTALLATION_ID:'123',
       GITHUB_REPOSITORIES:'org/Demo',GITHUB_PRIVATE_KEY:privateKey.export({format:'pem',type})};
-    const res=await worker.fetch(ghRequest({repo:'org/Demo',action:'open'}),env);
+    const res=await fixtureFetch(ghRequest({repo:'org/Demo',action:'open'}),env);
     assert.equal(res.status,200);
     assert.doesNotMatch(await res.text(),/installation-test-token|PRIVATE KEY/);
     const signed=calls[0];
@@ -1211,7 +1229,7 @@ test('GitHub App signs the request and limits the token to one allowed repositor
     assert.equal(JSON.parse(Buffer.from(data,'base64url')).iss,'test-client');
     assert.ok(calls.slice(1).every(({init})=>init.headers.Authorization==='Bearer installation-test-token'&&!init.method));
     calls.length=0;
-    await worker.fetch(ghRequest({repo:'other/Demo',action:'open'}),env);
+    await fixtureFetch(ghRequest({repo:'other/Demo',action:'open'}),env);
     assert.ok(calls.length>0&&calls.every(({init})=>!init.headers.Authorization));
   }
 });
@@ -1224,7 +1242,7 @@ async function githubChat(t,mobile=false){
   const calls=ghService(t);
   await page.route(base+'/api/github',async r=>{
     const req=r.request();
-    const res=await worker.fetch(new Request(req.url(),{method:req.method(),headers:req.headers(),body:req.postData()}),ghEnv);
+    const res=await fixtureFetch(new Request(req.url(),{method:req.method(),headers:await req.allHeaders(),body:req.postData()}),ghEnv);
     await r.fulfill({status:res.status,json:await res.json()});
   });
   await page.fill('#t','Erkläre die Dateien.');
@@ -1336,8 +1354,8 @@ function connectedGitHub(t){
   t.after(()=>assert.deepEqual(errors,[]));
   let cookie='';
   function call(body,endpoint=''){
-    return worker.fetch(new Request(base+'/api/github'+endpoint,{method:'POST',
-      headers:{authorization:'Bearer test',cookie,'content-type':'application/json'},body:JSON.stringify(body)}),env);
+    return fixtureFetch(new Request(base+'/api/github'+endpoint,{method:'POST',
+      headers:{cookie:[ownerCookie,cookie].join('; '),'content-type':'application/json'},body:JSON.stringify(body)}),env);
   }
   const account=body=>call(body,'/account');
   async function connect(){
@@ -1346,7 +1364,7 @@ function connectedGitHub(t){
     assert.equal(auth.origin,'https://github.com');
     assert.equal(auth.searchParams.get('code_challenge_method'),'S256');
     const flow=init.headers.get('set-cookie').split(';')[0];
-    const callback=state=>worker.fetch(new Request(auth.searchParams.get('redirect_uri')+'?code=x&state='+state,{headers:{cookie:flow}}),env);
+    const callback=state=>fixtureFetch(new Request(auth.searchParams.get('redirect_uri')+'?code=x&state='+state,{headers:{cookie:flow}}),env);
     assert.equal((await callback('invalid')).status,400);
     const res=await callback(auth.searchParams.get('state'));
     assert.equal(res.status,200);
@@ -1420,7 +1438,7 @@ async function signedInChat(t){
   const context=page.context();
   const routeWorker=async route=>{
     const req=route.request(),headers=await req.allHeaders();
-    const res=await worker.fetch(new Request(req.url(),{method:req.method(),headers,body:req.postData()||undefined}),env);
+    const res=await fixtureFetch(new Request(req.url(),{method:req.method(),headers,body:req.postData()||undefined}),env);
     const out=Object.fromEntries(res.headers);
     if(res.headers.has('set-cookie'))out['set-cookie']=res.headers.getSetCookie().join('\n');
     return route.fulfill({status:res.status,headers:out,body:await res.text()});
@@ -1592,9 +1610,9 @@ async function sshFixture(t,ceiling='admin',windows=false,canRemove){
       catch(e){db.exec('ROLLBACK');throw e}
     }
   }};
-  const fetch=req=>worker.fetch(req,env);
+  const fetch=req=>fixtureFetch(req,env);
   async function send(path,method='GET',data,status=200,token='test'){
-    const response=await fetch(new Request(base+'/api/ssh-'+path,{method,headers:{authorization:'Bearer '+token},
+    const response=await fetch(new Request(base+'/api/ssh-'+path,{method,headers:token==='test'?{cookie:ownerCookie}:{authorization:'Bearer '+token},
       body:data?JSON.stringify(data):undefined}));
     const body=await response.json();
     assert.equal(response.status,status,path+' '+JSON.stringify(body));
@@ -1754,7 +1772,7 @@ test('SSH mobile removal switch is separate, persists on reopen and clears on do
   const {page}=await openChat(t,true);
   await page.route(base+'/api/ssh-**',async r=>{
     const req=r.request();
-    const res=await fixture.fetch(new Request(req.url(),{method:req.method(),headers:req.headers(),body:req.postData()||undefined}));
+    const res=await fixture.fetch(new Request(req.url(),{method:req.method(),headers:await req.allHeaders(),body:req.postData()||undefined}));
     await r.fulfill({status:res.status,json:await res.json()});
   });
   async function open(){
@@ -1799,7 +1817,7 @@ test('SSH mobile mode selection changes the model tools and supports immediate d
   });
   await page.route(base+'/api/ssh-**',async r=>{
     const req=r.request();
-    const res=await fixture.fetch(new Request(req.url(),{method:req.method(),headers:req.headers(),body:req.postData()||undefined}));
+    const res=await fixture.fetch(new Request(req.url(),{method:req.method(),headers:await req.allHeaders(),body:req.postData()||undefined}));
     await r.fulfill({status:res.status,json:await res.json()});
   });
   async function open(){
@@ -1851,7 +1869,7 @@ test('SSH chat routes JA to the installed Git version and separately authorizes 
   });
   await page.route(base+'/api/ssh-**',async r=>{
     const req=r.request();
-    const res=await fixture.fetch(new Request(req.url(),{method:req.method(),headers:req.headers(),body:req.postData()||undefined}));
+    const res=await fixture.fetch(new Request(req.url(),{method:req.method(),headers:await req.allHeaders(),body:req.postData()||undefined}));
     if(req.url().endsWith('/api/ssh-job')&&req.method()==='POST'&&res.status===201){
       const {job}=await fixture.helper({type:'poll'});
       jobs.push(job);
@@ -1962,16 +1980,16 @@ function sharingFixture(t) {
       all:()=>({results:db.prepare(sql).all(...args)}),run:()=>({meta:db.prepare(sql).run(...args)})});
     return {...bind(),bind};
   };
-  const handle=req=>worker.fetch(req,env);
+  const handle=req=>fixtureFetch(req,env);
   async function send(path,auth,body,status=200) {
     const form=body instanceof FormData;
-    const r=await handle(new Request(base+path,{method:'POST',headers:{authorization:auth,...(form?{}:{'content-type':'application/json'})},
+    const r=await handle(new Request(base+path,{method:'POST',headers:{...(auth?{authorization:auth}:{cookie:ownerCookie}),...(form?{}:{'content-type':'application/json'})},
       body:form?body:JSON.stringify(body)}));
     const data=r.headers.get('content-type')?.includes('octet-stream')?await r.text():await r.json();
     assert.equal(r.status,status,path+' '+JSON.stringify(data).slice(0,200));
     return data;
   }
-  const owner=(body,status)=>send('/api/shares','Bearer test',body,status);
+  const owner=(body,status)=>send('/api/shares',null,body,status);
   const guest=(token,body,status)=>send('/api/shared','Share '+token,body,status);
   const create=(chat,role='view')=>{
     const form=new FormData();
@@ -1982,7 +2000,7 @@ function sharingFixture(t) {
     return owner(form,201);
   };
   async function route(r){
-    const req=r.request(),res=await handle(new Request(req.url(),{method:req.method(),headers:req.headers(),body:req.postDataBuffer()||undefined}));
+    const req=r.request(),res=await handle(new Request(req.url(),{method:req.method(),headers:await req.allHeaders(),body:req.postDataBuffer()||undefined}));
     return r.fulfill({status:res.status,headers:Object.fromEntries(res.headers),body:Buffer.from(await res.arrayBuffer())});
   }
   return {db,env,owner,guest,create,route,handle,send};
@@ -2347,4 +2365,190 @@ test('Vision adapts a detailed photo to the transfer limit and preserves JPEG pr
   assert.deepEqual([sizes.width,sizes.height],[sizes.visionWidth,sizes.visionHeight]);
   assert.ok(sizes.width>=320&&sizes.width<2048&&Math.abs(sizes.width-2*sizes.height)<=1);
   assert.ok(sizes.jpeg&&sizes.projectLength<=190000);
+});
+
+function authFixture(t){
+  const env={APP_PASSWORD:'test-only-admin',DB:memoryD1()};
+  t.after(()=>env.DB.close());
+  const post=(action,body,cookie,extra)=>postAuth(worker,env,action,body,cookie,extra);
+  const login=()=>post('login',{password:env.APP_PASSWORD});
+  const read=(path,cookie='',headers={})=>worker.fetch(new Request(base+path,{headers:{cookie,...headers}}),env);
+  return {env,post,login,read};
+}
+
+test('Session protects pages and API, rejects old credentials, cross-site calls and tampered JWTs',async t=>{
+  const {post,login,read,env}=authFixture(t);
+  for(const path of ['/','/index.html','/aufgaben','/aufgaben/']){
+    const res=await read(path);
+    assert.match(res.headers.get('cache-control'),/no-store/);
+    const html=await res.text();
+    assert.match(html,/id="login"/);
+    assert.doesNotMatch(html,/nc\.chats|task-planner|id="cfgb"/);
+  }
+  assert.equal((await read('/api/ping','',{authorization:'Bearer '+env.APP_PASSWORD})).status,401);
+  assert.equal((await read('/api/auth/login')).status,403);
+  const body={password:env.APP_PASSWORD};
+  assert.equal((await post('login',body,'',{origin:'https://outside.test'})).status,403);
+  assert.equal((await post('login',body,'',{'x-nemo-auth':''})).status,403);
+  assert.equal((await post('login',{password:'wrong'})).status,401);
+  const result=await login();
+  assert.equal(result.status,200);
+  assert.deepEqual(await result.json(),{ok:true});
+  for(const header of result.headers.getSetCookie()){
+    assert.match(header,/Secure; HttpOnly; SameSite=Strict/);
+    assert.doesNotMatch(header,/Domain=/i);
+  }
+  const [jwt,token]=cookies(result);
+  assert.match(jwt,/^__Host-nemo-access=.+\..+\..+$/);
+  const claims=JSON.parse(Buffer.from(jwt.split('.')[1],'base64url'));
+  assert.equal(claims.exp-claims.iat,600);
+  assert.equal(claims.iss,base);
+  assert.match(token,/^__Secure-nemo-refresh=[\w-]{43}$/);
+  assert.match(result.headers.getSetCookie()[1],/Path=\/api\/auth\/;/);
+  assert.equal((await read('/api/ping',jwt)).status,200);
+  assert.equal((await read('/api/ping',jwt,{origin:'https://outside.test'})).status,403);
+  assert.equal((await read('/api/ping',jwt.slice(0,-4)+'abcd')).status,401);
+  assert.equal((await read('/api/ping',token)).status,401);
+  assert.equal((await post('register/options',{},'')).status,401);
+  assert.equal((await post('logout',{},jwt,{origin:'https://outside.test'})).status,403);
+  const old=env.APP_PASSWORD;
+  env.APP_PASSWORD='new-password';
+  assert.equal((await read('/api/ping',jwt)).status,401);
+  assert.equal((await post('refresh',{},token)).status,401);
+  env.APP_PASSWORD=old;
+  env.JWT_SECRET='a-different-key';
+  assert.equal((await read('/api/ping',jwt)).status,401);
+  assert.equal((await post('refresh',{},token)).status,401);
+});
+
+test('Session rotates hashed refresh cookies, rejects replay and revokes outstanding JWTs',async t=>{
+  const {env,login,post,read}=authFixture(t);
+  const [jwt,old]=cookies(await login());
+  const row=env.DB.prepare('SELECT * FROM auth_sessions').first();
+  assert.notEqual(row.token,old.split('=')[1]);
+  assert.equal(row.expires-row.created,30*86400);
+  const both=jwt+'; '+old;
+  assert.equal((await post('refresh',{},both)).headers.getSetCookie().length,0);
+  const [next,newToken]=cookies(await post('refresh',{},old));
+  assert.notEqual(newToken,old);
+  assert.equal((await read('/api/ping',next)).status,200);
+  assert.equal((await post('refresh',{},both)).status,401);
+  assert.equal((await read('/api/ping',next)).status,401);
+  assert.equal((await post('refresh',{},newToken)).status,401);
+  const [signed,token]=cookies(await login());
+  const [independent]=cookies(await login());
+  const logout=await post('logout',{},token);
+  assert.equal(logout.status,200);
+  assert.ok(logout.headers.getSetCookie().every(c=>c.includes('Max-Age=0')));
+  assert.equal((await read('/api/ping',signed)).status,401);
+  assert.equal((await post('refresh',{},token)).status,401);
+  assert.equal((await read('/api/ping',independent)).status,200);
+  env.DB.prepare('UPDATE auth_sessions SET expires=1').run();
+  assert.equal((await read('/api/ping',independent)).status,401);
+});
+
+test('Session expires the access JWT after ten minutes and keeps the original refresh deadline',async t=>{
+  const {login,post,read}=authFixture(t);
+  t.mock.timers.enable({apis:['Date'],now:Date.now()});
+  const [jwt,token]=cookies(await login());
+  t.mock.timers.tick(600000);
+  assert.equal((await read('/api/ping',jwt)).status,401);
+  const updated=await post('refresh',{},jwt+'; '+token);
+  assert.equal(updated.status,200);
+  assert.match(updated.headers.getSetCookie()[1],/Max-Age=2591400$/);
+  const [renewed,rotated]=cookies(updated);
+  assert.equal((await read('/api/ping',renewed)).status,200);
+  t.mock.timers.tick(2591400000);
+  assert.equal((await post('refresh',{},rotated)).status,401);
+});
+
+test('Session limits password attempts and passkey registration needs fresh, single-use challenges',async t=>{
+  const {env,login,post}=authFixture(t);
+  const [jwt]=cookies(await login());
+  const options=await post('register/options',{},jwt);
+  assert.equal(options.status,200);
+  const registration=await options.json();
+  assert.equal(registration.rp.id,'nemo.test');
+  assert.equal(registration.authenticatorSelection.userVerification,'required');
+  const cookie=[jwt,...cookies(options)].join('; ');
+  assert.equal((await post('register/finish',{},cookie)).status,400);
+  assert.match((await (await post('register/finish',{},cookie)).json()).error,/abgelaufen/);
+  env.DB.prepare('UPDATE auth_sessions SET created=created-301').run();
+  assert.equal((await post('register/options',{},jwt)).status,403);
+  assert.equal((await post('keys/remove',{id:'missing'},jwt)).status,403);
+  for(let i=0;i<10;i++)assert.equal((await post('login',{password:'wrong'})).status,401);
+  assert.equal((await login()).status,429);
+});
+
+test('Session in Chromium migrates settings, refreshes across tabs and logs in with a virtual passkey',async t=>{
+  const {env}=authFixture(t);
+  const context=await browser.newContext({serviceWorkers:'block',viewport:{width:390,height:810}});
+  t.after(()=>context.close());
+  const page=await context.newPage(),errors=[],traffic=[];
+  page.setDefaultTimeout(6000);
+  page.on('pageerror',e=>errors.push(e.message));
+  const cdp=await context.newCDPSession(page);
+  await cdp.send('WebAuthn.enable');
+  await cdp.send('WebAuthn.addVirtualAuthenticator',{options:{protocol:'ctap2',transport:'internal',
+    hasResidentKey:true,hasUserVerification:true,isUserVerified:true,automaticPresenceSimulation:true}});
+  await context.route('**/*',async route=>{
+    const req=route.request(),url=new URL(req.url()),path=url.pathname;
+    if(url.origin!==base)return route.abort();
+    const headers=await req.allHeaders();
+    traffic.push({path,body:req.postData(),header:headers.authorization,refresh:headers.cookie?.includes('nemo-refresh')});
+    if(path.startsWith('/api/')&&!path.startsWith('/api/auth/')&&path!=='/api/ping')
+      return route.fulfill({json:{chats:[],projects:[],plans:[],now:Date.now()}});
+    const response=await worker.fetch(new Request(url,{method:req.method(),headers,body:req.postDataBuffer()||undefined}),env);
+    const out=Object.fromEntries(response.headers);
+    if(out['set-cookie'])out['set-cookie']=response.headers.getSetCookie().join('\n');
+    return route.fulfill({status:response.status,headers:out,body:Buffer.from(await response.arrayBuffer())});
+  });
+  await page.addInitScript(()=>{
+    if(!localStorage.getItem('nc.cfg'))localStorage.setItem('nc.cfg',JSON.stringify({pw:'legacy',think:'high'}));
+  });
+  await page.goto(base);
+  await page.waitForSelector('#signin:enabled');
+  assert.equal(await page.evaluate(()=>document.body.scrollWidth<=innerWidth),true);
+  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('nc.cfg'))),{think:'high'});
+  await page.fill('#password','wrong');
+  await page.click('#signin');
+  await page.waitForSelector('#notice:not(:empty)');
+  assert.equal(await page.inputValue('#password'),'');
+  await page.fill('#password',env.APP_PASSWORD);
+  await page.click('#signin');
+  await page.waitForSelector('#cfgb',{state:'attached'});
+  assert.equal(await page.evaluate(()=>document.cookie),'');
+  assert.ok((await context.cookies()).filter(c=>c.name.includes('nemo-')).every(c=>c.httpOnly&&c.secure));
+  const second=await context.newPage();
+  await second.goto(base+'/aufgaben');
+  assert.match(await second.title(),/Aufgaben/);
+  await context.clearCookies({name:'__Host-nemo-access'});
+  const ping=()=>Promise.all([1,2,3].map(async()=> (await window.nemoFetch('/api/ping')).status));
+  const replies=await Promise.all([page.evaluate(ping),second.evaluate(ping)]);
+  assert.deepEqual(replies,[[200,200,200],[200,200,200]]);
+  assert.equal(env.DB.prepare('SELECT count(*) n FROM auth_spent').first().n,1);
+  await page.click('#menu');
+  await page.click('#cfgb');
+  await page.click('#connection-tab');
+  await page.fill('#key-name','Mein Handy');
+  await page.click('#key-add');
+  await page.waitForFunction(()=>!document.getElementById('key-add').disabled);
+  assert.match(await page.textContent('#key-status'),/hinzugefügt/);
+  assert.match(await page.textContent('#key-list'),/Mein Handy/);
+  await page.click('#logout');
+  await page.waitForSelector('#passkey-login:enabled');
+  await second.waitForSelector('#signin:enabled',{timeout:5000});
+  await page.click('#passkey-login');
+  await page.waitForSelector('#cfgb',{state:'attached'});
+  await page.click('#menu');
+  await page.click('#cfgb');
+  await page.click('#connection-tab');
+  page.once('dialog',dialog=>dialog.accept());
+  await page.click('#key-list button');
+  await page.waitForSelector('#signin:enabled');
+  assert.equal(env.DB.prepare('SELECT count(*) n FROM auth_keys').first().n,0);
+  assert.equal(env.DB.prepare('SELECT count(*) n FROM auth_sessions').first().n,0);
+  assert.deepEqual(traffic.filter(r=>r.body?.includes(env.APP_PASSWORD)).map(r=>r.path),['/api/auth/login']);
+  assert.ok(traffic.every(r=>!r.header&&!r.body?.includes('legacy')&&(!r.refresh||r.path.startsWith('/api/auth/'))));
+  assert.deepEqual(errors,[]);
 });

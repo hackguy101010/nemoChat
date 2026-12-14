@@ -55,9 +55,9 @@
     status.textContent='Verfügbarkeit wird geprüft …';
     dialog.showModal();
     try{
-      const response=await fetch('/api/drive-config',{headers:{authorization:'Bearer '+cfg.pw},
+      const response=await nemoFetch('/api/drive-config',{
         signal:AbortSignal.any([current.controller.signal,AbortSignal.timeout(10000)])});
-      if(!response.ok)throw new Error(response.status===401?'Gib zuerst dein App-Passwort in den Einstellungen ein.':
+      if(!response.ok)throw new Error(response.status===401?'Melde dich erneut bei Nemo an.':
         'Bitte prüfe die Google-Einstellungen in Cloudflare.');
       const config=await response.json();
       if(session!==current)return;

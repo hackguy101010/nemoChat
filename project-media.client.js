@@ -1,21 +1,21 @@
 async function projectFileRequest(project,{id,view,method='GET',form,signal}={}){
   const q=new URLSearchParams({project});if(id)q.set('id',id);if(view)q.set('view',view);
-  const r=await fetch('/api/project-files?'+q,{method,signal,cache:'no-store',headers:{authorization:'Bearer '+cfg.pw},body:form});
+  const r=await nemoFetch('/api/project-files?'+q,{method,signal,cache:'no-store',body:form});
   if(!r.ok){const j=await r.json().catch(()=>({}));throw Object.assign(new Error(j.error||'Dateianfrage fehlgeschlagen.'),{status:r.status})}
   return method==='GET'&&id&&view!=='thumb'?r.blob():r.json();
 }
-let stripProject=null,stripRequest=0,stripUpdated=0,stripPassword=null,stripLoading=false;
+let stripProject=null,stripRequest=0,stripUpdated=0,stripLoading=false;
 function refreshChatFileStrip(project){
   if(project&&cur()?.projectId===project)syncChatFileStrip(project,true);
 }
 async function syncChatFileStrip(project,force=false){
   const area=$('#chat-project-files'),list=$('#chat-project-list'),status=$('#chat-project-status');
-  const changed=project!==stripProject||cfg.pw!==stripPassword;
+  const changed=project!==stripProject;
   if(!changed&&!force&&(stripLoading||Date.now()-stripUpdated<60000))return;
   const sequence=++stripRequest;
-  stripProject=project;stripPassword=cfg.pw;stripUpdated=Date.now();stripLoading=false;
+  stripProject=project;stripUpdated=Date.now();stripLoading=false;
   if(changed||!project){list.replaceChildren();status.textContent='';area.hidden=true}
-  if(!project||!cfg.pw)return;
+  if(!project)return;
   stripLoading=true;
   const current=()=>sequence===stripRequest&&cur()?.projectId===project;
   try{
@@ -303,7 +303,7 @@ async function loadProjectLibrary(project){
 }
 async function projectPlans(project,view,signal){
   const q=new URLSearchParams({project});if(view)q.set('view',view);
-  const response=await fetch('/api/task-plans?'+q,{signal,cache:'no-store',headers:{authorization:'Bearer '+cfg.pw}});
+  const response=await nemoFetch('/api/task-plans?'+q,{signal,cache:'no-store',headers:{}});
   if(!response.ok){const data=await response.json().catch(()=>({}));throw new Error(data.error||'Projektaufgaben konnten nicht geladen werden.')}
   return response.json();
 }

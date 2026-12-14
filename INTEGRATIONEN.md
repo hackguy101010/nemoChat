@@ -24,7 +24,7 @@ Für die Google-Auswahl direkt im Browser richtest du einmalig die folgenden Wer
 
 Lade Nemo neu. Schreibe „Fasse das Dokument zusammen“ in einen neuen Entwurf. Öffne **Plus → Google Drive → Mit Google anmelden und Datei wählen**. Wähle dein Konto und ein kleines Testdokument ohne vertrauliche Daten. Der Dateiname erscheint als Anhang. Klicke für eine Textvorschau darauf. Mit **×** entfernst du den Anhang. Erst **Senden** fügt ihn der Unterhaltung hinzu. Danach gelten dieselben Regeln für Synchronisation und Modellzugriff wie bei anderen Chat-Anhängen.
 
-Bei Problemen prüfe zuerst das App-Passwort, deine Testnutzer-Adresse, den genauen Ursprung und die Pop-up-Freigabe für Nemo. Solange mindestens eine der drei Variablen fehlt, zeigt Nemo nur die Geräteauswahl an.
+Bei Problemen prüfe zuerst die Nemo-Anmeldung, deine Testnutzer-Adresse, den genauen Ursprung und die Pop-up-Freigabe für Nemo. Solange mindestens eine der drei Variablen fehlt, zeigt Nemo nur die Geräteauswahl an.
 
 ## Was wird übertragen?
 
@@ -79,7 +79,7 @@ Der Zugriffstoken wird nur für Anfragen an Google verwendet. Prüfe den überno
 
 ### Öffentliche Repositories
 
-Öffne **Plus → GitHub → Nemo Chat öffnen** oder gib eine Projektadresse wie `https://github.com/hackguy101010/nemoChat` ein. Für öffentliche Projekte genügt das Nemo-Passwort. Zum Lesen nutzt der Worker die GitHub-API. Wenn GitHub die Anfragen begrenzt, versuche es später erneut oder richte die GitHub App für dieses Projekt ein.
+Öffne **Plus → GitHub → Nemo Chat öffnen** oder gib eine Projektadresse wie `https://github.com/hackguy101010/nemoChat` ein. Für öffentliche Projekte genügt die Nemo-Anmeldung. Zum Lesen nutzt der Worker die GitHub-API. Wenn GitHub die Anfragen begrenzt, versuche es später erneut oder richte die GitHub App für dieses Projekt ein.
 
 - Lass **Branch oder Commit** leer für den Standardbranch. Alternativ gib z. B. `main`, einen Branch wie `feature/ui` oder eine Commit-ID ein.
 - Der Link neben dem Branch öffnet den Ausgangscommit. Die [Ordner](https://docs.github.com/en/rest/git/trees#get-a-tree) und [Dateien](https://docs.github.com/en/rest/git/blobs#get-a-blob) werden über ihre Objekt-IDs aus diesem Stand geladen.
@@ -128,7 +128,7 @@ Ohne Anmeldung gilt für öffentliche Abrufe das [GitHub-Limit der ausgehenden I
 
 Die folgende ältere Variante gilt nur ohne `GITHUB_CLIENT_SECRET` und erlaubt ausschließlich Lesen. Sobald das Client-Secret gesetzt ist, ist der gemeinsame Installationszugriff deaktiviert. Für persönliche Freigaben verwende die Anmeldung oben.
 
-Alle Personen mit dem Nemo-Passwort können die freigegebenen Repositories lesen. Verwende private Repositories nur in einer entsprechend geschützten Nemo-Installation. Die Verbindung von GitHub mit ChatGPT ist davon unabhängig.
+Alle bei Nemo angemeldeten Personen können die freigegebenen Repositories lesen. Verwende private Repositories nur in einer entsprechend geschützten Nemo-Installation. Die Verbindung von GitHub mit ChatGPT ist davon unabhängig.
 
 1. [Registriere eine GitHub App](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/registering-a-github-app). Verwende die Nemo-Adresse als Homepage. Webhooks und eine Benutzeranmeldung sind für den Lesezugriff entbehrlich. Unter **Repository permissions** genügt **Contents → Read-only** mit den erforderlichen Metadaten.
 2. [Installiere die App](https://docs.github.com/en/apps/using-github-apps/installing-your-own-github-app) mit **Only select repositories** zunächst für ein Testprojekt. Notiere die Client-ID der App und die numerische Installations-ID aus der Adresse der Installationsverwaltung.

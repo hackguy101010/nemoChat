@@ -69,15 +69,13 @@ async function request(path,method='GET',body,signal){
   }
 }
 async function loadData(path,method,body,signal){
-  const pw=config().pw;
-  if(!pw)throw new Error('Öffne im Chat die Einstellungen und speichere zuerst dein App-Passwort.');
   signal=signal?AbortSignal.any([signal,lifecycle.signal]):lifecycle.signal;
-  const r=await fetch(path,{method,signal,cache:'no-store',
-    headers:{authorization:'Bearer '+pw,...(body?{'content-type':'application/json'}:{})},
+  const r=await nemoFetch(path,{method,signal,cache:'no-store',
+    headers:{...(body?{'content-type':'application/json'}:{})},
     body:body?JSON.stringify(body):undefined});
   const data=await r.json().catch(()=>({}));
   if(!r.ok){
-    const message=r.status===401?'Prüfe dein App-Passwort in den Chat-Einstellungen.':data.error?.message||data.error||'Anfrage fehlgeschlagen.';
+    const message=r.status===401?'Melde dich erneut bei Nemo an.':data.error?.message||data.error||'Anfrage fehlgeschlagen.';
     throw Object.assign(new Error(String(message)),{status:r.status});
   }
   return data;

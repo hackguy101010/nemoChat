@@ -1,6 +1,17 @@
 # Offene Praxistests
 
-Stand v21.0 · 14. Dezember 2026
+Stand v22.0 · 14. Dezember 2026
+
+## Anmeldung und Passkeys
+
+[Bedienung und Sitzungsdauer](ROADMAP.md#anmeldung-und-passkeys--v220)
+
+- [ ] Auf der veröffentlichten HTTPS-Adresse mit dem bisherigen App-Passwort anmelden. Prüfen, dass nach dem Neuladen die bisherigen Einstellungen außer dem Passwort erhalten sind und der Verbindungstest funktioniert.
+- [ ] Innerhalb von fünf Minuten unter **Einstellungen → Verbindung & Limits** einen Passkey auf einem echten Gerät einrichten. Abmelden und mit Gerätebestätigung wieder anmelden. Das App-Passwort als Rückfallmöglichkeit aufbewahren.
+- [ ] Chat und Aufgaben in zwei Tabs öffnen. Nach mehr als zehn Minuten weiterarbeiten und die automatische Erneuerung prüfen. Anschließend abmelden. Beide Tabs sollen zur Anmeldung zurückkehren.
+- [ ] Einen Test-Passkey entfernen. Den Eintrag bei Bedarf auch aus dem Geräte-Passkey-Manager löschen. Auf einem weiteren Gerät den Zugang mit dem App-Passwort prüfen.
+
+Die automatisierten Tests verwenden eine lokale Datenbank und einen virtuellen Authenticator in Chromium. Für die offenen Tests werden ein echtes Gerät und die Zugangsdaten der Installation gebraucht.
 
 ## Fotos und Screenshots
 

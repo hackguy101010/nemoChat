@@ -123,7 +123,7 @@ async function researchPages(message,a,upd,signal,mode='browser',query='',intera
       upd();
       try{
         const input=price?{portal:combined?'both':first.portal,query,interactive:combined}:wiki?{query}:{url:first.requested};
-        const response=await fetch(endpoint,{method:'POST',signal,headers:{'content-type':'application/json',authorization:'Bearer '+cfg.pw},
+        const response=await nemoFetch(endpoint,{method:'POST',signal,headers:{'content-type':'application/json'},
           body:JSON.stringify(input)});
         const payload=await response.json();
         for(const page of batch){

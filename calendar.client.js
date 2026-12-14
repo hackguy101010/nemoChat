@@ -178,9 +178,9 @@
     clear();lock(false);load.hidden=true;
     message('Kalenderzugriff wird geprüft …');dialog.showModal();
     try{
-      const res=await fetch('/api/calendar-config',{headers:{authorization:'Bearer '+cfg.pw},
+      const res=await nemoFetch('/api/calendar-config',{
         signal:AbortSignal.any([current.controller.signal,AbortSignal.timeout(10000)])});
-      if(!res.ok)throw new Error(res.status===401?'Prüfe dein Nemo-Passwort in den Einstellungen.':'Prüfe die Google-Client-ID in Cloudflare.');
+      if(!res.ok)throw new Error(res.status===401?'Melde dich erneut bei Nemo an.':'Prüfe die Google-Client-ID in Cloudflare.');
       const config=await res.json();
       if(session!==current)return;
       if(config.enabled){

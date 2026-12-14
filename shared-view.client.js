@@ -1,8 +1,9 @@
 async function shareRequest(endpoint,authorization,body,signal) {
   const isForm=body instanceof FormData;
-  const response=await fetch(endpoint,{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',
+  const send=authorization?fetch:nemoFetch;
+  const response=await send(endpoint,{method:'POST',credentials:authorization?'omit':'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',
     signal:AbortSignal.any([signal,AbortSignal.timeout(100000)]),
-    headers:{authorization,...(isForm?{}:{'content-type':'application/json'})},body:isForm?body:JSON.stringify(body)});
+    headers:{...(authorization?{authorization}:{}),...(isForm?{}:{'content-type':'application/json'})},body:isForm?body:JSON.stringify(body)});
   if (response.ok && body.action==='file') return response.blob();
   const result=await response.json().catch(()=>null);
   if (!response.ok||!result) throw Object.assign(new Error(result?.error||'Die Anfrage ist fehlgeschlagen.'),{status:response.status});

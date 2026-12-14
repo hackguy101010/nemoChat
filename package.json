@@ -10,7 +10,10 @@
   "dependencies": {
     "@block65/webcrypto-web-push": "2.0.0",
     "@modelcontextprotocol/client": "2.4.0",
+    "@simplewebauthn/browser": "14.2.0",
+    "@simplewebauthn/server": "14.2.0",
     "diff": "8.0.4",
+    "jose": "6.3.1",
     "leaflet": "1.9.4",
     "markdown-it": "15.0.3",
     "markdown-it-texmath": "1.0.0"

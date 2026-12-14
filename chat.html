@@ -2,6 +2,8 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
+<script src="/assets/nemo-session.js"></script>
+<script defer src="/assets/passkey.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Nemo Chat</title>
 <link rel="manifest" href="/manifest.webmanifest">
@@ -498,7 +500,12 @@ button.p:hover{filter:brightness(1.09)}
 #tp::-webkit-slider-thumb{appearance:none;height:17px;width:17px;border-radius:50%;background:var(--accent);border:2px solid var(--panel);box-shadow:0 1px 4px #0004}
 #tp::-moz-range-thumb{height:13px;width:13px;border-radius:50%;background:var(--accent);border:2px solid var(--panel);box-shadow:0 1px 4px #0004}
 .scale{margin:2px 0 0;font-size:12px}
-#ts{color:var(--accent);background:var(--wash);min-height:44px}
+#key-list>div{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0;overflow-wrap:anywhere}
+#key-list button,#logout{color:var(--err);min-height:44px}
+#key-add{margin-top:10px}
+#key-name{min-width:0;width:100%}
+#key-status:not(:empty){display:block;margin-top:8px}
+#key-add,#ts{color:var(--accent);background:var(--wash);min-height:44px}
 #st:empty{display:none}
 #st:not(:empty){font-size:13px;margin-top:10px;color:var(--subtle);overflow-wrap:anywhere}
 #st[data-state=error]{color:var(--err)}
@@ -769,7 +776,7 @@ button.p:hover{filter:brightness(1.09)}
   <div id="list"></div>
   <footer>
     <button id="cfgb" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-settings"/></svg>Einstellungen</button>
-    <span class="ver">v21.0</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
+    <span class="ver">v22.0</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
   </footer>
 </aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
@@ -1106,7 +1113,7 @@ button.p:hover{filter:brightness(1.09)}
       <li>Lade den <a href="/nemo-ssh-status.py" download>SSH-Helfer für Python 3</a> herunter. Öffne im Downloadordner ein Terminal und ersetze <code>mein-server</code> durch deinen SSH-Alias.
         <p>Windows: <code>py nemo-ssh-status.py mein-server</code><br>Linux/macOS: <code>python3 nemo-ssh-status.py mein-server</code></p>
         Läuft Windows auf dem <strong>Zielrechner</strong>, ergänze <code>--windows</code>. Für einen Bericht pro Minute ergänze <code>--watch 60</code>. Strg+C beendet die Wiederholung.</li>
-      <li>Füge den Code an der Abfrage im Terminal ein. Wähle nach der Übermittlung „Aktualisieren“. Der letzte Bericht ist mit deinem Nemo-Passwort abrufbar.</li>
+      <li>Füge den Code an der Abfrage im Terminal ein. Wähle nach der Übermittlung „Aktualisieren“. Der letzte Bericht ist nach der Anmeldung abrufbar.</li>
     </ol>
   </details>
   <section id="ssh-commands-panel" hidden>
@@ -1294,12 +1301,21 @@ button.p:hover{filter:brightness(1.09)}
     </section>
     <section class="sheet-body" id="connection-pane" role="tabpanel" aria-labelledby="connection-tab" hidden>
       <div>
-        <label for="pw">Passwort der App</label>
+        <h4>Angemeldet bei Nemo</h4>
         <div class="password-line">
-          <input id="pw" type="password" autocomplete="current-password">
+          <button type="button" id="logout">Abmelden</button>
           <button id="ts" type="button" aria-label="Verbindung testen" title="Verbindung testen"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-pulse"/></svg>Testen</button>
         </div>
         <div id="st" role="status"></div>
+      </div>
+      <div class="wait-box" id="passkeys">
+        <h4>Passkeys</h4>
+        <small>Melde dich künftig mit Fingerabdruck, Gesicht oder Geräte-PIN an. Passkeys kannst du in den ersten fünf Minuten nach der Anmeldung verwalten.</small>
+        <div id="key-list"></div>
+        <label for="key-name">Gerätename (optional)</label>
+        <input id="key-name" placeholder="z. B. Mein Handy" maxlength="60" autocomplete="off">
+        <button id="key-add" type="button" disabled>Passkey hinzufügen</button>
+        <small id="key-status" role="status"></small>
       </div>
       <div class="wait-box">
         <h4><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-clock"/></svg>Wartelimit</h4>
@@ -1335,7 +1351,7 @@ button.p:hover{filter:brightness(1.09)}
 <script>
 const $=s=>document.querySelector(s),L=localStorage;
 const ld=(k,d)=>{try{return JSON.parse(L.getItem(k))??d}catch{return d}};
-let chats=ld('nc.chats',[]),cfg={pw:'',think:'medium',temp:1,sys:'',model:'',...ld('nc.cfg',{})},curId=null,busy=false,ctl=null,docs=[],selectedTool='chat';
+let chats=ld('nc.chats',[]),cfg={think:'medium',temp:1,sys:'',model:'',...ld('nc.cfg',{})},curId=null,busy=false,ctl=null,docs=[],selectedTool='chat';
 const ULTRA='nvidia/nemotron-3-ultra-550b-a55b',VLM='nvidia/nemotron-3.5-super-vl-120b-a12b',KIMI='moonshotai/kimi-k3.1-pro';
 const modelNames=new Map([[ULTRA,'Nemotron 3 Ultra'],[VLM,'Nemotron 3.5 Super VL'],[KIMI,'Kimi K3.1 Pro']]);
 function validWait(value){return Number.isInteger(value)&&value>=1&&value<=3600}
@@ -1413,9 +1429,9 @@ async function changeChatJob(message,button){
   button.textContent=run.action==='cancel'?'Bricht ab …':'Startet erneut …';
   let error;
   try{
-    const response=await fetch('/api/task-plans',{
+    const response=await nemoFetch('/api/task-plans',{
       method:'PATCH',signal:AbortSignal.timeout(15000),
-      headers:{'content-type':'application/json',authorization:'Bearer '+cfg.pw},
+      headers:{'content-type':'application/json'},
       body:JSON.stringify({id,runId:run.id,revision:run.revision,action:run.action})
     });
     if(!response.ok){
@@ -1477,8 +1493,8 @@ async function loadChatJobs(watch,messages){
     for(const message of batch)params.append('background',message.backgroundJob);
     let runs,response;
     try{
-      response=await fetch('/api/task-plans?'+params,{
-        cache:'no-store',headers:{authorization:'Bearer '+cfg.pw},
+      response=await nemoFetch('/api/task-plans?'+params,{
+        cache:'no-store',
         signal:AbortSignal.any([watch.controller.signal,AbortSignal.timeout(12000)])
       });
       if(!response.ok)throw new Error('Status nicht abrufbar');
@@ -1510,7 +1526,7 @@ function watchChatJobs(force=false){
   clearTimeout(jobWatch?.timer);
   jobWatch?.controller.abort();
   jobWatch=null;
-  if(document.hidden||!cfg.pw||!messages.length)return;
+  if(document.hidden||!messages.length)return;
   jobWatch={messages,controller:new AbortController()};
   jobWatch.loading=loadChatJobs(jobWatch,messages);
 }
@@ -1601,9 +1617,8 @@ function acceptProject(project){
   updateProjects([...projects.filter(p=>p.id!==project.id),project]);
 }
 async function projectRequest(method='GET',body=null,id=null,signal){
-  if(!cfg.pw)throw new Error('Speichere zuerst dein App-Passwort in den Einstellungen.');
-  const r=await fetch('/api/projects'+(id?'?id='+encodeURIComponent(id):''),{
-    method,signal,cache:'no-store',headers:{authorization:'Bearer '+cfg.pw,...(body?{'content-type':'application/json'}:{})},
+  const r=await nemoFetch('/api/projects'+(id?'?id='+encodeURIComponent(id):''),{
+    method,signal,cache:'no-store',headers:{...(body?{'content-type':'application/json'}:{})},
     body:body?JSON.stringify(body):undefined
   });
   const result=await r.json().catch(()=>({}));
@@ -1611,7 +1626,6 @@ async function projectRequest(method='GET',body=null,id=null,signal){
   return result;
 }
 async function refreshProjects(){
-  if(!cfg.pw)return;
   const epoch=++projectEpoch,{projects:rows}=await projectRequest();
   if(epoch===projectEpoch && Array.isArray(rows)){
     updateProjects(rows);
@@ -1715,7 +1729,6 @@ function provisionalTitle(text,attachments=[]){
   return short.charAt(0).toLocaleUpperCase('de')+short.slice(1);
 }
 async function topicTitle(c){
-  if(!cfg.pw)throw new Error('Für einen Titelvorschlag braucht die App eine Verbindung zum Modell.');
   let firstTopic=null,lastTopic=null;
   for(let i=0;i<c.msgs.length;i++){
     const message=c.msgs[i];
@@ -1736,7 +1749,7 @@ async function topicTitle(c){
   try{
     const body={model:cfg.model||undefined,messages,stream:false,temperature:0.2,
       ...(cfg.model===KIMI?{max_tokens:768,reasoning_effort:'low'}:{max_tokens:160,chat_template_kwargs:{enable_thinking:false}})};
-    const request=()=>fetch('/api/chat',{method:'POST',signal:timeout.signal,headers:{'content-type':'application/json',authorization:'Bearer '+cfg.pw},body:JSON.stringify(body)});
+    const request=()=>nemoFetch('/api/chat',{method:'POST',signal:timeout.signal,headers:{'content-type':'application/json'},body:JSON.stringify(body)});
     let r=await request();
     if(body.chat_template_kwargs&&[400,422].includes(r.status)){delete body.chat_template_kwargs;r=await request()}
     if(!r.ok)throw new Error('Der Titeldienst ist gerade nicht verfügbar.');
@@ -2130,13 +2143,13 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null,continuing=fal
           mode==='native'&&think!=='off'&&!hasImg?{...k,force_nonempty_content:true}:k;
       }
       if(mode==='native'){params.tools=tools;if(!kimi)params.tool_choice='auto'}
-      const request={method:'POST',signal,headers:{'content-type':'application/json',authorization:'Bearer '+cfg.pw},body:JSON.stringify(params)};
+      const request={method:'POST',signal,headers:{'content-type':'application/json'},body:JSON.stringify(params)};
       for(;;){
         timing.phase='headers';
         if(a.phase==='Sendet Anfrage …'){
           ph(a,'Wartet auf '+label+' …','Antwortheader ausstehend');upd();
         }
-        const response=await fetch('/api/chat',request);
+        const response=await nemoFetch('/api/chat',request);
         timing.phase=response.ok?'output':'http';
         if(response.ok&&(a.phase==='Wartet auf '+label+' …'||a.phase==='Fragt '+label+' erneut an …')){
           ph(a,'Wartet auf die erste Modellausgabe …',label);upd();
@@ -2306,7 +2319,7 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null,continuing=fal
   return requestRound('answer');
 }
 function hint(e){
-  if(e.status===401){openCfg('Passwort fehlt oder ist falsch.');return'Passwort falsch.'}
+  if(e.status===401)return 'Anmeldung abgelaufen oder Dienst nicht autorisiert.';
   if(e.status===403)return'NVIDIA lehnt den Zugriff ab (403). Prüfe den Key und die Freigabe „Public API Endpoints“ in deinem NVIDIA-Konto. '+e.message;
   if(e.status===429)return'Rate-Limit erreicht. Kurz warten und erneut versuchen.';
   return(e.status?'Fehler '+e.status+': ':'')+e.message;
@@ -2379,8 +2392,8 @@ async function enqueueBackground(chat,index,signal){
   const context=chat.msgs.slice(0,index).filter(m=>['user','assistant'].includes(m.role)&&!m.err&&(!m.backgroundJob||chatRuns.get(m)?.state==='done'))
     .map(m=>({role:m.role,text:(m.role==='user'?requestText(m):split(m).c).trim().slice(-1000)}))
     .filter(m=>m.text).slice(-6);
-  const response=await fetch('/api/task-plans',{method:'POST',signal,
-    headers:{'content-type':'application/json',authorization:'Bearer '+cfg.pw},
+  const response=await nemoFetch('/api/task-plans',{method:'POST',signal,
+    headers:{'content-type':'application/json'},
     body:JSON.stringify({id:message.backgroundId,projectId:chat.projectId||null,task:message.content,context,
       zone:Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'})});
   const data=await response.json();
@@ -2442,7 +2455,7 @@ async function generateReply(source,mode,replacement=null,retrying=false){
     if(mode==='background'){
       a.backgroundJob=await enqueueBackground(c,messageIndex,ctl.signal);
       a.content='Der Hintergrundauftrag ist gespeichert. Du kannst den Tab jetzt schließen.';
-    }else if(mode==='image'){ph(a,'Erzeugt Bild …');upd();const q=c.msgs[c.msgs.length-2].content,r=await fetch('/api/image',{method:'POST',signal:ctl.signal,headers:{'content-type':'application/json',authorization:'Bearer '+cfg.pw},body:JSON.stringify({prompt:project?[q,project.facts].filter(Boolean).join('\n\n').slice(0,2000):q})}),j=await r.json();
+    }else if(mode==='image'){ph(a,'Erzeugt Bild …');upd();const q=c.msgs[c.msgs.length-2].content,r=await nemoFetch('/api/image',{method:'POST',signal:ctl.signal,headers:{'content-type':'application/json'},body:JSON.stringify({prompt:project?[q,project.facts].filter(Boolean).join('\n\n').slice(0,2000):q})}),j=await r.json();
       if(!r.ok)throw Object.assign(new Error(j.error||r.status),{status:r.status});a.images=[j.image];a.gen=1;a.content='Bild zu: '+q;delete a.status}
     else if(['browser','wiki','price'].includes(mode)){
       const query=mode==='browser'?'':message.content.trim().split('\n',1)[0].trim();
@@ -2468,7 +2481,7 @@ async function generateReply(source,mode,replacement=null,retrying=false){
       if(!lookup?.results?.length)throw new Error(lookup?.err||docPlugins[mode].label+' hat keine passenden Quellen geliefert.');
     }
     else if(mode==='web'){ph(a,'Sucht im Web …',c.msgs.at(-2).content.slice(0,60));upd();
-      try{const r=await fetch('/api/search',{method:'POST',signal:ctl.signal,headers:{'content-type':'application/json',authorization:'Bearer '+cfg.pw},body:JSON.stringify({query:c.msgs[c.msgs.length-2].content.slice(0,300)})}),j=await r.json();if(!r.ok)throw new Error(j.error||r.status);a.sources=j.results}
+      try{const r=await nemoFetch('/api/search',{method:'POST',signal:ctl.signal,headers:{'content-type':'application/json'},body:JSON.stringify({query:c.msgs[c.msgs.length-2].content.slice(0,300)})}),j=await r.json();if(!r.ok)throw new Error(j.error||r.status);a.sources=j.results}
       catch(e){if(e.name==='AbortError')throw e;a.note='Websuche nicht möglich: '+e.message}
       delete a.status}
     if(!a.gen&&mode!=='map'&&mode!=='background')await turn(c,a,upd,ctl.signal,guide,resuming)}catch(e){if(e.name!=='AbortError')a.err=hint(e)}
@@ -3136,21 +3149,20 @@ function connectionStatus(text='',state=''){
 function resetConnection(){
   pingController?.abort();pingController=null;$('#ts').disabled=false;connectionStatus();
 }
-$('#pw').oninput=resetConnection;
 settings.addEventListener('close',()=>{if(!settings.open)resetConnection()});
 $('#md').oninput=()=>{showModelWait();resetWaitError()};
 $('#chat-wait').oninput=$('#model-wait').oninput=resetWaitError;
 $('#tp').oninput=showTemperature;
 function openCfg(msg){
-  $('#chat-wait').value=defaultWait(cfg);$('#pw').value=cfg.pw;$('#md').value=cfg.model;
+  $('#chat-wait').value=defaultWait(cfg);$('#md').value=cfg.model;
   showModelWait();resetWaitError();resetConnection();
   $('#tp').value=cfg.temp;showTemperature();$('#sy').value=cfg.sys;$('#tl').checked=cfg.tools!==false;
-  if(msg)connectionStatus(msg,cfg.pw?'error':'');
+  if(msg)connectionStatus(msg,'error');
   const tab=msg?$('#connection-tab'):$('#model-tab');
   settingsTab(tab);
   if(!settings.open)settings.showModal();
   for(const pane of settings.querySelectorAll('[role=tabpanel]'))pane.scrollTop=0;
-  (msg?$('#pw'):tab).focus({preventScroll:true});
+  tab.focus({preventScroll:true});
 }
 $('#cfgb').onclick=()=>openCfg();$('#cx').onclick=()=>settings.close();
 $('#sv').onclick=()=>{
@@ -3164,20 +3176,20 @@ $('#sv').onclick=()=>{
   }
   const modelWaits={...cfg.modelWaits,[id]:override.valueAsNumber};
   if(override.value==='')delete modelWaits[id];
-  cfg={...cfg,modelWaits,waitSeconds:wait.valueAsNumber,pw:$('#pw').value,temp:+$('#tp').value,sys:$('#sy').value,tools:$('#tl').checked};
+  cfg={...cfg,modelWaits,waitSeconds:wait.valueAsNumber,temp:+$('#tp').value,sys:$('#sy').value,tools:$('#tl').checked};
   selectChatModel($('#md').value.trim());watchChatJobs(true);setTimeout(loadCap,100);settings.close();
 };
 $('#ts').onclick=async()=>{
   const request=pingController=new AbortController();
   $('#ts').disabled=true;connectionStatus('Verbindung wird geprüft …');
   try{
-    const r=await fetch('/api/ping',{headers:{authorization:'Bearer '+$('#pw').value},
+    const r=await nemoFetch('/api/ping',{
       signal:AbortSignal.any([request.signal,AbortSignal.timeout(15000)])});
     const j=await r.json();
     if(pingController!==request)return;
     if(!r.ok)connectionStatus(j.error||'Fehler '+r.status,'error');
     else if(j.nvidiaKey)connectionStatus('Verbindung erfolgreich. '+(j.sync?'Sync aktiv.':'Sync noch nicht eingerichtet.'),'ok');
-    else connectionStatus('Passwort korrekt. NVIDIA_API_KEY fehlt in Cloudflare.','error');
+    else connectionStatus('Angemeldet. NVIDIA_API_KEY fehlt in Cloudflare.','error');
   }catch(e){
     if(pingController===request)connectionStatus(e.name==='TimeoutError'?'Zeitlimit für den Verbindungstest erreicht.':'Verbindung fehlgeschlagen. '+e.message,'error');
   }finally{if(pingController===request)$('#ts').disabled=false}
@@ -3571,13 +3583,13 @@ const pack=c=>{
   return json.length<=1.8e6?json:JSON.stringify(data,(k,v)=>k==='localFile'?undefined:typeof v==='string'&&v.startsWith('data:image/')?'':v);
 };
 async function sync(manual){
-  if(syncing||busy||!cfg.pw||(syncOff&&!manual))return;syncing=true;syncOff=false;ss('⟳');let ch=false;
+  if(syncing||busy||(syncOff&&!manual))return;syncing=true;syncOff=false;ss('⟳');let ch=false;
   void refreshProjects().catch(()=>{});
   try{
     let since=+L.getItem('nc.sync')||0;
     for(let g=0;g<20;g++){
       const out=chats.filter(c=>c.ts>(c.sy||0)).slice(0,10).map(c=>({id:c.id,ts:c.ts,data:pack(c)})),tb=tombs().slice(0,50);
-      const r=await fetch('/api/sync',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+cfg.pw},body:JSON.stringify({since,chats:out.concat(tb.map(t=>({id:t.id,ts:t.ts,del:1})))})});
+      const r=await nemoFetch('/api/sync',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({since,chats:out.concat(tb.map(t=>({id:t.id,ts:t.ts,del:1})))})});
       const j=await r.json();if(!r.ok){const e=new Error(j.error||r.status);e.status=r.status;throw e}
       for(const sent of out){const local=chats.find(c=>c.id===sent.id);if(local)local.sy=Math.max(local.sy||0,sent.ts)}if(tb.length)L.setItem(TK,JSON.stringify(tombs().filter(t=>!tb.some(x=>x.id===t.id))));
       let localFiles;
@@ -3878,11 +3890,9 @@ const T_SEARCH={type:'function',function:{name:'web_search',description:'Sucht i
 const T_IMG={type:'function',function:{name:'generate_image',description:'Erzeugt ein Bild aus einer Beschreibung und zeigt es dem Nutzer. Die Beschreibung muss auf Englisch und detailliert sein (Motiv, Stil, Licht, Perspektive).',parameters:{type:'object',properties:{prompt:{type:'string',description:'Englische Bildbeschreibung'}},required:['prompt']}}};
 let searchCapability=null;
 function loadCap(){
-  const pw=cfg.pw;
-  if(!pw)return Promise.resolve(false);
-  if(searchCapability?.pw===pw)return searchCapability.promise;
-  const entry={pw};
-  entry.promise=fetch('/api/ping',{headers:{authorization:'Bearer '+pw},signal:AbortSignal.timeout(3000)})
+  if(searchCapability)return searchCapability.promise;
+  const entry={};
+  entry.promise=nemoFetch('/api/ping',{signal:AbortSignal.timeout(3000)})
     .then(async r=>{if(!r.ok)throw new Error();return !!(await r.json()).tavilyKey})
     .catch(()=>{if(searchCapability===entry)searchCapability=null;return false});
   searchCapability=entry;
@@ -3891,7 +3901,7 @@ function loadCap(){
 setTimeout(loadCap,400);
 async function searchChatWeb(q,signal,provider='web',repo=''){
   const path=docPlugins[provider]?.path||(provider==='map'?'/api/places':'/api/search');
-  const r=await fetch(path,{method:'POST',signal,headers:{'content-type':'application/json',authorization:'Bearer '+cfg.pw},body:JSON.stringify({query:q.slice(0,provider==='web'?300:400),...(repo?{repo}:{})})});
+  const r=await nemoFetch(path,{method:'POST',signal,headers:{'content-type':'application/json'},body:JSON.stringify({query:q.slice(0,provider==='web'?300:400),...(repo?{repo}:{})})});
   const data=await r.json();
   if(!r.ok||!Array.isArray(data.results))throw new Error(data.error||'Keine gültige Antwort vom Suchdienst.');
   return data.results;
@@ -3910,7 +3920,7 @@ async function toolImage(q,a,upd,sig){
   if(!q.trim())return'Fehler: Bildbeschreibung fehlt.';
   ph(a,'Erzeugt Bild …');upd();
   const st={id:'s'+Date.now().toString(36),kind:'img',prompt:q};(a.steps=a.steps||[]).push(st);
-  try{const r=await fetch('/api/image',{method:'POST',signal:sig,headers:{'content-type':'application/json',authorization:'Bearer '+cfg.pw},body:JSON.stringify({prompt:q.slice(0,1500)})}),j=await r.json();
+  try{const r=await nemoFetch('/api/image',{method:'POST',signal:sig,headers:{'content-type':'application/json'},body:JSON.stringify({prompt:q.slice(0,1500)})}),j=await r.json();
     if(!r.ok)throw new Error(j.error||r.status);
     (a.images=a.images||[]).push(j.image);st.done=true;upd();return'Bild erzeugt und dem Nutzer angezeigt.'}
   catch(e){if(e.name==='AbortError')throw e;st.err=e.message;return'Bilderzeugung fehlgeschlagen: '+e.message}}
@@ -4110,7 +4120,6 @@ async function runBlock(b,history,index){
   show(!r.out&&!(r.imgs||[]).length&&!(r.files||[]).length&&!(r.html||[]).length&&!r.err?{st:'Fertig, keine Ausgabe.'}:{out:r.out,imgs:r.imgs,htmls:r.html,files:r.files,err:r.err});
   b.disabled=false}
 side();draw();setBtn();
-if(!cfg.pw)openCfg('Gib das Passwort ein, das du in Cloudflare als APP_PASSWORD festgelegt hast.');
 if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 </script>
 </body>

@@ -342,10 +342,10 @@
     const cacheKey=['file','tree'].includes(action)?[options.repo,action,options.oid].join(':'):null;
     if(cacheKey&&s.cache.has(cacheKey))return s.cache.get(cacheKey);
     if(!isAccount&&s.retryAt>Date.now())throw new Error('GitHub-Pause bis '+new Date(s.retryAt).toLocaleTimeString('de-DE')+'.');
-    const res=await fetch('/api/github'+(isAccount?'/account':''),{method:'POST',headers:{'Content-Type':'application/json',authorization:'Bearer '+cfg.pw},
+    const res=await nemoFetch('/api/github'+(isAccount?'/account':''),{method:'POST',headers:{'Content-Type':'application/json'},
       signal:AbortSignal.any([s.controller.signal,AbortSignal.timeout(action==='propose'?155000:30000)]),
       body:JSON.stringify({...options,action,connected:!!s.login})});
-    if(res.status===401)throw new Error('Prüfe dein Nemo-Passwort in den Einstellungen.');
+    if(res.status===401)throw new Error('Melde dich erneut bei Nemo an.');
     const data=await res.json();
     s.controller.signal.throwIfAborted();
     if(data.retryAt)s.retryAt=data.retryAt;

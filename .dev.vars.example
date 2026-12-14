@@ -1,4 +1,7 @@
 # NVIDIA-API-Key von build.nvidia.com (beginnt mit nvapi-)
 NVIDIA_API_KEY=
-# Passwort, das du beim ersten Öffnen der App eingibst
+# Starkes, nur für Nemo verwendetes App-Passwort
 APP_PASSWORD=
+# Optionales, zusätzliches Worker-Secret für die Schlüsselableitung.
+# Änderungen an einem der beiden Secrets machen bisherige Sitzungen und Passkeys ungültig.
+JWT_SECRET=

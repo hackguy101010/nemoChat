@@ -56,7 +56,7 @@ Stand 14. Dezember 2026 · Die folgenden zehn Punkte sind für schrittweise, ein
 
 - [ ] Ein Werkzeug zur Bereitstellung von Websites auf Cloudflare ergänzen. Vor dem Veröffentlichen Konto, Zielprojekt, Dateien und Änderungen anzeigen. Erst nach Freigabe hochladen und danach Adresse und Status der Website anzeigen. Die vorhandene Dokumentationssuche bleibt separat verfügbar.
 
-Umgesetzt sind das [Teilen einzelner Chats in v20.0](#einzelne-chats-per-link-teilen--v200) und die [Bildanalyse für Fotos und Screenshots in v21.0](#fotos-und-screenshots-lesen--v210). Die offenen Praxistests stehen in der [Testliste](OFFENE_ARBEITEN.md).
+Umgesetzt sind das [Teilen einzelner Chats in v20.0](#einzelne-chats-per-link-teilen--v200), die [Bildanalyse für Fotos und Screenshots in v21.0](#fotos-und-screenshots-lesen--v210) und die [Anmeldung in v22.0](#anmeldung-und-passkeys--v220). Die offenen Praxistests stehen in der [Testliste](OFFENE_ARBEITEN.md).
 
 ## Versionierung
 
@@ -66,7 +66,7 @@ Ab jetzt gibt es für Nutzer genau zwei Versionsbestandteile **X.Y**. Bereits ve
 - **Y** steigt pro veröffentlichtem Update mit Fehlerbehebungen, Verbesserungen oder kleineren Unterfunktionen. Mehrere Testschritte für denselben Ausbau bleiben innerhalb derselben Hauptversion. Auch reine Fehlerkorrekturen erhalten keine dritte Zahl.
 - Änderungen nur an der Roadmap, Dokumentation oder Testliste lassen die App-Version unverändert.
 
-Die SSH-Erweiterung folgte als **v19.7** auf **v19.6**. Die Chatfreigaben kamen mit **v20.0**, die erweiterte Bildanalyse mit **v21.0**. Kleinere Verbesserungen folgen als **v21.1**, **v21.2** und so weiter.
+Die SSH-Erweiterung folgte als **v19.7** auf **v19.6**. Die Chatfreigaben kamen mit **v20.0**, die erweiterte Bildanalyse mit **v21.0**. Die neue Anmeldung mit Passkeys ist **v22.0**. Kleinere Verbesserungen folgen als **v22.1**, **v22.2** und so weiter.
 
 ## Eingabe und Hinweise · v9.6
 
@@ -324,7 +324,7 @@ Das Beispiel endet ohne Speicherung. Mit einem [eingerichteten Postfach](INTEGRA
 
 Über **⋯ → Chat verwalten** lässt sich der Titel ändern oder vorschlagen, ein Projekt auswählen und der Chat anpinnen. Beim Löschen eines Chats und beim Auflösen eines Projekts öffnet Nemo eine eigene Bestätigung. **Abbrechen** führt zur Bearbeitung zurück.
 
-In **Einstellungen → Modell & Antworten** stehen Modell-ID, Temperatur, eigene Anweisungen und der Schalter für die automatische Werkzeugwahl. Unter **Verbindung & Limits** findest du Passwort, Verbindungstest und die Wartezeiten für alle Modelle oder ein einzelnes Modell. **Speichern** übernimmt beide Bereiche. Ohne gespeichertes Passwort startet Nemo im Verbindungsbereich.
+In **Einstellungen → Modell & Antworten** stehen Modell-ID, Temperatur, eigene Anweisungen und der Schalter für die automatische Werkzeugwahl. Unter **Verbindung & Limits** findest du Abmeldung, Passkeys, Verbindungstest und die Wartezeiten für alle Modelle oder ein einzelnes Modell. **Speichern** übernimmt beide Bereiche. Die Anmeldung erfolgt vor dem Öffnen des Chats.
 
 ## Modellauswahl und Aufgaben im Chat · v19.4
 
@@ -448,3 +448,26 @@ Das Bildmodell soll unleserliche Stellen mit `[unleserlich]` markieren, Fehlerme
 ## Zurückgestellte Arbeiten
 
 Die [Liste der offenen Praxistests](OFFENE_ARBEITEN.md) umfasst Bildanalyse, Chatfreigaben, GitHub, Google Kalender, Gmail, Google Drive und SSH. Die Weiterentwicklung von GitHub und Drive ist zurückgestellt. Bei GitHub stehen ein eigener Branch für geprüfte Änderungen und ein anschließender Pull Request aus. Die bisherige Funktion für gemeinsame Commits bleibt verfügbar.
+
+## Anmeldung und Passkeys · v22.0
+
+Nemo hat weiterhin einen gemeinsamen Zugang pro Installation. Jeder dafür registrierte Passkey öffnet denselben Datenbestand.
+
+1. Öffne Chat oder Aufgaben über HTTPS. Melde dich mit dem bisherigen App-Passwort an. Bei dieser Anmeldeart sendet der Browser es einmal im verschlüsselten HTTPS-Aufruf an den Worker. Spätere API-Aufrufe nutzen die Sitzung. Der frühere Zugang per Bearer-Passwort entfällt.
+2. Unter **Einstellungen → Verbindung & Limits** einen optionalen Gerätenamen eintragen und **Passkey hinzufügen** wählen. Die Einrichtung mit Geräte-PIN, Gesicht oder Fingerabdruck bestätigen. Für das Hinzufügen und Entfernen ist eine höchstens fünf Minuten alte Anmeldung erforderlich. Bei Bedarf abmelden und erneut anmelden.
+3. **Abmelden** beendet die Sitzung dieses Browsers, auch in weiteren geöffneten Nemo-Tabs. **Mit Passkey anmelden** verwendet die Gerätebestätigung ohne Übertragung des App-Passworts. Ein Passkey ist an die Website gebunden. Der private Schlüssel bleibt beim Passkey-Anbieter.
+4. Über **Entfernen** wird der Zugang für diesen Passkey gesperrt. Nemo beendet alle damit gestarteten Sitzungen. Den Eintrag im Passkey-Manager des Geräts kann man zusätzlich löschen. Für den Zugang bei Geräteverlust das App-Passwort sicher aufbewahren.
+
+### Sitzungen und lokale Daten
+
+- Der Worker signiert mit `jose` ein zehn Minuten gültiges Access-JWT. Bei jeder geschützten Anfrage prüft er Signatur, Gültigkeit und den Sitzungseintrag in D1. Das Abmelden wirkt dadurch auch vor Ablauf des JWT.
+- Das zufällige Refresh-Token gilt maximal 30 Tage ab Anmeldung. Der Browser sendet es nur an `/api/auth/`. Bei der Erneuerung wird es ersetzt. D1 enthält nur Prüfsummen der Refresh-Tokens. Die erneute Verwendung eines verbrauchten Tokens widerruft die betroffene Sitzung. Parallele Tabs stimmen die Erneuerung über Web Locks ab.
+- Die Sitzungscookies haben `Secure`, `HttpOnly` und `SameSite=Strict`. Die Anmelde-API prüft den Ursprung und verlangt JSON mit einem eigenen Header. Fehlversuche sind pro IP begrenzt. `SimpleWebAuthn` prüft die einmalige Challenge, die Domain, den Ursprung und die lokale Nutzerbestätigung.
+- Beim Laden entfernt Nemo das bisherige Feld `nc.cfg.pw`. Die Sitzungscookies sind für JavaScript unlesbar. Chatverlauf, Entwürfe und andere lokale Daten bleiben wie bisher im Browserprofil. Abmelden löscht diese Daten nicht. Auf einem fremden Gerät ein eigenes Browserprofil oder ein privates Fenster verwenden und danach schließen.
+- Die Gastseite `/geteilt` und die Schnittstellen für den SSH-Helfer behalten ihre separaten Berechtigungen. Der Service Worker entfernt die alten Nemo-Caches. Zum Öffnen von Chat und Aufgaben braucht es eine Verbindung.
+
+### Cloudflare und Betrieb
+
+Die vorhandenen Bindungen `APP_PASSWORD` und `DB` sind erforderlich. Der Worker erstellt seine Tabellen mit dem Präfix `auth_` und erzeugt einmalig 32 zufällige Bytes pro D1-Datenbank. Daraus, aus dem Worker-Secret `APP_PASSWORD`, einem optionalen zusätzlichen `JWT_SECRET` und dem Ursprung der Installation leitet er über HKDF den Signierschlüssel ab. Der fertige Schlüssel wird weder ins Repository geschrieben noch an den Browser gesendet. Beim Ändern der Secrets oder Wechsel der Domain gelten frühere Sitzungen und Passkeys dort nicht mehr. Die Anmeldung mit dem aktuellen App-Passwort bleibt möglich. Passkeys anschließend neu einrichten.
+
+Der Einstiegspunkt in `worker.js` prüft die Sitzung zentral vor den geschützten Routen. `auth.js` verarbeitet Anmeldung, Erneuerung und Passkeys. `session.client.js` übernimmt die Browserseite. [Wrangler](https://developers.cloudflare.com/workers/wrangler/) dient der lokalen Entwicklung, dem Build und der Veröffentlichung des Workers. Die Anwendungslogik läuft im Worker.

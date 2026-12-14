@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b6e78">
+<meta name="robots" content="noindex">
+<title>Anmelden · Nemo Chat</title>
+<link rel="icon" href="/icon-192.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<script src="/assets/nemo-session.js"></script>
+<script defer src="/assets/passkey.js"></script>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light dark;--bg:#f3f5f8;--card:white;--ink:#17232a;--sub:#546672;--line:#d5dfe5;--accent:#0b6e78;--err:#b02727}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1217;--card:#181f26;--ink:#f3f6f7;--sub:#abbcc9;--line:#38454e;--accent:#096c75;--err:#ff9898}}
+body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:18px;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{width:min(100%,400px);background:var(--card);border:1px solid var(--line);border-radius:24px;padding:clamp(20px,6vw,36px);box-shadow:0 12px 50px #102e4210}
+header,button,.divider{display:flex;align-items:center;gap:10px}
+header{font-weight:650}img{border-radius:10px}small{margin-left:auto;color:var(--sub);font-weight:400}
+h1{font-size:26px;margin:26px 0 16px;letter-spacing:-.7px}
+label{font-size:14px;font-weight:550}form>div{position:relative;margin:6px 0 16px}
+input,button{font:inherit;width:100%;border:1px solid var(--line);color:inherit;background:transparent;border-radius:12px;min-height:48px}
+button{font-weight:600;justify-content:center;cursor:pointer}button:disabled{opacity:.6;cursor:wait}button:hover{background:#8095a415}
+input{padding:10px 49px 10px 13px}#show{position:absolute;inset:0 0 0 auto;width:46px;color:var(--sub);border:0}
+#show[aria-pressed=true] path:last-child{display:none}
+svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+#signin{background:var(--accent);border:0;color:white}#signin:hover{filter:brightness(1.09)}
+.divider{margin:18px 0;color:var(--sub);font-size:13px}.divider:before,.divider:after{content:"";flex:1;height:1px;background:var(--line)}
+#notice{color:var(--err);margin-top:15px;font-size:14px}#notice:empty{margin:0}
+</style>
+</head>
+<body>
+<main>
+  <header><img src="/icon-192.png" width="36" height="36" alt="">Nemo Chat <small>v22.0</small></header>
+  <h1>Anmelden</h1>
+  <form id="login" method="post">
+    <input type="hidden" autocomplete="username" value="Nemo">
+    <label for="password">App-Passwort</label>
+    <div>
+      <input type="password" id="password" autocomplete="current-password" required>
+      <button id="show" type="button" aria-pressed="false" aria-label="Passwort anzeigen">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3.5"/><path d="M3 3l18 18"/></svg>
+      </button>
+    </div>
+    <button id="signin" disabled>Anmelden</button>
+  </form>
+  <div class="divider">oder</div>
+  <button type="button" id="passkey-login" disabled>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="7" r="4"/><path d="M1 21v-2a7 6 0 0 1 11-5M18 13v8l2-2-2-2 2-2-2-2"/><circle cx="18" cy="10" r="3"/></svg>
+    Mit Passkey anmelden
+  </button>
+  <div id="notice" role="status"></div>
+  <noscript>Bitte aktiviere JavaScript für die Anmeldung.</noscript>
+</main>
+</body>
+</html>

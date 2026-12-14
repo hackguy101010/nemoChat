@@ -114,8 +114,8 @@
     display('Lädt …');
     try {
       const suffix = pairing ? '?pairing=' + encodeURIComponent(pairing) : '';
-      const response = await fetch('/api/ssh-resource' + suffix, {
-        method, headers: { authorization: 'Bearer ' + cfg.pw }, signal: AbortSignal.timeout(15000)
+      const response = await nemoFetch('/api/ssh-resource' + suffix, {
+        method,  signal: AbortSignal.timeout(15000)
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Anfrage fehlgeschlagen (HTTP ' + response.status + ').');
@@ -347,7 +347,7 @@ function requestedRemoval(message, input) {
 }
 
 async function sshApi(path, options) {
-  const response = await fetch(path, { ...options, headers: { authorization: 'Bearer ' + cfg.pw, 'content-type': 'application/json' } });
+  const response = await nemoFetch(path, { ...options, headers: {  'content-type': 'application/json' } });
   const result = await response.json();
   if (!response.ok) throw new Error(result.error || 'SSH-Auftragsdienst meldet HTTP ' + response.status);
   return result;

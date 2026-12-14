@@ -1,3 +1,7 @@
+import { authApi, signedIn, unauthorized, cleanAuth } from './auth.js';
+import loginPage from './login.html';
+import sessionClient from './session.client.js';
+import passkeyBrowser from './node_modules/@simplewebauthn/browser/dist/bundle/index.umd.min.js';
 import { readBrowserPage, searchBrowserWikipedia, compareProductPage, cleanProductText, productProblem } from './browser-reader.js';
 import browserResearch from './browser-research.client.js';
 import { searchPlaces } from './maps.js';
@@ -35,6 +39,8 @@ const FILES = {"/manifest.webmanifest":{"t":"application/manifest+json; charset=
 FILES['/'] = {t:"text/html; charset=utf-8", b:chatPage.replace('/* VISION */',()=>visionClient).replace('<!-- SHARED VIEW -->',()=>sharedView).replace('/* CHAT SHARING */',()=>sharedClient+'\n'+shareOwner).replace('/* GITHUB */',()=>githubClient).replace('/* GMAIL */',()=>gmailClient).replace('/* GOOGLE CALENDAR */',()=>calendarClient).replace('/* GOOGLE DRIVE */',()=>driveClient).replace('/* PROJECT MEDIA */',()=>projectMedia).replace('/* CHAT AGENTS */',()=>chatAgents).replace('/* SSH RESOURCE */',()=>sshResourceClient).replace('/* BROWSER RESEARCH */',()=> 'const cleanProductText = ' + cleanProductText.toString() + ';\nconst productProblem = ' + productProblem.toString() + ';\n' + browserResearch)};
 FILES['/assets/task-planner.js'] = {t:'text/javascript; charset=utf-8', b:'const plannerMarkup = '+JSON.stringify(plannerMarkup)+';\n'+plannerClient};
 FILES['/assets/task-markdown.js'] = {t:'text/javascript; charset=utf-8', b:markdownBrowser + '\n;\n' + mathPlugin};
+FILES['/assets/nemo-session.js'] = {t:'text/javascript; charset=utf-8',b:sessionClient};
+FILES['/assets/passkey.js'] = {t:'text/javascript; charset=utf-8',b:passkeyBrowser};
 FILES['/sw.js'] = {t:'text/javascript; charset=utf-8', b:serviceWorker};
 FILES['/assets/shared-chat.js'] = {t:'text/javascript; charset=utf-8',b:sharedClient+'\nstartGuest();'};
 function guestPage() {
@@ -50,17 +56,18 @@ function asset(p) {
   const f = FILES[p === '/index.html' ? '/' : p];
   if (!f) return new Response('Nicht gefunden.', { status: 404 });
   const body = f.x ? Uint8Array.from(atob(f.x), c => c.charCodeAt(0)) : f.b;
-  return new Response(body, { headers: { 'content-type': f.t, 'cache-control': (p === '/sw.js' || p === '/assets/task-planner.js' || p === '/' || p === '/index.html') ? 'no-cache' : 'public, max-age=300' } });
+  return new Response(body, { headers: { 'content-type': f.t, 'cache-control': (p === '/sw.js' || p === '/assets/nemo-session.js' || p === '/assets/task-planner.js' || p === '/' || p === '/index.html') ? 'no-cache' : 'public, max-age=300' } });
 }
 const D = v => (typeof v === 'string' ? v : JSON.stringify(v));
 const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 
-async function authed(req, env) {
-  if (!env.APP_PASSWORD) return false;
-  const given = (req.headers.get('authorization') || '').replace(/^Bearer /, '');
-  const enc = new TextEncoder();
-  const [a, b] = await Promise.all([given, env.APP_PASSWORD].map(s => crypto.subtle.digest('SHA-256', enc.encode(s))));
-  return crypto.subtle.timingSafeEqual(a, b);
+async function privatePage(req,env,content){
+  const active=await signedIn(req,env);
+  const headers={'content-type':'text/html; charset=utf-8','cache-control':'private, no-store',
+    'x-content-type-options':'nosniff','referrer-policy':'no-referrer',
+    'content-security-policy':"frame-ancestors 'self'; base-uri 'none'"};
+  if(!active)headers['content-security-policy']="default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+  return new Response(active?content:loginPage,{headers});
 }
 
 const lookupRoutes = new Map([
@@ -74,17 +81,22 @@ export default {
   async scheduled(controller, env) {
     await runScheduledTasks(env, controller.scheduledTime);
     await sendTaskNotifications(env.DB);
+    if(new Date(controller.scheduledTime).getUTCMinutes()===0)await cleanAuth(env);
   },
   async fetch(req, env) {
-    const { pathname } = new URL(req.url);
-    if (pathname === '/aufgaben' || pathname === '/aufgaben/') return new Response(plannerPage, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' } });
+    const {pathname,origin}=new URL(req.url);
+    if(pathname==='/'||pathname==='/index.html')return privatePage(req,env,FILES['/'].b);
+    if(pathname==='/aufgaben'||pathname==='/aufgaben/')return privatePage(req,env,plannerPage);
     if (pathname === '/geteilt' || pathname === '/geteilt/') return guestPage();
     if (!pathname.startsWith('/api/')) return asset(pathname);
     if (pathname === '/api/shared') return chatShares(req,env,false);
     if (pathname === '/api/ssh-agent') return helperSshCommands(req, env.DB);
     if (pathname === '/api/ssh-report') return receiveSshReport(req, env.DB);
     if (pathname === '/api/github/callback' && req.method === 'GET') return finishGitHub(req,env);
-    if (!(await authed(req, env))) return J({ error: 'Passwort fehlt oder ist falsch.' }, 401);
+    if(pathname.startsWith('/api/auth/'))return authApi(req,env,pathname.slice('/api/auth/'.length));
+    if((req.headers.has('origin')&&req.headers.get('origin')!==origin)||req.headers.get('sec-fetch-site')==='cross-site')
+      return J({error:'Unzulässige Anfrage.'},403);
+    if(!await signedIn(req,env))return unauthorized();
     if (pathname === '/api/shares') return chatShares(req,env,true);
     if (pathname === '/api/github' || pathname === '/api/github/account') {
       if (req.method !== 'POST' || (req.headers.has('origin') && req.headers.get('origin')!==new URL(req.url).origin))

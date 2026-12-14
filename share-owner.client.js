@@ -6,7 +6,7 @@ function showSharedBar() {
   const sheet=$('#share-dialog'),panel=$('#shared-dialog'),preview=$('#share-preview'),status=$('#share-feedback'),
     title=$('#share-title'),ack=$('#share-checked'),create=$('#share-create'),link=$('#share-url');
   let session=null,clean=null,epoch=0;
-  const owner=(body,signal)=>shareRequest('/api/shares','Bearer '+cfg.pw,body,signal);
+  const owner=(body,signal)=>shareRequest('/api/shares',null,body,signal);
   const role=()=>sheet.querySelector('[name=share-role]:checked').value;
   const date=t=>new Date(t).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'});
   function note(text,error=false) {
@@ -14,7 +14,6 @@ function showSharedBar() {
     if(error) status.scrollIntoView({block:'nearest'});
   }
   async function index() {
-    if(!cfg.pw)return;
     const start=++epoch;
     try {
       const result=await owner({action:'index'},AbortSignal.timeout(10000));
@@ -130,7 +129,6 @@ function showSharedBar() {
     $('#share-options').hidden=true;clearLink();ack.checked=false;
     sheet.showModal();sheet.querySelector('.sheet-body').scrollTop=0;
     run(s,async()=>{
-      if(!cfg.pw)throw Error('Hinterlege zuerst dein App-Passwort in den Einstellungen.');
       await load(s);if(s===session)note('');
     });
   };
