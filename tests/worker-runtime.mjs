@@ -135,6 +135,12 @@ export default {
 
         // Exercise automatic tool planning, a real internal Hono map request
         // and a second invocation using D1, without a browser to drive it.
+        // The user already had ten messages by the time the tools ran.
+        // Use enough distinct terms for D1's compound SELECT limit to matter.
+        await env.DB.batch(Array.from({length:10},(_,i)=>env.DB.prepare(
+          "INSERT INTO agent_entries(space,kind,created,body) VALUES('personal','user',?,?)"
+        ).bind(tick+i,'Vorheriger Auftrag '+i)));
+        await env.DB.prepare("INSERT INTO agent_terms(space,term,seq) SELECT space,'karte',min(seq) FROM agent_entries WHERE space='personal'").run();
         let lookups=0,answers=0;
         globalThis.fetch=async(url,init)=>{
           const u=new URL(url);
@@ -148,10 +154,11 @@ export default {
           if(data.planning)return Response.json({choices:[{message:{content:JSON.stringify({actions:[
             {tool:'map',args:{from:'Dresden',to:'Leipzig'}}]})}}]});
           check(data.context.sources.map.text.includes('Luftlinie'),'Tool result lost before answer');
+          check(data.context.recent.length===10&&data.context.older[0]?.body==='Vorheriger Auftrag 0','Older match missing');
           answers++;
           return Response.json({choices:[{message:{content:'Beide Orte sind auf der Karte.'}}]});
         };
-        await send(await current(),'send',{text:'Zeige Dresden und Leipzig auf einer Karte.',tool:'auto'});
+        await send(await current(),'send',{text:'Zeige Dresden und Leipzig mit Sehenswürdigkeiten, Entfernung, Stadtführung, Museen, Altstadt, Bahnhof, Tagesausflug und Karte.',tool:'auto'});
         await worker.scheduled({scheduledTime:tick+1000},env,ctx);
         const plan=await current();
         check(plan.job?.pending==='map'&&!lookups,'Unexpected map access');
@@ -160,7 +167,7 @@ export default {
         check((await current()).job?.stage==='answer'&&lookups===2&&!answers,'Missing map checkpoint');
         await worker.scheduled({scheduledTime:tick+121000},env,ctx);
         const result=await current();
-        check(!result.job&&answers===1&&lookups===2&&JSON.parse(result.entries.at(-1).places).length===2,'Map or model retry error');
+        check(!result.job&&answers===1&&lookups===2&&JSON.parse(result.entries.at(-1).places).length===2,'Map or model retry error · '+result.entries.at(-1).body.slice(0,120));
         await send(result,'clear');
       }finally{globalThis.fetch=original;delete env.NVIDIA_API_KEY}
     }

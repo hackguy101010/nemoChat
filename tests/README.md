@@ -118,3 +118,9 @@ Mit `node --test --test-name-pattern='Agent workspace|Routing runs|Routing requi
 `node --test --test-name-pattern='Agent |Routing runs|Routing requires' tests/browser.test.mjs` testet den Weg von der Planung bis zur Antwort. Der Ausflug Dresden–Leipzig nutzt lokale Testantworten von Geocodierung, Wetter, Routing, Verkehrsdaten, Websuche und NVIDIA. Die Browserprüfung wartet auf alle vier Freigaben und simuliert zwei ausgefallene Modelle vor einer erfolgreichen Textantwort. Andere Fälle prüfen den vollständigen Modellausfall mit erhaltener Karte, fehlende Websuche, gesperrte Funktionen, Widerruf nach dem Abruf, native Aufrufe und die Anzeige des Fehlerorts ohne vertraulichen Antworttext.
 
 Im Test `Routing runs` führt der gebaute Worker die interne Kartensuche mit zwei Testorten aus. Ein weiterer Zeitgeberaufruf liest den gespeicherten Stand aus temporärer D1 und erstellt die Antwort, ohne nochmals die Ortsdaten abzurufen.
+
+## Agentenantworten · v29.1
+
+`node --test --test-name-pattern='Agent |Routing runs' tests/browser.test.mjs` schließt den Fall mit zehn vorherigen Beiträgen und einer langen Suchanfrage ein. Die Prüfung in `workerd` ist wichtig, weil die lokale Node-SQLite-Datenbank die frühere Abfrage mit mehr als fünf SELECT-Teilen akzeptiert. Der Test mit dem Ausflugsauftrag prüft zusätzlich die vier Dienste und die Karte im bestehenden Projekt.
+
+Die Chromium-Prüfung simuliert drei Modellantwortteile für ein GNOME-Projekt mit insgesamt mehr als 18.000 Zeichen. Kontrolliert werden die vollständigen Codeblöcke, die Übergänge, eine einmalige Projektfreigabe und die automatische Fortsetzung. Weitere Tests prüfen das Abbrechen, unterbrochenes JSON, die Obergrenze und den Schutz interner Denkinhalte.

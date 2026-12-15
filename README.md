@@ -14,7 +14,7 @@ Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) e
 
 Nur der ausgewählte Zugang geht bei der Anmeldung über Cloudflare an die Website. Das Masterpasswort bleibt lokal. Nemo hält die Anmeldefelder vom Modell fern. Nach der Anmeldung erhält der angezeigte Modellanbieter sichtbare Seiteninhalte für den Auftrag. Verwende nur vertrauenswürdige Websites.
 
-## KI-Agent · v28.1
+## KI-Agent · v29.1
 
 Öffne **KI-Agent** in der Seitenleiste oder [direkt in Nemo](https://nemo-chat.hackguy-101010.workers.dev/#agent). Wähle **Persönlich** oder ein Projekt. Jeder Bereich hat einen eigenen Verlauf, eigene Freigaben und ein eigenes Gedächtnis. Ein Klick auf **Zum Chat** bringt dich zu deinem bisherigen Chatentwurf zurück.
 
@@ -28,6 +28,10 @@ Nur der ausgewählte Zugang geht bei der Anmeldung über Cloudflare an die Websi
 Probiere im KI-Agenten „Plane einen Tagesausflug von Dresden nach Leipzig. Berücksichtige Wetter, Verkehr und Sehenswürdigkeiten und zeige mir die Entfernung auf der Karte.“ Bei der Einstellung **Nachfragen** siehst du die Freigaben für Wetter, Verkehr, Karte und Websuche nacheinander. Mit **Einmal freigeben** gibst du sie für diesen Auftrag frei. Erst nach allen erforderlichen Freigaben beginnt der Abruf. Bei zwei gefundenen Orten kannst du über **Karte öffnen** die Luftlinie ansehen. Die Fahrstrecke kann davon abweichen.
 
 Der Status unterscheidet **Werkzeugwahl**, **Werkzeugabruf** und **Antwort**. Nach dem Abruf speichert Nemo die Ergebnisse für die Antwort zwischen. Der Wechsel auf ein anderes Modell wiederholt die Werkzeugaufrufe nicht. Fällt ein einzelner Dienst aus, zeigt Nemo einen Hinweis zur betroffenen Quelle. Scheitert die abschließende KI-Antwort, können vorhandene Karten, Wetter- und Verkehrsangaben oder öffentliche Fundstellen trotzdem beim Status stehen. Solche Daten sind noch keine Zusammenfassung durch die KI.
+
+Ab v29.1 funktioniert die Suche in älteren Beiträgen auch bei langen Aufträgen mit vielen Suchbegriffen. Du kannst einen zuvor abgebrochenen Auftrag im selben Projekt erneut senden. Dein Verlauf und deine Freigaben bleiben erhalten. Für einmalig freigegebene Werkzeuge fragt Nemo beim neuen Auftrag erneut nach.
+
+Wenn der Modelldienst mitten in einer normalen Agentenantwort sein Längenlimit meldet, erscheint **Fortsetzung der Antwort**. Nemo kann die Ausgabe bis zu zweimal automatisch fortsetzen. Bereits abgerufene Werkzeugdaten werden dabei wiederverwendet. Du kannst die Bearbeitung jederzeit mit **Stopp** beenden. Prüfe bei erzeugtem Code, ob die Dateien vollständig und die Übergänge korrekt sind.
 
 Bei einem Fehler helfen die angezeigte Phase, Modellname und gegebenenfalls HTTP-Status zur Eingrenzung. Keine Schlüssel oder privaten Inhalte weitergeben. Bei weiterhin angezeigter alter Versionsnummer die Seite neu laden. Alte Fehlermeldungen bleiben im Verlauf erhalten. Ein bereits beendeter Auftrag startet durch das Update nicht automatisch neu.
 

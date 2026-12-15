@@ -125,13 +125,21 @@ export async function context(db,row,goal){
   const keys=terms(goal,12);
   let older=[];
   if(row.state.remember&&recent.length===10&&keys.length){
-    const matches=keys.map(()=>`SELECT seq FROM (SELECT seq FROM agent_terms
-      WHERE space=? AND term=? AND seq<? ORDER BY seq DESC LIMIT 24)`);
-    const query=`WITH matches AS (`+matches.join(' UNION ALL ')+`),
+    // D1 permits only five terms per compound SELECT. Drive an indexed,
+    // bounded lookup per word from JSON instead of building a UNION per word.
+    const query=`WITH matches AS (
+        SELECT hit.value AS seq FROM json_each(?) word
+        CROSS JOIN json_each((
+          SELECT json_group_array(seq) FROM (
+            SELECT seq FROM agent_terms
+            WHERE space=? AND term=word.value AND seq<? ORDER BY seq DESC LIMIT 24
+          )
+        )) hit
+      ),
       best AS (SELECT seq FROM matches GROUP BY seq ORDER BY count(*) DESC,seq DESC LIMIT 4)
       SELECT seq,kind,created,body FROM agent_entries
       WHERE space=? AND seq IN (SELECT seq FROM best) ORDER BY seq`;
-    older=(await db.prepare(query).bind(...keys.flatMap(k=>[row.id,k,recent.at(-1).seq]),row.id).all()).results;
+    older=(await db.prepare(query).bind(JSON.stringify(keys),row.id,recent.at(-1).seq,row.id).all()).results;
   }
   for(const entry of older){
     const lower=entry.body.toLowerCase();

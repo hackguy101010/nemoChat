@@ -6712,6 +6712,101 @@ async function dayTripFixture(t,reply){
   return {...f,get,travel};
 }
 
+const agentChunk=(content,finish_reason='stop')=>Response.json({choices:[{message:{content},finish_reason}]});
+
+test('Agent day trip completes in an established project with many search terms and exactly one set of tool calls',async t=>{
+  const f=await agentFixture(t,()=>agentChunk('Am Vormittag die Altstadt, nachmittags das Museum.'));
+  const travel=attachTripServices(t);
+  const id=await f.project('KI Chat GNOME Extension','GNOME 51.2');
+  await f.get(id);
+  await f.env.DB.batch(Array.from({length:11},(_,i)=>f.env.DB.prepare(
+    "INSERT INTO agent_entries(space,kind,created,body) VALUES(?,'user',?,?)"
+  ).bind(id,Date.now()+i,'Projektfrage '+i)));
+  await f.env.DB.prepare("INSERT INTO agent_terms(space,term,seq) SELECT space,'leipzig',min(seq) FROM agent_entries WHERE space=?").bind(id).run();
+  const get=()=>f.get(id);
+  await f.post(await f.send(await get(),agentTrip,{tool:'auto'}),'advance');
+  let s=await get();
+  for(let i=0;i<4;i++)s=await f.post(s,'approve',{tool:s.job.pending,scope:'once'});
+  await f.post(s,'advance');
+  const before=travel.calls.length;
+  await f.post(await get(),'advance');
+  s=await get();
+  assert.equal(s.job,null);
+  assert.equal(s.entries.at(-1).kind,'answer');
+  assert.match(s.entries.at(-1).body,/Altstadt/);
+  assert.equal(JSON.parse(s.entries.at(-1).places).length,2);
+  assert.equal(f.calls[0].context.older[0].body,'Projektfrage 0');
+  assert.equal(f.queries.length,1);
+  assert.equal(travel.calls.length,before);
+});
+
+test('Agent resumes a long GNOME response in Chromium, preserving code fences and the final file',async t=>{
+  const parts=['metadata.json\n~~~json\n{}\n~~~\n\nextension.js\n~~~js\n'+'// Zeile\n'.repeat(1400),
+    '  const api = true;\n'+'// Zeile\n'.repeat(800),'~~~\n\nprefs.js\n~~~js\nconst settings = {};\n~~~'].map(s=>s.replaceAll('~~~',String.fromCharCode(96).repeat(3)));
+  const prompts=[];
+  const f=await agentFixture(t,(d,payload)=>{
+    if(d.planning)return {actions:[{tool:'project'}],limit:1};
+    prompts.push(payload);
+    return agentChunk(parts[prompts.length-1],prompts.length===3?'stop':'length');
+  });
+  const id=await f.project('GNOME','GNOME 51.2 und Keyring');
+  const {page}=await openChat(t);await f.route(page);
+  await page.goto(base+'/agent#'+id);
+  await page.fill('#text','Erstelle metadata.json, extension.js und prefs.js für GNOME Shell mit konfigurierbarer API.');
+  await page.click('#send');
+  await page.click('[data-scope=once]');
+  await page.waitForSelector('article.answer',{timeout:12000});
+  const state=await f.get(id);
+  assert.equal(state.job,null);
+  assert.equal(state.entries.at(-1).body,parts.join(''));
+  assert.equal(await page.locator('article.answer pre code').count(),3);
+  assert.equal(prompts.length,3);
+  assert.equal(prompts[1].messages.at(-2).content,parts[0]);
+  assert.equal(prompts[2].messages.at(-2).content,parts[0]+parts[1]);
+  assert.ok(prompts.every(p=>p.model==='moonshotai/kimi-k3.1-pro'));
+  assert.equal(state.permissions.project,'ask');
+  assert.equal(f.calls.filter(c=>c.planning).length,1);
+});
+
+test('Agent continues a partial JSON response without reusing tools, exposing reasoning or overriding stop',async t=>{
+  let round=0;
+  const f=await dayTripFixture(t,()=>++round===2?agentChunk('Leipzig."}'):
+    agentChunk('<think>internal only</think>{"text":"Besuche ','length'));
+  await f.post(await f.get(),'advance');
+  const halfway=await f.get();
+  assert.ok(halfway.job.continuing);
+  assert.doesNotMatch(JSON.stringify(halfway),/internal only|Besuche /);
+  const calls=f.travel.calls.length;
+  await f.tick(Date.now()+61000);
+  const result=await f.get();
+  assert.equal(result.entries.at(-1).body,'Besuche Leipzig.');
+  assert.equal(JSON.parse(result.entries.at(-1).places).length,2);
+  assert.equal(f.travel.calls.length,calls);
+  assert.equal(f.queries.length,1);
+  await f.post(await f.send(result,'Schreibe Code'),'advance');
+  const next=await f.get();
+  assert.ok(next.job.continuing);
+  await f.post(next,'stop',{key:next.job.key});
+  await f.tick(Date.now()+121000);
+  assert.equal(round,3);
+  assert.equal((await f.get()).job,null);
+});
+
+test('Agent bounds length continuations and never treats unclosed thinking as an answer',async t=>{
+  const f=await agentFixture(t,({goal})=>agentChunk(goal==='Hallo'?'<think>hidden text':'Textstück','length'));
+  let state=await f.send(await f.get(),'Programmieren');
+  for(let i=0;i<3;i++){
+    await f.post(state,'advance');
+    state=await f.get();
+  }
+  assert.equal(state.job,null);
+  assert.match(state.entries.at(-1).body,/Längenlimit/);
+  await f.post(await f.send(state,'Hallo'),'advance');
+  state=await f.get();
+  assert.equal(state.job,null);
+  assert.doesNotMatch(JSON.stringify(state),/hidden text|Textstück/);
+});
+
 test('Agent day trip retains the map and public results when synthesis fails',async t=>{
   const f=await dayTripFixture(t,()=>new Response('private response body',{status:503}));
   let row=await f.get();
