@@ -122,7 +122,7 @@ const apiModels=(()=>{
         if(data.ref&&cfg.modelWaits)delete cfg.modelWaits[data.ref];
         if(activeModel()===previous)selectChatModel(result.selected);
       }else if(cfg.chatProfile===data.ref)selectChatModel(cfg.model);
-      if($('#dg').open)showModelWait();
+      if($('#dg').open)changeWaitModel(data.ref,result.selected);
       if(id===view&&dialog.open)dialog.close();
     }catch(error){
       if(id===view&&dialog.open)status.textContent=error.message||'Speichern fehlgeschlagen.';

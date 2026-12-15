@@ -488,8 +488,6 @@ button.p:hover{filter:brightness(1.09)}
 #dg{width:min(552px,94vw)}
 #dg .sheet-layout{height:min(656px,calc(var(--ceiling) - 2px))}
 #dg .sheet-body{flex:1}
-#dg [role=tablist]{grid-template-columns:1.3fr 1.3fr 1fr .85fr}
-@media(max-width:520px){#dg [role=tablist]{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .plugin-hint{padding:10px 12px;border-radius:10px;background:var(--wash);color:var(--ink);font-size:14px}
 .plugin-active :is(#gh-foot small,#gh-edit,#gmail-reply,#gmail-compose,.manual-hint){display:none!important}
 #toolsPanel button[hidden]{display:none}
@@ -534,10 +532,8 @@ button.p:hover{filter:brightness(1.09)}
 .settings-tabs{margin:0 var(--gutter);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;background:var(--bg);border:1px solid var(--line);border-radius:13px}
 .settings-tabs button[role=tab],#voice-filters button{padding:6px;min-height:38px;border-color:transparent;color:var(--subtle)}
 .settings-tabs button[role=tab][aria-selected=true],#voice-filters button[aria-pressed=true]{background:var(--panel);color:var(--accent);box-shadow:0 1px 4px #07162b21;border:1px solid var(--line)}
-#dg .settings-tabs{grid-template-columns:repeat(6,minmax(0,1fr))}
-#dg .settings-tabs button{grid-column:span 2}
-#dg .settings-tabs button:nth-child(-n+3){grid-column:span 2}
-@media(max-width:450px){#dg .settings-tabs button[role=tab]{grid-column:span 3}}
+#dg .settings-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:450px){#dg .settings-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #assistant-pane .sheet-option{margin:0}
 #assistant-pane,#assistant-rules,#assistant-grants{gap:9px;overflow-wrap:anywhere}
 #assistant-pane h4{margin:10px 0 0}
@@ -609,6 +605,17 @@ button.p:hover{filter:brightness(1.09)}
   .nemo-sheet{--ceiling:96dvh}
   .sheet-head,.sheet-foot,#dg .sheet-head{padding-block:7px}
   .sheet-mark{width:30px;height:30px}
+  #dg{--gutter:12px}
+  #dg .settings-tabs{display:flex;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin}
+  #dg .settings-tabs button[role=tab]{flex:1 0 auto;min-height:34px;padding:5px 6px;font-size:13px;white-space:nowrap}
+  #dg .sheet-body{padding-block:10px;gap:12px;scroll-padding-block:8px}
+  #dg .sheet-foot{padding-block:5px}
+  #dg .sheet-option{padding-block:9px}
+}
+@media(max-height:290px){
+  #dg .sheet-head{padding-block:2px}
+  #dg .sheet-mark{display:none}
+  #dg .sheet-foot button{min-height:34px;padding-block:5px}
 }
 @media(prefers-reduced-motion:no-preference){
   .sheet-switch:before{transition:transform .15s ease}
@@ -903,7 +910,7 @@ button.p:hover{filter:brightness(1.09)}
   <div id="list"></div>
   <footer>
     <button id="cfgb" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-settings"/></svg>Einstellungen</button>
-    <span class="ver">v29.5</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
+    <span class="ver">v29.6</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
   </footer>
 </aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
@@ -3798,24 +3805,44 @@ function settingsTab(current){
     tab.setAttribute('aria-selected',String(selected));tab.tabIndex=selected?0:-1;
     document.getElementById(tab.getAttribute('aria-controls')).hidden=!selected;
   }
+  const strip=current.parentElement;
+  if(strip.scrollWidth>strip.clientWidth){
+    const item=current.getBoundingClientRect(),box=strip.getBoundingClientRect();
+    strip.scrollLeft+=item.left+item.width/2-box.left-box.width/2;
+  }
 }
 for(const tab of tabs){
   tab.onclick=()=>settingsTab(tab);
   tab.onkeydown=e=>{
-    if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+    if(e.altKey||e.ctrlKey||e.metaKey||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(e.key))return;
+    const vertical=e.key==='ArrowDown'||e.key==='ArrowUp';
+    const columns=vertical?tabs.filter(t=>t.offsetTop===tab.offsetTop).length:1;
+    if(columns===tabs.length)return;
     e.preventDefault();
-    const next=e.key==='Home'?tabs[0]:e.key==='End'?tabs.at(-1):tabs[(tabs.indexOf(tab)+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length];
+    const delta=e.key==='ArrowRight'||e.key==='ArrowDown'?columns:-columns;
+    const next=e.key==='Home'?tabs[0]:e.key==='End'?tabs.at(-1):tabs[(tabs.indexOf(tab)+delta+tabs.length)%tabs.length];
     settingsTab(next);next.focus();
   };
 }
+new ResizeObserver(()=>{
+  if(settings.open)settingsTab(tabs.find(tab=>tab.getAttribute('aria-selected')==='true'));
+}).observe(settings.querySelector('.settings-tabs'));
 for(const x of document.querySelectorAll('.sheet-x'))x.onclick=()=>x.closest('dialog').close();
 function settingsModel(){
   const value=$('#md').value.trim();
   return value===cfg.model?activeModel():value;
 }
+const waitDrafts=new Map();
+function changeWaitModel(oldRef,newRef){
+  if(oldRef&&waitDrafts.has(oldRef)){
+    if(newRef)waitDrafts.set(newRef,waitDrafts.get(oldRef));
+    waitDrafts.delete(oldRef);
+  }
+  showModelWait();
+}
 function showModelWait(){
   const id=settingsModel()||ULTRA;
-  const value=cfg.modelWaits?.[id];
+  const value=waitDrafts.has(id)?waitDrafts.get(id):cfg.modelWaits?.[id];
   $('#model-wait-label').textContent=modelNames.get(id)||id;
   $('#model-wait').value=validWait(value)?value:'';
   $('#model-wait').placeholder=$('#chat-wait').value;
@@ -3840,10 +3867,16 @@ function resetConnection(){
 const themes=[...settings.querySelectorAll('input[name=theme]')];
 for(const option of themes)option.onchange=()=>nemoTheme(option.value);
 settings.addEventListener('close',()=>{
-  if(!settings.open){resetConnection();nemoTheme(cfg.theme)}
+  if(!settings.open){waitDrafts.clear();resetConnection();nemoTheme(cfg.theme)}
 });
 $('#md').oninput=()=>{showModelWait();resetWaitError()};
-$('#chat-wait').oninput=$('#model-wait').oninput=resetWaitError;
+$('#chat-wait').oninput=resetWaitError;
+$('#model-wait').oninput=event=>{
+  const field=event.target,id=settingsModel()||ULTRA;
+  if(field.validity.valid)waitDrafts.set(id,field.value===''?null:field.valueAsNumber);
+  else waitDrafts.delete(id);
+  resetWaitError();
+};
 $('#tp').oninput=showTemperature;
 let settingsDirty=false;
 settings.addEventListener('input',()=>{settingsDirty=true});
@@ -3853,6 +3886,7 @@ function syncSuggestionSwitch(){
 }
 $('#memory-enabled').onchange=$('#memory-suggestions').onchange=syncSuggestionSwitch;
 function openCfg(msg){
+  waitDrafts.clear();
   assistant.settings();
   speechPlayer.prepareSettings();
   settingsDirty=false;
@@ -3888,8 +3922,9 @@ $('#sv').onclick=()=>{
     invalid.focus();$('#wait-error').scrollIntoView({block:'nearest'});return;
   }
   if(!assistant.commit())return;
-  const modelWaits={...cfg.modelWaits,[id]:override.valueAsNumber};
-  if(override.value==='')delete modelWaits[id];
+  waitDrafts.set(id,override.value===''?null:override.valueAsNumber);
+  const modelWaits={...cfg.modelWaits,...Object.fromEntries(waitDrafts)};
+  for(const [model,value] of waitDrafts)if(value===null)delete modelWaits[model];
   cfg={...cfg,theme:themes.find(option=>option.checked).value,
     memoryEnabled:$('#memory-enabled').checked,memorySuggestions:$('#memory-suggestions').checked,
     memoryAutoHistory:$('#memory-auto-history').checked,fileMemoryEnabled:$('#file-memory-enabled').checked,

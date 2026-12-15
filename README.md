@@ -138,6 +138,8 @@ Unter **Einstellungen → Aussehen** kannst du **Hell**, **Dunkel** oder **Syste
 
 ## Wartelimit · v25.5
 
+In niedrigen Fenstern lassen sich die Tabs seitlich bewegen. In mehrzeiligen Ansichten funktionieren auch die Pfeiltasten nach oben und unten. Änderungen an mehreren Wartelimits bleiben bis zum Speichern oder Abbrechen erhalten.
+
 Unter **Einstellungen → Modell & Antworten → Wartelimit** legst du die Wartezeit für alle Modelle fest. Im zweiten Feld kannst du für das ausgewählte Modell eine andere Zeit angeben. Lass es leer, um das allgemeine Limit zu verwenden.
 
 ## Hinweise und Bestätigungen · v25.4

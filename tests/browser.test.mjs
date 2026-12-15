@@ -201,6 +201,57 @@ test('Nemo dialogs validate the settings tabs, preserve values and support keybo
   await page.waitForSelector('#dg',{state:'hidden'});
 });
 
+test('Nemo dialogs retain separate wait drafts by model, clear overrides and discard cancelled edits',async t=>{
+  const {page}=await openChat(t);
+  const kimi='moonshotai/kimi-k3.1-pro',ultra='nvidia/nemotron-3-ultra-550b-a55b';
+  await page.click('#cfgb');
+  await page.fill('#model-wait','145');
+  await page.fill('#md',kimi);
+  assert.equal(await page.inputValue('#model-wait'),'');
+  await page.fill('#model-wait','57');
+  await page.fill('#md','');
+  assert.equal(await page.inputValue('#model-wait'),'145');
+  await page.click('#sv');
+  const waits=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('nc.cfg')).modelWaits);
+  assert.deepEqual(await waits(),{[ultra]:145,[kimi]:57});
+  await page.click('#cfgb');await page.fill('#model-wait','');
+  await page.fill('#md',kimi);await page.fill('#model-wait','260');
+  await page.fill('#md','');
+  assert.equal(await page.inputValue('#model-wait'),'');
+  await page.click('#cx');
+  await page.click('#cfgb');
+  assert.equal(await page.inputValue('#model-wait'),'145');
+  await page.fill('#model-wait','');await page.fill('#md',kimi);
+  assert.equal(await page.inputValue('#model-wait'),'57');
+  await page.click('#sv');
+  assert.deepEqual(await waits(),{[kimi]:57});
+});
+
+test('Nemo dialogs keep the selected tab and the active pane usable on short screens',async t=>{
+  const {page}=await openChat(t);
+  await page.click('#cfgb');
+  await page.press('#model-tab','ArrowDown');
+  await page.waitForSelector('#appearance-tab:focus');
+  await page.setViewportSize({width:320,height:560});
+  await page.press('#appearance-tab','ArrowDown');
+  await page.waitForSelector('#tools-tab:focus');
+  for(const [width,height] of [[640,320],[320,280]]){
+    await page.setViewportSize({width,height});
+    await page.waitForFunction(()=>document.querySelector('#tools-pane').clientHeight>=110);
+    for(const key of ['Home','End']){
+      await page.keyboard.press(key);
+      const active=page.locator('#dg [aria-selected=true]');
+      assert.equal(await active.getAttribute('id'),key==='Home'?'model-tab':'tools-tab');
+      assert.ok(await active.evaluate(el=>{
+        const outer=el.parentElement.getBoundingClientRect(),box=el.getBoundingClientRect();
+        return box.left>=outer.left&&box.right<=outer.right;
+      }));
+      const bottom=await page.locator('#sv').boundingBox();
+      assert.ok(bottom.y+bottom.height<=height);
+    }
+  }
+});
+
 test('Nemo dialogs fit narrow screens, cancel destructive actions and guide first login',async t=>{
   const page=await dialogChat(t,true);
   await page.setViewportSize({width:320,height:500});

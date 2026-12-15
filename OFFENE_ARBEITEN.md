@@ -1,8 +1,10 @@
 # Offene Praxistests
 
-Stand v29.5 · 15. Dezember 2026
+Stand v29.6 · 15. Dezember 2026
 
 ## Prüfungen bestehender Funktionen
+
+- [x] **v29.6 · Einstellungen bei wenig Platz und Wartelimits pro Modell.** Tastatur und sichtbare Felder bei 320 × 280 und 640 × 320 Pixeln geprüft. Modellspezifische Zeiten für Kimi und Nemotron gewechselt, entfernt, verworfen und gespeichert.
 
 - [x] **v29.5 · Berechtigungen und Aktualisierung geteilter Chats.** In getrennten Browserfenstern für Eigentümer und Gäste geprüft. Die Anzeige bleibt beim Rollenwechsel eindeutig und verschwindet nach dem Widerruf. Verzögerte Abfragen und ein vorübergehender Verbindungsfehler verursachten keine doppelten Beiträge.
 

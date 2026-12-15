@@ -6,6 +6,8 @@ Stand 15. Dezember 2026 · Diese Übersicht enthält geplante Erweiterungen und 
 
 ### Verbesserungen bestehender Funktionen
 
+- [x] **v29.6 · Einstellungen bei wenig Platz und Wartelimits pro Modell.** In niedrigen Fenstern lassen sich die Tabs seitlich bewegen. In mehrzeiligen Ansichten funktionieren auch die Pfeiltasten nach oben und unten. Änderungen an mehreren Wartelimits bleiben bis zum Speichern oder Abbrechen erhalten.
+
 - [x] **v29.5 · Berechtigungen und Aktualisierung geteilter Chats.** Beim Kopieren zeigt Nemo die Rolle, Kurzkennung und Laufzeit des erstellten Links. Neue Einstellungen gelten für den nächsten Link. Nach dem Senden lädt der gemeinsame Chat die Beiträge sofort, auch wenn eine ältere Abfrage noch läuft.
 
 - [x] **v29.4 · Eigene API-Modelle.** Der Dialog prüft die Adresse vor der Schlüsseleingabe. Nach einem Ladefehler lässt sich die Liste direkt erneut abrufen. Eine verspätete Antwort kann weder ein neues Formular zurücksetzen noch eine spätere Modellwahl überschreiben.
