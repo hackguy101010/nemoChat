@@ -38,7 +38,7 @@ const cloudWindow=(()=>{
     dialog.classList.toggle('is-open',active);
     dialog.classList.toggle('cb-working',!!(s.auto||s.pending));
     el('run').lastChild.textContent=s.started?'Fortsetzen':'Nemo starten';
-    el('badge').textContent=s.pending?'Freigabe nötig':s.auto?'Nemo aktiv':s.handoff?'Übernahme':active?'Manuell':'Cloudflare';
+    el('badge').textContent=s.retry?'Wartet':s.pending?'Freigabe nötig':s.auto?'Nemo aktiv':s.handoff?'Übernahme':active?'Manuell':'Cloudflare';
     el('end').textContent=active?'Beenden':'Schließen';
     el('start').textContent=!active&&task.value.trim()?'Öffnen & starten':'Öffnen';
     el('start').disabled=bar.disabled=!!(locked||s.handoff);
@@ -77,7 +77,7 @@ const cloudWindow=(()=>{
   }
   function finish(data){
     const s=current;if(!s)return;
-    current=null;clearTimeout(s.expiry);s.ai?.abort();s.signal?.removeEventListener('abort',cancel);
+    current=null;clearTimeout(s.expiry);s.retry?.abort();s.ai?.abort();s.signal?.removeEventListener('abort',cancel);
     s.pending?.resolve(null);
     release(s.handle);forget();dialog.close();dialog.classList.remove('cb-inline','cb-working');
     home.after(dialog);
@@ -144,6 +144,28 @@ const cloudWindow=(()=>{
     else if(frame.login)note('Anmeldung erkannt. Du kannst den Zugang für dieses Ziel freigeben oder live übernehmen.');
     else note();
   }
+  function limitNotice(result,start){
+    let text=result.error;
+    if(result.retryAt>Date.now()){
+      const at=new Date(result.retryAt).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'medium'});
+      text+=' Versuche es ab '+at+' Uhr Ortszeit erneut.';
+    }else if(result.limit!=='concurrent')text+=' Bitte später erneut versuchen.';
+    if(!start)text+=' Prüfe vor einem neuen Versuch, ob der letzte Schritt bereits ausgeführt wurde.';
+    return text;
+  }
+  async function waitForStart(s,ms){
+    s.retry=new AbortController();sync();
+    const until=Date.now()+ms;
+    try{
+      for(let left=ms;left>0;left=until-Date.now()){
+        note('Cloudflare begrenzt den Browserstart. Zweiter Versuch in '+Math.ceil(left/1000)+' s …');
+        await waitForModelRetry(Math.min(1000,left),s.retry.signal);
+      }
+    }finally{
+      s.retry=null;
+      if(current===s)sync();
+    }
+  }
   async function send(action){
     const s=current;
     if(!s||s.loading)return false;
@@ -151,13 +173,23 @@ const cloudWindow=(()=>{
     try{
       // Consume every revision, including a rejected action. A refresh
       // only observes the existing tab and never resends input or files.
-      const request=async command=>{
+      const request=async (command,retried=false)=>{
         const {file,...data}=command;
         const body=JSON.stringify({...data,mobile:s.mobile,handle:s.handle,step:s.step,address:s.frame?.address,stamp:s.frame?.stamp});
         const headers=file?{'content-type':'application/octet-stream','x-nemo-upload':encodeURIComponent(body)}:json;
         const response=await nemoFetch(path,{method:'POST',headers,body:file||body,signal:AbortSignal.timeout(file?180000:48000)});
         const result=await response.json();
         if(current!==s){if(command.type==='open')release(result.handle);return null}
+        if(response.status===429&&result.limit){
+          const start=command.type==='open';
+          if(start&&!retried&&Number.isInteger(result.retryMs)&&result.retryMs>0&&result.retryMs<=25000){
+            await waitForStart(s,result.retryMs);
+            if(current!==s)return null;
+            note('Cloudflare startet den Browser erneut …');
+            return request(command,true);
+          }
+          throw Object.assign(Error(limitNotice(result,start)),{browserLimit:true});
+        }
         if(!response.ok)throw Error(result.error||'Cloudflare meldet HTTP '+response.status+'.');
         s.handle=result.handle;s.step=result.step;
         return result;
@@ -196,7 +228,8 @@ const cloudWindow=(()=>{
       stop();release(s.handle);s.handle=null;s.frame=null;s.handoff=false;
       screen.removeAttribute('src');el('live-link').removeAttribute('href');
       const failure=error.name==='Error'?error.message:'Verbindung unterbrochen. Prüfe vor einem erneuten Versuch die letzte Aktion.';
-      if(s.resolve)finish('Cloud-Browser abgebrochen. '+failure);
+      if(s.resolve&&error.browserLimit)finish({limit:failure});
+      else if(s.resolve)finish('Cloud-Browser abgebrochen. '+failure);
       else note(failure,true);
       return false;
     }finally{if(current===s){s.loading=false;sync()}}
@@ -556,6 +589,13 @@ const cloudWindow=(()=>{
     const files=(guide.message.docs||[]).map(d=>d.localFile).filter(f=>f instanceof File);
     const content=await new Promise(resolve=>open({message:guide.message.content,signal:sig,model:guide.model,resolve,files,site}));
     delete step.running;
+    if(content?.limit){
+      // Report the actual service notice. A model cannot infer the quota
+      // or a navigation path from an unsuccessful browser request.
+      step.status='Cloudflare-Limit (HTTP 429)';
+      upd();sig.throwIfAborted();
+      throw Error(content.limit);
+    }
     step.status=content?.startsWith('Cloud-Browser (Zitat')?'Ergebnis übernommen':'Beendet';
     upd();sig.throwIfAborted();
     return c.id===curId&&content?content:'Cloud-Browser abgebrochen. Keine weiteren Schritte ausführen.';

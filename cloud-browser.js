@@ -1,10 +1,35 @@
 import { transfer,maxUpload } from './cloud-transfer.js';
 import program from './cloud-page.browser.js';
+import { browserLimit } from './browser-reader.js';
 
 const reply=(data,status=200)=>Response.json(data,{status,headers:{'cache-control':'private, no-store','referrer-policy':'no-referrer'}});
 const fail=(error,status=400)=>reply({error},status);
 const now=()=>Math.floor(Date.now()/1000);
 const missing=()=>fail('Sitzung beendet oder abgelaufen. Öffne die Seite erneut.',410);
+
+// HTTP 429 covers several different Browser Run limits. Return only a
+// classification, never Cloudflare's response body or other session IDs.
+async function limited(response,browser,unopened){
+  let {kind,waitMs}=await browserLimit(response,20000);
+  if(unopened&&kind==='unknown'&&browser.limits){
+    try{
+      const info=await browser.limits();
+      if(info.maxConcurrentSessions>0&&info.activeSessions?.length>=info.maxConcurrentSessions)kind='concurrent';
+      else if(info.allowedBrowserAcquisitions===0)kind='rate';
+    }catch{/* An unavailable limits API does not establish a daily cap. */}
+  }
+  const error={
+    daily:'Cloudflare meldet, dass die Browserzeit für heute aufgebraucht ist.',
+    concurrent:'Alle Cloudflare-Browserplätze sind belegt. Schließe ungenutzte Browser-Sitzungen oder warte, bis ein Platz frei wird.',
+    rate:'Cloudflare begrenzt die Häufigkeit der Browseranfragen.',
+    unknown:'Cloudflare hat die Browseranfrage begrenzt (HTTP 429). Der genaue Grund ist unbekannt.'
+  }[kind];
+  const retryAt=kind==='daily'?(Math.floor(Date.now()/86400000)+1)*86400000:
+    response.headers.has('retry-after')&&Number.isFinite(waitMs)?Date.now()+waitMs:null;
+  // A retry is only safe if the initial request never acquired a tab.
+  const retryMs=unopened&&waitMs!==null&&waitMs<=25000?Math.max(1000,Math.ceil(waitMs)):null;
+  return reply({error,limit:kind,retryAt,retryMs},429);
+}
 
 // Also serialized into the Playwright runner. Never grant a scheme, port or
 // network address supplied by the model. The remote browser has no Nemo cookies.
@@ -95,12 +120,17 @@ export async function cloudBrowser(req,{DB:db,BROWSER:browser},sid){
       }
       const code='async ctx => ('+program+')(ctx,'+JSON.stringify({...action,mobile})+',('+publicSite.toString()+'))';
       const opts={library:'playwright',timeout:30000,...(start?{keepAlive:120000,recording:false}:{sessionId,targetId})};
-      const response=await browser.script(code,opts);
+      let response;
+      try{response=await browser.script(code,opts)}
+      catch(error){
+        if(error?.status!==429&&!/\b(?:code|status)[:= ]+429\b/i.test(error?.message||''))throw error;
+        return await limited(new Response(String(error.message||''),{status:429}),browser,start);
+      }
       if(start){
         sessionId=response.headers.get('cf-browser-session-id');
         targetId=response.headers.get('cf-browser-target-id');
       }
-      if(response.status===429)return fail('Cloudflare-Browserlimit erreicht. Bitte später erneut versuchen.',429);
+      if(response.status===429)return await limited(response,browser,start&&!sessionId&&!targetId);
       if(!start&&[404,410].includes(response.status))return missing();
       if(!response.ok||!sessionId||!targetId)return fail('Cloudflare konnte den Schritt nicht abschließen (HTTP '+response.status+').',502);
       const result=await response.json();

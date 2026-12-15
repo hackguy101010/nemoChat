@@ -1,6 +1,6 @@
 # Offene Praxistests
 
-Stand v25.2 · 15. Dezember 2026
+Stand v25.3 · 15. Dezember 2026
 
 ## Langzeitgedächtnis und Dateien
 
@@ -14,6 +14,8 @@ Stand v25.2 · 15. Dezember 2026
 
 ## Cloud-Browser
 
+- [x] **v25.3** im lokalen Worker und in Chromium mit simulierten Cloudflare-Limits geprüft. Einmaliger automatischer Start, Abbruch des Wartens, belegte Browserplätze, unklare Antworten, Tageswechsel und Schutz vor doppelten Aktionen sind abgedeckt.
+- [ ] Bei einer realen Begrenzung die Anzeige mit den [Cloudflare-Limits](https://developers.cloudflare.com/browser-run/limits/) und der tatsächlichen Browsernutzung im Dashboard vergleichen.
 - [x] **v25.2** in Chromium mit simulierten Kimi-Antworten geprüft. Reine Denkausgabe, gestückelte Antwort, unterbrochener Datenstrom, ungültige Element-ID, HTTP 503, Pause und HTTP 403 getestet. Der erneute Modellaufruf hat keinen Klick doppelt ausgelöst.
 - [ ] **Kimi K3.1 Pro live.** Den folgenden Wikipedia-Auftrag im Chat und über Plus mit Kimi und Nemotron vergleichen. Falls Nemo pausiert, die sichtbare Statusmeldung und den letzten Schritt prüfen.
 - [x] v24.2 in Chromium mit simulierten Modellentscheidungen geprüft. Einen verschobenen Link nach automatischer Aktualisierung neu gewählt, „Deutschland“ nach mehrmaligem Scrollen erreicht und ein weiter unten liegendes Formular trotz später Adressänderung genau einmal ausgefüllt. Vor der Weitergabe privater Inhalte nach einem Seitenwechsel erneut nach der Freigabe gefragt.

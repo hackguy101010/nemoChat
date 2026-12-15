@@ -146,14 +146,16 @@ function priceSearchFallback(hit, query, retrievedAt) {
   return {...metadata,content:hint,truncated:hint!==title && snippet.truncated,sourceKind:'searchSnippet'};
 }
 
-async function browserLimit(response, defaultWait) {
+export async function browserLimit(response, defaultWait) {
   const details = await response.text().catch(() => '');
   if (/browser time limit exceeded for today|daily (?:browser )?(?:time )?(?:limit|quota)|daily browser time/i.test(details))
-    return { message: 'Das Tageslimit des Cloudflare-Recherchebrowsers ist erreicht.', waitMs: null };
+    return { kind:'daily', message: 'Das Tageslimit des Cloudflare-Recherchebrowsers ist erreicht.', waitMs: null };
   const header = response.headers.get('retry-after')?.trim() || '';
   const delay = /^\d+$/.test(header) ? Number(header) * 1000 : Date.parse(header) - Date.now();
   const waitMs = Number.isNaN(delay) ? defaultWait : Math.max(0, delay);
-  return { message: 'Cloudflare hat den Browserabruf begrenzt (HTTP 429).', waitMs };
+  const kind = /concurrent (?:browser|session)|too many (?:active|concurrent) (?:browser|session)/i.test(details) ? 'concurrent' :
+    /acquisition rate|rate limit exceeded|too many requests/i.test(details) ? 'rate' : 'unknown';
+  return { kind, message: 'Cloudflare hat den Browserabruf begrenzt (HTTP 429).', waitMs };
 }
 
 function waitForBrowser(ms, signal) {

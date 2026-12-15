@@ -5148,3 +5148,88 @@ test('Cloud browser Kimi respects pause during a retry and stops on a permanent 
   assert.doesNotMatch(await page.innerText('#cb-note'),/private-provider-detail/);
   await page.click('#cb-end');
 });
+
+test('Cloud browser limits distinguish daily, concurrent, transient and unknown errors without leaking data',async t=>{
+  const {call,env,closes}=await cloudFixture(t);
+  const limit=async (message,headers={})=>{
+    env.BROWSER.script=async()=>new Response(message+' private-detail',{status:429,headers});
+    const response=await call(cloudStart);
+    assert.equal(response.status,429);
+    const data=await response.json();
+    assert.doesNotMatch(JSON.stringify(data),/private-detail|private-session/);
+    return data;
+  };
+  const day=await limit('Browser time limit exceeded for today',{'retry-after':'1'});
+  assert.equal(day.limit,'daily');assert.equal(day.retryMs,null);
+  assert.equal(day.retryAt%86400000,0);
+  assert.ok(day.retryAt>Date.now()&&day.retryAt<=Date.now()+86400000);
+  const unknown=await limit('Unspecified');
+  assert.equal(unknown.limit,'unknown');assert.equal(unknown.retryMs,20000);
+  assert.doesNotMatch(unknown.error,/Tageslimit|aufgebraucht/);
+  const rate=await limit('Rate limit exceeded',{'retry-after':'4'});
+  assert.equal(rate.limit,'rate');assert.equal(rate.retryMs,4000);
+  const long=await limit('Too many requests',{'retry-after':new Date(Date.now()+70000).toUTCString()});
+  assert.equal(long.retryMs,null);assert.ok(long.retryAt>Date.now()+60000);
+  env.BROWSER.limits=async()=>({maxConcurrentSessions:1,activeSessions:[{id:'private-session'}]});
+  const concurrent=await limit('Unspecified');
+  assert.equal(concurrent.limit,'concurrent');
+  const assigned=await limit('Rate limit exceeded',{'cf-browser-session-id':'assigned'});
+  assert.equal(assigned.retryMs,null);
+  assert.deepEqual(closes,['assigned']);
+  env.BROWSER.script=async()=>{throw Error('Unable to create new browser: code: 429: message: Browser time limit exceeded for today')};
+  assert.equal((await (await call(cloudStart)).json()).limit,'daily');
+});
+
+test('Cloud browser limit waits for the allowed start and continues the inline task without another click',async t=>{
+  const {page,send,done}=await autoChat(t,'cloud_browser',{}, {plugins:false,model:'qwen/qwen4-35b-a3b'});
+  const {bind,env,runs}=await cloudFixture(t);await bind(page);
+  const script=env.BROWSER.script,times=[];
+  env.BROWSER.script=async(...args)=>{
+    times.push(Date.now());
+    if(times.length===1)return new Response('Rate limit exceeded',{status:429,headers:{'retry-after':'1'}});
+    return script(...args);
+  };
+  await page.route(base+'/api/chat',r=>{
+    const b=r.request().postDataJSON();
+    if(!b.messages[0].content.includes('Du steuerst den Cloud-Browser'))return r.fallback();
+    return r.fulfill(answer({content:JSON.stringify({action:'done',text:'Institut geöffnet'})}));
+  });
+  await send('Öffne '+cloudStart.url);
+  await page.getByText('Zweiter Versuch in',{exact:false}).waitFor();
+  assert.match(await done(),/Institut geöffnet/);
+  assert.equal(times.length,2);assert.ok(times[1]-times[0]>=990);
+  assert.equal(runs.length,1);
+});
+
+test('Cloud browser limit reports the UTC reset in local time without asking Qwen to guess',async t=>{
+  const {page,send,rounds}=await autoChat(t,'cloud_browser',{}, {plugins:false,model:'qwen/qwen4-35b-a3b'});
+  const {bind,env}=await cloudFixture(t);await bind(page);
+  let count=0;
+  env.BROWSER.script=async()=>{count++;return new Response('Browser time limit exceeded for today',{status:429})};
+  await send('Öffne Wikipedia.org und navigiere nur über Links nach Deutschland.');
+  await page.getByText('Browserzeit für heute aufgebraucht',{exact:false}).waitFor();
+  assert.match(await page.innerText('#msgs'),/Uhr Ortszeit/);
+  assert.equal(count,1);
+  assert.equal(rounds.length,1);
+  assert.ok(!await page.isVisible('#cloud'));
+});
+
+test('Cloud browser limit can be cancelled and never replays input after a session starts',async t=>{
+  const {page}=await openChat(t);const {bind,env,closes}=await cloudFixture(t);await bind(page);
+  const original=env.BROWSER.script;
+  let calls=0;
+  env.BROWSER.script=async()=>{calls++;return new Response('Too many requests',{status:429,headers:{'retry-after':'1'}})};
+  await page.click('#toolsToggle');await page.click('#cloud-tool');
+  await page.fill('#cb-url',cloudStart.url);await page.click('#cb-start');
+  await page.getByText('Zweiter Versuch in',{exact:false}).waitFor();
+  await page.click('#cb-end');
+  await page.waitForTimeout(1200);
+  assert.equal(calls,1);
+  env.BROWSER.script=original;
+  await page.click('#toolsToggle');await page.click('#cloud-tool');
+  await page.fill('#cb-url',cloudStart.url);await page.click('#cb-start');await page.waitForSelector('#cb-live:enabled');
+  env.BROWSER.script=async()=>{calls++;return new Response('Rate limit exceeded',{status:429,headers:{'retry-after':'1'}})};
+  await page.click('#cb-screen');
+  await page.getByText('ob der letzte Schritt bereits ausgeführt wurde.',{exact:false}).waitFor();
+  assert.equal(calls,2);assert.deepEqual(closes,['CF-session']);
+});
