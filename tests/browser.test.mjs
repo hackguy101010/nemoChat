@@ -168,12 +168,15 @@ test('Nemo dialogs validate the settings tabs, preserve values and support keybo
   assert.equal(await page.textContent('#model-wait-label'),'Kimi K3.1 Pro');
   await page.click('#ts');
   await page.waitForSelector('#st[data-state=ok]');
+  assert.ok(await page.isHidden('#chat-wait'));
+  await page.click('#model-tab');
   await page.fill('#chat-wait','0');
   await page.fill('#model-wait','120');
-  await page.click('#model-tab');
+  await page.click('#connection-tab');
   await page.click('#sv');
   await page.waitForSelector('#chat-wait[aria-invalid=true]');
   assert.ok(await page.isVisible('#wait-error'));
+  assert.ok(await page.isVisible('#model-pane #chat-wait:focus'));
   await page.fill('#chat-wait','20');
   await page.click('#sv');
   await page.waitForSelector('#dg',{state:'hidden'});
@@ -191,6 +194,8 @@ test('Nemo dialogs validate the settings tabs, preserve values and support keybo
   await page.click('#dg .sheet-x');
   await page.click('#cfgb');
   assert.equal(await page.inputValue('#md'),'moonshotai/kimi-k3.1-pro');
+  assert.equal(await page.inputValue('#model-pane #chat-wait'),'20');
+  assert.equal(await page.inputValue('#model-pane #model-wait'),'120');
   await page.keyboard.press('Escape');
   await page.waitForSelector('#dg',{state:'hidden'});
 });

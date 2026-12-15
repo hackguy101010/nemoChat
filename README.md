@@ -2,6 +2,10 @@
 
 Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) enthält den aktuellen Stand, die Bedienung der einzelnen Funktionen und die nächsten Entwicklungsschritte. Die [Liste der offenen Praxistests](OFFENE_ARBEITEN.md) hält fest, was noch zu testen und weiterzuentwickeln ist.
 
+## Wartelimit · v25.5
+
+Unter **Einstellungen → Modell & Antworten → Wartelimit** legst du die Wartezeit für alle Modelle fest. Im zweiten Feld kannst du für das ausgewählte Modell eine andere Zeit angeben. Lass es leer, um das allgemeine Limit zu verwenden.
+
 ## Hinweise und Bestätigungen · v25.4
 
 Nemo zeigt Hinweise wie das Cloudflare-Browserlimit im gleichen Design wie die Einstellungen an. Mit **OK** oder **Escape** schließt du die Meldung. Scheitert **Neu generieren**, bleibt die bisherige Antwort erhalten.
@@ -12,7 +16,7 @@ Bei Rückfragen ist **Abbrechen** vorausgewählt. Die zweite Schaltfläche nennt
 
 Seit v22.0 öffnet sich die Anmeldung vor Chat und Aufgaben. Melde dich auf der HTTPS-Adresse deiner Installation mit dem bisherigen App-Passwort an. Alte Tabs einmal neu laden. Die neue Seite entfernt das frühere Passwort aus den lokalen Einstellungen dieses Browsers. Für jedes weitere Gerät die Seite ebenfalls neu öffnen.
 
-Unter **Einstellungen → Verbindung & Limits → Passkey hinzufügen** kannst du innerhalb von fünf Minuten nach einer Anmeldung einen Passkey einrichten. Bestätige die Einrichtung auf deinem Gerät. Zum Ausprobieren **Abmelden → Mit Passkey anmelden** wählen. Das App-Passwort bleibt als Ersatz verfügbar. [Sitzungen, Daten und Schlüssel](ROADMAP.md#anmeldung-und-passkeys--v220)
+Unter **Einstellungen → Verbindung → Passkey hinzufügen** kannst du innerhalb von fünf Minuten nach einer Anmeldung einen Passkey einrichten. Bestätige die Einrichtung auf deinem Gerät. Zum Ausprobieren **Abmelden → Mit Passkey anmelden** wählen. Das App-Passwort bleibt als Ersatz verfügbar. [Sitzungen, Daten und Schlüssel](ROADMAP.md#anmeldung-und-passkeys--v220)
 
 ## Langzeitgedächtnis und Dateien · v25.1
 
@@ -84,4 +88,4 @@ Die Oberfläche liegt in `chat.html`. Der Worker in `worker.js` nutzt Hono und b
 2. Mit `npm test` die [lokalen Tests](tests/README.md) einschließlich Wrangler-Build ausführen. Für lokale Entwicklung mit `npm run dev` die Werte aus `.dev.vars.example` in einer lokalen `.dev.vars` setzen.
 3. Die bestehende Cloudflare-Installation veröffentlicht Änderungen an `main` automatisch. Nach dem Build die Seite neu laden, die Version und die geänderten Funktionen prüfen.
 
-Eine eigene Installation benötigt die Bindungen aus `wrangler.jsonc`, darunter eine D1-Datenbank als `DB`, Browser Rendering als `BROWSER` und Workers AI als `AI` für Bilder. Für normale Textantworten richtet Wrangler das SQLite-Durable-Object `ChatReply` mit der Bindung `CHAT_REPLIES` ein. Die Migration in `wrangler.jsonc` bei späteren Veröffentlichungen beibehalten. Die Bilderzeugung nutzt das [Workers-AI-Kontingent](https://developers.cloudflare.com/workers-ai/platform/pricing/) des Cloudflare-Kontos. `NVIDIA_API_KEY` und `APP_PASSWORD` in Cloudflare hinterlegen. Verwende ein langes, zufälliges App-Passwort und speichere es als Worker-Secret. Der Worker legt die Anmeldetabellen und den zufälligen Schlüsselanteil in D1 automatisch an. Ein zusätzliches Worker-Secret `JWT_SECRET` ist optional. Nach der Anmeldung lässt sich die Verbindung unter **Einstellungen → Verbindung & Limits → Testen** prüfen.
+Eine eigene Installation benötigt die Bindungen aus `wrangler.jsonc`, darunter eine D1-Datenbank als `DB`, Browser Rendering als `BROWSER` und Workers AI als `AI` für Bilder. Für normale Textantworten richtet Wrangler das SQLite-Durable-Object `ChatReply` mit der Bindung `CHAT_REPLIES` ein. Die Migration in `wrangler.jsonc` bei späteren Veröffentlichungen beibehalten. Die Bilderzeugung nutzt das [Workers-AI-Kontingent](https://developers.cloudflare.com/workers-ai/platform/pricing/) des Cloudflare-Kontos. `NVIDIA_API_KEY` und `APP_PASSWORD` in Cloudflare hinterlegen. Verwende ein langes, zufälliges App-Passwort und speichere es als Worker-Secret. Der Worker legt die Anmeldetabellen und den zufälligen Schlüsselanteil in D1 automatisch an. Ein zusätzliches Worker-Secret `JWT_SECRET` ist optional. Nach der Anmeldung lässt sich die Verbindung unter **Einstellungen → Verbindung → Testen** prüfen.

@@ -855,7 +855,7 @@ button.p:hover{filter:brightness(1.09)}
   <div id="list"></div>
   <footer>
     <button id="cfgb" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-settings"/></svg>Einstellungen</button>
-    <span class="ver">v25.4</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
+    <span class="ver">v25.5</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
   </footer>
 </aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
@@ -1483,7 +1483,7 @@ button.p:hover{filter:brightness(1.09)}
     </header>
     <div class="settings-tabs" role="tablist" aria-label="Einstellungsbereich">
       <button role="tab" id="model-tab" aria-controls="model-pane" aria-selected="true"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-sliders"/></svg>Modell &amp; Antworten</button>
-      <button role="tab" id="connection-tab" aria-controls="connection-pane" aria-selected="false" tabindex="-1"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-plug"/></svg>Verbindung &amp; Limits</button>
+      <button role="tab" id="connection-tab" aria-controls="connection-pane" aria-selected="false" tabindex="-1"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-plug"/></svg>Verbindung</button>
       <button role="tab" id="voices-tab" aria-controls="voices-pane" aria-selected="false" tabindex="-1">Stimmen</button>
       <button role="tab" id="tools-tab" aria-controls="tools-pane" aria-selected="false" tabindex="-1">Tools</button>
     </div>
@@ -1505,6 +1505,20 @@ button.p:hover{filter:brightness(1.09)}
           <small><b>Gedächtnis</b> · Bestätigte Notizen liegen in Cloudflare D1. Bei aktivierten Schaltern erhält das gewählte Chatmodell Erinnerungen und angefragte Dateiinhalte. Lokale Dateikopien bleiben auf diesem Gerät.</small>
           <small><b>Weitere Dienste</b> · Nemo synchronisiert Chats über Cloudflare D1. Werkzeuge können weitere Dienste nutzen, z. B. Tavily für Websuchen.</small>
         </details>
+      </div>
+      <div class="wait-box">
+        <h4><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-clock"/></svg>Wartelimit</h4>
+        <small id="chat-wait-help">Nemo wartet standardmäßig 10 Sekunden auf die erste Ausgabe. Bei gespeicherten Textanfragen bleibt für die Warteschlange mindestens 90 Sekunden Zeit.</small>
+        <div class="wait-line">
+          <label for="chat-wait">Alle Modelle</label>
+          <span><input id="chat-wait" type="number" min="1" max="3600" step="1" required aria-describedby="chat-wait-help wait-error"> Sek.</span>
+        </div>
+        <div class="wait-line">
+          <label for="model-wait">Nur für <span id="model-wait-label"></span><small id="model-wait-help">Leer lassen für das allgemeine Limit.</small></label>
+          <span><input id="model-wait" type="number" min="1" max="3600" step="1" aria-describedby="model-wait-help wait-error"> Sek.</span>
+        </div>
+        <div id="wait-error" role="alert"></div>
+        <small>Nach dem Start gilt ein separates Limit von 60 Sekunden ohne neue Modelldaten.</small>
       </div>
       <div>
         <div class="field-line"><label for="tp">Temperatur</label><output id="tv" for="tp"></output></div>
@@ -1534,20 +1548,6 @@ button.p:hover{filter:brightness(1.09)}
         <button id="key-add" type="button" disabled>Passkey hinzufügen</button>
         <small id="key-status" role="status"></small>
       </div>
-      <div class="wait-box">
-        <h4><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-clock"/></svg>Wartelimit</h4>
-        <small id="chat-wait-help">Nemo wartet standardmäßig 10 Sekunden auf die erste Ausgabe. Bei gespeicherten Textanfragen bleibt für die Warteschlange mindestens 90 Sekunden Zeit.</small>
-        <div class="wait-line">
-          <label for="chat-wait">Alle Modelle</label>
-          <span><input id="chat-wait" type="number" min="1" max="3600" step="1" required aria-describedby="chat-wait-help wait-error"> Sek.</span>
-        </div>
-        <div class="wait-line">
-          <label for="model-wait">Nur für <span id="model-wait-label"></span><small id="model-wait-help">Leer lassen für das allgemeine Limit.</small></label>
-          <span><input id="model-wait" type="number" min="1" max="3600" step="1" aria-describedby="model-wait-help wait-error"> Sek.</span>
-        </div>
-        <div id="wait-error" role="alert"></div>
-      </div>
-      <small>Nach dem Start gilt ein separates Limit von 60 Sekunden ohne neue Modelldaten.</small>
     </section>
     <section class="sheet-body" id="voices-pane" role="tabpanel" aria-labelledby="voices-tab" hidden>
       <div>
@@ -3642,7 +3642,7 @@ $('#sv').onclick=()=>{
   const wait=$('#chat-wait'),override=$('#model-wait'),id=settingsModel()||ULTRA;
   const invalid=[wait,override].find(field=>!field.validity.valid);
   if(invalid){
-    settingsTab($('#connection-tab'));
+    settingsTab($('#model-tab'));
     invalid.setAttribute('aria-invalid','true');
     $('#wait-error').textContent='Gib eine ganze Zahl zwischen 1 und 3600 Sekunden ein.';
     invalid.focus();$('#wait-error').scrollIntoView({block:'nearest'});return;

@@ -1,6 +1,10 @@
 # Offene Praxistests
 
-Stand v25.4 · 15. Dezember 2026
+Stand v25.5 · 15. Dezember 2026
+
+## Wartelimit
+
+- [ ] Auf dem Smartphone unter **Modell & Antworten** ein abweichendes Limit für ein Modell speichern und nach einem Modellwechsel prüfen.
 
 ## Hinweise und Bestätigungen
 
