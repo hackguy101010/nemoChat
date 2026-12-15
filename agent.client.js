@@ -8,7 +8,7 @@
   const names={user:'Du',answer:'Nemo',step:'Zwischenergebnis',notice:'Status',suggestion:'Vorschlag'};
   const drafts=new Map();
   const stamp=t=>new Date(t).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'});
-  let space='personal',state,writing=false,generation=0,busyRead=false,entries=[],more=false,lastPoll=0;
+  let space=/^#[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(location.hash)?location.hash.slice(1):'personal',state,writing=false,generation=0,busyRead=false,entries=[],more=false,lastPoll=0;
   let preview=null,handles=[],pickerVersion=0,seenRev,dialogRev;
   const md=window.markdownit?.({html:false,linkify:false,typographer:false}).disable(['image','autolink']);
   function report(e){$('error').textContent=e?.message||''}
@@ -68,12 +68,15 @@
       b.onclick=()=>openMap(JSON.parse(item.places));
       el.append(b);
     }
+    if(item.kind==='answer')outputControls(el,item);
     return el;
   }
   const bottom=()=>{$('scroll').scrollTop=$('scroll').scrollHeight};
   function enable(){
     const busy=writing||!state;
     for(const id of ['settings','memory','stop','deny','check','dismiss','adopt','apply','end','erase'])$(id).disabled=busy;
+    $('as-goal').disabled=busy||!!state?.job;
+    $('goals').disabled=busy;
     $('space').disabled=writing||!!activeInput;
     $('save-memory').disabled=busy||!!state?.job;
     $('send').disabled=busy||!!state?.job||!$('text').value.trim();
@@ -97,17 +100,19 @@
     for(const [key,[name,detail]] of Object.entries(data.catalog)){
       labels[key]=name;details[key]=detail;
     }
-    state=data;
+    onSpeechResult(state,data);state=data;goalStatus();
     const j=state.job,k=j?.pending;
     $('timeline').replaceChildren(...entries.filter(e=>!(e.kind==='suggestion'&&e===entries.at(-1)&&state.suggestion)).map(article));
     $('older').hidden=!more;
     $('intro').hidden=!!entries.length||!!j;
     $('stop').hidden=!j;
     $('check').hidden=!!j||!!state.suggestion;
-    $('dot').className=k?'wait':j||state.watch?'on':'';
-    const progress=j?.planning?'Werkzeugwahl':j?.kind==='check'?'Prüfung':j?.limit===1?'Antwort':'Schritt '+(j?.step+1)+' von '+j?.limit;
+    const nextGoal=state.goals.filter(g=>g.status==='active').sort((a,b)=>a.next-b.next)[0];
+    $('dot').className=k?'wait':j||state.watch||nextGoal?'on':'';
+    const progress=j?.goalId?'Ziel · Schritt '+(j.step+1):j?.planning?'Werkzeugwahl':j?.kind==='check'?'Prüfung':j?.limit===1?'Antwort':'Schritt '+(j?.step+1)+' von '+j?.limit;
     $('status').textContent=k?'Freigabe erforderlich':j?.live?'Wartet auf '+labels[j.live]:j?progress+(j.running?' läuft …':' eingeplant'):
-      state.suggestion?'Ein Vorschlag wartet':state.watch?'Nächste Prüfung · '+stamp(state.nextCheck):'Bereit · Hintergrundprüfungen aus';
+      state.suggestion?'Ein Vorschlag wartet':nextGoal&&(!state.watch||nextGoal.next<state.nextCheck)?
+      'Nächster Ziellauf · '+stamp(nextGoal.next):state.watch?'Nächste Prüfung · '+stamp(state.nextCheck):'Bereit · Hintergrundprüfungen aus';
     $('job').hidden=!j||!!k;
     $('job').textContent=j?.live?labels[j.live]+' · '+(j.claimed&&!activeInput?
       'Schon in einem Tab begonnen. Wenn dieser geschlossen wurde, stoppe den Auftrag und sende ihn erneut.':
@@ -116,7 +121,7 @@
     $('permission').hidden=!k;
     if(k){
       $('permission-title').textContent=labels[k]+' freigeben?';
-      $('permission-detail').textContent=details[k]+(j.target?'\n'+j.target:'')+'\nErgebnisse gehen über Cloudflare an NVIDIA.';
+      $('permission-detail').textContent=details[k]+(j.goalId?'\nDauerauftrag · '+j.goal:'')+(j.target?'\n'+j.target:'')+'\nErgebnisse gehen über Cloudflare an NVIDIA.';
     }
     $('proposal').hidden=!state.suggestion;
     $('suggestion-text').textContent=state.suggestion;
@@ -195,6 +200,7 @@
       data=await request('',{action,id:space,rev,...extra});
       render(data,true);
     }catch(e){
+      if(action==='goalCreate'&&e.status===400){$('editor-error').textContent=e.message;return false}
       report(e);
       document.querySelectorAll('dialog[open]').forEach(d=>d.close());
     }finally{writing=false;enable()}
@@ -204,6 +210,7 @@
   }
   function changeSpace(id){
     if(writing||space===id)return;
+    stopVoice();$('presence').hidden=true;
     drafts.set(space,$('text').value);
     space=id;generation++;state=null;entries=[];lastPoll=0;
     for(const d of document.querySelectorAll('dialog[open]'))d.close();
@@ -237,7 +244,12 @@
   };
   $('send').onclick=async()=>{
     const text=$('text').value;
+    if(scheduleHint(text).cadence&&/^(?:bitte\s+)?(?:prüfe?|kontrolliere?|erstelle?|beobachte|melde|informiere|suche|überwache|berichte|erinnere|arbeite|recherchiere)\s/i.test(text.trim())){
+      editGoal();
+      return;
+    }
     if(await mutate('send',{text,tool:'auto'})){
+      readNext=readNext?.draft===text?{job:state.job.key}:null;
       if($('text').value===text)$('text').value='';
       $('text').oninput();
     }
@@ -418,8 +430,12 @@
       $('text').oninput();$('map').close();
     }
   });
+  /* GOAL CONTROLS */
   window.addEventListener('message',e=>{
-    if(e.origin!==location.origin||e.source!==parent||e.data!=='agent-refresh')return;
+    if(e.origin!==location.origin||e.source!==parent)return;
+    if(e.data==='agent-hidden'){stopVoice();return}
+    if(e.data?.agentSpace&&[...$('space').options].some(o=>o.value===e.data.agentSpace))changeSpace(e.data.agentSpace);
+    else if(e.data!=='agent-refresh')return;
     void spaces();void refresh();
   });
   document.addEventListener('visibilitychange',()=>{if(visible()){void spaces();void refresh()}});

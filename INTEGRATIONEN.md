@@ -1,5 +1,43 @@
 # Integrationen in Nemo Chat einrichten
 
+## KI-Agent ab v28.0
+
+Daueraufträge ohne verbundene Konten funktionieren mit der vorhandenen Worker-, D1- und NVIDIA-Einrichtung. Die Websuche braucht wie bisher `TAVILY_API_KEY`. Die folgenden Verbindungen sind optional. Richte nur die tatsächlich gewünschten Dienste ein. Hinterlege geheime Werte als **Secret** im Cloudflare-Worker `nemo-chat` unter **Settings → Variables and Secrets**. Die Werte gehören weder ins Repository noch in die Eingabe des Agenten.
+
+### Google für Daueraufträge
+
+1. Einen separaten OAuth-Client vom Typ Webanwendung einrichten. Als autorisierten JavaScript-Ursprung `https://nemo-chat.hackguy-101010.workers.dev` oder die tatsächlich verwendete Nemo-Domain ohne abschließenden Schrägstrich eintragen. Im Google-Projekt nur die benötigten APIs aktivieren. Zugriff für das verwendete Konto im Einwilligungsbildschirm erlauben.
+2. Im Worker `AGENT_GOOGLE_CLIENT_ID` und als Secret `AGENT_GOOGLE_CLIENT_SECRET` setzen. Die bisherige `GOOGLE_CLIENT_ID` für den geöffneten Chat bleibt davon unabhängig.
+3. Über die Seitenleiste **KI-Agent** öffnen. Den Bereich wählen, dann **Ziele → Apps für den Hintergrund → Google verbinden**. Pro Dienst das gewünschte Konto und die Leseberechtigung bestätigen. Die Google-Berechtigung umfasst mehr Daten als der einzelne Filter oder die Datei. Wer diesen Umfang nicht gewähren möchte, kann weiter die manuelle Auswahl im geöffneten Chat verwenden.
+4. Über **Ziele → Neues Ziel → + Hinzufügen** die Quelle für diesen Auftrag auswählen. Ein gespeicherter Google-Zugang allein erlaubt keinen Lauf. Zusätzlich gelten die Freigaben des jeweiligen Agentenbereichs.
+
+| Quelle und Google-API | Leseberechtigung | Pro Lauf an das Modell übermittelte Daten |
+| --- | --- | --- |
+| Google Calendar | `calendar.events.owned.readonly` | Im Hauptkalender bis zu 60 Einträge der nächsten sieben Tage mit Titel und Zeiten. Überschneidungen und mögliche Ausweichzeiten für Termine mit Uhrzeit. |
+| Gmail | `gmail.readonly` | Bis zu sechs Treffer zum festgelegten Filter, etwa `is:unread newer_than:2d`. Absender, Datum, Betreff und gegebenenfalls Textvorschau. |
+| Drive | `drive.readonly` | Die Datei-ID zwischen `/d/` und dem nächsten Schrägstrich des Google-Links eingeben. Name, Änderungszeit und bis zu 10.000 Zeichen aus Docs oder Slides als Text bzw. dem ersten Tabellenblatt in Sheets als CSV. |
+
+Nemo speichert den Erneuerungstoken verschlüsselt in D1. Fehlt bei der Anmeldung ein neuer Erneuerungstoken, die bisherige Einwilligung für den gesonderten Client im Google-Konto prüfen und bei Bedarf widerrufen, dann neu verbinden. Das kann weitere Verbindungen desselben Kontos betreffen. Nach einem Wechsel des App-Passworts oder der OAuth-Zugangsdaten erneut verbinden. **Verbindung trennen** löscht die Verbindung bei Nemo und pausiert betroffene Ziele. Den Zugriff bei Google kannst du gesondert [widerrufen](https://myaccount.google.com/connections).
+
+Zur Einrichtung siehe [Google-Anmeldefenster mit Autorisierungscode](https://developers.google.com/identity/oauth2/web/guides/use-code-model), [Offlinezugriff](https://developers.google.com/identity/protocols/oauth2/web-server), [Gmail-Suche](https://developers.google.com/workspace/gmail/api/guides/filtering) und [Drive-Export](https://developers.google.com/workspace/drive/api/reference/rest/v3/files/export).
+
+### Einen Termin verschieben
+
+Diese Einzelaktion ist vom lesenden Dauerauftrag getrennt. Sie verwendet die normale [Google-Kalender-Einrichtung](#google-kalender) sowie die gesondert angefragte Berechtigung `calendar.events.owned` im geöffneten Browser. Der Zugriffstoken bleibt bis zum Schließen im Dialog. Die Terminliste und der Token werden dabei weder an das Modell noch an den Worker übermittelt.
+
+Unter **KI-Agent → Ziele → Termin verschieben …** lädt Nemo bis zu 100 Termine der nächsten 31 Tage. Zur Auswahl stehen eigene, bearbeitbare Einzeltermine mit Uhrzeit im Hauptkalender. Wähle einen neuen Beginn. **Änderung prüfen** zeigt den bisherigen und den neuen Zeitraum, die Gäste und mögliche Konflikte mit den anderen auswählbaren Terminen. Der Hinweis deckt weder den gesamten Kalender noch die Verfügbarkeit der Gäste ab. Die Dauer bleibt gleich. Bei Bestätigung sendet Nemo [die Änderung](https://developers.google.com/workspace/calendar/api/v3/reference/events/patch) mit `sendUpdates=all` und der zuvor gelesenen [Version des Termins](https://developers.google.com/workspace/calendar/api/guides/version-resources). Die Gäste können Benachrichtigungen von Google erhalten. Bei einem Verbindungsfehler erst den tatsächlichen Kalenderstand prüfen.
+
+### Slack und Microsoft Teams lesen
+
+Die Installation verwendet je Dienst einen fest konfigurierten Kanal. Nur die benötigten Leserechte erteilen und beachten, welche weiteren Kanäle der jeweilige Token lesen könnte. Die Verbindungsdaten gelten für die gesamte Einbenutzerinstallation. Die Quellenfreigaben gelten pro Bereich.
+
+- Für [Slack](https://docs.slack.dev/reference/methods/conversations.history) einen berechtigten Bot in den vorgesehenen Kanal einladen. Je nach Kanaltyp `channels:history` oder `groups:history` verwenden. `AGENT_SLACK_TOKEN` als Secret und `AGENT_SLACK_CHANNEL` auf die Kanal-ID mit C oder G am Anfang setzen.
+- Für [Microsoft Graph](https://learn.microsoft.com/graph/api/channel-list-messages) `AGENT_TEAMS_TOKEN` als Secret mit gültigem Lesezugriff setzen. `AGENT_TEAMS_TEAM` ist die UUID des Teams und `AGENT_TEAMS_CHANNEL` die unkodierte Kanal-ID, beispielsweise im Format `19:…@thread.tacv2`. Den Token bei Ablauf erneuern. Es gibt keine automatische Erneuerung.
+
+Pro Lauf liest Nemo bis zu zehn Beiträge pro Quelle, jeweils maximal 1.100 Zeichen. Diskussionsverläufe werden nicht separat nachgeladen. Die Integration kann keine Nachrichten veröffentlichen. Um einen Zugang abzuschalten, sperre die Quelle, entferne den Token aus dem Worker und widerrufe ihn beim Anbieter.
+
+**Datenschutz.** Nur Inhalte freigeben, die über Cloudflare an NVIDIA übermittelt werden dürfen. Dazu zählen auch Daten anderer Personen in Nachrichten und Terminen. Ergebnisse können im Verlauf und in Arbeitsständen erhalten bleiben. Das Entfernen eines Ziels oder einer Verbindung löscht keine alten Beiträge. Mit **Freigaben → Bereich zurücksetzen** lässt sich der gesamte Agentenbereich löschen.
+
 ## Automatische Auswahl im Chat
 
 Unter **Einstellungen → Tools → Plugins verwenden** einschalten und speichern. Die manuelle Auswahl über **Plus → Plugins** funktioniert auch mit ausgeschaltetem Schalter. Für Google gelten weiterhin die unten beschriebenen Anmeldungen und Freigaben.

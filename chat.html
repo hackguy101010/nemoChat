@@ -897,7 +897,7 @@ button.p:hover{filter:brightness(1.09)}
   <div id="list"></div>
   <footer>
     <button id="cfgb" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-settings"/></svg>Einstellungen</button>
-    <span class="ver">v27.2</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
+    <span class="ver">v28.0</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
   </footer>
 </aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
@@ -3524,24 +3524,27 @@ window.nemoAgentInput=async(source,goal,{key,args},signal,space)=>{
   if(['github','gmail','calendar','drive'].includes(key))return requestSelection(key,args,{content:goal},args.repo,signal,ULTRA);
   throw Error('Unbekannte Agentenaktion.');
 };
+const agentRoute=()=>/^#agent(?:\/(?:personal|[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}))?$/i.test(location.hash);
 function showAgent(open){
   if(open){
     closePreview(false);
+    const target=agentRoute()?location.hash.split('/')[1]:null;
     if(!agentFrame){
       agentFrame=document.createElement('iframe');
-      agentFrame.id='agent-frame';agentFrame.title='KI-Agent';agentFrame.src='/agent';
+      agentFrame.id='agent-frame';agentFrame.title='KI-Agent';agentFrame.src='/agent'+(target?'#'+target:'');
       $('main').before(agentFrame);
-    }else agentFrame.contentWindow.postMessage('agent-refresh',location.origin);
+    }else agentFrame.contentWindow.postMessage(target?{agentSpace:target}:'agent-refresh',location.origin);
   }
+  if(agentFrame&&!open)agentFrame.contentWindow.postMessage('agent-hidden',location.origin);
   if(agentFrame)agentFrame.hidden=!open;
   app.classList.toggle('agent-visible',open);
   $('#agent-open').setAttribute('aria-pressed',String(open));
-  if(!open&&location.hash==='#agent')history.replaceState(null,'',location.pathname+location.search);
+  if(!open&&agentRoute())history.replaceState(null,'',location.pathname+location.search);
   dismissChatDrawer();
   (open?agentFrame:$('#menu')).focus();
 }
 $('#agent-open').onclick=()=>{if(location.hash!=='#agent')location.hash='agent';else showAgent(true)};
-addEventListener('hashchange',()=>showAgent(location.hash==='#agent'));
+addEventListener('hashchange',()=>showAgent(agentRoute()));
 async function agentBadge(){
   if(document.hidden)return;
   try{
@@ -3560,7 +3563,7 @@ addEventListener('message',event=>{
 addEventListener('visibilitychange',agentBadge);
 setInterval(agentBadge,60000);
 void agentBadge();
-if(location.hash==='#agent')showAgent(true);
+if(agentRoute())showAgent(true);
 $('#close-sidebar').onclick=()=>{dismissChatDrawer();$('#menu').focus()};
 $('main').addEventListener('click',e=>{if(sidebar.classList.contains('open')&&!e.target.closest('#menu'))dismissChatDrawer()});
 window.addEventListener('resize',panelLayout);

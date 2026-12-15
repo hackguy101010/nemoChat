@@ -1,3 +1,4 @@
+import { feeds } from './agent-feeds.js';
 import { agentCompletion } from './agent-model.js';
 import { createChatTools } from './shared-tools.js';
 import { cleanProductText, productProblem } from './browser-reader.js';
@@ -6,6 +7,7 @@ import { toolRoutes } from './tool-routes.js';
 // Registry and grants belong exclusively to the agent space. Input from the
 // planner is filtered here before a request is shown or a service is called.
 export const catalog={
+  ...feeds,
   project:['Projektkontext','Projektfakten und bis zu sechs Dateiauszüge für NVIDIA. Keine Projektchats.'],
   search:['Websuche','Suchbegriff an Tavily.'],
   browser:['Links lesen','Cloudflare liest direkt verlinkte Artikel oder Produktseiten.'],
@@ -84,7 +86,7 @@ function parameters(key,raw,goal,tools){
 }
 export async function planTools(env,row,active){
   const {job:j,permissions}=row.state;
-  const possible=keys.filter(k=>permissions[k]!=='block'&&(k!=='project'||row.id!=='personal'));
+  const possible=keys.filter(k=>!Object.hasOwn(feeds,k)&&permissions[k]!=='block'&&(k!=='project'||row.id!=='personal'));
   const system=`Wähle die passenden Werkzeuge für Nemos KI-Agenten. Plane nur für den aktuellen Nutzerauftrag. Antworte ausschließlich als JSON:
 {"actions":[{"tool":"search","query":"Dresden"}],"limit":1}. Keine Aktionen nötig: actions ist []. limit ist 1 für eine Antwort, 3, 6 oder 12 für komplexe Aufgaben.
 Wähle nur notwendige Werkzeuge, höchstens fünf, jedes einmal. Niemals für verneinte oder nur erklärte Aktionen. Alle Parameter gehen an die jeweiligen Dienste. Keine Geheimnisse, privaten Inhalte oder Kontodaten in öffentlichen Suchanfragen. Keine URLs erfinden. Verwende nur Schlüssel aus der folgenden Liste:
@@ -111,7 +113,7 @@ search, wiki, price, learn, cloudflare, deepwiki brauchen query. map, traffic un
 export async function publicSources(env,j,active){
   const tools=toolsFor(env),data={},signal=AbortSignal.timeout(90000);
   for(const {key,args} of j.actions){
-    if(key==='project'||interactive.includes(key))continue;
+    if(key==='project'||Object.hasOwn(feeds,key)||interactive.includes(key))continue;
     if(!await active())throw Error('Auftrag beendet');
     if(signal.aborted){data[key]={error:'Zeitlimit erreicht'};continue}
     if(key==='team'){

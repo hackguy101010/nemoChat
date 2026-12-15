@@ -210,3 +210,44 @@
     if(!current.source)message(current.hint);
   };
 })();
+
+// Dedicated, foreground-only Google permission. Never put this token, the
+// event identifiers or the list of guests in the agent journal or Worker.
+window.nemoMoveOptions=async(source,clientId,signal)=>{
+  const present=()=>!signal.aborted&&agentFrame&&!agentFrame.hidden&&source===agentFrame.contentWindow;
+  if(!present()||!navigator.userActivation.isActive)throw Error('Bitte klicke erneut auf „Termine laden“.');
+  const scope='https://www.googleapis.com/auth/calendar.events.owned',auth=google.accounts.oauth2;
+  const token=await new Promise((resolve,reject)=>{
+    const failed=()=>reject(Error('Kalenderfreigabe abgebrochen.'));
+    auth.initTokenClient({client_id:clientId,scope,include_granted_scopes:false,error_callback:failed,
+      callback:r=>r.access_token&&auth.hasGrantedAllScopes(r,scope)?resolve(r.access_token):failed()
+    }).requestAccessToken({prompt:'select_account'});
+  });
+  signal.throwIfAborted();
+  const url='https://www.googleapis.com/calendar/v3/calendars/primary/events';
+  const headers={authorization:'Bearer '+token};
+  const query=new URLSearchParams({timeMin:new Date().toISOString(),timeMax:new Date(Date.now()+31*86400000).toISOString(),
+    maxResults:100,singleEvents:true,orderBy:'startTime',
+    fields:'items(id,etag,summary,start,end,status,organizer,attendees,attendeesOmitted,recurringEventId,eventType,locked)'});
+  const response=await fetch(url+'?'+query,{headers,signal,redirect:'error'});
+  if(!response.ok)throw Error('Termine konnten nicht geladen werden.');
+  const items=((await response.json()).items||[]).filter(e=>e.organizer?.self&&!e.locked&&e.status!=='cancelled'&&
+    e.eventType==='default'&&!e.recurringEventId&&!e.attendeesOmitted&&e.etag&&e.id&&e.start?.dateTime&&
+    Date.parse(e.end?.dateTime)>Date.parse(e.start.dateTime));
+  let used=false;
+  return {options:items.map(e=>({title:e.summary||'Ohne Titel',start:Date.parse(e.start.dateTime),end:Date.parse(e.end.dateTime),
+    owner:e.organizer.email,guests:(e.attendees||[]).filter(p=>!p.self).map(p=>p.email||p.displayName||'Gast')})),
+    apply:async(index,start)=>{
+      const event=items[index];
+      if(!present()||!navigator.userActivation.isActive||used||!event||!Number.isFinite(start)||start<=Date.now())
+        throw Error('Bitte neu laden und einen zukünftigen Termin bestätigen.');
+      const end=start+Date.parse(event.end.dateTime)-Date.parse(event.start.dateTime);
+      used=true;
+      const result=await fetch(url+'/'+encodeURIComponent(event.id)+'?sendUpdates=all',{method:'PATCH',redirect:'error',
+        headers:{...headers,'If-Match':event.etag,'content-type':'application/json'},
+        body:JSON.stringify({start:{dateTime:new Date(start).toISOString()},end:{dateTime:new Date(end).toISOString()}}),
+        signal:AbortSignal.timeout(20000)});
+      if(result.status===412)throw Error('Der Termin wurde zwischenzeitlich geändert. Bitte neu laden.');
+      if(!result.ok)throw Error('Google hat die Änderung nicht bestätigt. Bitte im Kalender prüfen.');
+    }};
+};

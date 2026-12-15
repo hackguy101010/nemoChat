@@ -2,7 +2,7 @@
 
 Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) enthält den aktuellen Stand, die Bedienung der einzelnen Funktionen und die nächsten Entwicklungsschritte. Die [Liste der offenen Praxistests](OFFENE_ARBEITEN.md) hält fest, was noch zu testen und weiterzuentwickeln ist.
 
-## KI-Agent · v27.2
+## KI-Agent · v28.0
 
 Öffne **KI-Agent** in der Seitenleiste oder [direkt in Nemo](https://nemo-chat.hackguy-101010.workers.dev/#agent). Wähle **Persönlich** oder ein Projekt. Jeder Bereich hat einen eigenen Verlauf, eigene Freigaben und ein eigenes Gedächtnis. Ein Klick auf **Zum Chat** bringt dich zu deinem bisherigen Chatentwurf zurück.
 
@@ -10,6 +10,30 @@ Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) e
 2. Unter **Freigaben** regelst du je Bereich, was der Agent darf. Standardmäßig fragt er nach. Bei **Sperren** fällt die Funktion für diesen Bereich aus der Auswahl.
 3. Serveraufträge laufen nach der Freigabe auch bei geschlossenem Tab weiter. Bei einer offenen Rückfrage wartet der Agent. Unter **Stopp** beendest du die weitere Arbeit. Pro Bereich läuft ein Auftrag gleichzeitig.
 4. Über **Freigaben → Im Hintergrund prüfen** kannst du stündliche, sechsstündliche oder tägliche Prüfungen aktivieren. Voreinstellung ist **Aus**. Mit **Jetzt prüfen** testest du es einmal. Bei einer offenen Aufgabe bietet Nemo einen Entwurf an. Prüfe ihn vor dem Senden. Neue Ergebnisse und wartende Rückfragen erkennst du an **Neu** in der Seitenleiste.
+
+### Ein Ziel über Wochen verfolgen
+
+Schreibe im Agenten zum Beispiel „Erstelle jeden Montag um 8 Uhr ein Briefing mit aktuellen Entwicklungen zu Zugreisen in Europa.“ Wähle **Als Ziel** oder öffne **Ziele → Neues Ziel**. Bei gängigen Zeitangaben öffnet auch **Senden** eine Vorschau. Erst **Ziel einrichten** speichert den Auftrag.
+
+1. Wähle **Briefing erstellen**, prüfe Uhrzeit und Zeitzone. Für einen Probelauf aktiviere **Ersten Lauf jetzt starten**.
+2. Unter **Quellen & Hilfe → + Hinzufügen** wähle **Websuche** und gib etwa „Zugreisen in Europa neue Verbindungen“ ein. Jeder Lauf verwendet genau diesen Suchbegriff. Ohne neue Quelle arbeitet Nemo mit dem vorhandenen Bereichskontext. Für eine Projektdatei wähle im Projekt ausdrücklich den Projektzugriff.
+3. Entscheide über die Freigabe. **Einmal freigeben** reicht für einen Lauf. Beim nächsten Termin wartet das Ziel gegebenenfalls auf **Ziele → Freigabe prüfen**. **Für Agenten freigeben** und **Für immer freigeben** gelten für die Funktion im ganzen Agentenbereich. Sie umfassen auch andere Aufträge dort.
+4. Unter **Ziele** findest du den nächsten Termin und den Arbeitsstand. Du kannst pausieren, antworten, sofort starten oder das Ziel entfernen. Frühere Beiträge bleiben im Verlauf, bis du den Bereich zurücksetzt. **Einsatz beenden** pausiert die Ziele des Bereichs. Eine Abmeldung beendet sie nicht.
+5. Für Hinweise bei geschlossenem Tab aktiviere **Ziele → Mitteilungen auf diesem Gerät**. Der Hinweis unterscheidet Rückfragen und Ergebnisse und enthält keinen Nachrichtentext. Die Zustellung hängt vom Gerät und Browser ab. Ergebnisse kannst du im Agenten lesen, vorlesen lassen, als Markdown speichern und auf unterstützten Geräten teilen.
+
+| Aufgabe | Verhalten |
+| --- | --- |
+| Am Ziel weiterarbeiten | Bis zu drei Schritte pro Lauf. Der Agent speichert den Fortschritt und hält bei einer Rückfrage oder bei erreichtem Ziel an. |
+| Änderungen beobachten | Eine Quelle ist erforderlich. Der erste Lauf liefert den Ausgangsstand. Danach vergleicht der Agent die Daten und meldet relevante Änderungen, etwa bei Preisen oder Fristen. |
+| Briefing erstellen | Jeder Termin liefert einen Bericht, auch ohne Änderungen. |
+
+Pro Bereich sind zwölf Ziele mit je bis zu vier unterschiedlichen Quellen möglich. Die Rhythmen reichen von stündlich und alle sechs Stunden bis zu täglich, Montag bis Freitag und wöchentlich. Der Cloudflare-Worker übernimmt die Läufe auch bei ausgeschaltetem Gerät. Pro Bereich arbeitet er einen Auftrag zur Zeit ab. Bei Last, fehlenden Freigaben oder Dienstlimits kann sich ein Lauf verschieben oder anhalten. Prüfe wichtige Fristen und Modellurteile selbst. Auch Prüfungen ohne Meldung können externe Anfragen auslösen und Kontingent verbrauchen.
+
+### Konten, Kalender und Sprache
+
+- Unter **Ziele → Apps für den Hintergrund** findest du die verfügbaren Lesezugriffe für Google Kalender, Gmail, Drive, Slack und Teams. Dafür ist eine [gesonderte Einrichtung](INTEGRATIONEN.md#ki-agent-ab-v280) nötig. Der interaktive Cloud-Browser mit Live-Übernahme und lokale Dateiauswahl benötigen weiterhin den geöffneten Agenten. Im Hintergrund lassen sich ausgewählte öffentliche Seiten lesen.
+- Mit **Ziele → Termin verschieben …** kannst du einen eigenen Google-Einzeltermin auswählen. Prüfe Titel, Konto, Zeiten, Zeitzone und Gäste. Erst **Einmal verschieben und Gäste informieren** sendet die Änderung an Google. Der Agent kann sie nicht selbst auslösen.
+- Über **Sprechen** kannst du diktieren und den Text vor dem Senden prüfen. Bei **Gespräch starten** sendet Nemo das Gesprochene nach der Erkennung automatisch als Text über Cloudflare an NVIDIA. In diesem Modus ruft es keine Werkzeuge auf. Das Gespräch endet nach spätestens zehn Antworten oder beim Verlassen des Agenten. Zum Unterbrechen **Gespräch beenden** antippen. Beim Zuhören versteht Nemo auch „Stopp“. Du brauchst einen Browser mit Spracherkennung und für das Gespräch eine lokale deutsche Vorlesestimme. Die Spracherkennung kann Audio an den Browseranbieter übertragen.
 
 ### Wie wählt der Agent das Modell? · v27.1
 
@@ -47,7 +71,7 @@ Alle zusätzlichen Zugriffe stehen zunächst auf **Nachfragen**. Du kannst sie e
 
 Nemo speichert den Agentenverlauf bei Cloudflare und sendet den nötigen Kontext je Schritt an das ausgewählte Modell in der NVIDIA-Cloud. Die Websuche sendet den vom Agenten gewählten Suchbegriff an Tavily. Der Browser liest öffentliche Seiten von Wikipedia, MDN, Microsoft Learn, Geizhals oder Idealo. Im Projekt erhält das Modell nach Freigabe Fakten und Textauszüge aus bis zu sechs Dateien. Eine lokale Textdatei wählst du selbst und prüfst bis zu 8.000 Zeichen vor dem Senden. Es gibt keinen unbeaufsichtigten Zugriff auf deinen PC. Gib keine Geheimnisse ein. Bereits übermittelte Daten lassen sich durch Widerruf nicht zurückholen. Antworten und Notizen können Angaben aus Quellen enthalten.
 
-### Welche Werkzeuge kann ich freigeben?
+### Welche Werkzeuge kann ich für einzelne Aufträge freigeben?
 
 Der Agent plant anhand deines neuen Auftrags bis zu fünf verschiedene Werkzeuge. Für die Auswahl erhält NVIDIA über Cloudflare den Auftrag. Der Agent liest Quellen erst nach Klärung aller Freigaben. Ergebnisse stehen auch den folgenden Schritten zur Verfügung. Am ersten Ergebnis stehen die gewählten Werkzeuge.
 

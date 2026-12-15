@@ -101,3 +101,12 @@ Mit `node --test --test-name-pattern='Agent workspace|Routing runs|Routing requi
 ## Chatgedächtnis und Modellwahl · v27.1
 
 `node --test --test-name-pattern='Memory history|Personal assistant suggests earlier|Agent |Routing runs' tests/browser.test.mjs` prüft die Suche in Chatverläufen, Geltungsbereiche und Einwilligung sowie die Modellwahl, den Modellwechsel bei Ausfällen, die Weitergabe von Zwischenergebnissen, den Abbruch und die Anzeige des Ergebnisses im Agenten. Die Modellantworten kommen aus lokalen Testfällen. Die Live-Verfügbarkeit beim Anbieter ist in [OFFENE_ARBEITEN.md](../OFFENE_ARBEITEN.md) separat erfasst.
+
+## Dauerhafte Agentenziele · v28.0
+
+`node --test --test-name-pattern='Agent |Routing runs|Routing requires' tests/browser.test.mjs` führt die gezielten Prüfungen aus. Für den Gesamtstand `npm test` und `python3 tests/test_ssh.py -v` ausführen.
+
+- Der lokal gebaute Worker läuft auch in `workerd` mit temporärer D1 und einem Zeitgeber ohne Browser. Die Tests prüfen unter anderem Folgeaufträge, Fragen und Antworten, Pause, Abbruch, Löschung, Revisionswechsel und Zeitzonen.
+- Aufrufe mit simulierten Quellen prüfen feste Abfrageziele, abgelehnte und einmalige Rechte, unterdrückte Doppelmeldungen, getrennte Konten, verschlüsselte Erneuerungstoken und das Entfernen einer Verbindung. Für Push gibt es eigene Prüfungen zu Geräteanmeldung, verschlüsseltem Versand und Aufräumen.
+- Chromium prüft den Weg von der Eingabe zum Dauerauftrag einschließlich der Ansicht bei 320 Pixeln. Eine simulierte Google-Antwort macht die Terminvorschau prüfbar. Vor Bestätigung darf keine Änderung erfolgen. Eine andere Uhrzeit verwirft die Vorschau. Die bestätigte Änderung enthält die gelesene Version und behält die Dauer bei.
+- Der Sprachtest simuliert Mikrofon und lokale Stimme, prüft den Verzicht auf Werkzeugplanung und unterbricht das Gespräch. Echte Konten, Betriebssystemberechtigungen und Push-Zustellung sind Teil der [offenen Praxistests](../OFFENE_ARBEITEN.md#ki-agent).

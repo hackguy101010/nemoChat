@@ -1,3 +1,4 @@
+import { dueTime } from './agent-goals.js';
 import { keys } from './agent-tools.js';
 import { ensureProjects } from './projects.js';
 
@@ -10,6 +11,14 @@ export async function ensureAgent(db){
     const sql=[
       `CREATE TABLE IF NOT EXISTS agent_spaces(
         id TEXT PRIMARY KEY, rev TEXT NOT NULL, due INTEGER, unread INTEGER NOT NULL DEFAULT 0, state TEXT NOT NULL)`,
+      `CREATE TABLE IF NOT EXISTS agent_devices(
+        id INTEGER PRIMARY KEY, endpoint TEXT NOT NULL UNIQUE, p256dh TEXT NOT NULL, auth TEXT NOT NULL)`,
+      `CREATE TABLE IF NOT EXISTS agent_deliveries(
+        id INTEGER PRIMARY KEY AUTOINCREMENT, space TEXT NOT NULL REFERENCES agent_spaces(id) ON DELETE CASCADE,
+        device_id INTEGER NOT NULL REFERENCES agent_devices(id) ON DELETE CASCADE, attention INTEGER NOT NULL,
+        due_at INTEGER NOT NULL,expires_at INTEGER NOT NULL,attempts INTEGER NOT NULL DEFAULT 0,token TEXT,
+        UNIQUE(space,device_id))`,
+      'CREATE INDEX IF NOT EXISTS agent_delivery_due ON agent_deliveries(due_at)',
       'CREATE INDEX IF NOT EXISTS agent_due ON agent_spaces(due) WHERE due IS NOT NULL',
       `CREATE TABLE IF NOT EXISTS agent_entries(
         seq INTEGER PRIMARY KEY AUTOINCREMENT, space TEXT NOT NULL REFERENCES agent_spaces(id) ON DELETE CASCADE,
@@ -35,7 +44,7 @@ export async function ensureAgent(db){
 
 export const initial=()=>({
   permissions:Object.fromEntries(keys.map(k=>[k,'ask'])),
-  watch:0,nextCheck:null,lastCheck:null,suggestion:'',fingerprint:'',
+  goals:[],watch:0,nextCheck:null,lastCheck:null,suggestion:'',fingerprint:'',
   pinned:'',notes:'',remember:true,job:null
 });
 
@@ -59,10 +68,19 @@ function terms(body,limit){
 
 export async function save(db,row,{entry,clear=false,notify=false}={}){
   const {id,rev,state:s}=row, token=crypto.randomUUID();
-  const due=s.job?s.job.due:s.watch&&!s.suggestion?s.nextCheck:null;
-  const statements=[db.prepare(`UPDATE agent_spaces SET rev=?,state=?,due=?,unread=?
-    WHERE id=? AND rev=?`).bind(token,JSON.stringify(s),due,Number(notify),id,rev)];
+  const due=dueTime(s);
+  const unread=Number(notify||(!clear&&!!row.unread));
+  const statements=[db.prepare(`UPDATE agent_spaces SET rev=?,state=?,due=?,unread=coalesce(?,unread)
+    WHERE id=? AND rev=?`).bind(token,JSON.stringify(s),due,clear?0:notify?1:null,id,rev)];
   // All mutations, including the journal, are conditional on winning this revision.
+  if(clear||notify)statements.push(db.prepare(`DELETE FROM agent_deliveries WHERE space=?
+    AND EXISTS(SELECT 1 FROM agent_spaces WHERE id=? AND rev=?)`).bind(id,id,token));
+  if(notify){
+    const attention=!!(s.job?.due===null||s.goals?.some(g=>['question','permission','error'].includes(g.status)));
+    statements.push(db.prepare(`INSERT INTO agent_deliveries(space,device_id,attention,due_at,expires_at)
+      SELECT ?,d.id,?,?,? FROM agent_devices d WHERE EXISTS(SELECT 1 FROM agent_spaces WHERE id=? AND rev=?)`)
+      .bind(id,Number(attention),Date.now()+10000,Date.now()+86400000,id,token));
+  }
   if(clear)statements.push(db.prepare(`DELETE FROM agent_entries WHERE space=?
     AND EXISTS(SELECT 1 FROM agent_spaces WHERE id=? AND rev=?)`).bind(id,id,token));
   if(entry){
@@ -81,7 +99,7 @@ export async function save(db,row,{entry,clear=false,notify=false}={}){
   }
   const [update]=await db.batch(statements);
   if(!update.meta.changes)return false;
-  Object.assign(row,{rev:token,due,unread:Number(notify)});
+  Object.assign(row,{rev:token,due,unread});
   return true;
 }
 

@@ -119,8 +119,8 @@ function setupPushControls(){
         data.publicKey=btoa(String.fromCharCode(...publicKey)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
         await request('/api/task-push','PUT',data);
       }else if(change && (action==='disable'||action==='replace') && subscription){
-        await request('/api/task-push','DELETE',{endpoint:subscription.endpoint});
-        await subscription.unsubscribe();
+        const status=await request('/api/task-push','DELETE',{endpoint:subscription.endpoint});
+        if(!status?.keep||action==='replace')await subscription.unsubscribe();
       }
       await inspect();
     }catch(error){

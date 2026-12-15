@@ -1,3 +1,4 @@
+import { ensureAgent } from './agent-store.js';
 import { buildPushPayload } from '@block65/webcrypto-web-push';
 import { ensureTaskStore } from './task-store.js';
 
@@ -47,14 +48,19 @@ export async function handleTaskPush(req,env) {
   }
   try {
     await ensureTaskStore(db);
+    const agent=input.channel==='agent';
+    if(agent||req.method==='DELETE')await ensureAgent(db);
+    const devices=agent?'agent_devices':'push_devices';
     if (req.method === 'POST') {
       const keys = await identity(db);
-      const device = endpoint && await db.prepare('SELECT id FROM push_devices WHERE endpoint=?').bind(endpoint).first();
+      const device = endpoint && await db.prepare(`SELECT id FROM ${devices} WHERE endpoint=?`).bind(endpoint).first();
       return json({publicKey:keys.public_key,active:!!device});
     }
     if (req.method === 'DELETE') {
-      await db.prepare('DELETE FROM push_devices WHERE endpoint=?').bind(endpoint).run();
-      return json({active:false});
+      await db.prepare(`DELETE FROM ${devices} WHERE endpoint=?`).bind(endpoint).run();
+      const other=agent?'push_devices':'agent_devices';
+      const keep=!!await db.prepare(`SELECT 1 FROM ${other} WHERE endpoint=?`).bind(endpoint).first();
+      return json({active:false,keep});
     }
     const p256dh = keyBytes(input.keys?.p256dh,65);
     if (p256dh?.[0] !== 4 || !keyBytes(input.keys?.auth,16)) return json({error:'Ungültiger Geräteschlüssel.'},400);
@@ -62,7 +68,7 @@ export async function handleTaskPush(req,env) {
     catch { return json({error:'Ungültiger Geräteschlüssel.'},400); }
     const keys = await identity(db);
     if (input.publicKey !== keys.public_key) return json({error:'Lade die Seite neu, um den aktuellen Push-Schlüssel zu verwenden.'},409);
-    await db.prepare(`INSERT INTO push_devices(endpoint,p256dh,auth) VALUES(?,?,?)
+    await db.prepare(`INSERT INTO ${devices}(endpoint,p256dh,auth) VALUES(?,?,?)
       ON CONFLICT(endpoint) DO UPDATE SET p256dh=excluded.p256dh,auth=excluded.auth`)
       .bind(endpoint,input.keys.p256dh,input.keys.auth).run();
     return json({active:true});
@@ -70,11 +76,14 @@ export async function handleTaskPush(req,env) {
 }
 
 async function deliver(db, row, keys, token) {
+  const agent=!!row.space;
+  const devices=agent?'agent_devices':'push_devices',queue=agent?'agent_deliveries':'push_deliveries';
   let status = 0, retryAt = 0;
   try {
     const subscription = {endpoint:row.endpoint,keys:{auth:row.auth,p256dh:row.p256dh}};
     const ttl = Math.max(1,Math.ceil((row.expires_at-Date.now())/1000));
-    const payload = await buildPushPayload({data:{plan:row.plan_id,run:row.run_id},options:{ttl,urgency:'normal',topic:'run-'+row.run_id}},
+    const data=agent?{agent:row.space,attention:!!row.attention}:{plan:row.plan_id,run:row.run_id};
+    const payload = await buildPushPayload({data,options:{ttl,urgency:'normal',topic:agent?'agent-'+row.id:'run-'+row.run_id}},
       subscription,{subject:contact,publicKey:keys.public_key,privateKey:keys.private_key});
     const response = await fetch(row.endpoint,{...payload,redirect:'manual',signal:AbortSignal.timeout(12000)});
     status = response.status;
@@ -83,17 +92,17 @@ async function deliver(db, row, keys, token) {
     await response.body?.cancel();
   } catch { /* Retry transport or packaging errors without logging subscription data. */ }
   if (status === 404 || status === 410) {
-    await db.prepare(`DELETE FROM push_devices WHERE id=? AND endpoint=? AND p256dh=? AND auth=?
-      AND EXISTS(SELECT 1 FROM push_deliveries WHERE id=? AND token=?)`)
+    await db.prepare(`DELETE FROM ${devices} WHERE id=? AND endpoint=? AND p256dh=? AND auth=?
+      AND EXISTS(SELECT 1 FROM ${queue} WHERE id=? AND token=?)`)
       .bind(row.device_id,row.endpoint,row.p256dh,row.auth,row.id,token).run();
     return;
   }
   if ((status>=200 && status<300) || (status>=300 && status<500 && ![408,429].includes(status)) || row.attempts>=6) {
-    await db.prepare('DELETE FROM push_deliveries WHERE id=? AND token=?').bind(row.id,token).run();
+    await db.prepare(`DELETE FROM ${queue} WHERE id=? AND token=?`).bind(row.id,token).run();
     return;
   }
   const next = Math.min(row.expires_at,Math.max(Date.now()+60000*2**(row.attempts-1),Number.isFinite(retryAt)?retryAt:0));
-  await db.prepare('UPDATE push_deliveries SET due_at=?,token=NULL WHERE id=? AND token=?').bind(next,row.id,token).run();
+  await db.prepare(`UPDATE ${queue} SET due_at=?,token=NULL WHERE id=? AND token=?`).bind(next,row.id,token).run();
 }
 
 export async function sendTaskNotifications(db) {
@@ -110,4 +119,20 @@ export async function sendTaskNotifications(db) {
   const keys = await identity(db);
   const results = await Promise.allSettled(jobs.results.map(row=>deliver(db,row,keys,token)));
   for (const result of results) if (result.status==='rejected') throw result.reason;
+}
+
+export async function sendAgentNotifications(db) {
+  const now=Date.now(),token=crypto.randomUUID();
+  await ensureAgent(db);
+  const [, , jobs]=await db.batch([
+    db.prepare('DELETE FROM agent_deliveries WHERE expires_at<=?').bind(now),
+    db.prepare(`UPDATE agent_deliveries SET token=?,due_at=?,attempts=attempts+1 WHERE id IN
+      (SELECT id FROM agent_deliveries WHERE due_at<=? ORDER BY due_at,id LIMIT 4)`).bind(token,now+60000,now),
+    db.prepare(`SELECT q.*,d.endpoint,d.auth,d.p256dh FROM agent_deliveries q
+      JOIN agent_devices d ON d.id=q.device_id WHERE q.token=?`).bind(token)
+  ]);
+  if(!jobs.results.length)return;
+  await ensureTaskStore(db);
+  const keys=await identity(db);
+  await Promise.all(jobs.results.map(row=>deliver(db,row,keys,token)));
 }

@@ -123,6 +123,15 @@ export default {
         check(!state.job&&state.unread&&state.entries.at(-1)?.body==='Fertig'&&calls===2,'Agent did not finish');
         await send(state,'clear');
         check(!(await current()).entries.length,'Agent reset failed');
+        const queued=await send(await current(),'goalCreate',{goal:{text:'Tagesbericht',mode:'brief',cadence:'daily',
+          time:'08:15',zone:'Europe/Berlin',day:0,now:false,sources:[]}});
+        await worker.scheduled({scheduledTime:queued.goals[0].next},env,ctx);
+        const first=await current();
+        check(first.goals[0].runs===1&&first.goals[0].checkpoint==='Entwurf','Missing goal checkpoint');
+        await worker.scheduled({scheduledTime:first.goals[0].next},env,ctx);
+        const second=await current();
+        check(second.goals[0].runs===2&&calls===4,'Recurring goal skipped a run');
+        await send(second,'clear');
       }finally{globalThis.fetch=original;delete env.NVIDIA_API_KEY}
     }
 

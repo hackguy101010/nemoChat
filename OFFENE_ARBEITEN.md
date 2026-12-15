@@ -1,8 +1,14 @@
 # Offene Praxistests
 
-Stand v27.2 · 15. Dezember 2026
+Stand v28.0 · 15. Dezember 2026
 
 ## KI-Agent
+
+- [x] **v28.0 lokal geprüft.** Wiederholte Läufe, Rückfrage, Fortsetzung, identische Quellen, Einmalfreigabe, gesperrte Quellen, Abbruch, Konflikte und Terminbestätigung, Stimme und Push. Die externen Dienste waren simuliert.
+- [ ] **Erster echter Dauerauftrag.** In einem Testprojekt montags ein Briefing mit öffentlicher Suchanfrage einrichten. Ersten Lauf sofort starten. Danach auf dem zweiten Gerät kontrollieren, einmal freigeben und die spätere Rückfrage prüfen. Währenddessen ein zweites Ziel ohne Quelle laufen lassen. Am Ende beide Ziele entfernen.
+- [ ] **Apps.** Mit Testkonten Google separat verbinden. Eine Mail filtern, einen Textauszug aus Docs, Sheets und Slides sowie überlappende Kalendereinträge prüfen. Einen eigenen Testtermin nur mit einwilligenden Gästen verschieben. Konflikt bei gleichzeitiger Bearbeitung und Trennen der Konten testen. Je einen Testkanal in Slack und Teams einschließlich abgelaufenem Token prüfen.
+- [ ] **Windows und Android.** Tab schließen, Mitteilung antippen und richtigen Bereich nach Anmeldung prüfen. Benachrichtigungen der Aufgabenplanung separat belassen. Diktat, Browsergespräch, Unterbrechung und Entzug des Mikrofons testen.
+- [ ] **Dauerbetrieb.** Über mehrere Wochen Laufkosten, Pausen, Erkennung wichtiger Änderungen und Zuverlässigkeit der Arbeitsstände protokollieren. Kalenderhinweise mit echten Daten prüfen, bevor man sich darauf verlässt.
 
 - [x] v27.2 lokal mit simulierten Diensten geprüft. Automatische Planung, gesperrte und doppelte Aufrufe, getrennte Freigaben, Gmail-Auswahl, Karte mit Messmodus, Bildabruf, Ablehnen von Python, Cloud-Browser und konkurrierende Tabs.
 - [ ] **Werkzeugwahl live testen.** In einem Projekt die Websuche sperren und Wetter einmal erlauben. Im persönlichen Agenten den Unterschied prüfen. Danach Wetter und Karte kombinieren und den Tab nach den Freigaben schließen. Die Ergebnisse nach dem Öffnen kontrollieren.

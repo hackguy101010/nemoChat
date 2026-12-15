@@ -4,19 +4,25 @@
 
 Stand 15. Dezember 2026 · Diese Übersicht enthält geplante Erweiterungen und bereits umgesetzte Punkte. Reihenfolge und Versionsnummern sind offen. Die [offenen Praxistests](OFFENE_ARBEITEN.md) bleiben separat erfasst.
 
-### Eigenständiger KI-Agent · v27.2
+### Eigenständiger KI-Agent · v28.0
+
+- [x] **Ziele und Routinen · v28.0.** Projektarbeit über mehrere Läufe, Briefings und Beobachtungen. Eigener Arbeitsstand, feste Quellen, Rückfragen, Wiederaufnahme und Pause. [Beispiel und Bedienung](README.md#ein-ziel-über-wochen-verfolgen).
+- [x] **Quellen und Kalender.** Gesonderte Lesezugriffe für Google Kalender, Gmail, Docs, Sheets, Slides und je einen Slack- und Teams-Kanal. Konflikthinweise mit Zeitvorschlag. Eigene Einzeltermine nur in einer getrennten Vorschau mit Bestätigung verschieben.
+- [x] **Sprache und Ergebnisse.** Diktieren, unterbrechbares Browsergespräch ohne Werkzeuge, Vorlesen, Speichern und Teilen.
+- [ ] Die [Praxistests](OFFENE_ARBEITEN.md#ki-agent) für echte Konten, Mikrofon und Push abschließen. Kosten und Häufigkeit über mehrere Wochen messen. Zeitzonenwechsel, Fehlalarme und verpasste Änderungen auswerten.
+- [ ] Für eine spätere Erweiterung isolierte, länger laufende Cloud-Arbeitsbereiche mit Ressourcenlimits prüfen. Aktuell gibt es Worker-Aufträge und einen interaktiven Cloud-Browser. Telefonanrufe, Chatbots in Slack und Teams sowie ausgehende Nachrichten sind offen.
 
 - [x] **Automatische Werkzeugwahl · v27.2.** Im Agentenchat nur das Ziel eingeben. Der Agent plant Werkzeuge, Plugins und Schrittzahl. Eigene Freigaben je Funktion und Bereich verwalten. Serveraktionen im Hintergrund ausführen und für lokale Schritte oder Konten auf den geöffneten Agenten warten.
 - [ ] Folgeaufrufe für komplexe Recherchen prüfen. Derzeit werden pro Auftrag bis zu fünf verschiedene Werkzeuge vor dem Lesen fremder Inhalte eingeplant.
 
 - [x] **Automatische Modellwahl · v27.1.** Je Schritt eines von sechs NVIDIA-Textmodellen passend zur Arbeitsart wählen, bei Ausfällen ein Ersatzmodell versuchen und das verwendete Modell im Verlauf anzeigen.
-- [x] Eigener Eintrag neben Chats und Projekten mit [Anleitung](README.md#ki-agent--v272). Persönlicher Bereich und ein unabhängiger Verlauf je Projekt.
+- [x] Eigener Eintrag neben Chats und Projekten mit [Anleitung](README.md#ki-agent--v280). Persönlicher Bereich und ein unabhängiger Verlauf je Projekt.
 - [x] Aufträge im Hintergrund mit gespeicherten Zwischenergebnissen, begrenzter Schrittzahl und Stopp. Offene Freigaben blockieren die Ausführung.
 - [x] Regelmäßige, abschaltbare Prüfungen auf offene Aufgaben und Fristen. Vorschläge als bearbeitbaren Entwurf anbieten. Neue Ergebnisse und Rückfragen in der Seitenleiste anzeigen.
 - [x] Eigene, serverseitig geprüfte Regeln für Projektkontext, Websuche, Browser und den Versand lokal ausgewählter Textauszüge. Einmal, bis zum Einsatzende, dauerhaft oder gesperrt.
 - [x] Langfristige Nutzung mit festen Vorgaben, bearbeitbarer Arbeitsnotiz, seitenweisem Verlauf, Stichwortsuche und automatischer Auswahl älterer Beiträge.
 - [ ] Die Trefferqualität bei sehr langen Verläufen mit unterschiedlichen Begriffen für dasselbe Thema messen. Quellenbezüge der Arbeitsnotiz und eine Löschfunktion für einzelne Beiträge ergänzen.
-- [ ] Optionale, datensparsame Push-Hinweise für Rückfragen und fertige Agentenaufträge auf registrierten Geräten ergänzen.
+- [x] Optionale Push-Hinweise pro Gerät für Rückfragen und fertige Agentenaufträge. Die Anmeldung ist von den Zeitplänen getrennt.
 
 ### Persönlicher KI-Assistent im Chat
 
@@ -108,7 +114,7 @@ Ab jetzt gibt es für Nutzer genau zwei Versionsbestandteile **X.Y**. Bereits ve
 - **Y** steigt pro veröffentlichtem Update mit Fehlerbehebungen, Verbesserungen oder kleineren Unterfunktionen. Mehrere Testschritte für denselben Ausbau bleiben innerhalb derselben Hauptversion. Auch reine Fehlerkorrekturen erhalten keine dritte Zahl.
 - Änderungen nur an der Roadmap, Dokumentation oder Testliste lassen die App-Version unverändert.
 
-Die SSH-Erweiterung folgte als **v19.7** auf **v19.6**. Die Chatfreigaben kamen mit **v20.0**, die erweiterte Bildanalyse mit **v21.0**. Die neue Anmeldung mit Passkeys ist **v22.0**. Die Umstellung der Routen auf Hono folgte als **v22.1**. Wetter, Verkehr und Vorlesen kamen mit **v23.0**. Die KI-Stimmen folgten mit **v23.1**. **v23.2** zeigt die Verarbeitungsorte und Empfänger an. **v23.3** ergänzt die durchsuchbare Stimmenauswahl. **v23.4** verschiebt sie in die Einstellungen. **v23.5** ergänzt den Tab Tools. **v23.6** wechselt den Bilddienst und verbreitert das Eingabefeld. **v23.7** zentriert die Eingabezeile und fasst die Bedienelemente rechts als Symbole zusammen. **v23.8** lässt normale Textantworten bei geschlossenem Tab weiterlaufen. **v23.9** ergänzt automatische Werkzeugaufrufe, Zwischenstände und Wiederholungen bei überlasteten Modellen. **v23.10** ergänzt die Quellenauswahl je Zeitplan. **v23.11** ergänzt vier NVIDIA-Modelle und eigene Chat-APIs. **v23.12** trennt die automatische Auswahl von Tools, Plugins und SSH. **v24.0** führt den interaktiven Cloud-Browser ein. **v24.1** integriert ihn mit Vorschau und Freigaben in den Chat. **v24.2** aktualisiert veraltete Ansichten automatisch und meldet dem Modell, in welche Richtung es scrollen kann. **v25.0** ergänzt das Langzeitgedächtnis und den Zugriff auf Dateien aus anderen Chats. **v25.1** ergänzt lokale Erinnerungsvorschläge. **v25.2** verbessert die Browsersteuerung mit Kimi K3.1 Pro. **v25.3** behandelt Cloudflare-Browserlimits direkt in Nemo. **v25.4** vereinheitlicht Hinweise und Bestätigungen im Nemo-Design. **v25.5** verschiebt das Wartelimit zu den Modelleinstellungen. **v25.6** ergänzt den Tab Aussehen. **v26.0** führt den persönlichen Assistenten mit eigenen Berechtigungen ein. **v27.0** ergänzt den eigenständigen KI-Agenten mit Langzeitkontext, Projektarbeit und regelmäßigen Hintergrundprüfungen. **v27.1** ergänzt die Modellwahl je Schritt und die Suche nach Erinnerungen in älteren Chats.
+Die SSH-Erweiterung folgte als **v19.7** auf **v19.6**. Die Chatfreigaben kamen mit **v20.0**, die erweiterte Bildanalyse mit **v21.0**. Die neue Anmeldung mit Passkeys ist **v22.0**. Die Umstellung der Routen auf Hono folgte als **v22.1**. Wetter, Verkehr und Vorlesen kamen mit **v23.0**. Die KI-Stimmen folgten mit **v23.1**. **v23.2** zeigt die Verarbeitungsorte und Empfänger an. **v23.3** ergänzt die durchsuchbare Stimmenauswahl. **v23.4** verschiebt sie in die Einstellungen. **v23.5** ergänzt den Tab Tools. **v23.6** wechselt den Bilddienst und verbreitert das Eingabefeld. **v23.7** zentriert die Eingabezeile und fasst die Bedienelemente rechts als Symbole zusammen. **v23.8** lässt normale Textantworten bei geschlossenem Tab weiterlaufen. **v23.9** ergänzt automatische Werkzeugaufrufe, Zwischenstände und Wiederholungen bei überlasteten Modellen. **v23.10** ergänzt die Quellenauswahl je Zeitplan. **v23.11** ergänzt vier NVIDIA-Modelle und eigene Chat-APIs. **v23.12** trennt die automatische Auswahl von Tools, Plugins und SSH. **v24.0** führt den interaktiven Cloud-Browser ein. **v24.1** integriert ihn mit Vorschau und Freigaben in den Chat. **v24.2** aktualisiert veraltete Ansichten automatisch und meldet dem Modell, in welche Richtung es scrollen kann. **v25.0** ergänzt das Langzeitgedächtnis und den Zugriff auf Dateien aus anderen Chats. **v25.1** ergänzt lokale Erinnerungsvorschläge. **v25.2** verbessert die Browsersteuerung mit Kimi K3.1 Pro. **v25.3** behandelt Cloudflare-Browserlimits direkt in Nemo. **v25.4** vereinheitlicht Hinweise und Bestätigungen im Nemo-Design. **v25.5** verschiebt das Wartelimit zu den Modelleinstellungen. **v25.6** ergänzt den Tab Aussehen. **v26.0** führt den persönlichen Assistenten mit eigenen Berechtigungen ein. **v27.0** ergänzt den eigenständigen KI-Agenten mit Langzeitkontext, Projektarbeit und regelmäßigen Hintergrundprüfungen. **v27.1** ergänzt die Modellwahl je Schritt und die Suche nach Erinnerungen in älteren Chats. **v27.2** ergänzt die automatische Werkzeugwahl. **v28.0** führt dauerhafte Ziele, freigegebene Hintergrundquellen, Push-Hinweise und Sprachgespräche ein.
 
 ## Eingabe und Hinweise · v9.6
 
@@ -332,7 +338,7 @@ Ein Klick auf die Gesamtlänge zeigt die einzelnen Abschnitte. Nemo addiert die 
 
 Unter **Plus → Google Kalender** einen Zeitraum wählen und mit **Beispiel ausprobieren** die Auswahl ohne Anmeldung testen. Bei [eingerichtetem Google-Zugang](INTEGRATIONEN.md#google-kalender) lädt Nemo auf Wunsch Termine aus dem Hauptkalender. Die ersten sieben Tage ab heute sind voreingestellt. Nur angekreuzte Termine werden an den aktuellen Entwurf angefügt. Ein Wechsel des Zeitraums entfernt die bisherige Auswahl.
 
-Der Test mit einem echten Kalender steht aus. Terminänderungen und Hintergrundzugriff sind spätere Schritte.
+Der Test mit einem echten Kalender steht aus. Seit v28.0 sind Terminänderungen und Hintergrundzugriff im eigenständigen KI-Agenten gesondert verfügbar.
 
 ## Gmail · v17.0
 

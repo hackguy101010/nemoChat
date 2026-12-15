@@ -1,0 +1,402 @@
+  // Inside the agent page only. Everything displayed from tools and goals is text.
+  const goalStates={active:'Aktiv',paused:'Pausiert',question:'Rückfrage',permission:'Freigabe nötig',error:'Fehler · pausiert',done:'Ziel erreicht'};
+  const modes={work:'Projektarbeit',alert:'Beobachtung',brief:'Briefing'};
+  const cadenceNames={daily:'Täglich',weekly:'Wöchentlich',weekdays:'Mo–Fr',six:'Alle 6 Stunden',hourly:'Stündlich'};
+  const zone=Intl.DateTimeFormat().resolvedOptions().timeZone||'Europe/Berlin';
+  const needTarget={search:'Suchbegriff für Tavily',price:'Produkt und Modell',browser:'Direkter HTTPS-Link zu Wikipedia, MDN, Learn, Geizhals oder Idealo',weather:'Ort',traffic:'Strecke oder Straße',wiki:'Thema',gmailWatch:'Gmail-Filter, z. B. is:unread newer_than:2d',driveWatch:'Datei-ID aus dem Google-Link'};
+  function node(tag,text,cls){
+    const e=document.createElement(tag);e.textContent=text;
+    if(cls)e.className=cls;
+    return e;
+  }
+  function button(text,fn,cls){
+    const b=node('button',text,cls);b.type='button';b.onclick=fn;return b;
+  }
+  function goalStatus(){
+    const goals=state.goals||[],count=goals.filter(g=>g.status==='active').length;
+    const needs=goals.find(g=>['question','error','permission'].includes(g.status));
+    $('goals').textContent='Ziele'+(goals.length?' · '+goals.length:'');
+    $('presence').hidden=!needs&&!count;
+    $('goals-note').textContent=needs?goalStates[needs.status]+' · '+needs.text:
+      count===1?'1 aktives Ziel':count+' aktive Ziele';
+    if($('routine').open)listGoals();
+  }
+  async function changeGoal(g,command,text){
+    if(await mutate('goalChange',{goalId:g.id,command,text})&&state.job)$('routine').close();
+  }
+  const replyDrafts=new Map();
+  function listGoals(){
+    const focused=document.activeElement?.dataset.reply;
+    for(const id of replyDrafts.keys())if(!state.goals.some(g=>g.id===id&&g.question===replyDrafts.get(id).question))replyDrafts.delete(id);
+    const list=$('goal-list');
+    list.replaceChildren();
+    $('routine-space').textContent=$('space').selectedOptions[0]?.textContent||'';
+    $('no-goals').hidden=!!state.goals.length;
+    $('new-goal').disabled=!!state.job||state.goals.length>=12;
+    for(const g of state.goals){
+      const box=node('section','','goalbox'),active=state.job?.goalId===g.id;
+      const title=active?'In Arbeit':goalStates[g.status];
+      const time=['hourly','six'].includes(g.cadence)?'':[g.cadence==='weekly'?$('weekday').options[g.day].text:'',g.time,g.zone].filter(Boolean).join(' ');
+      box.append(node('small',[modes[g.mode],title].join(' · '),'accent'),node('strong',g.text),
+        node('small',[cadenceNames[g.cadence],time,g.last?'Zuletzt '+stamp(g.last):'',g.next&&!active?'Nächster Lauf '+stamp(g.next):''].filter(Boolean).join(' · ')));
+      for(const src of g.sources)box.append(node('small',[labels[src.key],src.target].filter(Boolean).join(' · ')));
+      if(g.checkpoint){
+        const d=node('details','');d.append(node('summary','Arbeitsstand · '+g.runs+' Läufe'),node('p',g.checkpoint,'plain'));box.append(d);
+      }
+      const controls=node('div','','row');
+      if(!state.job&&g.question){
+        const reply=node('textarea','');reply.maxLength=2000;reply.placeholder='Deine Antwort';
+        reply.dataset.reply=g.id;reply.value=replyDrafts.get(g.id)?.text||'';
+        reply.oninput=()=>replyDrafts.set(g.id,{question:g.question,text:reply.value});
+        box.append(node('p',g.question),reply);
+        controls.append(button('Antworten und fortsetzen',()=>{if(reply.value.trim())void changeGoal(g,'reply',reply.value)},'primary'));
+      }else if(!state.job){
+        controls.append(button(g.status==='permission'?'Freigabe prüfen':'Jetzt starten',()=>changeGoal(g,'start'),'primary'));
+        if(g.status!=='active')controls.append(button('Zeitplan fortsetzen',()=>changeGoal(g,'resume')));
+      }
+      if(g.status==='active'&&(!state.job||active))controls.append(button('Pausieren',()=>changeGoal(g,'pause')));
+      if(active)controls.append(button('Zum Auftrag',()=>$('routine').close()));
+      const remove=button('Entfernen',()=>{
+        remove.replaceWith(button('Ziel endgültig entfernen',()=>changeGoal(g,'remove'),'danger'),button('Abbrechen',listGoals));
+      },'danger');
+      if(!state.job||active)controls.append(remove);box.append(controls);list.append(box);
+      if(focused===g.id)box.querySelector('textarea')?.focus({preventScroll:true});
+    }
+  }
+  $('goals').onclick=()=>{
+    if(!state)return;
+    listGoals();$('routine').showModal();void inspectPush();
+  };
+  $('review-goals').onclick=()=>$('goals').click();
+  function addSource(){
+    const list=$('source-list');
+    if(list.childElementCount>=4)return;
+    const group=node('div','','stack'),line=node('div','','row'),sel=node('select',''),target=node('input',''),hint=node('small','');
+    target.type='text';sel.setAttribute('aria-label','Quelle');sel.className='grow';
+    const used=[...list.querySelectorAll('select')].map(e=>e.value);
+    const keys=['search','price','browser','weather','traffic','wiki','project','team',...state.connections.ready];
+    for(const key of keys){
+      if(state.permissions[key]==='block'||key==='project'&&space==='personal')continue;
+      sel.add(new Option(labels[key],key));
+    }
+    const first=Array.from(sel.options).find(o=>!used.includes(o.value));
+    if(!first){$('editor-error').textContent='Keine weitere Quelle freigegeben.';return}
+    sel.value=first.value;
+    sel.onchange=()=>{
+      const k=sel.value;
+      target.hidden=!needTarget[k];target.placeholder=needTarget[k]||'';target.value='';
+      target.setAttribute('aria-label',needTarget[k]||'Ziel');
+      target.maxLength=k==='browser'?2400:['weather','traffic'].includes(k)?100:400;
+      hint.textContent=details[k]+' · '+({ask:'Nachfragen',agent:'Für Agenten',always:'Immer'})[state.permissions[k]];
+    };
+    sel.onchange();
+    line.append(sel,button('Entfernen',()=>{group.remove();$('add-source').disabled=false;$('source-help').hidden=!!list.childElementCount}));
+    group.append(line,target,hint);list.append(group);$('source-help').hidden=true;
+    $('add-source').disabled=list.childElementCount>=4;
+  }
+  $('add-source').onclick=addSource;
+  $('goal-mode').onchange=()=>{
+    $('mode-help').textContent={
+      work:'Bis zu drei Arbeitsschritte je Lauf. Bei Rückfragen oder erreichtem Ziel pausiere ich.',
+      alert:'Ich speichere den Ausgangsstand. Danach melde ich nur relevante Änderungen aus deinen Quellen.',
+      brief:'Du erhältst zu jedem Termin einen neuen Bericht.'
+    }[$('goal-mode').value];
+  };
+  $('cadence').onchange=()=>{
+    $('time-label').hidden=['hourly','six'].includes($('cadence').value);
+    $('weekday-label').hidden=$('cadence').value!=='weekly';
+    $('zone').textContent='Zeitzone · '+zone;
+  };
+  function scheduleHint(text){
+    const lower=text.toLowerCase();
+    const day=['montag','dienstag','mittwoch','donnerstag','freitag','samstag','sonntag'].findIndex(d=>lower.includes('jeden '+d)||lower.includes(d+'s'));
+    const cadence=/alle (?:6|sechs) stunden/.test(lower)?'six':/stündlich|jede stunde/.test(lower)?'hourly':
+      /werktäglich|montag bis freitag|mo[–-]fr/.test(lower)?'weekdays':day!==-1||/wöchentlich|jede woche/.test(lower)?'weekly':
+      /täglich|jeden (?:tag|morgen|abend)/.test(lower)?'daily':'';
+    const match=lower.match(/(?:um +|\b)([01]?\d|2[0-3])(?::([0-5]\d)\b|\s*uhr\b)/);
+    return {cadence,day:Math.max(day,0),time:match?match[1].padStart(2,'0')+':'+(match[2]||'00'):'08:00'};
+  }
+  function editGoal(){
+    if(!state||state.job)return;
+    dialogRev=state.rev;
+    const text=$('text').value;
+    $('goal-text').value=text;
+    $('goal-mode').value=/beobacht|änderung|preisalarm/i.test(text)?'alert':/briefing|berichte?|zusammenfass/i.test(text)?'brief':'work';
+    const hint=scheduleHint(text);
+    $('cadence').value=hint.cadence||'daily';$('weekday').selectedIndex=hint.day;
+    $('goal-time').value=hint.time;$('immediate').checked=!hint.cadence;
+    $('source-list').replaceChildren();$('source-help').hidden=false;$('editor-error').textContent='';$('add-source').disabled=false;
+    $('cadence').onchange();$('goal-mode').onchange();$('editor').showModal();
+  }
+  $('make-goal').onclick=$('as-goal').onclick=$('new-goal').onclick=editGoal;
+  $('send-once').onclick=async()=>{
+    const text=$('goal-text').value.trim();
+    if(!text)return;
+    $('editor').close();$('routine').close();
+    if(await mutate('send',{text,tool:'auto'},dialogRev)&&$('text').value.trim()===text){
+      $('text').value='';$('text').oninput();
+    }
+  };
+  $('save-goal').onclick=async()=>{
+    const sources=Array.from($('source-list').children,group=>({key:group.querySelector('select').value,target:group.querySelector('input').value.trim()}));
+    const goal={text:$('goal-text').value.trim(),mode:$('goal-mode').value,cadence:$('cadence').value,
+      time:$('goal-time').value,day:$('weekday').selectedIndex,zone,now:$('immediate').checked,sources};
+    let problem='';
+    if(!goal.text||goal.text.length>3000)problem='Das Ziel braucht 1 bis 3.000 Zeichen.';
+    else if(!goal.time)problem='Gib die Uhrzeit an.';
+    else if(goal.mode==='alert'&&!sources.length)problem='Füge eine Quelle für die Beobachtung hinzu.';
+    else if(new Set(sources.map(v=>v.key)).size<sources.length)problem='Jede Quelle lässt sich einmal pro Ziel wählen.';
+    else if(sources.some(v=>needTarget[v.key]&&!v.target))problem='Gib das Ziel für jede Quelle ein.';
+    $('editor-error').textContent=problem;
+    if(problem)return;
+    if(await mutate('goalCreate',{goal},dialogRev)){
+      if($('text').value.trim()===goal.text){$('text').value='';$('text').oninput()}
+      $('editor').close();$('routine').close();
+    }
+  };
+
+  let registration,subscription,pushKey,pushActive;
+  async function pushRequest(method,params){
+    const res=await window.nemoFetch('/api/task-push',{method,headers:{'content-type':'application/json'},
+      body:JSON.stringify({...params,channel:'agent'})});
+    const result=await res.json();
+    if(!res.ok)throw Error(result.error||'Mitteilungen nicht verfügbar.');
+    return result;
+  }
+  async function inspectPush(){
+    const btn=$('push'),info=$('push-info');
+    btn.disabled=true;
+    if(!window.PushManager||!navigator.serviceWorker||!window.Notification){
+      info.textContent='Dieses Gerät unterstützt hier keine Push-Mitteilungen.';btn.hidden=true;return;
+    }
+    try{
+      await navigator.serviceWorker.register('/sw.js');
+      registration=await navigator.serviceWorker.ready;
+      subscription=await registration.pushManager.getSubscription();
+      const data=await pushRequest('POST',{endpoint:subscription?.endpoint||null});
+      pushKey=data.publicKey;pushActive=data.active;
+      info.textContent=pushActive?'Eingeschaltet':'Ausgeschaltet';
+      btn.textContent=pushActive?'Ausschalten':'Einschalten';
+      btn.disabled=false;
+    }catch{info.textContent='Mitteilungen sind nicht verfügbar.'}
+  }
+  $('push').onclick=async()=>{
+    $('push').disabled=true;
+    try{
+      if(pushActive){
+        const data=await pushRequest('DELETE',{endpoint:subscription.endpoint});
+        if(!data.keep)await subscription.unsubscribe();
+      }else{
+        const applicationServerKey=Uint8Array.from(atob(pushKey.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
+        subscription=subscription||await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey});
+        await pushRequest('PUT',{...subscription.toJSON(),publicKey:pushKey});
+      }
+      await inspectPush();
+    }catch{$('push-info').textContent='Bitte prüfe die Mitteilungsrechte deines Browsers.';$('push').disabled=false}
+  };
+
+  function showAccounts(){
+    const list=$('accounts'),c=state.connections;
+    $('app-note').textContent='';list.replaceChildren();
+    for(const k of [...Object.keys(c.scopes),'slackWatch','teamsWatch']){
+      const box=node('div','','goalbox'),ready=c.ready.includes(k);
+      box.append(node('strong',labels[k]),node('small',details[k]));
+      if(c.stored.includes(k)){
+        const disconnect=button('Verbindung trennen',async()=>{
+          if(await mutate('disconnect',{key:k}))showAccounts();
+        });
+        disconnect.disabled=!!state.job&&!state.job.tools.includes(k);box.append(disconnect);
+      }else if(c.scopes[k]&&c.google&&parent!==window){
+        const b=button('Google verbinden',async()=>{
+          const id=space,rev=state.rev;
+          b.disabled=true;
+          try{
+            await parent.loadGoogleLogin();
+            if(!$('apps').open||space!==id||rev!==state.rev)return;
+            const oauth=parent.google.accounts.oauth2;
+            const code=await new Promise((resolve,reject)=>{
+              oauth.initCodeClient({client_id:c.google,scope:c.scopes[k],include_granted_scopes:false,ux_mode:'popup',select_account:true,
+                callback:r=>r.code?resolve(r.code):reject(Error()),error_callback:reject}).requestCode();
+            });
+            if($('apps').open&&space===id&&rev===state.rev&&await mutate('connect',{key:k,code},rev))showAccounts();
+          }catch{$('app-note').textContent='Verbindung abgebrochen oder nicht verfügbar.'}
+          finally{b.disabled=false}
+        });
+        b.disabled=!!state.job||state.permissions[k]==='block';box.append(b);
+      }else box.append(node('small',ready?'In Cloudflare eingerichtet.':parent===window?'Öffne den Agenten in der Seitenleiste.':'Noch nicht in Cloudflare eingerichtet.'));
+      list.append(box);
+    }
+  }
+  $('accounts-open').onclick=()=>{showAccounts();$('apps').showModal()};
+
+
+  const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
+  let recognition,speaking=false,readNext=null,dialogue=null;
+  function silence(){
+    if(recognition){const current=recognition;recognition=null;current.abort()}
+    if(speaking)window.speechSynthesis?.cancel();
+    speaking=false;$('talk').textContent='Sprechen';
+  }
+  function speak(text,call=null){
+    silence();
+    const synth=window.speechSynthesis;
+    const voice=synth?.getVoices().find(v=>v.localService&&v.lang.toLowerCase().startsWith('de'));
+    if(!voice){stopVoice();return report(Error('Keine lokale deutsche Stimme verfügbar.'))}
+    const utterance=new SpeechSynthesisUtterance(text.slice(0,5000));
+    utterance.voice=voice;utterance.lang=voice.lang;
+    utterance.onend=()=>{
+      if(speaking!==utterance)return;
+      speaking=false;$('talk').textContent='Sprechen';
+      if(call&&call===dialogue)listenTurn(call);
+    };
+    utterance.onerror=()=>{if(speaking===utterance)stopVoice()};
+    speaking=utterance;$('talk').textContent=call?'Gespräch beenden':'Vorlesen stoppen';synth.speak(utterance);
+  }
+  $('talk').onclick=()=>{
+    if(speaking||recognition||dialogue)return stopVoice();
+    if(!Speech)return report(Error('Dein Browser bietet keine Spracherkennung an. Nutze das Mikrofon deiner Tastatur.'));
+    window.speechSynthesis?.getVoices();
+    $('dialogue').disabled=!!state?.job||!!$('text').value.trim();
+    $('voice').showModal();
+  };
+  $('listen').onclick=()=>{
+    $('voice').close();silence();
+    const r=recognition=new Speech(),before=$('text').value,id=space;
+    r.lang='de-DE';r.continuous=false;
+    r.onresult=e=>{
+      if(r!==recognition||!visible()||space!==id||$('text').value!==before)return;
+      const transcript=e.results[0][0].transcript;
+      $('text').value=(before+(before?' ':'')+transcript).slice(0,12000);
+      $('text').oninput();$('text').focus();
+      readNext=$('read-aloud').checked?{draft:$('text').value}:null;
+    };
+    r.onerror=e=>{if(r===recognition&&e.error!=='aborted')report(Error('Spracherkennung fehlgeschlagen. Prüfe die Mikrofonfreigabe.'))};
+    r.onend=()=>{if(recognition===r){recognition=null;$('talk').textContent='Sprechen'}};
+    try{r.start();$('talk').textContent='Aufnahme stoppen'}catch{silence();report(Error('Aufnahme nicht verfügbar.'))}
+  };
+  function listenTurn(call){
+    if(call!==dialogue)return;
+    if(!visible()||state?.job||writing||$('text').value.trim()||call.turns>=10||document.querySelector('dialog[open]'))return stopVoice();
+    const r=recognition=new Speech();
+    r.lang='de-DE';r.continuous=false;
+    r.onresult=async e=>{
+      if(dialogue!==call||r!==recognition)return;
+      const text=e.results[0][0].transcript.trim();
+      if(!text||!visible()||state?.job||$('text').value.trim()||document.querySelector('dialog[open]')||
+         /^(gespräch beenden|stopp)[.!]?$/i.test(text))return stopVoice();
+      recognition=null;r.abort();
+      call.turns++;
+      const ok=await mutate('send',{text,limit:1,project:false,tool:'none'});
+      if(dialogue!==call)return;
+      if(!ok||!state.job)return stopVoice();
+      call.key=state.job.key;
+    };
+    r.onerror=r.onend=()=>{if(recognition===r)stopVoice()};
+    try{r.start();$('talk').textContent='Gespräch beenden'}catch{stopVoice();report(Error('Spracherkennung nicht verfügbar.'))}
+  }
+  $('dialogue').onclick=()=>{
+    if(!window.speechSynthesis?.getVoices().some(v=>v.localService&&v.lang.toLowerCase().startsWith('de'))){
+      $('voice').close();return report(Error('Für ein Gespräch brauchst du eine lokale deutsche Stimme.'))
+    }
+    $('voice').close();stopVoice();dialogue={turns:0};listenTurn(dialogue);
+  };
+  document.addEventListener('pointerdown',e=>{
+    if(dialogue&&!e.target.closest('#talk,#dialogue'))stopVoice();
+  });
+  document.addEventListener('keydown',()=>{if(dialogue)stopVoice()});
+  function onSpeechResult(previous,data){
+    if(dialogue?.key&&previous?.job?.key===dialogue.key&&!data.job){
+      const item=data.entries.at(-1);
+      if(visible()&&item?.kind==='answer')speak(item.body,dialogue);
+      else stopVoice();
+    }
+    if(readNext?.job&&previous?.job?.key===readNext.job&&!data.job){
+      readNext=null;
+      const item=data.entries.at(-1);
+      if(visible()&&item?.kind==='answer')speak(item.body);
+    }
+  }
+  function stopVoice(){dialogue=null;readNext=null;silence()}
+  document.addEventListener('visibilitychange',()=>{if(!visible())stopVoice()});
+  addEventListener('pagehide',stopVoice);
+  function outputControls(el,item){
+    const actions=node('div','','article-tools');
+    const download=button('Als Text speichern',()=>{
+      const link=node('a','');link.download='Nemo-'+item.seq+'.md';
+      link.href=URL.createObjectURL(new Blob([item.body],{type:'text/markdown;charset=utf-8'}));link.click();
+      setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+    });
+    actions.append(download);
+    if(window.speechSynthesis)actions.append(button('Vorlesen',()=>speak(item.body)));
+    if(navigator.share)actions.append(button('Teilen …',async()=>{
+      try{await navigator.share({text:item.body,title:'Nemo · KI-Agent'})}
+      catch(e){if(e.name!=='AbortError')report(Error('Teilen ist auf diesem Gerät nicht verfügbar.'))}
+    }));
+    el.append(actions);
+  }
+
+
+  let moveSession;
+  const resetPreview=()=>{
+    $('move-apply').hidden=true;$('move-detail').textContent='';
+    if(moveSession)moveSession.review=null;
+  };
+  $('move').onclose=()=>{
+    moveSession?.controller.abort();moveSession=null;resetPreview();
+    $('move-form').hidden=true;$('move-load').disabled=true;$('move-item').replaceChildren();$('move-time').value='';
+  };
+  $('move-open').onclick=async()=>{
+    $('move').showModal();
+    const session=moveSession={controller:new AbortController()};
+    $('move-note').textContent='Kalender wird vorbereitet …';
+    try{
+      if(parent===window||!parent.nemoMoveOptions)throw Error('Bitte öffne den Agenten über die Seitenleiste.');
+      if(state.permissions.calendar==='block')throw Error('Der Kalender ist unter Freigaben gesperrt.');
+      const config=await (await window.nemoFetch('/api/calendar-config')).json();
+      if(!config.clientId)throw Error('Google Kalender ist noch nicht eingerichtet.');
+      await parent.loadGoogleLogin();
+      if(moveSession!==session)return;
+      session.clientId=config.clientId;
+      $('move-note').textContent='Die Auswahl geht direkt an Google.';$('move-load').disabled=false;
+    }catch(e){if(session===moveSession)$('move-note').textContent=e.message}
+  };
+  $('move-load').onclick=async()=>{
+    const session=moveSession;
+    if(!session||state.permissions.calendar==='block')return;
+    resetPreview();$('move-form').hidden=true;$('move-load').disabled=true;
+    $('move-note').textContent='Bitte wähle dein Konto.';
+    try{
+      const data=await parent.nemoMoveOptions(window,session.clientId,session.controller.signal);
+      if(moveSession!==session)return;
+      session.data=data;
+      $('move-item').replaceChildren(...data.options.map((e,i)=>new Option(stamp(e.start)+' · '+e.title,i)));
+      $('move-form').hidden=!data.options.length;
+      $('move-note').textContent=data.options.length?'Zeitzone · '+zone:'Keine passenden Termine gefunden.';
+    }catch(e){if(session===moveSession)$('move-note').textContent=e.message}
+    finally{if(session===moveSession)$('move-load').disabled=false}
+  };
+  $('move-item').onchange=$('move-time').oninput=resetPreview;
+  $('move-preview').onclick=()=>{
+    resetPreview();
+    const index=$('move-item').selectedIndex,event=moveSession.data.options[index],start=Date.parse($('move-time').value);
+    if(!event||!Number.isFinite(start)||start<=Date.now()){$('move-note').textContent='Bitte wähle einen zukünftigen Zeitpunkt.';return}
+    const end=start+event.end-event.start;
+    const overlaps=moveSession.data.options.filter(e=>e!==event&&e.start<end&&e.end>start);
+    $('move-detail').textContent=[event.title,event.owner,'Bisher · '+stamp(event.start)+' – '+stamp(event.end),
+      'Neu · '+stamp(start)+' – '+stamp(end)+' ('+zone+')','Google informiert · '+(event.guests.join(', ')||'keine Gäste'),
+      overlaps.length?'Überschneidung mit '+overlaps.map(e=>e.title).join(', '):''].filter(Boolean).join('\n');
+    moveSession.review={index,start};$('move-apply').hidden=false;
+  };
+  $('move-apply').onclick=async()=>{
+    const session=moveSession,review=session?.review;
+    if(!review||state.permissions.calendar==='block')return;
+    resetPreview();$('move-form').hidden=true;$('move-load').disabled=true;
+    $('move-note').textContent='Google wird aktualisiert …';
+    try{
+      await session.data.apply(review.index,review.start);
+      if(session===moveSession)$('move-note').textContent='Google hat den neuen Termin bestätigt.';
+    }catch(e){
+      if(session===moveSession)$('move-note').textContent=e.name==='Error'?e.message:'Bestätigung fehlt. Prüfe den Termin in Google Kalender.';
+    }finally{if(session===moveSession)$('move-load').disabled=false}
+  };
+

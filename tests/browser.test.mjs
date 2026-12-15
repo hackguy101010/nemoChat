@@ -6147,7 +6147,7 @@ test('Agent can reopen its map for measurement and requires fresh confirmation f
     await frame.locator('[data-scope=once]').click();
   };
   await send('Dresden');
-  await frame.locator('article.answer button').waitFor();
+  await frame.getByRole('button',{name:'Karte öffnen',exact:true}).waitFor();
   await send('Messmodus');
   await frame.frameLocator('#map iframe').locator('#measure-panel').waitFor();
   await frame.locator('#map [data-close]').click();
@@ -6181,4 +6181,323 @@ test('Agent waits for both memory grants and honors a disabled file archive',asy
   const {memory,files}=fixture.calls.at(-1).context.sources;
   assert.match(memory,/Farbe Grün/);
   assert.match(files,/deaktiviert/);
+});
+
+const routineSpec=(options={})=>({text:'Wochenplan',mode:'work',cadence:'hourly',time:'08:15',day:0,zone:'Europe/Berlin',
+  now:true,sources:[],...options});
+
+test('Agent routines continue across scheduled runs, pause for input, finish and respect reset',async t=>{
+  const {get,post,tick,calls}=await agentFixture(t,({context})=>{
+    const g=context.goalState;
+    if(g.run===1)return {text:'Liste erstellt',done:true,notes:'Nicht übernehmen',checkpoint:'Liste A'};
+    if(g.run===2)return {text:'Ein Detail fehlt',question:'Welche Farbe?',checkpoint:'Farbe fehlt'};
+    return {text:'Aufgabe erledigt',achieved:true,checkpoint:'Abgeschlossen'};
+  });
+  const first=await post(await get(),'goalCreate',{goal:routineSpec()});
+  const now=Date.now();
+  await tick(now);
+  let row=await get();
+  assert.equal(row.goals[0].checkpoint,'Liste A');
+  assert.equal(row.notes,'');assert.equal(row.job,null);
+  await tick(now+20000);assert.equal(calls.length,1);
+  await tick(row.goals[0].next);
+  row=await get();
+  assert.equal(calls[1].context.goalState.checkpoint,'Liste A');
+  assert.equal(row.goals[0].status,'question');
+  await tick(now+10000000);assert.equal(calls.length,2);
+  const goalId=first.goals[0].id;
+  row=await post(row,'goalChange',{command:'reply',goalId,text:'Blau'});
+  await post(row,'advance');
+  assert.equal(calls.at(-1).context.goalState.answer,'Blau');
+  row=await get();
+  assert.equal(row.goals[0].status,'done');assert.equal(row.goals[0].next,null);
+  row=await post(row,'clear');
+  assert.deepEqual(row.goals,[]);
+});
+
+test('Agent routines only use fixed sources, suppress duplicate alerts, pause on revoked access and stop competing calls',async t=>{
+  const {get,post,tick,calls,queries,env,project}=await agentFixture(t,()=>({text:'Messung',checkpoint:'Stand 1',
+    actions:[{tool:'search',query:'Unzulässig'}],changed:true}));
+  const id=await project('Plan','Alt');
+  const goal=routineSpec({mode:'alert',sources:[{key:'search',target:'Produkt A'},{key:'project',target:''}]});
+  let row=await get(id);
+  for(const key of ['cloud','folder','python','gmail','ssh','unknown','calendarWatch','browser']){
+    await post(row,'goalCreate',{goal:routineSpec({sources:[{key,target:'https://example.org'}]})},400);
+  }
+  row=await post(row,'goalCreate',{goal});
+  assert.equal(row.job.pending,'search');
+  row=await post(row,'approve',{tool:'search',scope:'once'});
+  await tick(Date.now());
+  assert.equal(queries.length,0);
+  row=await post(row,'approve',{tool:'project',scope:'always'});
+  await post(row,'advance');
+  assert.deepEqual(queries,['Produkt A']);
+  row=await get(id);
+  const goalId=row.goals[0].id;
+  await tick(row.goals[0].next);
+  row=await get(id);
+  assert.equal(row.goals[0].status,'permission');assert.equal(row.job,null);
+  row=await post(row,'goalChange',{goalId,command:'start'});
+  row=await post(row,'approve',{tool:'search',scope:'agent'});
+  await post(row,'advance');
+  assert.equal(calls.length,1);
+  await env.DB.prepare('UPDATE projects SET facts=? WHERE id=?').bind('Neu',id).run();
+  await tick((await get(id)).goals[0].next);
+  assert.equal(calls.length,2);
+  assert.deepEqual(queries,['Produkt A','Produkt A','Produkt A']);
+  row=await get(id);
+  row=await post(row,'settings',{watch:0,permissions:{...row.permissions,search:'block'}});
+  assert.equal(row.goals[0].status,'paused');
+  await post(row,'goalChange',{goalId,command:'start'},400);
+  await tick(Date.now()+20000000);
+  assert.equal(queries.length,3);
+  assert.equal((await get()).goals.length,0);
+});
+
+test('Agent routines schedule by local weekday, silence revoked checks and clean queued notifications',async t=>{
+  const {get,post,env,tick}=await agentFixture(t);
+  let row=await get();
+  await env.DB.prepare("INSERT INTO agent_devices(endpoint,p256dh,auth) VALUES('test','a','b')").run();
+  row=await post(row,'goalCreate',{goal:routineSpec({now:false,mode:'brief',cadence:'weekly',day:1,time:'09:45'})});
+  const next=row.goals[0].next;
+  assert.match(new Intl.DateTimeFormat('de',{timeZone:'Europe/Berlin',weekday:'long',hour:'numeric',minute:'numeric'}).format(next),/Dienstag.*09:45/);
+  await tick(next);
+  row=await get();
+  assert.equal(row.goals[0].runs,1);
+  const count=async()=>Number((await env.DB.prepare('SELECT count(*) n FROM agent_deliveries').first()).n);
+  assert.equal(await count(),1);
+  await post(row,'seen');
+  assert.equal(await count(),0);
+  row=await post(row,'end');
+  assert.equal(row.goals[0].status,'paused');
+  await tick(next+8*86400000);
+  assert.equal((await get()).goals[0].runs,1);
+  await post(row,'goalChange',{goalId:row.goals[0].id,command:'remove'});
+  assert.deepEqual((await get()).goals,[]);
+});
+
+test('Agent routines keep Google offline credentials encrypted, detect calendar conflicts and disconnect per area',async t=>{
+  const {get,post,env,project}=await agentFixture(t);
+  env.AGENT_GOOGLE_CLIENT_ID='local.apps.googleusercontent.com';
+  env.AGENT_GOOGLE_CLIENT_SECRET='local-secret';
+  const id=await project('K','Kalender');
+  const scope='https://www.googleapis.com/auth/calendar.events.owned.readonly';
+  let material;
+  t.mock.method(globalThis,'fetch',async(url,init)=>{
+    if(url==='https://oauth2.googleapis.com/token'){
+      if(init.body.has('code'))return Response.json({refresh_token:'private-refresh',scope});
+      assert.equal(init.body.get('refresh_token'),'private-refresh');
+      return Response.json({access_token:'private-access'});
+    }
+    if(String(url).includes('googleapis.com/calendar/')){
+      assert.equal(init.headers.authorization,'Bearer private-access');
+      const event=(summary,start,end)=>({summary,start:{dateTime:'2026-12-15T'+start+':00Z'},end:{dateTime:'2026-12-15T'+end+':00Z'}});
+      return Response.json({items:[event('Arbeit','08:00','10:00'),event('Privat','09:00','11:00')]});
+    }
+    assert.equal(url,'https://integrate.api.nvidia.com/v1/chat/completions');
+    material=JSON.parse(JSON.parse(init.body).messages[1].content);
+    return Response.json({choices:[{message:{content:JSON.stringify({text:'Konflikt erkannt',done:true})}}]});
+  });
+  const key='calendarWatch';
+  let row=await post(await get(id),'connect',{key,code:'local-code'});
+  assert.ok(row.connections.ready.includes(key));
+  assert.deepEqual((await get()).connections.ready,[]);
+  assert.doesNotMatch(JSON.stringify(row),/private-refresh|private-access|local-secret/);
+  assert.doesNotMatch((await env.DB.prepare('SELECT state FROM agent_spaces WHERE id=?').bind(id).first()).state,/private-refresh|private-access/);
+  row=await post(row,'goalCreate',{goal:routineSpec({mode:'brief',sources:[{key}]})});
+  row=await post(row,'approve',{tool:key,scope:'always'});
+  await post(row,'advance');
+  assert.equal(material.context.sources.calendarWatch.conflicts.length,1);
+  assert.doesNotMatch(JSON.stringify(material),/private-refresh|private-access|local-secret/);
+  row=await post(await get(id),'disconnect',{key});
+  assert.deepEqual(row.connections.ready,[]);
+  assert.equal(row.goals[0].status,'paused');
+  assert.equal(row.permissions[key],'ask');
+});
+
+test('Agent routines UI creates a fixed monitor, asks for approval, supports mobile and pauses work',async t=>{
+  const f=await agentFixture(t,()=>({text:'Erster Preis',checkpoint:'Preis A'}));
+  const {page}=await openChat(t,true);await f.route(page);
+  await page.setViewportSize({width:320,height:680});
+  await page.click('#menu');await page.click('#agent-open');
+  const frame=page.frameLocator('#agent-frame'),el=id=>frame.locator('#'+id);
+  await el('intro').waitFor();
+  await el('text').fill('Beobachte den Preis');
+  await el('as-goal').click();
+  assert.equal(await el('goal-mode').inputValue(),'alert');
+  await el('add-source').click();
+  await frame.locator('#source-list input').fill('Angebot');
+  assert.ok(await el('editor').evaluate(e=>e.scrollWidth<=e.clientWidth+1&&document.body.scrollWidth<=innerWidth));
+  await el('save-goal').click();
+  await el('permission').waitFor();
+  assert.equal(f.queries.length,0);
+  await frame.locator('[data-scope=agent]').click();
+  await frame.locator('article.answer').waitFor();
+  await el('goals').click();
+  await frame.getByRole('button',{name:'Pausieren'}).click();
+  await frame.locator('#goal-list').getByText(/Pausiert/).waitFor();
+  assert.deepEqual(f.queries,['Angebot']);
+  await el('accounts-open').click();
+  assert.ok(await el('apps').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+});
+
+test('Agent routines use separate Slack, Teams, Gmail and Drive read permissions with fixed destinations',async t=>{
+  const {get,post,env}=await agentFixture(t);
+  Object.assign(env,{AGENT_GOOGLE_CLIENT_ID:'test-id',AGENT_GOOGLE_CLIENT_SECRET:'never-in-model',
+    AGENT_SLACK_TOKEN:'never-in-model',AGENT_SLACK_CHANNEL:'C1234567',AGENT_TEAMS_TOKEN:'never-in-model',
+    AGENT_TEAMS_TEAM:'ba70b45d-5838-4690-b862-0ba248d584a8',AGENT_TEAMS_CHANNEL:'19:channel@thread.tacv2'});
+  let material;
+  const endpoints=[];
+  t.mock.method(globalThis,'fetch',async(url,init)=>{
+    if(url==='https://oauth2.googleapis.com/token'){
+      if(init.body.has('code'))return Response.json({refresh_token:'never-in-model',scope:'https://www.googleapis.com/auth/'+init.body.get('code')+'.readonly'});
+      return Response.json({access_token:'never-in-model'});
+    }
+    if(url==='https://integrate.api.nvidia.com/v1/chat/completions'){
+      material=JSON.parse(JSON.parse(init.body).messages[1].content);
+      return Response.json({choices:[{message:{content:JSON.stringify({text:'Briefing'})}}]});
+    }
+    assert.equal(init.redirect,'error');assert.equal(init.method,undefined);
+    endpoints.push(url);
+    if(url.startsWith('https://slack.com/api/conversations.history?'))return Response.json({ok:true,messages:[{text:'Projektstart'}]});
+    if(url.startsWith('https://graph.microsoft.com/v1.0/teams/'))return Response.json({value:[{body:{content:'Stand'}}]});
+    if(url.includes('messages?'))return Response.json({messages:[{id:'one'}]});
+    if(url.includes('messages/one?'))return Response.json({snippet:'Frist',payload:{headers:[]}});
+    if(url.includes('/export?'))return new Response('Folie 1');
+    return Response.json({mimeType:'application/vnd.google-apps.presentation',name:'Beispiel'});
+  });
+  let row=await get();
+  for(const key of ['gmailWatch','driveWatch'])row=await post(row,'connect',{key,code:key.replace('Watch','')});
+  const sources=[{key:'gmailWatch',target:'is:unread'},{key:'driveWatch',target:'documentId123'},{key:'slackWatch'},{key:'teamsWatch'}];
+  row=await post(row,'goalCreate',{goal:routineSpec({mode:'brief',sources})});
+  for(const {key} of sources){
+    assert.equal(row.job.pending,key);
+    assert.deepEqual(endpoints,[]);
+    row=await post(row,'approve',{tool:key,scope:'once'});
+  }
+  await post(row,'advance');
+  assert.equal(endpoints.length,6);
+  assert.match(endpoints.join(' '),/channel=C1234567/);
+  assert.match(endpoints.join(' '),/q=is%3Aunread/);
+  assert.doesNotMatch(JSON.stringify(material),/never-in-model/);
+  assert.equal(material.context.sources.gmailWatch[0].snippet,'Frist');
+  assert.equal(material.context.sources.driveWatch.text,'Folie 1');
+  assert.equal(material.context.sources.teamsWatch[0].text,'Stand');
+  assert.equal(material.context.sources.slackWatch[0].text,'Projektstart');
+});
+
+test('Agent routines schedule from chat only after review and shift one meeting after confirmation',async t=>{
+  const f=await agentFixture(t);
+  const {page}=await openChat(t);await f.route(page);
+  await page.route(base+'/api/calendar-config',route=>route.fulfill({json:{clientId:'test.apps.googleusercontent.com'}}));
+  await page.route('https://accounts.google.com/gsi/client',route=>route.fulfill({contentType:'text/javascript',
+    body:`window.google={accounts:{oauth2:{hasGrantedAllScopes:()=>true,initTokenClient:o=>({requestAccessToken:()=>o.callback({access_token:'local'})})}}}`}));
+  const writes=[];
+  const now=Date.now();
+  await page.route('https://www.googleapis.com/calendar/**',route=>{
+    const r=route.request();
+    const headers={'access-control-allow-origin':base,'access-control-allow-methods':'GET, PATCH, OPTIONS','access-control-allow-headers':'authorization, if-match, content-type'};
+    if(r.method()==='OPTIONS')return route.fulfill({headers,status:204});
+    if(r.method()==='PATCH'){
+      writes.push({etag:r.headers()['if-match'],url:r.url(),body:r.postDataJSON()});
+      return route.fulfill({headers,json:{}});
+    }
+    return route.fulfill({headers,json:{items:[{id:'unique',summary:'Testgespräch',eventType:'default',etag:'"check"',
+      organizer:{self:true,email:'me@example.org'},attendees:[{email:'gast@example.org'}],
+      start:{dateTime:new Date(now+7200000).toISOString()},end:{dateTime:new Date(now+10800000).toISOString()}}]}});
+  });
+  await page.click('#agent-open');
+  const frame=page.frameLocator('#agent-frame'),el=id=>frame.locator('#'+id);
+  await el('intro').waitFor();
+  await el('text').fill('Erstelle jeden Mittwoch um 09:20 einen Bericht.');
+  await el('send').click();
+  await el('editor').waitFor();
+  await page.setViewportSize({width:320,height:680});
+  for(const field of ['cadence','weekday','goal-time']){
+    assert.ok((await el(field).boundingBox()).width>=120,field+' should be legible at 320px');
+  }
+  assert.equal(await el('weekday').inputValue(),'Mittwoch');
+  assert.equal(await el('goal-time').inputValue(),'09:20');
+  assert.equal((await f.get()).goals.length,0);
+  await el('save-goal').click();
+  await el('editor').waitFor({state:'hidden'});
+  await el('goals').click();await el('move-open').click();
+  await el('move-load').click();
+  await el('move-time').fill('2037-01-19T13:15');
+  await el('move-preview').click();
+  assert.match(await el('move-detail').innerText(),/gast@example.org/);
+  assert.equal(writes.length,0);
+  await el('move-time').fill('2037-01-19T14:15');
+  assert.equal(await el('move-apply').isVisible(),false);
+  await el('move-preview').click();await el('move-apply').click();
+  await frame.getByText('Google hat den neuen Termin bestätigt.').waitFor();
+  assert.equal(writes.length,1);assert.equal(writes[0].etag,'"check"');
+  assert.match(writes[0].url,/unique\?sendUpdates=all$/);
+  assert.equal(Date.parse(writes[0].body.end.dateTime)-Date.parse(writes[0].body.start.dateTime),3600000);
+  assert.equal(f.calls.length,0);
+});
+
+test('Agent routines opt in separately for device push and send only encrypted payloads',async t=>{
+  const {env,login}=authFixture(t),[cookie]=cookies(await login());
+  const endpoint='https://fcm.googleapis.com/fcm/send/local-device';
+  async function push(method,channel,extra={}){
+    const res=await worker.fetch(new Request(base+'/api/task-push',{method,headers:{cookie,origin:base,'content-type':'application/json'},
+      body:JSON.stringify({channel,endpoint,...extra})}),env);
+    assert.equal(res.status,200);return res.json();
+  }
+  const key=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveBits']);
+  const keys={auth:Buffer.alloc(16,7).toString('base64url'),p256dh:Buffer.from(await crypto.subtle.exportKey('raw',key.publicKey)).toString('base64url')};
+  const {publicKey}=await push('POST','agent');
+  await push('PUT','agent',{keys,publicKey});
+  assert.equal((await push('POST','task')).active,false);
+  await push('PUT','task',{keys,publicKey});
+  assert.equal((await push('DELETE','task')).keep,true);
+  assert.equal((await push('POST','agent')).active,true);
+  const row=await (await worker.fetch(new Request(base+'/api/agent',{headers:{cookie}}),env)).json();
+  const post=async data=>(await worker.fetch(new Request(base+'/api/agent',{method:'POST',
+    headers:{origin:base,cookie,'content-type':'application/json','x-nemo-agent':'1'},body:JSON.stringify(data)}),env)).json();
+  const task=await post({action:'send',id:row.id,rev:row.rev,text:'Privater Text',limit:1,project:false,tool:'none'});
+  const calls=[];
+  t.mock.method(globalThis,'fetch',async(url,init)=>{
+    calls.push({url,body:Buffer.from(init.body).toString('utf8')});
+    return new Response('',{status:201});
+  });
+  await post({action:'advance',id:row.id,rev:task.rev});
+  await env.DB.prepare('UPDATE agent_deliveries SET due_at=0').run();
+  await worker.scheduled({scheduledTime:Date.now()},env,{});
+  assert.equal(calls.length,1);
+  assert.equal(calls[0].url,endpoint);
+  assert.doesNotMatch(calls[0].body,/Privater Text|personal|attention/);
+  assert.equal((await push('DELETE','agent')).keep,false);
+});
+
+test('Agent voice sends no tool prompts and ends listening after interruption',async t=>{
+  const f=await agentFixture(t,()=>({text:'Testantwort',done:true}));
+  const {page}=await openChat(t);await f.route(page);
+  await page.addInitScript(()=>{
+    window.heard=0;
+    window.SpeechRecognition=class{
+      start(){
+        window.heard++;
+        if(window.heard===1)setTimeout(()=>this.onresult({results:[[{transcript:'Hallo'}]]}),30);
+      }
+      abort(){window.aborted=true}
+    };
+    Object.defineProperty(window,'speechSynthesis',{value:{
+      getVoices:()=>[{localService:true,lang:'de-DE'}],
+      speak:u=>{window.readText=u.text;setTimeout(()=>u.onend(),10)},cancel(){}
+    }});
+    window.SpeechSynthesisUtterance=class{constructor(text){this.text=text}};
+  });
+  await page.click('#agent-open');
+  const frame=page.frameLocator('#agent-frame');
+  await frame.locator('#intro').waitFor();
+  await frame.locator('#talk').click();await frame.locator('#dialogue').click();
+  await frame.locator('article.answer').waitFor();
+  const agent=page.frames().find(frame=>frame.url()===base+'/agent');
+  await agent.waitForFunction(()=>window.heard===2);
+  assert.equal(await agent.evaluate(()=>window.readText),'Testantwort');
+  assert.equal(f.calls.length,1);assert.deepEqual(f.calls[0].context.sources,{});
+  await frame.locator('#talk').click();
+  assert.equal(await frame.locator('#talk').textContent(),'Sprechen');
 });

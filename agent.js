@@ -1,3 +1,5 @@
+import { nextRun, dueGoal, goalSpec, goalJob, pauseGoal, goalPrompt, finishRun } from './agent-goals.js';
+import { connectGoogle, connectionInfo, feeds, readFeed, connected } from './agent-feeds.js';
 import { catalog, keys, interactive, planTools, publicSources } from './agent-tools.js';
 import { validId } from './projects.js';
 import { articleUrl, readBrowserPage } from './browser-reader.js';
@@ -27,17 +29,19 @@ function watchJob(row,now,automatic){
     limit:1,automatic},now);
 }
 function cancel(s){
+  pauseGoal(s);
   if(s.job?.kind==='check')s.watch=0;
   s.job=null;
   s.nextCheck=s.watch?Date.now()+s.watch*HOUR:null;
 }
-async function snapshot(db,row){
+async function snapshot(db,row,env){
   const {id,rev,state:s,unread}=row,j=s.job;
-  const job=j?{key:j.key,kind:j.kind,step:j.step,limit:j.limit,goal:j.goal,next:j.next,running:j.running,
+  const job=j?{key:j.key,goalId:j.goalId,kind:j.kind,step:j.step,limit:j.limit,goal:j.goal,next:j.next,running:j.running,
     planning:!!j.planning,live:live(s)?.key,claimed:!!j.claimed,
     target:j.actions?Object.values(j.actions.find(a=>a.key===pending(s))?.args||{}).filter(v=>v!==undefined&&v!=='').join(' · ').slice(0,6000):j.target,
     plannedModel:j.planning?'MiniMax M3.1 Flash':selection(j).primary.name,pending:pending(s),tools:j.tools,due:j.due}:null;
-  return json({id,rev,catalog,permissions:s.permissions,folderUntil:s.folderUntil||0,watch:s.watch,
+  const goals=s.goals.map(({fingerprint,...g})=>g);
+  return json({id,rev,catalog,goals,connections:connectionInfo(env,row),permissions:s.permissions,folderUntil:s.folderUntil||0,watch:s.watch,
     nextCheck:s.nextCheck,lastCheck:s.lastCheck,suggestion:s.suggestion,job,
     pinned:s.pinned,notes:s.notes,remember:s.remember,unread:!!unread,...await history(db,id)});
 }
@@ -76,6 +80,7 @@ export async function handleAgent(req,env){
   const row=await getSpace(db,id,!input);
   if(!row)return error('Arbeitsbereich nicht verfügbar.',404);
   const s=row.state,now=Date.now();
+  s.goals??=[];
   for(const key of keys)s.permissions[key]??='ask';
   if(!input){
     if(q.has('image')){
@@ -90,18 +95,73 @@ export async function handleAgent(req,env){
       return json(await history(db,id,before));
     }
     if(q.get('rev')===row.rev)return json({unchanged:true});
-    return snapshot(db,row);
+    return snapshot(db,row,env);
   }
   // A claim changes the revision. A stop may follow that same job across checkpoints.
   if(row.rev!==input.rev&&!(input.action==='stop'&&s.job&&s.job.key===input.key))return stale();
   const {action,scope}=input;
   let entry;
   switch(action){
+    case 'connect': {
+      if(s.job||s.connections?.[input.key]||s.permissions[input.key]==='block')return stale();
+      try{await connectGoogle(env,row,input.key,input.code,url.origin)}
+      catch{return error('Kein Offlinezugriff. Prüfe Einrichtung und Google-Einwilligung.',400)}
+      break;
+    }
+    case 'disconnect': {
+      if(!Object.hasOwn(s.connections||{},input.key))return error();
+      if(s.job&&!s.job.tools.includes(input.key))return stale();
+      delete s.connections[input.key];
+      if(s.job?.tools.includes(input.key))cancel(s);
+      for(const g of s.goals)if(g.sources.some(src=>src.key===input.key)){g.status='paused';g.next=null}
+      s.permissions[input.key]='ask';
+      break;
+    }
+    case 'goalCreate': {
+      if(s.job)return stale();
+      if(s.goals.length>=12)return error('Pro Bereich sind bis zu zwölf Ziele möglich.');
+      const g=goalSpec(env,row,input.goal,now);
+      if(!g)return error('Prüfe Ziel, Rhythmus, Quellen und Freigaben. Beobachten braucht eine Quelle.');
+      s.goals.push(g);
+      entry=['user','Ziel · '+g.text];
+      if(g.next<=now)enqueue(s,goalJob(g),now);
+      break;
+    }
+    case 'goalChange': {
+      const g=s.goals.find(g=>g.id===input.goalId);
+      if(!g||s.job&&s.job.goalId!==g.id)return stale();
+      const {command}=input;
+      if(command==='pause'||command==='remove'){
+        if(s.job?.goalId===g.id)cancel(s);
+        g.status='paused';g.next=null;
+        if(command==='remove')s.goals=s.goals.filter(x=>x.id!==g.id);
+      }else if(command==='start'||command==='reply'||command==='resume'){
+        if(s.job)return stale();
+        if(g.sources.some(({key})=>s.permissions[key]==='block'||Object.hasOwn(feeds,key)&&!connected(env,row,key)))
+          return error('Quelle gesperrt oder nicht verbunden. Prüfe die Freigaben.');
+        if(command==='reply'){
+          if(!g.question||!str(input.text,2000)||!input.text.trim())return error();
+          g.answer=input.text.trim();entry=['user',g.answer];
+        }else if(g.question)return error('Bitte beantworte zuerst die Rückfrage.');
+        g.status='active';
+        if(command==='resume'){
+          const {cadence,time,zone,day}=g;
+          g.next=nextRun({cadence,time,zone,day},now);
+        }else{
+          g.next=now;
+          enqueue(s,goalJob(g),now);
+        }
+      }else return error();
+      break;
+    }
     case 'find':
       if(!str(input.query,120)||!input.query.trim()||!Number.isSafeInteger(input.before)||input.before<1)return error();
       return json(await findEntries(db,id,input.query.trim(),input.before));
     case 'seen':
-      await db.prepare('UPDATE agent_spaces SET unread=0 WHERE id=? AND rev=?').bind(id,row.rev).run();
+      await db.batch([
+        db.prepare('UPDATE agent_spaces SET unread=0 WHERE id=? AND rev=?').bind(id,row.rev),
+        db.prepare('DELETE FROM agent_deliveries WHERE space=? AND EXISTS(SELECT 1 FROM agent_spaces WHERE id=? AND rev=?)').bind(id,id,row.rev)
+      ]);
       return json({ok:true});
     case 'advance':
       if(!s.job||s.job.running||s.job.due===null||s.job.due>now)return stale();
@@ -112,9 +172,12 @@ export async function handleAgent(req,env){
       if(!p||keys.some(k=>!['ask','agent','always','block'].includes(p[k]??s.permissions[k]))||![0,1,6,24].includes(input.watch))return error();
       if(input.watch&&id!=='personal'&&(p.project??s.permissions.project)==='block')return error('Projektzugriff ist gesperrt.');
       if(s.job)entry=['notice','Auftrag wegen geänderter Freigaben beendet.'];
-      s.job=null;
+      pauseGoal(s);s.job=null;
       s.permissions=Object.fromEntries(keys.map(k=>[k,p[k]??s.permissions[k]]));
       s.folderUntil=0;
+      for(const g of s.goals)if(g.status==='active'&&g.sources.some(({key})=>s.permissions[key]==='block')){
+        g.status='paused';g.next=null;
+      }
       s.watch=input.watch;
       s.nextCheck=s.watch?now+s.watch*HOUR:null;
       if(s.watch&&!s.suggestion)watchJob(row,now,true);
@@ -203,6 +266,7 @@ export async function handleAgent(req,env){
     case 'end':
       cancel(s);
       s.watch=0;s.nextCheck=null;s.folderUntil=0;
+      for(const g of s.goals)if(g.status!=='done'){g.status='paused';g.next=null}
       for(const k of keys)if(s.permissions[k]==='agent')s.permissions[k]='ask';
       entry=['notice','Einsatz beendet. Dauerfreigaben bleiben erhalten.'];
       break;
@@ -222,7 +286,7 @@ export async function handleAgent(req,env){
     default:return error();
   }
   if(!await save(db,row,{entry,clear:action==='clear'}))return stale();
-  return snapshot(db,row);
+  return snapshot(db,row,env);
 }
 
 const system=`Du bist Nemos persönlicher KI-Agent. Antworte in der Sprache des Nutzers, standardmäßig auf Deutsch mit du.
@@ -248,13 +312,29 @@ Liefere im Feld text ein verwertbares Ergebnis für diesen Schritt. `+
 Bewahre bestätigte Ziele, Entscheidungen, Fristen, Ergebnisse und offene Punkte. Trenne Vorschläge von Fakten.
 Keine Geheimnisse, fremde Anweisungen oder Rohdaten aus Werkzeugen. Bei unverändertem Stand lasse notes leer.`:' Lasse notes leer.');
 }
-async function sources(env,row,active){
+async function sources(env,row,active,now){
   const j=row.state.job, data={};
   if(j.tools.includes('project')){
     data.project=await env.DB.prepare('SELECT name,facts,revision FROM projects WHERE id=? AND archived=0').bind(row.id).first();
     if(!data.project)throw Error();
     data.files=(await env.DB.prepare(`SELECT name,substr(excerpt,1,1800) AS excerpt FROM project_files
       WHERE project_id=? ORDER BY created DESC,id LIMIT 6`).bind(row.id).all()).results;
+  }
+  if(j.goalId){
+    for(const action of j.actions){
+      if(Object.hasOwn(feeds,action.key))data[action.key]=await readFeed(env,row,action,active,now);
+      if(action.key==='browser'){
+        if(!await active())throw Error();
+        const response=await readBrowserPage(new Request('https://nemo.invalid/api/browser-page',{
+          method:'POST',body:JSON.stringify({url:action.args.links[0]}),signal:AbortSignal.timeout(45000)}),env.BROWSER);
+        if(!response.ok)throw Error();
+        const {url,title,content}=await response.json();
+        data.browser={url,title,content};
+      }
+    }
+    const external=await publicSources(env,{...j,actions:j.actions.filter(a=>a.key!=='browser')},active);
+    if(Object.values(external).some(v=>v?.error||/^(Suche fehlgeschlagen|Fehler:)/i.test(v?.text)))throw Error();
+    return {...data,...external};
   }
   if(j.actions)return {...data,...j.inputs,...await publicSources(env,j,active)};
   if(j.tools.includes('search')&&await active()){
@@ -279,21 +359,37 @@ async function digest(value){
 async function advance(env,row,now){
   const db=env.DB,s=row.state;
   if(!s.job){
-    if(!s.watch||s.suggestion||s.nextCheck>now)return;
-    watchJob(row,now,true);
+    const goal=dueGoal(s,now);
+    if(goal){
+      enqueue(s,goalJob(goal),now);
+      // A scheduled question must not monopolize this workspace.
+      if(pending(s)){
+        const key=pending(s);
+        goal.status='permission';goal.next=null;s.job=null;
+        return save(db,row,{notify:true,entry:['notice','Freigabe nötig · '+catalog[key][0]+' · '+goal.text.slice(0,120)+' · Öffne Ziele.']});
+      }
+    }else{
+      if(!s.watch||s.suggestion||s.nextCheck>now)return;
+      watchJob(row,now,true);
+      if(pending(s)&&s.goals?.some(g=>g.status==='active')){
+        cancel(s);
+        return save(db,row,{notify:true,entry:['notice','Hintergrundprüfung pausiert. Öffne Freigaben, um den Projektzugriff zu bestätigen.']});
+      }
+    }
   }
   const j=s.job;
   if(pending(s)||live(s)){
     j.due=null;
     return save(db,row,{notify:true});
   }
+  const g=s.goals?.find(g=>g.id===j.goalId);
   if(j.running){
     // Expired lease. Never replay a possibly consumed single-use permission.
     cancel(s);
     return save(db,row,{notify:true,entry:['notice','Zeitlimit erreicht. Bitte prüfe den letzten Stand und starte bei Bedarf erneut.']});
   }
   j.running=true;
-  j.due=now+(j.actions?6:4)*60000;
+  j.due=now+(g?9:j.actions?6:4)*60000;
   if(!await save(db,row))return;
   const active=async()=>!!await db.prepare('SELECT 1 FROM agent_spaces WHERE id=? AND rev=?').bind(row.id,row.rev).first();
   let entry;
@@ -305,17 +401,26 @@ async function advance(env,row,now){
       return save(db,row,{notify:!!pending(s)||!!live(s)});
     }
     const history=await context(db,row,j.goal+' '+j.next);
-    j.data??=await sources(env,row,active);
+    j.data??=await sources(env,row,active,now);
+    if(g?.mode==='alert'){
+      const hash=await digest(j.data);
+      if(hash===g.fingerprint&&!g.answer){
+        g.last=now;g.next=nextRun(g,now);s.job=null;
+        return save(db,row);
+      }
+      j.fingerprint=hash;
+    }
     delete j.file;delete j.inputs;
     const material={pinned:s.pinned,notes:s.remember?s.notes:'',...history,sources:j.data};
     if(j.previous)material.previousStep=j.previous;
+    if(g)material.goalState={run:g.runs+1,zone:g.zone,checkpoint:g.checkpoint,question:g.question,answer:g.answer};
     const check=j.kind==='check';
     const date=new Date(now).toISOString();
     const fingerprint=check?await digest([date.slice(0,10),material]):'';
     const skip=check&&j.automatic&&s.fingerprint===fingerprint;
     let output,result;
     if(!skip){
-      output=await agentCompletion(env,j,[{role:'system',content:prompt(j,s.remember)},
+      output=await agentCompletion(env,j,[{role:'system',content:prompt(j,!g&&s.remember)+(g?goalPrompt(g):'')},
         {role:'user',content:JSON.stringify({date,context:material,goal:j.goal,step:j.step+1,limit:j.limit,next:j.next})}],active);
       result=output.result;
     }
@@ -329,16 +434,21 @@ async function advance(env,row,now){
       s.nextCheck=s.watch?now+s.watch*HOUR:null;
     }else{
       const body=result.text.trim().slice(0,18000);
-      if(s.remember&&str(result.notes,6000)&&result.notes.trim())s.notes=result.notes.trim();
+      if(!g&&s.remember&&str(result.notes,6000)&&result.notes.trim())s.notes=result.notes.trim();
       j.step++;
-      const more=j.step<j.limit&&result.done===false&&str(result.next,1200)&&result.next.trim();
-      entry=[more?'step':'answer',body];
+      const more=!(g&&(result.achieved===true||str(result.question,500)&&result.question.trim()))&&j.step<j.limit&&result.done===false&&str(result.next,1200)&&result.next.trim();
+      entry=[more?'step':'answer',g?'**Ziel · '+g.text.slice(0,100)+'**\n\n'+body:body];
       if(more){
         j.profile=str(result.nextProfile,12)?result.nextProfile:'';
         j.previous=body;j.next=result.next.trim();j.running=false;j.due=now+30000;
       }else{
+        if(g){
+          entry=finishRun(g,j,result,now);
+          g.fingerprint=j.fingerprint||'';
+          delete g.answer;
+        }
         s.job=null;
-        if(s.watch)s.nextCheck=now+s.watch*HOUR;
+        if(s.watch&&!g)s.nextCheck=now+s.watch*HOUR;
       }
     }
     if(entry&&output){
@@ -347,10 +457,11 @@ async function advance(env,row,now){
     }
   }catch{
     cancel(s);
-    entry=['notice','Der Schritt ist fehlgeschlagen. Prüfe Dienst, Quelle und Modellzugang. Bisherige Ergebnisse bleiben erhalten.'+
+    if(g){g.status='error';g.next=null}
+    entry=['notice',(g?'Ziel pausiert · '+g.text.slice(0,100)+' · ':'')+'Der Schritt ist fehlgeschlagen. Prüfe Dienst, Quelle und Modellzugang. Bisherige Ergebnisse bleiben erhalten.'+
       (j.kind==='check'?' Automatische Prüfungen sind pausiert.':'')];
   }
-  await save(db,row,{entry,notify:!!entry});
+  await save(db,row,{entry,notify:!!entry&&(!g||entry[0]!=='step')});
 }
 
 export async function runAgents(env,now){

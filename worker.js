@@ -10,7 +10,7 @@ import { helperSshCommands } from './ssh-commands.js';
 import { receiveSshReport } from './ssh-resource.js';
 import { runAgents } from './agent.js';
 import { runScheduledTasks } from './task-runner.js';
-import { sendTaskNotifications } from './task-push.js';
+import { sendTaskNotifications, sendAgentNotifications } from './task-push.js';
 
 // Match the original URL pathname exactly, including escaped characters.
 const app=new Hono({getPath:req=>new URL(req.url).pathname});
@@ -44,7 +44,7 @@ export default {
   fetch:app.fetch,
   async scheduled(controller, env) {
     const tick=controller.scheduledTime;
-    const outcomes=await Promise.allSettled([runAgents(env,tick),(async()=>{
+    const outcomes=await Promise.allSettled([runAgents(env,tick),sendAgentNotifications(env.DB),(async()=>{
       await runScheduledTasks(env,tick);
       await sendTaskNotifications(env.DB);
       if(new Date(tick).getUTCMinutes()===0)await cleanAuth(env);
