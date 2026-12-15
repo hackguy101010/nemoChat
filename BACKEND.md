@@ -61,6 +61,8 @@ Die Route `POST /api/cloud-browser` läuft hinter der Herkunfts- und Sitzungspr�
 
 `cloud-browser.js` ruft über die bestehende Bindung `BROWSER` das feste Playwright-Programm in `cloud-page.browser.js` auf. Die erste Ausführung startet eine neue Sitzung. Weitere [Cloudflare-Skripte](https://developers.cloudflare.com/browser-run/script/) verwenden dieselbe Sitzung und denselben Tab. Nur geprüfte Aktionsarten und als JSON kodierte Daten gehen in den Aufruf ein. Die [Live-Ansicht](https://developers.cloudflare.com/browser-run/features/live-view/) verwendet einen privaten Link für den ausgewählten Tab. Der Verbindungsaufbau ist 60 Sekunden lang möglich. Der Tab kann danach verbunden bleiben.
 
+Ab v24.2 bezeichnet `changed` nur vor der Ausführung verworfene Schritte. Der Client übernimmt die neue Schrittnummer und sendet ausschließlich eine Leseanfrage mit `refresh`. Bei einem URL-Wechsel während der Aufnahme wiederholt das Playwright-Programm nur die Beobachtung. Die ursprüngliche Aktion wird dabei nie erneut ausgelöst. Die Modellanfrage enthält für den aktuellen Ausschnitt auch `canScrollUp` und `canScrollDown`.
+
 Nemo fordert bei Beenden, Abmelden oder einem fehlgeschlagenen Schritt den Sitzungsabschluss an. Bei Verbindungsverlust greift das Inaktivitätslimit von 120 Sekunden. Um die Rückkehr aus einer manuellen Übernahme zu erlauben, läuft die D1-Zuordnung nach 30 Minuten ohne Nemo-Anfrage ab. Der stündliche Bereinigungslauf entfernt abgelaufene Einträge. [Cloudflare-Kontingente und Kosten](https://developers.cloudflare.com/browser-run/pricing/) bei der Nutzung berücksichtigen.
 
 ### Freigaben und Dateiübertragung ab v24.1

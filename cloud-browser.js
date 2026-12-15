@@ -106,6 +106,7 @@ export async function cloudBrowser(req,{DB:db,BROWSER:browser},sid){
       const result=await response.json();
       if(!result.success||!result.result)throw Error();
       data=result.result;
+      if(data.error==='unstable')return fail('Die Seite wechselt ständig. Prüfe vor einem neuen Versuch, ob die letzte Aktion schon ausgeführt wurde.',409);
       if(data.error==='changed'&&!start)data={changed:true};
       else if(data.error||!publicSite(data.address)||typeof data.image!=='string'||!data.image.startsWith('/9j/'))
         return fail('Diese Seite ist nicht erreichbar oder wird nicht unterstützt.',422);

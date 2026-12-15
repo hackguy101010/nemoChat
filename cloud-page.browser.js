@@ -64,7 +64,11 @@ async function cloudPage({page}, action, allowed) {
           const text=n.textContent.trim().slice(0,2000);lines.push(text);size+=text.length;
         }
       }
-      return {elements,files,focus,sensitive,login:protectedFields===1?login:null,text:sensitive?'':lines.join('\n'),title:clean(document.title),scroll:Math.round(scrollY)};
+      // Quirks-mode pages can have no scrollingElement.
+      const root=document.scrollingElement||document.documentElement;
+      const scroll=Math.round(scrollY),maxScroll=Math.max(0,root.scrollHeight-innerHeight);
+      return {elements,files,focus,sensitive,login:protectedFields===1?login:null,text:sensitive?'':lines.join('\n'),
+        title:clean(document.title),scroll,canScrollUp:scroll>0,canScrollDown:scroll<maxScroll-1};
     },selector);
     const address=()=>page.url().split(/[?#]/)[0];
     const stamp=async()=>{
@@ -81,7 +85,11 @@ async function cloudPage({page}, action, allowed) {
       if(!valid(page.url()))return {error:'navigation'};
       if(type!=='refresh'&&(action.address!==address()||action.stamp!==await stamp()))return {error:'changed'};
       if(type==='back')await page.goBack({waitUntil:'domcontentloaded'});
-      if(type==='scroll')await page.mouse.wheel(0,action.direction*Math.round(height*.77));
+      // A previous click may have left the mouse over a menu or widget.
+      // Move the document itself, retaining some context between views.
+      if(type==='scroll')await page.evaluate(direction=>{
+        window.scrollBy({top:direction*Math.round(innerHeight*.77),behavior:'instant'});
+      },action.direction);
       if(type==='tap'){
         const external=await page.evaluate(({x,y})=>{
           const a=document.elementFromPoint(x,y)?.closest('a[href]');
@@ -118,13 +126,25 @@ async function cloudPage({page}, action, allowed) {
       }
     }
     await page.waitForTimeout(type==='refresh'?60:350);
-    await page.waitForLoadState('domcontentloaded',{timeout:4500}).catch(()=>{});
-    if(!valid(page.url()))return {error:'navigation'};
-    const url=page.url(),state=await snapshot();
-    const bytes=await page.screenshot({type:'jpeg',quality:68,timeout:6000,scale:'css'});
-    if(page.url()!==url)return {error:'changed'};
-    let binary='';
-    for(let i=0;i<bytes.length;i+=16384)binary+=String.fromCharCode(...bytes.subarray(i,i+16384));
-    return {...state,width,height,address:address(),stamp:await stamp(),image:btoa(binary)};
+    // A redirect may finish while taking the screenshot. Only repeat the
+    // observation, never the action (in particular login, upload or Enter).
+    for(let attempt=0;attempt<3;attempt++){
+      if(attempt)await page.waitForTimeout(250);
+      await page.waitForLoadState('domcontentloaded',{timeout:3000}).catch(()=>{});
+      const url=page.url();
+      if(!valid(url))return {error:'navigation'};
+      try{
+        const state=await snapshot();
+        const bytes=await page.screenshot({type:'jpeg',quality:68,timeout:4000,scale:'css'});
+        const token=await stamp();
+        if(page.url()!==url)continue;
+        let binary='';
+        for(let i=0;i<bytes.length;i+=16384)binary+=String.fromCharCode(...bytes.subarray(i,i+16384));
+        return {...state,width,height,address:address(),stamp:token,image:btoa(binary)};
+      }catch(error){
+        if(page.url()===url&&!/navigation|context was destroyed/i.test(error.message))throw error;
+      }
+    }
+    return {error:'unstable'};
   }finally{await context.unroute('**/*',route).catch(()=>{})}
 }

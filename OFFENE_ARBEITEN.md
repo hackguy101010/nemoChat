@@ -1,8 +1,11 @@
 # Offene Praxistests
 
-Stand v24.1 · 15. Dezember 2026
+Stand v24.2 · 15. Dezember 2026
 
 ## Cloud-Browser
+
+- [x] v24.2 in Chromium mit simulierten Modellentscheidungen geprüft. Einen verschobenen Link nach automatischer Aktualisierung neu gewählt, „Deutschland“ nach mehrmaligem Scrollen erreicht und ein weiter unten liegendes Formular trotz später Adressänderung genau einmal ausgefüllt. Vor der Weitergabe privater Inhalte nach einem Seitenwechsel erneut nach der Freigabe gefragt.
+- [ ] Auf der veröffentlichten Website im Chat „Öffne wikipedia.org und navigiere nur über Links zum Artikel Deutschland. Verwende keine Suche und dokumentiere den Klickpfad.“ testen. Prüfen, ob Nemo bei einer dynamischen Änderung ohne manuelles Aktualisieren weiterarbeitet.
 
 - [x] Lokalen Worker mit zwei isolierten Chromium-Kontexten geprüft. Navigation, Eingabefeld, Enter, Scrollen, Ergebnisprüfung, Upload, Abbruch, Übernahme, Schalter im Chat, fremde Anmeldung und Sitzungsende getestet. Cloudflare-Bindung und Modellantworten simuliert.
 - [x] Wikipedia und einen Link auf der veröffentlichten Seite geöffnet laut Rückmeldung zu v24.0.

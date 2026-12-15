@@ -4677,3 +4677,137 @@ test('Cloud browser saved upload rules only transfer the file picked for this re
   assert.equal(await remote.locator('input[type=file]').evaluate(e=>e.files[0].text()),'lokal');
   assert.equal(await page.evaluate(()=>cloudUploadIntent('Wie kann ich meine Datei hochladen?')),false);
 });
+
+test('Cloud browser replans a stale inline link and scrolls to the destination without user interaction',async t=>{
+  const {page,send,done}=await autoChat(t,'cloud_browser',{}, {plugins:false});
+  const {remote,bind}=await cloudFixture(t);await bind(page);
+  page.setDefaultTimeout(12000);
+  const visits=[],commands=[],inputs=[];
+  await remote.route('https://demo.example.org/**',r=>{
+    const path=new URL(r.request().url()).pathname;
+    visits.push(path);
+    const html={
+      '/':'<a href="/Geographie">Geographie</a>',
+      '/Geographie':'<h1>Geographie</h1><div style="height:1650px"></div><a href="/Deutschland">Deutschland</a>',
+      '/Deutschland':'<h1>Bundesrepublik Deutschland</h1>'
+    };
+    return r.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8">'+html[path]});
+  });
+  page.on('request',req=>{
+    if(req.url()===base+'/api/cloud-browser')commands.push(req.postDataJSON());
+  });
+  await page.route(base+'/api/chat',async r=>{
+    const b=r.request().postDataJSON();
+    if(b.stream||!b.messages[0].content.includes('Du steuerst den Cloud-Browser'))return r.fallback();
+    const input=JSON.parse(b.messages[1].content),view=input.seite;
+    inputs.push(input);
+    if(inputs.length===1){
+      // A late-loaded navigation item now occupies the original ID.
+      await remote.evaluate(()=>document.body.insertAdjacentHTML('afterbegin','<a href="/falsch">Kontakt</a>'));
+    }
+    const link=view.elements.find(e=>e.label==='Geographie'||e.label==='Deutschland');
+    const action=link?{action:'click',id:link.id}:view.canScrollDown?{action:'down'}:
+      {action:'done',text:view.text};
+    return r.fulfill(answer({content:JSON.stringify(action)}));
+  });
+  await send('Navigiere auf '+cloudStart.url+' nur über Links nach Deutschland.');
+  assert.match(await done(),/Bundesrepublik Deutschland/);
+  assert.deepEqual(visits,['/','/Geographie','/Deutschland']);
+  assert.deepEqual(commands.slice(0,4).map(c=>c.type),['open','click','refresh','click']);
+  assert.deepEqual(commands.slice(1,4).map(c=>c.step),[0,1,2]);
+  assert.deepEqual(commands.filter(c=>c.type==='click').map(c=>c.id),[0,1,0]);
+  assert.deepEqual(Object.keys(commands[2]).sort(),['address','handle','mobile','stamp','step','type']);
+  assert.equal(inputs[1].schritte[0].action,'refresh');
+  assert.equal(inputs[2].seite.canScrollUp,false);
+  assert.equal(inputs[2].seite.canScrollDown,true);
+  assert.doesNotMatch(inputs[2].seite.text,/Deutschland/);
+  assert.ok(commands.filter(c=>c.type==='scroll').length>=2);
+  assert.equal(inputs.at(-2).seite.canScrollUp,true);
+  assert.equal(inputs.at(-2).seite.canScrollDown,false);
+});
+
+test('Cloud browser finds a mobile form below the fold and recaptures a late URL change without repeating input',async t=>{
+  const {page}=await openChat(t,true);
+  const {remote,bind}=await cloudFixture(t);await bind(page);
+  await remote.route(cloudStart.url,r=>r.fulfill({contentType:'text/html',body:'<!doctype html><h1>Archiv</h1><div style="height:1080px"></div><input placeholder="Stichwort" oninput="window.edits=(window.edits||0)+1">'}));
+  const screenshot=remote.screenshot.bind(remote);
+  let changed=false;
+  remote.screenshot=async options=>{
+    const bytes=await screenshot(options);
+    if(!changed&&await remote.evaluate(()=>!!window.edits)){
+      changed=true;
+      await remote.evaluate(()=>{
+        history.replaceState(null,'','/ergebnis');
+        document.body.insertAdjacentHTML('beforeend','<div>Treffer gefunden</div>');
+      });
+    }
+    return bytes;
+  };
+  const views=[];
+  await page.route(base+'/api/chat',r=>{
+    const {seite}=JSON.parse(r.request().postDataJSON().messages[1].content);
+    views.push(seite);
+    const field=seite.elements.find(e=>e.label==='Stichwort');
+    const action=seite.address.endsWith('/ergebnis')?{action:'done',text:seite.text}:
+      field?{action:'fill',id:field.id,text:'Mond'}:{action:'down'};
+    return r.fulfill(answer({content:JSON.stringify(action)}));
+  });
+  await page.tap('#toolsToggle');await page.tap('#cloud-tool');
+  await page.fill('#cb-url',cloudStart.url);await page.fill('#cb-task','Trage Mond in das Feld Stichwort ein.');
+  await page.tap('#cb-start');await page.waitForSelector('#cb-send',{timeout:10000});
+  assert.equal(views[0].elements.length,0);
+  assert.equal(views[0].canScrollDown,true);
+  assert.ok(views.at(-2).scroll>0);
+  assert.match(await page.inputValue('#cb-output'),/Treffer gefunden/);
+  assert.equal(await remote.inputValue('input'),'Mond');
+  assert.equal(await remote.evaluate(()=>window.edits),1);
+});
+
+test('Cloud browser checks private content again after automatic refresh',async t=>{
+  const {page}=await openChat(t);
+  const {remote,bind}=await cloudFixture(t);await bind(page);
+  let requests=0;
+  await page.route(base+'/api/chat',async r=>{
+    requests++;
+    await remote.evaluate(()=>{
+      history.replaceState(null,'','/account');
+      document.body.innerHTML='<a href="/other">Kontakt</a><p>private@example.org</p>';
+    });
+    return r.fulfill(answer({content:'{"action":"down"}'}));
+  });
+  await page.click('#toolsToggle');await page.click('#cloud-tool');
+  await page.fill('#cb-url',cloudStart.url);await page.fill('#cb-task','Finde den Link.');
+  await page.click('#cb-start');await page.getByText('Private Seite verwenden?').waitFor();
+  assert.equal(requests,1);
+  assert.match(await page.textContent('#cb-history'),/automatisch aktualisiert/);
+  await page.click('#cb-no');
+  assert.equal(requests,1);
+});
+
+test('Cloud browser bounds repeated changes and refreshes manual actions without replaying them',async t=>{
+  const {page}=await openChat(t);
+  const {remote,bind}=await cloudFixture(t);await bind(page);
+  await remote.route(cloudStart.url,r=>r.fulfill({contentType:'text/html',
+    body:'<html style="overflow:auto"><body style="overflow:auto"><div style="height:1500px">Archiv</div></body></html>'}));
+  let prompts=0;
+  await page.route(base+'/api/chat',async r=>{
+    await remote.evaluate(n=>history.replaceState(null,'','?revision='+n),++prompts);
+    return r.fulfill(answer({content:'{"action":"down"}'}));
+  });
+  await page.click('#toolsToggle');await page.click('#cloud-tool');
+  await page.fill('#cb-url',cloudStart.url);await page.fill('#cb-task','Scrolle nach unten');
+  await page.click('#cb-start');
+  await page.getByText('Die Seite ändert sich wiederholt.',{exact:false}).waitFor({timeout:9000});
+  assert.equal(prompts,3);
+  assert.equal(await remote.evaluate(()=>scrollY),0);
+  assert.ok(await page.isEnabled('#cb-run'));
+  await remote.evaluate(()=>{history.replaceState(null,'','/neu');document.title='Neue Ansicht'});
+  await page.click('[data-cb="down"]');
+  await page.getByText('Neue Ansicht',{exact:true}).waitFor();
+  assert.equal(await remote.evaluate(()=>scrollY),0);
+  assert.equal(prompts,3);
+  await page.click('[data-cb="down"]');
+  await page.waitForSelector('#cb-live:enabled');
+  assert.ok(await remote.evaluate(()=>scrollY>0));
+  await page.click('#cb-end');
+});

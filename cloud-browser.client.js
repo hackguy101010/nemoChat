@@ -34,7 +34,7 @@ const cloudWindow=(()=>{
   }
   function sync(){
     const s=current;if(!s)return;
-    const active=!!s.frame,locked=!!(s.loading||s.auto||s.pending||s.stale);
+    const active=!!s.frame,locked=!!(s.loading||s.auto||s.pending);
     dialog.classList.toggle('is-open',active);
     dialog.classList.toggle('cb-working',!!(s.auto||s.pending));
     el('run').lastChild.textContent=s.started?'Fortsetzen':'Nemo starten';
@@ -55,7 +55,7 @@ const cloudWindow=(()=>{
     el('typing').hidden=locked||s.handoff||!s.frame?.focus||s.frame.sensitive;
     el('upload').hidden=locked||s.handoff||!s.frame?.files.length||s.frame.sensitive;
     for(const b of el('controls').querySelectorAll('button'))
-      b.disabled=s.loading||(s.handoff||s.stale?b.dataset.cb!=='refresh'&&b.id!=='cb-live':locked&&b.id!=='cb-live');
+      b.disabled=s.loading||(s.handoff?b.dataset.cb!=='refresh'&&b.id!=='cb-live':locked&&b.id!=='cb-live');
     screen.setAttribute('aria-busy',String(!!s.loading));
     screen.style.cursor=locked||s.handoff?'default':'crosshair';
     el('input').placeholder=s.frame?.focus||'Text einfügen';
@@ -130,7 +130,7 @@ const cloudWindow=(()=>{
   });
   function show(frame){
     const s=current;
-    s.frame=frame;s.handoff=false;s.stale=false;clearTimeout(s.expiry);
+    s.frame=frame;s.handoff=false;clearTimeout(s.expiry);
     el('live-link').removeAttribute('href');
     const address=new URL(frame.address);
     el('host').textContent=address.hostname;
@@ -149,19 +149,35 @@ const cloudWindow=(()=>{
     if(!s||s.loading)return false;
     discard();s.loading=true;sync();note('Cloudflare aktualisiert die Ansicht …');
     try{
-      const data={...action,mobile:s.mobile,handle:s.handle,step:s.step,address:s.frame?.address,stamp:s.frame?.stamp};
-      const file=data.file;delete data.file;
-      const headers=file?{'content-type':'application/octet-stream','x-nemo-upload':encodeURIComponent(JSON.stringify(data))}:json;
-      const response=await nemoFetch(path,{method:'POST',headers,body:file||JSON.stringify(data),signal:AbortSignal.timeout(file?180000:48000)});
-      const frame=await response.json();
-      if(current!==s){if(action.type==='open')release(frame.handle);return false}
-      if(!response.ok)throw Error(frame.error||'Cloudflare meldet HTTP '+response.status+'.');
-      s.handle=frame.handle;s.step=frame.step;
+      // Consume every revision, including a rejected action. A refresh
+      // only observes the existing tab and never resends input or files.
+      const request=async command=>{
+        const {file,...data}=command;
+        const body=JSON.stringify({...data,mobile:s.mobile,handle:s.handle,step:s.step,address:s.frame?.address,stamp:s.frame?.stamp});
+        const headers=file?{'content-type':'application/octet-stream','x-nemo-upload':encodeURIComponent(body)}:json;
+        const response=await nemoFetch(path,{method:'POST',headers,body:file||body,signal:AbortSignal.timeout(file?180000:48000)});
+        const result=await response.json();
+        if(current!==s){if(command.type==='open')release(result.handle);return null}
+        if(!response.ok)throw Error(result.error||'Cloudflare meldet HTTP '+response.status+'.');
+        s.handle=result.handle;s.step=result.step;
+        return result;
+      };
+      let frame=await request(action);
+      if(!frame)return false;
       if(frame.changed){
-        stop('Die Seite hat sich geändert. Bitte aktualisieren und erneut prüfen.');
-        s.handoff=false;s.stale=true;
+        note('Die Seite hat sich geändert. Nemo liest die aktuelle Ansicht …');
+        frame=await request({type:'refresh'});
+        if(!frame)return false;
+        if(frame.changed)throw Error('Keine stabile Seitenansicht verfügbar.');
+        show(frame);
+        record('Ansicht automatisch aktualisiert');
+        if(s.auto){
+          s.log.push({action:'refresh',status:'Voriger Schritt nicht ausgeführt. Ziel in der neuen Ansicht erneut bestimmen.'});
+          if(++s.changes>=3)stop('Die Seite ändert sich wiederholt. Du kannst fortsetzen oder selbst übernehmen.');
+        }else if(!frame.sensitive)note('Ansicht aktualisiert. Der vorherige Schritt wurde nicht ausgeführt.');
         return false;
       }
+      s.changes=0;
       if(frame.live){
         s.handoff=true;clearTimeout(s.expiry);
         el('live-link').href=frame.live;
@@ -177,7 +193,7 @@ const cloudWindow=(()=>{
       show(frame);return true;
     }catch(error){
       if(current!==s)return false;
-      stop();release(s.handle);s.handle=null;s.frame=null;s.handoff=s.stale=false;
+      stop();release(s.handle);s.handle=null;s.frame=null;s.handoff=false;
       screen.removeAttribute('src');el('live-link').removeAttribute('href');
       const failure=error.name==='Error'?error.message:'Verbindung unterbrochen. Prüfe vor einem erneuten Versuch die letzte Aktion.';
       if(s.resolve)finish('Cloud-Browser abgebrochen. '+failure);
@@ -200,7 +216,7 @@ const cloudWindow=(()=>{
   };
   screen.onclick=e=>{
     const s=current;
-    if(!s||s.loading||s.auto||s.pending||s.handoff||!s.frame||s.stale||!screen.complete||!screen.naturalWidth)return;
+    if(!s||s.loading||s.auto||s.pending||s.handoff||!s.frame||!screen.complete||!screen.naturalWidth)return;
     const r=screen.getBoundingClientRect();
     void send({type:'tap',x:Math.floor((e.clientX-r.left)*s.frame.width/r.width),y:Math.floor((e.clientY-r.top)*s.frame.height/r.height)});
   };
@@ -344,13 +360,16 @@ const cloudWindow=(()=>{
     'Verwende nur angebotene numerische IDs. Wähle genau einen Schritt aus {"action":"click","id":3}, {"action":"fill","id":1,"text":"Suchbegriff"}, '+
     '{"action":"enter","id":1} für Enter, {"action":"down"}, {"action":"up"}, {"action":"wait"} bei laufender Verarbeitung, '+
     '{"action":"upload","id":1} für ein angebotenes Dateifeld, {"action":"done","text":"belegtes Ergebnis"}, {"action":"handoff","text":"Grund"}. '+
+    'Du siehst nur den aktuellen Ausschnitt. Fehlt der gesuchte Link oder das Formular und ist canScrollDown wahr, wähle down und prüfe den nächsten Ausschnitt. '+
+    'Suche so weiter, bevor du aufgibst. Mit up kannst du bei canScrollUp zurückgehen. Scrolle nicht über den Seitenrand oder im Kreis. '+
+    'Nach einer automatischen Aktualisierung gelten nur die neuen IDs. Prüfe das Ziel erneut und beachte den Auftrag, auch Einschränkungen wie nur Links zu nutzen. '+
     'Navigiere selbstständig zum Ziel. Ein angeforderter Upload ist erst nach der Bestätigung der Website abgeschlossen. '+
     'Nach dem Ausfüllen bei Bedarf Enter. Prüfe die Wirkung im nächsten Schritt. Freigaben holt Nemo selbst ein. '+
     'Keine Geheimnisse anfordern oder eingeben. Keine zusätzlichen Aktionen. Bei Sicherheitsabfrage, Zahlung, Löschung oder Versand einer Nachricht handoff. '+
     'Keine erfundenen Erfolge. Schreibe Ergebnisse und Rückfragen auf Deutsch.';
   async function decide(s,signal){
-    const {address,title,text,scroll,elements,files}=s.frame;
-    const input={auftrag:task.value.trim(),schritte:s.log,seite:{address,title,text,scroll,elements},
+    const {address,title,text,scroll,canScrollUp,canScrollDown,elements,files}=s.frame;
+    const input={auftrag:task.value.trim(),schritte:s.log,seite:{address,title,text,scroll,canScrollUp,canScrollDown,elements},
       dateifelder:s.wantsUpload&&!s.uploaded?files.map(({id,label,accept})=>({id,label,accept})):[]};
     const body={model:s.model,messages:[{role:'system',content:system},{role:'user',content:JSON.stringify(input)}],stream:false,temperature:0.1};
     if(!providerDefaults(s.model)&&s.model!==KIMI)body.chat_template_kwargs={enable_thinking:false};
@@ -363,8 +382,8 @@ const cloudWindow=(()=>{
   }
   function startAgent(){
     const s=current;
-    if(!s||s.loading||s.handoff||s.auto||s.pending||s.frame.sensitive&&!s.frame.login||s.stale||!task.value.trim())return;
-    discard();s.auto=true;s.started=true;s.ai=new AbortController();s.left=24;
+    if(!s||s.loading||s.handoff||s.auto||s.pending||s.frame.sensitive&&!s.frame.login||!task.value.trim())return;
+    discard();s.auto=true;s.started=true;s.ai=new AbortController();s.left=24;s.changes=0;
     s.wantsUpload=cloudUploadIntent(task.value);
     sync();void next(s,s.ai);
   }
@@ -409,13 +428,19 @@ const cloudWindow=(()=>{
         if(type==='handoff'&&typeof text==='string')return stop('Bitte übernimm · '+text.slice(0,500));
         if(type==='wait'){
           await waitForModelRetry(1500,run.signal);
-          if(!active()||!await send({type:'refresh'}))return;
+          if(!active())return;
+          if(!await send({type:'refresh'}))continue;
           s.log.push(type);continue;
         }
         if(type==='up'||type==='down'){
           const y=s.frame.scroll;
-          if(!await send({type:'scroll',direction:type==='up'?-1:1})||!active())return;
-          if(y===s.frame.scroll)return stop('Der Seitenrand ist erreicht. Bitte prüfe die Ansicht.');
+          if(!await send({type:'scroll',direction:type==='up'?-1:1}))continue;
+          if(!active())return;
+          if(y===s.frame.scroll){
+            const edge=type==='up'?'Oberer Seitenrand':'Unterer Seitenrand';
+            if(s.log.at(-1)===edge)return stop(edge+' erreicht. Du kannst fortsetzen oder selbst übernehmen.');
+            s.log.push(edge);record(edge);continue;
+          }
           record(type==='up'?'Nach oben gescrollt':'Nach unten gescrollt');
           s.log.push(type);continue;
         }
@@ -441,10 +466,14 @@ const cloudWindow=(()=>{
         const action={type,id,label:target.label,kind:target.type,dest:target.dest,scroll:s.frame.scroll,approve:true};
         if(type==='fill')action.text=text;
         const description=({click:'Klick',fill:'Eingabe',enter:'Enter'})[type]+' · '+target.label;
+        // A rejected step returns false with the new view already loaded.
+        // Re-enter all permission checks before asking for another decision.
+        const before=s.frame.stamp;
+        if(!await send(action))continue;
+        if(!active())return;
         record(description);
-        if(!await send(action)||!active())return;
-        s.log.push({action:type,id,feld:action.label});
-        if(s.log.length>=3&&s.log.slice(-3).every(x=>x?.id===id&&x.action===type))
+        s.log.push({action:type,id,feld:action.label,seitenwechsel:s.frame.stamp!==before});
+        if(s.log.length>=3&&s.log.slice(-3).every(x=>!x.seitenwechsel&&x.id===id&&x.action===type&&x.feld===action.label))
           return stop('Die Seite reagiert nicht wie erwartet. Du kannst live übernehmen.');
       }
     }catch{if(active())stop('Kein eindeutiger Schritt vom Modell. Du kannst die Seite selbst bedienen oder fortsetzen.')}
