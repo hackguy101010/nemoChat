@@ -1,8 +1,11 @@
 # Offene Praxistests
 
-Stand v27.0 · 15. Dezember 2026
+Stand v27.1 · 15. Dezember 2026
 
 ## KI-Agent
+
+- [x] v27.1 mit simulierten NVIDIA-Antworten getestet. Modellwechsel zwischen Planung, Code und Dokumentation, Anzeige im Verlauf und in Suchtreffern, ungültige Auswahl, Überlastung ohne doppelte Werkzeuge, Stopp vor dem Ersatzaufruf und Zurücksetzen geprüft.
+- [ ] **Automatische Modellwahl live prüfen.** Im KI-Agenten „Bis 6 Schritte“ wählen und Planung, Python-Beispiel und Anleitung anfordern. Bei jedem Ergebnis Modell und Arbeitsart prüfen. Anschließend „Jetzt prüfen“ testen. Verfügbarkeit der sechs Textmodelle mit dem eingerichteten NVIDIA-Zugang, Antwortqualität, Laufzeit und mögliche Wechsel auf Ersatzmodelle festhalten.
 
 - [x] Mit lokalem Worker, temporärer D1 und simulierten Diensten den Auftrag ohne geöffneten Tab fortsetzen, Berechtigungen einzeln prüfen, Stopp und Widerruf während einer Antwort testen. Die [Testübersicht](tests/README.md) beschreibt den Umfang.
 - [x] In Chromium zwischen Chat, persönlichem Agenten und Projekt wechseln. Einen älteren Beschluss aus einem mehrseitigen Testverlauf finden. Eine Datei nur in der Vorschau auswählen. Dialogbreite bei 320 Pixeln prüfen.
@@ -36,6 +39,9 @@ Stand v27.0 · 15. Dezember 2026
 - [ ] Auf einem echten Smartphone das Verwerfen eines Entwurfs bei geöffneter Tastatur abbrechen. Prüfen, ob der Text und der Fokus im ursprünglichen Dialog erhalten bleiben.
 
 ## Langzeitgedächtnis und Dateien
+
+- [x] v27.1 in Chromium mit simuliertem Modell geprüft. Wiederholungen in verschiedenen Chats zusammengefasst, Quellen gefiltert, Text bearbeitet, Vorschlag nach Bestätigung gespeichert und im nächsten Chat abgerufen. Schmale Ansicht mit 260 Nachrichten und geänderte Projektzuordnung getestet.
+- [ ] **v27.1 live ausprobieren.** Unter **Plus → Gedächtnis & Dateien → Aus Chats** ein Projekt wählen, eine alte Entscheidung suchen und die Quelle prüfen. In einem Chat ohne Projekt „Ich nutze Linux mit KDE.“ schreiben, dann unter Tools die Einbeziehung älterer Chats im normalen Chat aktivieren. In einem neuen Chat ohne Projekt „Was ist ein Linux-Kernel?“ fragen. Quelle kontrollieren und den Vorschlag verwerfen. Prüfen, wie gut die Treffer bei langen Verläufen passen.
 
 - [x] Vorschläge in Chromium mit simulierten Antworten geprüft. Bearbeiten, Bestätigen, Verwerfen, Abbrechen, doppelte Einträge, temporäre Aussagen, separate Deaktivierung und die Projektvorauswahl auf einem schmalen Bildschirm getestet.
 - [ ] **v25.1 live ausprobieren.** Langzeitgedächtnis einschalten. „Ich bevorzuge kurze Antworten. Was bedeutet DNS?“ senden. Vorschlag prüfen und speichern. In einem neuen Chat dieselbe Vorliebe wiederholen und prüfen, dass kein doppelter Vorschlag erscheint. In einem Projekt „Wir haben uns für TypeScript entschieden.“ senden und die Projektauswahl prüfen. **Verwerfen** und danach **Erinnerungen vorschlagen** ausschalten. Gespeicherte Notizen sollten weiterhin verfügbar sein.

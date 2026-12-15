@@ -13,6 +13,9 @@ export async function ensureAgent(db){
       `CREATE TABLE IF NOT EXISTS agent_entries(
         seq INTEGER PRIMARY KEY AUTOINCREMENT, space TEXT NOT NULL REFERENCES agent_spaces(id) ON DELETE CASCADE,
         kind TEXT NOT NULL, created INTEGER NOT NULL, body TEXT NOT NULL)`,
+      `CREATE TABLE IF NOT EXISTS agent_entry_models(
+        seq INTEGER PRIMARY KEY REFERENCES agent_entries(seq) ON DELETE CASCADE,
+        model TEXT NOT NULL, reason TEXT NOT NULL)`,
       'CREATE INDEX IF NOT EXISTS agent_history ON agent_entries(space,seq)',
       `CREATE TABLE IF NOT EXISTS agent_terms(
         space TEXT NOT NULL, term TEXT NOT NULL, seq INTEGER NOT NULL REFERENCES agent_entries(seq) ON DELETE CASCADE,
@@ -59,9 +62,12 @@ export async function save(db,row,{entry,clear=false,notify=false}={}){
   if(clear)statements.push(db.prepare(`DELETE FROM agent_entries WHERE space=?
     AND EXISTS(SELECT 1 FROM agent_spaces WHERE id=? AND rev=?)`).bind(id,id,token));
   if(entry){
-    const [kind,body]=entry;
+    const [kind,body,model,reason]=entry;
     statements.push(db.prepare(`INSERT INTO agent_entries(space,kind,created,body)
       SELECT id,?,?,? FROM agent_spaces WHERE id=? AND rev=?`).bind(kind,Date.now(),body,id,token));
+    if(model)statements.push(db.prepare(`INSERT INTO agent_entry_models(seq,model,reason)
+      SELECT (SELECT MAX(seq) FROM agent_entries WHERE space=a.id),?,? FROM agent_spaces a WHERE a.id=? AND a.rev=?`)
+      .bind(model,reason,id,token));
     if(['user','answer','step'].includes(kind))statements.push(db.prepare(`INSERT INTO agent_terms(space,term,seq)
       SELECT a.id,t.value,(SELECT MAX(seq) FROM agent_entries WHERE space=a.id)
       FROM agent_spaces a,json_each(?) t WHERE a.id=? AND a.rev=?`).bind(JSON.stringify(terms(body,120)),id,token));
@@ -73,14 +79,14 @@ export async function save(db,row,{entry,clear=false,notify=false}={}){
 }
 
 export async function history(db,id,before=Number.MAX_SAFE_INTEGER){
-  const {results}=await db.prepare(`SELECT seq,kind,created,body FROM agent_entries
+  const {results}=await db.prepare(`SELECT seq,kind,created,body,model,reason FROM agent_entries LEFT JOIN agent_entry_models USING(seq)
     WHERE space=? AND seq<? ORDER BY seq DESC LIMIT 31`).bind(id,before).all();
   return {entries:results.slice(0,30).reverse(),more:results.length>30};
 }
 
 // Explicit archive searches stay on D1. Never put search text into the URL.
 export async function findEntries(db,id,query,before){
-  const {results}=await db.prepare(`SELECT seq,kind,created,body FROM agent_entries WHERE space=? AND seq<?
+  const {results}=await db.prepare(`SELECT seq,kind,created,body,model,reason FROM agent_entries LEFT JOIN agent_entry_models USING(seq) WHERE space=? AND seq<?
     AND instr(lower(replace(replace(replace(body,'Ä','ä'),'Ö','ö'),'Ü','ü')),?)>0
     ORDER BY seq DESC LIMIT 11`).bind(id,before,query.toLowerCase()).all();
   return {entries:results.slice(0,10),more:results.length>10};

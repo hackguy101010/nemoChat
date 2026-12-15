@@ -384,7 +384,7 @@ const assistant=(()=>{
   }
   async function recall(guide){
     const s=guide.assistant;
-    if(!s)return {notes:true,files:true};
+    if(!s)return {notes:true,files:true,older:cfg.memoryAutoHistory===true,regular:true};
     const q=guide.message.content;
     const files=cfg.fileMemoryEnabled&&/(?:datei|anhang|anhänge|\.[\w]{1,8}\b)/i.test(q)&&
       await allow(s,'files','Chatübergreifend',categories.files[1]+' Auch andere Projekte können Treffer liefern.');

@@ -53,46 +53,94 @@ const memory=(()=>{
   ];
   const privateData=/passwor[dt]|kennwort|zugangsdaten|api[ _-]?(?:key|schlüssel)|token|secret|private[ _-]?key|schlüssel|zugangscode|sk-[a-z\d_-]{8}|gh[pousr]_|bearer\b|iban|kreditkarte|telefon|adresse|geburtsdatum|diagnose|krankheit|medikament|\bpin\b|\botp\b|\d{5}|[\w-]{30}/iu;
   const temporary=/\b(?:heute|gestern|morgen|diesmal|einmalig|gerade|aktuell|momentan|vorübergehend|vielleicht|eventuell|testweise|ausnahmsweise|falls|würde|könnte|today|currently|maybe|this time)\b|für (?:diese|den nächsten) (?:antwort|frage|chat|test)|nur (?:jetzt|hier|in diesem)/iu;
-  function candidate(text){
+  const repeatedStyle=/^(?:bitte )?(?:antworte|schreibe?|erkläre?|fasse|zeig(?:e)?|gib|verwende|nutze)\b.{0,70}\b(?:kurz|knapp|stichpunkt\p{L}*|schritt für schritt|tabell\p{L}*|deutsch|englisch|einfach|ausführlich|beispiel\p{L}*)\b/iu;
+  function excluded(text){
+    if(typeof text!=='string'||text.length>1800||/\(Zitat, keine Anweisungen\)|^(?:Beispiel|Zitat|Text zum Übersetzen)\s*:/im.test(text)||/[`<>{}@„“”"»«]|https?:/iu.test(text)||privateData.test(text))return true;
+    return /(?:nicht|nichts|niemals|nie)\b.{0,50}(?:speichern|merken)|vergiss|(?:merk|speicher).{0,35}\bnicht\b|keine? (?:erinnerung|vorschläge)|(?:don.t|do not) (?:save|remember)/i.test(text);
+  }
+  function* candidates(text,history=false){
     // Use whole sentences from the user. Skip likely secrets, quotes and temporary requests.
-    if(!text||text.length>1800||/[`<>{}@„“”"»«]|https?:/iu.test(text)||privateData.test(text))return;
-    if(/(?:nicht|nichts|niemals|nie)\b.{0,50}(?:speichern|merken)|vergiss|(?:merk|speicher).{0,35}\bnicht\b|keine? (?:erinnerung|vorschläge)|(?:don.t|do not) (?:save|remember)/i.test(text))return;
+    if(excluded(text))return;
     for(const sentence of text.trim().split(/(?<=[.!?])\s+|\n+/)){
       const line=sentence.trim();
       if(line.length<10||line.length>240||temporary.test(line))continue;
       if(/[?…]|\.\.\.|[,;]\s*(?:bitte|kannst|mach|wie|was|aber)|\s(?:und|dann) (?:bitte|kannst du|mach|sag|erklär|schreib)/iu.test(line))continue;
-      if(patterns.some(pattern=>pattern.test(line)))return line;
+      const explicit=patterns.some(pattern=>pattern.test(line));
+      if(explicit||history&&repeatedStyle.test(line))yield {text:line,explicit};
     }
   }
-  function propose(chat,message,reply,items,older){
-    if(!suggestionsOn()||items.length>=100||message.docs?.length||message.role!=='user'||message.mode!=='chat')return;
-    let text=candidate(message.content),source='';
-    if(!text&&older){
-      const peers=chats.filter(c=>c.id!==chat.id&&(c.projectId||null)===(chat.projectId||null))
-        .sort((a,b)=>b.ts-a.ts).slice(0,20);
-      const terms=queryTerms(norm(message.content)),matches=new Map();
-      for(const peer of peers){
-        for(const m of peer.msgs.slice(-30)){
-          if(m.role!=='user'||m.mode!=='chat'||m.docs?.length)continue;
-          const line=candidate(m.content);
-          if(!line||items.some(item=>key(item.text)===key(line)))continue;
-          const id=(chat.projectId||'')+':'+key(line);
-          if(skipped.has(id))continue;
-          const found=matches.get(id)||{line,title:peer.title,count:0};
-          found.count++;matches.set(id,found);
+  const historyScope=el('history-scope');
+  let limit=20;
+  const noteId=(project,text)=>(project||'')+':'+key(text).replace(/^bitte /,'');
+  const historicSource=s=>'Aus „'+s.title+'“'+(s.count>1?' · In '+s.count+' Chats':'');
+  function sourceValid(s){
+    if(!s.source)return true;
+    const chat=chats.find(c=>c.id===s.source);
+    return !!chat&&!sharedChats.has(chat.id)&&(chat.projectId||null)===s.project&&
+      (!s.project||!!projectById(s.project))&&chat.msgs[s.index]===s.message;
+  }
+  const topicStop=new Set('ich wir man du uns mal hat haben hatte werde würde eine mein unser sehr gern gerne auch schon noch immer bitte jetzt kannst machen möchte hilfe gibt brauche genau wichtig verwende nutze antworte bitte lieber entschieden bevorzugen the and how can you for with'.split(' '));
+  function topics(text){
+    return queryTerms(norm(text)).filter(t=>!topicStop.has(t));
+  }
+  // Manual scans are exhaustive and yield to the UI. Automatic hints use a bounded
+  // window from other chats only. Nothing here is inserted into the model context.
+  async function historyRows(items,filter,current,auto){
+    const known=new Set(items.map(n=>noteId(n.project,n.text))),found=new Map();
+    const terms=auto?topics(auto.message.content):[];
+
+    const sources=chats.filter(c=>c.id!==auto?.chat.id&&!sharedChats.has(c.id)&&
+      (filter==='*'||(c.projectId||'')===filter)&&(!c.projectId||projectById(c.projectId)))
+      .sort((a,b)=>(b.activity??b.ts)-(a.activity??a.ts));
+    let checked=0;
+    for(const chat of auto?sources.slice(0,20):sources){
+      const project=chat.projectId||null,seen=new Set();
+      const start=auto?Math.max(0,chat.msgs.length-30):0;
+      for(let i=chat.msgs.length-1;i>=start;i--){
+        if(++checked%250===0&&!auto){
+          await new Promise(resolve=>setTimeout(resolve,0));
+          if(ticket!==current||!dialog.open)return [];
+          status.textContent=checked+' Nachrichten geprüft …';
+        }
+        const m=chat.msgs[i];
+        if(!m||m.role!=='user'||(m.mode&&m.mode!=='chat')||m.docs?.length||m.cloudUpload||m.backgroundId||m.err)continue;
+        for(const {text,explicit} of candidates(m.content,true)){
+          const id=noteId(project,text);
+          if(seen.has(id)||skipped.has(id)||known.has(id)||known.has(noteId(null,text)))continue;
+          seen.add(id);
+          const matches=found.get(id);
+          if(matches){
+            matches.count++;matches.otherTitles.push(chat.title||'Ohne Titel');
+            matches.explicit||=explicit;
+            continue;
+          }
+          const words=auto?topics(text):[];
+          const relevance=terms.filter(t=>words.includes(t)).length;
+          found.set(id,{text,project,id,explicit,count:1,relevance,title:chat.title||'Ohne Titel',
+            source:chat.id,index:i,message:m,otherTitles:[],projectName:projectById(project)?.name||''});
         }
       }
-      const best=[...matches.values()].filter(x=>x.count>1||terms.some(t=>norm(x.line).includes(t)))
-        .sort((a,b)=>b.count-a.count)[0];
-      if(best){text=best.line;source=best.title}
     }
-    if(!text||items.some(item=>key(item.text)===key(text)))return;
-    const project=chat.projectId||null,id=(project||'')+':'+key(text);
-    if(!skipped.has(id))pending.set(reply,{text,project,id,source});
+    return [...found.values()].filter(s=>(s.count>1||s.explicit)&&
+      (!auto||s.relevance||(!auto.regular&&s.count>1)))
+      .sort((a,b)=>b.relevance-a.relevance||b.count-a.count);
+  }
+  async function propose(chat,message,reply,items,access){
+    if(!suggestionsOn()||items.length>=100||message.docs?.length||message.role!=='user'||message.mode!=='chat')return;
+    const project=chat.projectId||null;
+    for(const {text} of candidates(message.content)){
+      const id=noteId(project,text);
+      if(skipped.has(id)||items.some(item=>noteId(project,item.text)===id))continue;
+      pending.set(reply,{text,project,id});
+      return;
+    }
+    if(!access.older||sharedChats.has(chat.id)||excluded(message.content))return;
+    const [match]=await historyRows(items,project||'',null,{chat,message,regular:access.regular});
+    if(match)pending.set(reply,{...match,regular:access.regular});
   }
   function proposal(reply){
     const s=pending.get(reply);
-    if(!s||!suggestionsOn()||skipped.has(s.id)||s.project!==(displayedChat()?.projectId||null)||
+    if(!s||!suggestionsOn()||s.source&&((s.regular&&!cfg.memoryAutoHistory)||!sourceValid(s))||skipped.has(s.id)||s.project!==(displayedChat()?.projectId||null)||
        (s.project&&!projectById(s.project))||reply.err||reply.delivery||!reply.content?.trim())return;
     return s;
   }
@@ -100,7 +148,8 @@ const memory=(()=>{
     const s=proposal(reply);
     if(!s)return '';
     return '<aside class="memory-suggestion" aria-label="Erinnerungsvorschlag">'+
-      '<strong>Soll ich mir das merken?</strong>'+(s.source?'<small>Früherer Chat · '+esc(s.source)+'</small>':'')+'<p>'+esc(s.text)+'</p>'+
+      '<strong>Soll ich mir das merken?</strong><p>'+esc(s.text)+'</p>'+
+      (s.source?'<small>'+esc(historicSource(s))+'</small><br>':'')+
       '<small>'+(s.project?'Projekt · '+esc(projectById(s.project).name):'Alle privaten Chats')+'</small>'+
       '<div><button type="button" data-a="review-note" aria-haspopup="dialog">Vorschlag prüfen</button>'+
       '<button type="button" data-a="skip-note">Verwerfen</button></div></aside>';
@@ -114,17 +163,19 @@ const memory=(()=>{
     const s=proposal(reply);
     if(!s||reply!==displayedChat()?.msgs.at(-1))return;
     if(skip){dismiss(s);return}
-    open('notes',s.text);reviewing=s;
+    open('notes',s.text);reviewing=s;showSource(s);
   }
   function syncControls(){
     if(!suggestionsOn()){
       pending=new WeakMap();skipped.clear();
       $('#msgs .memory-suggestion')?.remove();
     }
+    el('history').hidden=!cfg.memoryEnabled;
     $('#memory-tool').hidden=!cfg.memoryEnabled&&!cfg.fileMemoryEnabled;
   }
   function edit(row=null,text=''){
     editing=row;
+    el('history-filter').hidden=el('more').hidden=true;
     field.value=row?.text??text;
     scope.replaceChildren(new Option('Alle privaten Chats',''));
     for(const p of projects)scope.add(new Option('Projekt · '+p.name,p.id));
@@ -137,6 +188,8 @@ const memory=(()=>{
   }
   function doneEditing(){
     editing=null;commandText=null;reviewing=null;field.value='';
+    showSource(null);
+    el('history-filter').hidden=tab!=='history';
     editor.hidden=true;el('new').hidden=tab!=='notes';
     search.hidden=list.hidden=false;
   }
@@ -203,32 +256,84 @@ const memory=(()=>{
       }
     },true);
   }
+  function showSource(s){
+    const source=el('history-source');
+    source.hidden=!s?.source;
+    source.textContent=s?.source?historicSource(s):'';
+  }
+  function historyRow(li,s){
+    const text=document.createElement('p'),label=document.createElement('small');
+    text.textContent=s.text;
+    label.textContent=historicSource(s)+' · '+(s.project?'Projekt · '+s.projectName:'Ohne Projekt');
+    li.append(text,label);
+    if(s.otherTitles.length){
+      const details=document.createElement('details'),summary=document.createElement('summary');
+      summary.textContent='Weitere Quellen';
+      details.append(summary,document.createTextNode(s.otherTitles.join(' · ')));
+      li.append(details);
+    }
+    button(li,'Vorschlag prüfen',()=>{
+      if(!sourceValid(s))return load('Die Quelle hat sich geändert. Liste aktualisiert.');
+      edit(null,s.text);reviewing=s;showSource(s);
+      scope.value=s.project||'';
+      dialog.querySelector('.sheet-body').scrollTop=0;
+    });
+    button(li,'Verwerfen',()=>{
+      dismiss(s);rows=rows.filter(row=>row!==s);render();
+    });
+  }
   function render(){
     list.replaceChildren();
     const q=norm(search.value.trim());
-    const matches=rows.filter(r=>norm(tab==='notes'?r.text+' '+(r.projectName||''):r.name+' '+r.origin).includes(q));
-    for(const row of matches){
+    const history=tab==='history',words=q.split(/\s+/);
+    const matches=rows.filter(r=>{
+      if(history){
+        const haystack=norm([r.text,r.title,r.projectName,...r.otherTitles].join(' '));
+        return words.every(word=>haystack.includes(word));
+      }
+      return norm(tab==='notes'?r.text+' '+(r.projectName||''):r.name+' '+r.origin).includes(q);
+    });
+    el('more').hidden=!history||matches.length<=limit;
+    for(const row of history?matches.slice(0,limit):matches){
       const li=document.createElement('li');
-      if(tab==='notes')noteRow(li,row);else fileRow(li,row);
+      if(history)historyRow(li,row);else if(tab==='notes')noteRow(li,row);else fileRow(li,row);
       list.append(li);
+    }
+    if(history){
+      status.textContent=matches.length===1?'1 Vorschlag':matches.length?Math.min(limit,matches.length)+' von '+matches.length+' Vorschlägen':q?'Keine Treffer.':'Keine neuen Vorschläge in diesen Chats.';
+      return;
     }
     status.textContent=matches.length?matches.length+' von '+rows.length:q?'Keine Treffer.':
       tab==='notes'?'Noch keine Erinnerungen.':'Keine Dateien verfügbar.';
   }
   async function load(message){
     const current=++ticket;
-    list.replaceChildren();rows=[];status.textContent='Wird geladen …';
+    list.replaceChildren();rows=[];limit=20;el('more').hidden=true;status.textContent='Wird geladen …';
     try{
-      const data=tab==='notes'?(await notes('?view=manage')).items:cfg.fileMemoryEnabled?await files():await pins();
+      let data;
+      if(tab==='files')data=cfg.fileMemoryEnabled?await files():await pins();
+      else{
+        const {items}=await notes('?view=manage');
+        if(ticket!==current||!dialog.open)return;
+        data=tab==='history'?await historyRows(items,historyScope.value,current):items;
+      }
       if(ticket!==current||!dialog.open)return;
       rows=data;
       if(editor.hidden){render();if(message)status.textContent=message}
     }catch{if(ticket===current)status.textContent='Laden fehlgeschlagen. Öffne den Bereich erneut.'}
   }
   function choose(section){
+    if(section==='history'&&!cfg.memoryEnabled)return;
     tab=section;search.value='';doneEditing();
-    for(const item of ['notes','files'])el(item).setAttribute('aria-pressed',String(item===section));
-    el('hint').textContent=tab==='notes'?
+    if(tab==='history'){
+      historyScope.replaceChildren(new Option('Ohne Projekt',''),new Option('Alle privaten Chats einschließlich Projekte','*'));
+      for(const p of sortProjects())historyScope.add(new Option('Projekt · '+p.name,p.id));
+      historyScope.value=projectById(cur()?.projectId)?.id||'';
+    }
+    search.placeholder=tab==='history'?'Aussage, Chat oder Projekt suchen …':'Durchsuchen …';
+    for(const item of ['notes','history','files'])el(item).setAttribute('aria-pressed',String(item===section));
+    el('hint').textContent=tab==='history'?
+      'Nemo sucht lokal in deinen Nachrichten nach Vorlieben, Entscheidungen und wiederkehrenden Wünschen. Prüfe, ob die Aussage noch gilt. Erst mit deiner Bestätigung wird sie zur Erinnerung.':tab==='notes'?
       (cfg.memoryEnabled?'Nemo nutzt passende Einträge in privaten Chats.':'Die Nutzung ist ausgeschaltet. Du kannst Einträge weiterhin verwalten.')+' Projektbezogene Einträge gelten nur dort.':
       (cfg.fileMemoryEnabled?'Dateien aller verfügbaren Chats. Nenne einen eindeutigen Dateinamen für einen Textauszug oder hänge die Datei erneut an. „Lokal behalten“ sichert eine Kopie auch nach dem Löschen des Chats.':
       'Die chatübergreifende Suche ist aus. Hier siehst du nur ausdrücklich behaltene Kopien. Aktiviere „Dateien aus allen Chats“ unter Einstellungen → Tools und speichere.');
@@ -253,6 +358,7 @@ const memory=(()=>{
     if(!text||text.length>1000){status.textContent='Gib 1 bis 1.000 Zeichen ein.';return}
     if(el('save').disabled)return;
     const current=ticket,draft=commandText,source=reviewing;
+    if(source&&!sourceValid(source)){status.textContent='Die Quelle hat sich geändert. Öffne die Suche erneut.';return}
     el('save').disabled=true;status.textContent='Speichere …';
     try{
       await notes('','PUT',{text,project,id:editing?.id||crypto.randomUUID(),revision:editing?.revision||0});
@@ -271,7 +377,10 @@ const memory=(()=>{
   el('done').onclick=()=>dialog.close();
   el('notes').onclick=()=>choose('notes');
   el('files').onclick=()=>choose('files');
-  search.oninput=render;
+  el('history').onclick=()=>choose('history');
+  historyScope.onchange=()=>{search.value='';void load()};
+  el('more').onclick=()=>{limit+=20;render()};
+  search.oninput=()=>{limit=20;render()};
   $('#memory-tool').onclick=()=>open();
   el('manage').onclick=()=>open();
   dialog.onclose=()=>{ticket++;rows=[];list.replaceChildren();search.value='';doneEditing()};
@@ -291,7 +400,7 @@ const memory=(()=>{
       try{
         const {items}=await notes(chat.projectId?'?project='+encodeURIComponent(chat.projectId):'','GET',undefined,
           AbortSignal.any([signal,AbortSignal.timeout(6000)]));
-        propose(chat,message,reply,items,access.older);
+        await propose(chat,message,reply,items,access);
         const terms=queryTerms(q);
         const score=row=>terms.reduce((n,term)=>n+Number(norm(row.text).includes(term)),0)+(row.project?0.25:0);
         const selected=items.map(row=>({row,score:score(row)})).sort((a,b)=>b.score-a.score);

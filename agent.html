@@ -98,7 +98,7 @@ dialog .actions{justify-content:flex-end}
     <p>Ich behalte unsere Ziele und Zwischenergebnisse im Blick. Wähle oben einen Bereich für persönliche Themen oder ein Projekt.</p>
     <button id="example"><b>Länger an einem Auftrag arbeiten</b>Ich kann über mehrere Schritte weiterarbeiten, auch wenn du Nemo schließt.</button>
     <button id="monitor"><b>Von mir aus Hilfe anbieten</b>Lege unter Freigaben fest, wann ich nach offenen Punkten sehen soll.</button>
-    <small>Hier gelten eigene Freigaben. Normale Chats bleiben getrennt. Nachrichten und Ergebnisse werden bei Cloudflare gespeichert und mit NVIDIA Nemotron verarbeitet.</small>
+    <small>Hier gelten eigene Freigaben. Normale Chats bleiben getrennt. Nachrichten und Ergebnisse werden bei Cloudflare gespeichert und über NVIDIA verarbeitet. Das Modell kann bei jedem Schritt wechseln.</small>
   </section>
   <div id="timeline"></div>
   <div id="job" hidden></div>
@@ -108,7 +108,7 @@ dialog .actions{justify-content:flex-end}
     <small>Einmal gilt für diesen Auftrag. Für Assistent gilt bis „Einsatz beenden“. Immer gilt bis zum Widerruf. Deine Wahl gilt für diese Funktion in diesem Bereich auf allen Geräten.</small>
   </section>
   <section id="proposal" class="card" hidden>
-    <h3>Mein Vorschlag</h3><p id="suggestion-text"></p>
+    <h3>Mein Vorschlag</h3><small id="suggestion-model"></small><p id="suggestion-text"></p>
     <div class="row"><button id="adopt" class="primary">Als Auftrag vorbereiten</button><button id="dismiss">Verwerfen</button></div>
   </section>
 </div></main>
@@ -125,6 +125,7 @@ dialog .actions{justify-content:flex-end}
       <label id="include" hidden><input type="checkbox" id="project" checked> Projekt</label>
       <button class="primary" id="send" disabled>Senden</button>
     </div>
+    <small class="hint">Automatische Modellwahl · NVIDIA-Cloud über Cloudflare</small>
     <small id="tool-info" hidden></small>
   </div>
 </footer>

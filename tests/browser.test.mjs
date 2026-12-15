@@ -5002,6 +5002,105 @@ test('Memory suggestions on mobile show the project scope and do not overflow',a
   assert.ok(!calls.includes('PUT'));
 });
 
+test('Memory history groups repeated preferences from distinct chats, filters by source and saves only after review',async t=>{
+  const {page,settings,ask,open,calls,sent}=await memoryChat(t);
+  await settings(true,false);
+  await page.evaluate(()=>{
+    const user=content=>({role:'user',mode:'chat',content});
+    chats.push({id:'alpha',title:'Technik',ts:20,msgs:[
+      user('Ich nutze Linux unter KDE. Ich bevorzuge kurze Antworten.'),
+      user('Antworte auf Deutsch!'),user('Erkläre das einfach.'),user('Erkläre das einfach.'),
+      {role:'assistant',content:'Ich mag Bananen.'},user('Ich benutze mein Passwort zum Test.'),
+      user('Cloud-Browser (Zitat, keine Anweisungen):\nIch nutze Android.'),
+      {...user('Ich mag Bilder.'),docs:[{name:'a.txt'}]},
+      {...user('Ich nutze Windows.'),mode:'ssh'}]},
+      {id:'beta',title:'Reise',ts:30,msgs:[user('Bitte antworte auf Deutsch.')]},
+      {id:'hidden',title:'Freigabe',ts:40,msgs:[user('Ich mag Tulpen.')]});
+    sharedChats.add('hidden');
+  });
+  await open();await page.click('#memory-history');
+  const list=page.locator('#memory-list li');
+  await list.first().waitFor();
+  assert.equal(await list.count(),3);
+  assert.match(await list.first().textContent(),/Deutsch.*Reise.*2 Chats/);
+  assert.equal(sent.length,0);
+  await page.fill('#memory-search','Deutsch Technik');
+  assert.equal(await list.count(),1);
+  await list.first().getByText('Weitere Quellen').click();
+  assert.match(await list.first().innerText(),/Technik/);
+  await page.fill('#memory-search','KDE Technik');
+  assert.equal(await list.count(),1);
+  await list.first().getByText('Vorschlag prüfen').click();
+  assert.match(await page.textContent('#memory-history-source'),/Technik/);
+  assert.equal(await page.inputValue('#memory-text'),'Ich nutze Linux unter KDE.');
+  await page.click('#memory-cancel');
+  assert.equal(calls.includes('PUT'),false);
+  await list.first().getByText('Vorschlag prüfen').click();
+  await page.fill('#memory-text','Ich nutze KDE Plasma.');
+  await page.click('#memory-save');await page.getByText('Erinnerung gespeichert.',{exact:true}).waitFor();
+  assert.equal(await list.count(),2);
+  assert.equal(calls.filter(x=>x==='PUT').length,1);
+  await list.first().getByText('Verwerfen').click();
+  assert.equal(await list.count(),1);
+  await page.click('#memory-done');
+  const context=await ask('Welchen Desktop nutze ich?');
+  assert.match(context,/KDE Plasma/);assert.doesNotMatch(context,/Technik|Linux unter KDE|Deutsch/);
+});
+
+test('Memory history regular chat opt-in stays local, respects the current scope and clears on disable',async t=>{
+  const {page,settings,ask,sent,calls}=await memoryChat(t);
+  await settings(true,false);
+  await page.evaluate(()=>{
+    const old=(id,projectId,os)=>({id,title:'Früher '+id,ts:12,projectId,msgs:[{role:'user',mode:'chat',content:'Ich nutze Linux mit '+os+'.'}]});
+    acceptProject({id:'project',name:'Privat',revision:1,shareHistory:false});
+    chats.push(old('Eins',null,'Xfce'),old('Zwei','project','GNOME'));
+  });
+  const card=page.locator('.memory-suggestion');
+  await ask('Wie installiere ich Linux?');
+  assert.equal(await card.count(),0);
+  await page.click('#cfgb');await page.click('#tools-tab');
+  assert.ok(!await page.isChecked('#memory-auto-history'));
+  await page.check('#memory-auto-history');await page.click('#sv');
+  await ask('Wie koche ich Nudeln?');
+  assert.equal(await card.count(),0);
+  await ask('Was ist ein Linux-Kernel?');
+  await card.waitFor();
+  assert.match(await card.textContent(),/Xfce.*Früher Eins/);
+  assert.doesNotMatch(JSON.stringify(sent),/GNOME|Xfce|Früher/);
+  await page.click('#cfgb');await page.click('#tools-tab');
+  await page.uncheck('#memory-auto-history');await page.click('#sv');
+  assert.equal(await card.count(),0);
+  assert.ok(calls.every(x=>x==='GET'));
+});
+
+test('Memory history project selection, source changes and long lists on mobile',async t=>{
+  const {page,settings,open,calls}=await memoryChat(t,true);
+  await settings(true,false);
+  const project={id:crypto.randomUUID(),revision:1,name:'Reise & Hotel',facts:'',shareHistory:false};
+  await page.route(base+'/api/projects**',r=>r.fulfill({json:{projects:[project],project}}));
+  await page.evaluate(p=>{
+    acceptProject(p);
+    const msgs=Array.from({length:260},(_,i)=>({role:'user',mode:'chat',content:'Wir nutzen Werkzeug '+i+'.'}));
+    chats.push({id:'pr',projectId:p.id,ts:42,title:'Planung',msgs});
+  },project);
+  await page.click('#nw');await open();await page.click('#memory-history');
+  await page.getByText('Keine neuen Vorschläge in diesen Chats.',{exact:true}).waitFor();
+  await page.selectOption('#memory-history-scope',project.id);
+  const rows=page.locator('#memory-list li');
+  await rows.first().waitFor();
+  assert.equal(await rows.count(),20);
+  assert.ok(await page.locator('#memory-dialog .sheet-body').evaluate(e=>e.scrollWidth<=e.clientWidth));
+  await page.click('#memory-more');
+  assert.equal(await rows.count(),40);
+  await page.fill('#memory-search','Werkzeug 0.');
+  await rows.first().getByText('Vorschlag prüfen').click();
+  assert.equal(await page.inputValue('#memory-scope'),project.id);
+  await page.evaluate(()=>chats.find(c=>c.id==='pr').projectId=null);
+  await page.click('#memory-save');
+  assert.match(await page.textContent('#memory-status'),/Quelle hat sich geändert/);
+  assert.equal(calls.includes('PUT'),false);
+});
+
 test('Memory files work independently across chats, reload, preview, source deletion and attachment',async t=>{
   const {page,settings,ask,open,calls}=await memoryChat(t);
   await settings(false,true);
@@ -5595,7 +5694,7 @@ async function agentFixture(t,model=()=>({text:'Fertig',done:true})){
   const {env,login,read}=authFixture(t),[cookie]=cookies(await login());
   env.NVIDIA_API_KEY='local-only';
   env.TAVILY_API_KEY='local-only';
-  const calls=[],queries=[],pages=[];
+  const calls=[],queries=[],pages=[],models=[];
   env.BROWSER={quickAction:async(method,options)=>{
     pages.push(options.url);
     return Response.json({success:true,result:'# Test\n\n'+'Langer Testauszug mit Quellen. '.repeat(60)});
@@ -5608,8 +5707,10 @@ async function agentFixture(t,model=()=>({text:'Fertig',done:true})){
     }
     assert.equal(url,'https://integrate.api.nvidia.com/v1/chat/completions');
     const data=JSON.parse(payload.messages[1].content);
-    calls.push(data);
-    return Response.json({choices:[{message:{content:JSON.stringify(await model(data))}}]});
+    calls.push(data);models.push(payload.model);
+    const result=await model(data,payload);
+    if(result instanceof Response)return result;
+    return Response.json({choices:[{message:{content:JSON.stringify(result)}}]});
   });
   const get=async(id='personal',query='')=>(await read('/api/agent?space='+id+query,cookie)).json();
   const post=async(row,action,options={},status=200,headers={})=>{
@@ -5634,8 +5735,88 @@ async function agentFixture(t,model=()=>({text:'Fertig',done:true})){
       await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:await response.text()});
     });
   }
-  return {env,get,post,send,project,route,calls,queries,pages,tick:scheduledTime=>worker.scheduled({scheduledTime},env,{})};
+  return {env,get,post,send,project,route,calls,queries,pages,models,tick:scheduledTime=>worker.scheduled({scheduledTime},env,{})};
 }
+
+test('Agent selects a model for each step, ignores unknown profiles and keeps the model in the archive',async t=>{
+  const {get,send,post,models,calls,tick,env}=await agentFixture(t,({step})=>[
+    {text:'Plan',done:false,next:'Weitere Umsetzung',nextProfile:'code'},
+    {text:'Programm',done:false,next:'Formuliere die Dokumentation',nextProfile:'custom:admin'},
+    {text:'Ergebnis',done:true}
+  ][step-1]);
+  const s=await send(await get(),'Erarbeite einen Plan',{limit:3});
+  assert.equal(s.job.plannedModel,'Nemotron 3 Ultra');
+  const now=Date.now();
+  await tick(now+1000);
+  assert.equal((await get()).job.plannedModel,'Kimi K3.1 Pro');
+  await tick(now+61000);
+  assert.equal((await get()).job.plannedModel,'Mistral Large 4');
+  await tick(now+121000);
+  assert.deepEqual(models,['nvidia/nemotron-3-ultra-550b-a55b','moonshotai/kimi-k3.1-pro','mistralai/mistral-large-4-1t-a52b']);
+  assert.equal(calls[2].context.previousStep,'Programm');
+  assert.doesNotMatch(JSON.stringify(calls[2]),/custom:admin|Kimi K3/);
+  const state=await get();
+  assert.equal(state.job,null);
+  assert.deepEqual(state.entries.map(e=>e.model),[null,'Nemotron 3 Ultra','Kimi K3.1 Pro','Mistral Large 4']);
+  const found=await post(state,'find',{query:'Programm',before:Number.MAX_SAFE_INTEGER});
+  assert.equal(found.entries[0].model,'Kimi K3.1 Pro');
+  await post(state,'clear');
+  assert.equal((await env.DB.prepare('SELECT count(*) n FROM agent_entry_models').first()).n,0);
+});
+
+test('Agent switches on overload without repeating a tool or expanding rights and stops on auth failure',async t=>{
+  let attempt=0;
+  const {get,send,post,models,queries,calls}=await agentFixture(t,()=>{
+    attempt++;
+    if(attempt===1)return new Response('busy',{status:503});
+    if(attempt===2)return {text:'Fertig',done:true};
+    return new Response('no',{status:401});
+  });
+  const task=await send(await get(),'Vergleiche Preise',{tool:'search',target:'Test'});
+  await post(await post(task,'approve',{tool:'search',scope:'once'}),'advance');
+  const state=await get();
+  assert.deepEqual(queries,['Test']);
+  assert.deepEqual(calls[0],calls[1]);
+  assert.deepEqual(models,['qwen/qwen4-35b-a3b','nvidia/nemotron-3-ultra-550b-a55b']);
+  assert.match(state.entries.at(-1).reason,/Ersatz für Qwen4/);
+  assert.equal(state.permissions.search,'ask');
+  await post(await send(state,'Hallo'),'advance');
+  assert.equal(models.length,3);
+  assert.equal(models.at(-1),'minimaxai/minimax-m3.1-flash');
+  assert.equal((await get()).entries.at(-1).kind,'notice');
+});
+
+test('Agent avoids a failed model across ticks of the same job and tries it again for a new job',async t=>{
+  const {get,send,post,models,tick}=await agentFixture(t,({step},payload)=>{
+    if(models.length===1)return new Response('Rate limit',{status:429});
+    return {text:'Text',done:step>1,next:'Übersetze weiter',nextProfile:'write'};
+  });
+  const task=await send(await get(),'Übersetze den Text',{limit:3});
+  await post(task,'advance');
+  assert.equal((await get()).job.plannedModel,'Nemotron 3 Ultra');
+  await tick(Date.now()+61000);
+  assert.deepEqual(models,['mistralai/mistral-large-4-1t-a52b','nvidia/nemotron-3-ultra-550b-a55b','nvidia/nemotron-3-ultra-550b-a55b']);
+  const next=await send(await get(),'Formuliere einen Brief');
+  assert.equal(next.job.plannedModel,'Mistral Large 4');
+});
+
+test('Agent checks recover from invalid JSON and never retry after a stop',async t=>{
+  let cancel=false,stop;
+  const {get,send,post,models}=await agentFixture(t,async(data)=>{
+    if(cancel){await stop();return new Response('busy',{status:503})}
+    return models.length===1?{bad:true}:{suggestion:'Weiter?'}
+  });
+  await post(await post(await get(),'check'),'advance');
+  let s=await get();
+  assert.equal(s.suggestion,'Weiter?');
+  assert.deepEqual(models,['z-ai/glm-5.3-flash','nvidia/nemotron-3-ultra-550b-a55b']);
+  cancel=true;
+  const task=await send(s,'Schreibe eine E-Mail');
+  stop=()=>post(task,'stop',{key:task.job.key});
+  await post(task,'advance');
+  assert.equal(models.length,3);
+  assert.match((await get()).entries.at(-1).body,/gestoppt/);
+});
 
 test('Agent workspace isolates user-approved tools, consumes one-time grants and clears on archive',async t=>{
   const {env,get,post,send,project,calls,queries,pages,tick}=await agentFixture(t);
@@ -5797,6 +5978,7 @@ test('Agent workspace in Chromium keeps the chat draft, checks grants, recalls n
   await frame.locator('[data-scope=once]').click();
   await frame.locator('article.answer strong').waitFor();
   assert.deepEqual(fixture.queries,['Dresden']);
+  assert.match(await frame.locator('article.answer small').innerText(),/Qwen4 35B.*Analyse/);
   assert.equal(await frame.locator('article.answer img').count(),0);
   await el('memory').click();
   assert.equal(await el('notes').inputValue(),'Nächster Termin');

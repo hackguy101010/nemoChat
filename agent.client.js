@@ -40,6 +40,7 @@
     el.className=item.kind;
     const label=document.createElement('small'),body=document.createElement('div');
     label.textContent=names[item.kind]+' · '+stamp(item.created);
+    if(item.model)label.textContent+=' · '+item.model+' · '+item.reason;
     if(md&&['answer','step'].includes(item.kind)){
       body.className='markdown';
       body.innerHTML=md.render(item.body);
@@ -90,7 +91,7 @@
     $('status').textContent=k?'Freigabe erforderlich':j?progress+(j.running?' läuft …':' eingeplant'):
       state.suggestion?'Ein Vorschlag wartet':state.watch?'Nächste Prüfung · '+stamp(state.nextCheck):'Bereit · Hintergrundprüfungen aus';
     $('job').hidden=!j||!!k;
-    $('job').textContent=j?(j.next||progress)+' · Du kannst den Tab schließen.':'';
+    $('job').textContent=j?(j.next||progress)+(j.plannedModel?' · Vorgesehenes Modell: '+j.plannedModel:'')+' · Du kannst den Tab schließen.':'';
     $('permission').hidden=!k;
     if(k){
       $('permission-title').textContent=labels[k]+' freigeben?';
@@ -98,6 +99,8 @@
     }
     $('proposal').hidden=!state.suggestion;
     $('suggestion-text').textContent=state.suggestion;
+    const proposal=entries.at(-1);
+    $('suggestion-model').textContent=proposal?.kind==='suggestion'&&proposal.model?proposal.model+' · '+proposal.reason:'';
     enable();
     if(force||!same||near||k)bottom();
     ack();

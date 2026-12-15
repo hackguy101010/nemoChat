@@ -11,6 +11,23 @@ Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) e
 3. Sobald der Server den Auftrag gespeichert hat, kannst du den Tab schließen. Der Agent speichert Zwischenergebnisse im Verlauf und kann früher fertig sein. Unter **Stopp** beendest du die weitere Arbeit. Pro Bereich läuft ein Auftrag gleichzeitig.
 4. Über **Freigaben → Im Hintergrund prüfen** kannst du stündliche, sechsstündliche oder tägliche Prüfungen aktivieren. Voreinstellung ist **Aus**. Mit **Jetzt prüfen** testest du es einmal. Bei einer offenen Aufgabe bietet Nemo einen Entwurf an. Prüfe ihn vor dem Senden. Neue Ergebnisse und wartende Rückfragen erkennst du an **Neu** in der Seitenleiste.
 
+### Wie wählt der Agent das Modell? · v27.1
+
+Die Auswahl läuft automatisch im eigenständigen **KI-Agenten**. Wähle zum Ausprobieren **Bis 6 Schritte** und schreibe „Erstelle einen Plan, implementiere die Beispielrechnung in Python und formuliere eine kurze Anleitung.“ Der Agent kann mehrere Teile in einem Schritt erledigen oder vorzeitig abschließen.
+
+Vor dem ersten Schritt wertet der Worker den Auftrag und die gewählten Werkzeuge aus. Anschließend kann das laufende Modell die Arbeitsart für den nächsten Schritt vorschlagen. Fehlt diese Angabe, wertet der Worker den nächsten Arbeitsschritt aus. Die Zuordnung ist eine Voreinstellung, keine gemessene Rangliste.
+
+| Arbeitsart | Bevorzugtes Modell |
+| --- | --- |
+| Planung und Synthese | Nemotron 3 Ultra |
+| Code und Fehlersuche | Kimi K3.1 Pro |
+| Recherche, Vergleiche und Berechnungen | Qwen4 35B |
+| Schreiben und Übersetzen | Mistral Large 4 |
+| Kurze Antworten und Zusammenfassungen | MiniMax M3.1 Flash |
+| Kontrolle und Hintergrundprüfungen | GLM-5.3 Flash |
+
+Der laufende Auftrag zeigt das vorgesehene Modell. Im Verlauf steht beim Ergebnis, welches Modell es geliefert hat und aus welchem Grund. Bei Überlastung, fehlender Verfügbarkeit oder unbrauchbaren Antworten kann ein zweites Modell denselben Schritt versuchen. Dafür fragt Nemo die einmal freigegebenen Quellen nicht erneut ab. Die Auswahl beschränkt sich auf die sechs integrierten Textmodelle über Cloudflare und NVIDIA. Eigene API-Endpunkte und das Bildmodell bleiben ausgeschlossen. Die Modellwahl im normalen Chat bleibt unverändert.
+
 ### Was bleibt über lange Zeit erhalten?
 
 Unter **Gedächtnis** legst du feste Vorgaben fest, die nur du änderst. Zusätzlich kann der Agent Ziele, Entscheidungen, Fristen und offene Fragen in einer laufenden Arbeitsnotiz zusammenfassen. Prüfe und korrigiere diese regelmäßig. Über **Verlauf durchsuchen** findest du alte Nachrichten auch dann, wenn sie gerade außerhalb des Modellkontexts liegen.
@@ -28,7 +45,7 @@ Alle zusätzlichen Zugriffe stehen zunächst auf **Nachfragen**. Du kannst sie e
 | Für immer freigeben | Für diese Funktion bis zum Widerruf oder Zurücksetzen des Bereichs. |
 | Ablehnen | Der wartende Auftrag endet. Bei einer laufenden Prüfung pausiert auch das Intervall. |
 
-Nemo speichert den Agentenverlauf bei Cloudflare und verarbeitet ihn mit NVIDIA Nemotron. Die Websuche sendet den eingegebenen Suchbegriff an Tavily. Der Browser liest öffentliche Seiten von Wikipedia, MDN, Microsoft Learn, Geizhals oder Idealo. Im Projekt erhält das Modell nach Freigabe Fakten und Textauszüge aus bis zu sechs Dateien. Eine lokale Textdatei wählst du selbst und prüfst bis zu 8.000 Zeichen vor dem Senden. Es gibt keinen unbeaufsichtigten Zugriff auf deinen PC. Gib keine Geheimnisse ein. Bereits übermittelte Daten lassen sich durch Widerruf nicht zurückholen. Antworten und Notizen können Angaben aus Quellen enthalten.
+Nemo speichert den Agentenverlauf bei Cloudflare und sendet den nötigen Kontext je Schritt an das ausgewählte Modell in der NVIDIA-Cloud. Die Websuche sendet den eingegebenen Suchbegriff an Tavily. Der Browser liest öffentliche Seiten von Wikipedia, MDN, Microsoft Learn, Geizhals oder Idealo. Im Projekt erhält das Modell nach Freigabe Fakten und Textauszüge aus bis zu sechs Dateien. Eine lokale Textdatei wählst du selbst und prüfst bis zu 8.000 Zeichen vor dem Senden. Es gibt keinen unbeaufsichtigten Zugriff auf deinen PC. Gib keine Geheimnisse ein. Bereits übermittelte Daten lassen sich durch Widerruf nicht zurückholen. Antworten und Notizen können Angaben aus Quellen enthalten.
 
 ## Persönlicher Assistent · v26.0
 
@@ -71,12 +88,14 @@ Seit v22.0 öffnet sich die Anmeldung vor Chat und Aufgaben. Melde dich auf der 
 
 Unter **Einstellungen → Verbindung → Passkey hinzufügen** kannst du innerhalb von fünf Minuten nach einer Anmeldung einen Passkey einrichten. Bestätige die Einrichtung auf deinem Gerät. Zum Ausprobieren **Abmelden → Mit Passkey anmelden** wählen. Das App-Passwort bleibt als Ersatz verfügbar. [Sitzungen, Daten und Schlüssel](ROADMAP.md#anmeldung-und-passkeys--v220)
 
-## Langzeitgedächtnis und Dateien · v25.1
+## Langzeitgedächtnis und Dateien · v27.1
 
 Unter **Einstellungen → Tools** lassen sich zwei Funktionen getrennt einschalten. Beide sind auf jedem Gerät zunächst aus. Nach **Speichern** öffnet **Plus → Gedächtnis & Dateien** die Verwaltung.
 
 - **Langzeitgedächtnis** einschalten. Schreibe „Merke dir: Ich bevorzuge kurze Antworten.“ oder klicke unter einer Nachricht auf **Merken**. Prüfe den Text, wähle alle privaten Chats oder ein Projekt und bestätige mit **Erinnerung speichern**. Über die Verwaltung kannst du Einträge suchen, bearbeiten und löschen.
 - **Erinnerungen vorschlagen** ist bei aktivem Langzeitgedächtnis voreingestellt. Schreibe zum Beispiel „Ich arbeite mit Linux. Wie installiere ich Git?“ Unter der Antwort kannst du den ersten Satz über **Vorschlag prüfen** bearbeiten und bestätigen oder über **Verwerfen** ausblenden. Die Erkennung läuft anhand typischer Formulierungen im Browser. Du kannst sie separat abschalten.
+- **Plus → Gedächtnis & Dateien → Aus Chats** durchsucht bei aktivem Langzeitgedächtnis deine bisherigen Nachrichten lokal nach möglichen Erinnerungen. Wähle einen Bereich und suche nach Text oder Chatname. Bei mehrfachen Treffern kannst du **Weitere Quellen** aufklappen. Prüfe den Vorschlag und wähle, wo er gelten soll.
+- **Ältere Chats im normalen Chat einbeziehen** unter **Einstellungen → Tools** ist zunächst aus. Bei aktivierten Vorschlägen kannst du damit Hinweise aus passenden früheren Chats im selben Bereich einblenden. Der persönliche Assistent nutzt weiterhin seine eigenen Freigaben. Der eigenständige KI-Agent hat ein separates Gedächtnis.
 - **Dateien aus allen Chats** einschalten. Suche nach Dateiname oder Chat, öffne die Vorschau oder hänge eine Datei erneut an. „Was steht in Notizen.txt?“ nutzt bei einem eindeutigen Namen den verfügbaren Textauszug. „Welche Dateien aus anderen Chats kennst du?“ fragt die Dateinamen ab. **Lokal behalten** speichert eine eigene Kopie in diesem Browser, auch wenn du den ursprünglichen Chat löschst.
 
 Erinnerungen liegen in Cloudflare D1. Das ausgewählte Modell erhält bei aktivierter Funktion gespeicherte Notizen und angeforderte Dateiinformationen über Cloudflare. Originaldateien und lokale Kopien stehen nur im jeweiligen Browser zur Verfügung. Beim Ausschalten bleiben die Daten erhalten. Bereits versandte Nachrichten und Antworten bleiben beim Löschen einer Erinnerung unverändert. [Details und Grenzen](ROADMAP.md#langzeitgedächtnis-und-dateien--v250)

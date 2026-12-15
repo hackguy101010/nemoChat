@@ -504,6 +504,9 @@ button.p:hover{filter:brightness(1.09)}
 #memory-editor{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 #memory-dialog #memory-editor[hidden]{display:none}
 #memory-editor textarea{min-height:92px;resize:vertical}
+#memory-history-source{overflow-wrap:anywhere}
+#memory-history-filter{display:block}
+#memory-dialog #memory-history-filter[hidden],#memory-dialog #memory-history[hidden],#memory-dialog #memory-more[hidden]{display:none}
 #memory-status{overflow-wrap:anywhere;margin:0 auto 0 0}
 #memory-tools{border-top:1px solid var(--line);padding-top:16px;display:grid;gap:12px}
 #memory-tools h4{margin:0}
@@ -894,7 +897,7 @@ button.p:hover{filter:brightness(1.09)}
   <div id="list"></div>
   <footer>
     <button id="cfgb" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-settings"/></svg>Einstellungen</button>
-    <span class="ver">v27.0</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
+    <span class="ver">v27.1</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
   </footer>
 </aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
@@ -1503,11 +1506,16 @@ button.p:hover{filter:brightness(1.09)}
     <div class="sheet-body">
       <div class="memory-choices" role="group" aria-label="Bereich">
         <button type="button" id="memory-notes">Erinnerungen</button>
+        <button type="button" id="memory-history" hidden>Aus Chats</button>
         <button type="button" id="memory-files">Dateien</button>
       </div>
       <small id="memory-hint"></small>
+      <label id="memory-history-filter" hidden>Chats durchsuchen
+        <select id="memory-history-scope"></select>
+      </label>
       <button type="button" id="memory-new">+ Neue Erinnerung</button>
       <form id="memory-editor" hidden>
+        <small id="memory-history-source" hidden></small>
         <div><label for="memory-text">Was soll sich Nemo merken?</label>
           <textarea id="memory-text" rows="3" maxlength="1000" required placeholder="Ich bevorzuge kurze Antworten auf Deutsch."></textarea>
           <small>Keine Passwörter oder API-Schlüssel eintragen. Du speicherst den Eintrag unabhängig vom Chat in Cloudflare D1.</small>
@@ -1517,6 +1525,7 @@ button.p:hover{filter:brightness(1.09)}
       </form>
       <input id="memory-search" type="search" aria-label="Gedächtnis durchsuchen" placeholder="Durchsuchen …">
       <ul id="memory-list"></ul>
+      <button type="button" id="memory-more" hidden>Weitere Vorschläge</button>
     </div>
     <footer class="sheet-foot"><span id="memory-status" role="status"></span><button type="button" id="memory-done">Fertig</button></footer>
   </div>
@@ -1674,6 +1683,11 @@ button.p:hover{filter:brightness(1.09)}
           <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-pin"/></svg>
           <span>Erinnerungen vorschlagen<small>Bei aktivem Langzeitgedächtnis prüft dieser Browser deine neuen Nachrichten auf Vorlieben und Entscheidungen. Du bestätigst jeden Eintrag vor dem Speichern.</small></span>
           <input type="checkbox" class="sheet-switch" id="memory-suggestions">
+        </label>
+        <label class="sheet-option" for="memory-auto-history">
+          <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-pin"/></svg>
+          <span>Ältere Chats im normalen Chat einbeziehen<small>Für Vorschläge lokal im selben Projekt oder in Chats ohne Projekt suchen. Im persönlichen Assistenten gilt dessen eigene Freigabe.</small></span>
+          <input type="checkbox" class="sheet-switch" id="memory-auto-history">
         </label>
         <label class="sheet-option" for="file-memory-enabled">
           <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-folder"/></svg>
@@ -3758,13 +3772,15 @@ let settingsDirty=false;
 settings.addEventListener('input',()=>{settingsDirty=true});
 function syncSuggestionSwitch(){
   $('#memory-suggestions').disabled=!$('#memory-enabled').checked;
+  $('#memory-auto-history').disabled=!$('#memory-enabled').checked||!$('#memory-suggestions').checked;
 }
-$('#memory-enabled').onchange=syncSuggestionSwitch;
+$('#memory-enabled').onchange=$('#memory-suggestions').onchange=syncSuggestionSwitch;
 function openCfg(msg){
   assistant.settings();
   speechPlayer.prepareSettings();
   settingsDirty=false;
   (themes.find(option=>option.value===cfg.theme)||themes.find(option=>option.value==='system')).checked=true;
+  $('#memory-auto-history').checked=cfg.memoryAutoHistory===true;
   $('#memory-suggestions').checked=cfg.memorySuggestions!==false;
   $('#memory-enabled').checked=cfg.memoryEnabled===true;
   $('#file-memory-enabled').checked=cfg.fileMemoryEnabled===true;
@@ -3798,7 +3814,8 @@ $('#sv').onclick=()=>{
   const modelWaits={...cfg.modelWaits,[id]:override.valueAsNumber};
   if(override.value==='')delete modelWaits[id];
   cfg={...cfg,theme:themes.find(option=>option.checked).value,
-    memoryEnabled:$('#memory-enabled').checked,memorySuggestions:$('#memory-suggestions').checked,fileMemoryEnabled:$('#file-memory-enabled').checked,
+    memoryEnabled:$('#memory-enabled').checked,memorySuggestions:$('#memory-suggestions').checked,
+    memoryAutoHistory:$('#memory-auto-history').checked,fileMemoryEnabled:$('#file-memory-enabled').checked,
     modelWaits,waitSeconds:wait.valueAsNumber,temp:+$('#tp').value,sys:$('#sy').value,tools:$('#tl').checked,plugins:$('#plugins-enabled').checked,cloudBrowser:$('#cloud-enabled').checked,sshEnabled:$('#ssh-enabled').checked};
   if(!cfg.sshEnabled&&selectedTool==='ssh')selectTool('chat');
   memory.syncControls();if(!busy)draw();

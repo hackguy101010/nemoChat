@@ -95,3 +95,7 @@ Mit `node --test --test-name-pattern='Agent workspace|Routing runs|Routing requi
 - Lokale SQLite-Datenbanken prüfen Projekttrennung, einmalige, einsatzbezogene und dauerhafte Rechte, Ablehnen, Sperren, Projektlöschung, automatische Hintergrundprüfungen, Begrenzung der Schritte und konkurrierende Starts. Eine verzögerte Antwort darf nach Stopp oder Rechteänderung keinen Eintrag und keine Arbeitsnotiz mehr speichern.
 - Ein mehrseitiger Testverlauf belegt das Wiederfinden einer alten Entscheidung, das Abschalten der automatischen Auswahl und die Trennung von festen Vorgaben. Die Antworten der externen Dienste sind simuliert. Die Qualität realer Zusammenfassungen lässt sich damit nicht beurteilen.
 - Der Test mit `workerd` und temporärer D1 führt einen Auftrag über zwei Takte ohne Browser aus und prüft das Zurücksetzen. Die lokale D1-Nachbildung in `auth-helper.mjs` unterstützt auch SELECT-Ergebnisse innerhalb von Batches für die bestehenden Zeitpläne.
+
+## Chatgedächtnis und Modellwahl · v27.1
+
+`node --test --test-name-pattern='Memory history|Personal assistant suggests earlier|Agent |Routing runs' tests/browser.test.mjs` prüft die Suche in Chatverläufen, Geltungsbereiche und Einwilligung sowie die Modellwahl, den Modellwechsel bei Ausfällen, die Weitergabe von Zwischenergebnissen, den Abbruch und die Anzeige des Ergebnisses im Agenten. Die Modellantworten kommen aus lokalen Testfällen. Die Live-Verfügbarkeit beim Anbieter ist in [OFFENE_ARBEITEN.md](../OFFENE_ARBEITEN.md) separat erfasst.

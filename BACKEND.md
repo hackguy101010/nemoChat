@@ -95,7 +95,7 @@ Der Assistent startet keine geplanten Jobs. Zeitpläne und manuell beauftragte H
 
 `web.js` liefert `/agent` als private Seite über die vorhandene Anmeldung aus. Sie lässt sich im gleichnamigen Arbeitsbereich im Chat und eigenständig öffnen. Die Seite lädt Code vom eigenen Ursprung und rendert Modelltext ohne HTML, Bilder oder automatische Werkzeugaktionen. Der eingebettete Client und die Chatseite prüfen Absenderfenster und Ursprung der Navigationssignale. `GET /api/agent` und `POST /api/agent` gehören zur geschützten Hono-Gruppe. Änderungen benötigen den eigenen Ursprung, JSON, `X-Nemo-Agent: 1` und die erwartete Revision. Die Nutzdaten sind auf 100.000 Byte begrenzt. Sucheingaben stehen im POST-Inhalt.
 
-`agent-store.js` richtet in der bestehenden D1-Datenbank die Tabellen `agent_spaces`, `agent_entries` und `agent_terms` sowie Indizes und einen Trigger für die Projektlöschung ein. Die Installation folgt weiterhin dem Einbenutzer-Modell. `personal` und die IDs aktiver Projekte bilden die Bereiche. Der Agent liest weder Chatdaten aus der Synchronisation noch Freigaben anderer Funktionen. Ein Wechsel des Geräts oder eine Abmeldung beendet bewusst beauftragte Arbeit nicht. Zum Stoppen des Auftrags und der automatischen Prüfungen **Einsatz beenden** wählen. Dauerfreigaben bei Bedarf zusätzlich zurücknehmen.
+`agent-store.js` richtet in der bestehenden D1-Datenbank die Tabellen `agent_spaces`, `agent_entries`, `agent_entry_models` und `agent_terms` sowie Indizes und einen Trigger für die Projektlöschung ein. Die Installation folgt weiterhin dem Einbenutzer-Modell. `personal` und die IDs aktiver Projekte bilden die Bereiche. Der Agent liest weder Chatdaten aus der Synchronisation noch Freigaben anderer Funktionen. Ein Wechsel des Geräts oder eine Abmeldung beendet bewusst beauftragte Arbeit nicht. Zum Stoppen des Auftrags und der automatischen Prüfungen **Einsatz beenden** wählen. Dauerfreigaben bei Bedarf zusätzlich zurücknehmen.
 
 ### Ausführung und Nebenläufigkeit
 
@@ -106,6 +106,14 @@ Eine zufällige Revision schützt jede Änderung. Ein Worker reserviert einen Sc
 Der Server prüft für den Auftrag alle benötigten Rechte vor dem ersten Zugriff. Berechtigungen gelten je Bereich und Funktion. Bei einer offenen Rückfrage hat der Auftrag keine Fälligkeit. Der Server liest freigegebene Quellen zu Beginn einmal und behält die Auszüge während des Auftrags für Folgeschritte. Nur der Nutzer legt Suchbegriff, Browserziel und lokale Auswahl fest. Modellantworten können keine weiteren Werkzeuge, URLs, Zugriffsrechte, Betriebssystemaktionen oder neuen Aufträge auslösen. Über den Ordnerdialog bleiben die Dateihandles auf dem Gerät. Der Server prüft beim Senden das Recht zur Übernahme des Textes. Widerruf löscht frühere Beiträge und darin übernommene Informationen nicht.
 
 Bei aktivierter Prüfung untersucht der Worker den Agentenkontext und gegebenenfalls freigegebene Projektinformationen. Gleicher Inhalt am selben UTC-Tag spart eine erneute automatische Modellanfrage. Ein Vorschlag pausiert weitere Prüfungen bis zur Bearbeitung. Ein Fehler bei einer Prüfung deaktiviert das Intervall. **Jetzt prüfen** erzwingt eine einzelne Prüfung. Prüfungen können weder die Websuche noch den Browser oder lokale Dateien anfordern.
+
+### Modellwahl des KI-Agenten · v27.1
+
+`agent-model.js` ordnet Arbeitsarten serverseitig sechs eingebauten Textmodellen am vorhandenen NVIDIA-Endpunkt zu. Für den ersten Schritt zählen Auftrag und Werkzeuge. Für Folgeschritte hat ein bekannter Wert von `nextProfile` Vorrang, danach der Text von `next` und das ursprüngliche Ziel. Der Worker akzeptiert ausschließlich die hinterlegten Modell-IDs. Keine Quellen, Zugangsdaten oder Freigaben werden durch die Auswahl erweitert.
+
+Pro Schritt gibt es höchstens zwei verschiedene Modelle mit je 80 Sekunden Zeitlimit. Bei HTTP 400 oder 422 können optionale Modellparameter im selben Zeitfenster entfallen. Bei Überlastung, fehlendem Modell, Transportfehlern oder unbrauchbarer Ausgabe kann der Worker mit demselben Material wechseln. Ein zuvor ausgefallenes Modell wird im selben Auftrag nach Möglichkeit ausgelassen. Bei HTTP 401 oder 403, expliziter Ablehnung oder einem gestoppten Auftrag erfolgt kein automatischer Wechsel. Die Revision wird vor dem erneuten Aufruf geprüft.
+
+Die Tabelle `agent_entry_models` speichert Modellname und Auswahlgrund in derselben D1-Transaktion wie das Ergebnis. Einträge aus früheren Versionen bleiben ohne Modellangabe lesbar. Ein Fremdschlüssel mit Löschweitergabe entfernt die Angaben zusammen mit dem Verlauf. Die Zuordnung geht weder in die Stichwortsuche noch in den Modellkontext ein.
 
 ### Langzeitkontext
 
