@@ -12,7 +12,9 @@ Unter **Einstellungen → Verbindung & Limits → Passkey hinzufügen** kannst d
 
 - Über **Plus → Bild erzeugen** ein Motiv beschreiben und senden. FLUX.1 Schnell läuft bei Cloudflare Workers AI. Bei aktivierten automatischen Tool-Aufrufen kann Nemo das Werkzeug auch selbst wählen.
 - Eine normale Textnachricht senden und auf **Auf dem Server gespeichert** warten. Dann kannst du den Tab schließen oder den Rechner schlafen legen. Öffne denselben Chat im selben Browser wieder, um die Antwort abzurufen. **Stopp** beendet den Auftrag. Der [Ablauf und die Grenzen](ROADMAP.md#textantworten-bei-geschlossenem-tab--v238) stehen in der Roadmap.
-- Für längere Recherchen mit Websuche und Teilaufgaben weiterhin **Plus → Im Hintergrund bearbeiten** wählen. Bilder, Anhänge und interaktive Werkzeuge benötigen einen offenen Tab.
+- Für einen Test **Einstellungen → Tools → Automatische Tool-Aufrufe** einschalten. Im normalen Chat etwa „Rufe das Wetter für Dresden ab und vergleiche es mit Leipzig“ senden. Nach der Speicherbestätigung darf der Tab zu. [Unterstützte Werkzeuge und Grenzen](ROADMAP.md#werkzeugaufrufe-und-teilantworten-im-hintergrund--v239)
+- Bei Modellüberlastung wiederholt Nemo die Anfrage automatisch. Wenn du bereits Text siehst und die Ausgabe abbricht, wähle **Antwort fortsetzen**. Bei einem leeren Warteschlangenfehler hilft **Neu generieren**.
+- Für eigenständige Recherchen mit Zeitplaner-Eintrag gibt es weiterhin **Plus → Im Hintergrund bearbeiten**. Für manuell gewählte Werkzeuge wie **Plus → Bild erzeugen**, Anhänge und Python den Tab geöffnet lassen.
 - Unter **Einstellungen → Tools** lassen sich **Automatische Tool-Aufrufe** und **SSH-Rechner verwenden** getrennt schalten. Mit **Speichern** bestätigen. **SSH-Rechner einrichten** öffnet dieselben Optionen wie **Plus → SSH-Rechner**. Änderungen der Kopplung und Freigaben gelten direkt im SSH-Dialog. [Tools und SSH](ROADMAP.md#tools--v235)
 
 - Unter **Plus → Wetter & Verkehr** z. B. **Beides**, `Dresden` und `Leipzig` wählen. **Abrufen** zeigt die Vorhersage und Meldungen zu deutschen Autobahnen. **Briefing planen** öffnet den Zeitplan zur Prüfung.

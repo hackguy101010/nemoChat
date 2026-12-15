@@ -54,6 +54,7 @@ Stand 14. Dezember 2026 · Diese Übersicht enthält geplante Erweiterungen und 
 - [x] **v23.6** · [Bilderzeugung und Eingabefeld](#bilderzeugung-und-eingabefeld--v236) mit FLUX.1 Schnell auf Cloudflare Workers AI und breiterer Texteingabe.
 - [x] **v23.7** · [Kompakte Eingabezeile](#kompakte-eingabezeile--v237) mit Tacho, Mikrofon und Sendepfeil.
 - [x] **v23.8** · [Textantworten bei geschlossenem Tab](#textantworten-bei-geschlossenem-tab--v238) nach dem normalen Senden auf dem Server weiterverarbeiten und im selben Chat abrufen.
+- [x] **v23.9** · [Werkzeugaufrufe und Teilantworten im Hintergrund](#werkzeugaufrufe-und-teilantworten-im-hintergrund--v239) speichern und bei überlasteten Modellen erneut anfragen.
 
 ### Passwortmanager für Assistenten und Agenten
 
@@ -74,7 +75,7 @@ Ab jetzt gibt es für Nutzer genau zwei Versionsbestandteile **X.Y**. Bereits ve
 - **Y** steigt pro veröffentlichtem Update mit Fehlerbehebungen, Verbesserungen oder kleineren Unterfunktionen. Mehrere Testschritte für denselben Ausbau bleiben innerhalb derselben Hauptversion. Auch reine Fehlerkorrekturen erhalten keine dritte Zahl.
 - Änderungen nur an der Roadmap, Dokumentation oder Testliste lassen die App-Version unverändert.
 
-Die SSH-Erweiterung folgte als **v19.7** auf **v19.6**. Die Chatfreigaben kamen mit **v20.0**, die erweiterte Bildanalyse mit **v21.0**. Die neue Anmeldung mit Passkeys ist **v22.0**. Die Umstellung der Routen auf Hono folgte als **v22.1**. Wetter, Verkehr und Vorlesen kamen mit **v23.0**. Die KI-Stimmen folgten mit **v23.1**. **v23.2** zeigt die Verarbeitungsorte und Empfänger an. **v23.3** ergänzt die durchsuchbare Stimmenauswahl. **v23.4** verschiebt sie in die Einstellungen. **v23.5** ergänzt den Tab Tools. **v23.6** wechselt den Bilddienst und verbreitert das Eingabefeld. **v23.7** zentriert die Eingabezeile und fasst die Bedienelemente rechts als Symbole zusammen. **v23.8** lässt normale Textantworten bei geschlossenem Tab weiterlaufen.
+Die SSH-Erweiterung folgte als **v19.7** auf **v19.6**. Die Chatfreigaben kamen mit **v20.0**, die erweiterte Bildanalyse mit **v21.0**. Die neue Anmeldung mit Passkeys ist **v22.0**. Die Umstellung der Routen auf Hono folgte als **v22.1**. Wetter, Verkehr und Vorlesen kamen mit **v23.0**. Die KI-Stimmen folgten mit **v23.1**. **v23.2** zeigt die Verarbeitungsorte und Empfänger an. **v23.3** ergänzt die durchsuchbare Stimmenauswahl. **v23.4** verschiebt sie in die Einstellungen. **v23.5** ergänzt den Tab Tools. **v23.6** wechselt den Bilddienst und verbreitert das Eingabefeld. **v23.7** zentriert die Eingabezeile und fasst die Bedienelemente rechts als Symbole zusammen. **v23.8** lässt normale Textantworten bei geschlossenem Tab weiterlaufen. **v23.9** ergänzt automatische Werkzeugaufrufe, Zwischenstände und Wiederholungen bei überlasteten Modellen.
 
 ## Eingabe und Hinweise · v9.6
 
@@ -603,10 +604,19 @@ Die Eingabezeile sitzt mittig im Chat und ist höchstens 960 Pixel breit. Auf sc
 Schicke deine Textnachricht wie gewohnt ab. Sobald **Auf dem Server gespeichert** erscheint, kannst du den Tab schließen oder den Computer in den Energiesparmodus versetzen. Die Modellanfrage läuft mit dem gewählten Modell, der Denkstufe und dem übermittelten Kontext weiter. Bei offenem Tab erscheint die Antwort wie bisher Stück für Stück.
 
 - Öffne den Chat im selben Browser und Profil erneut. Nemo lädt die Antwort anhand ihrer lokal gespeicherten Kennung. Nach einer Netzunterbrechung versucht Nemo den Abruf automatisch. Bei Bedarf kannst du **Antwort abrufen** wählen. Ein erneuter Abruf schickt die Frage kein zweites Mal ans Modell.
-- **Stopp** oder **Abbrechen** verwirft den Auftrag auf dem Server. Die bereits angezeigte Teilausgabe kann im Chat stehen bleiben. Die vorhandenen Warte- und Modelllimits gelten weiterhin.
-- Cloudflare speichert die Modellanfrage während der Verarbeitung und ersetzt sie anschließend durch die Antwort. Für den Abruf ist die Antwort dort bis zu sieben Tage verfügbar. Danach wird dieser Zwischenspeicher aufgeräumt. Bereits geladene Antworten bleiben im normalen Chatverlauf.
+- **Stopp** oder **Abbrechen** verwirft den Auftrag auf dem Server. Die bereits angezeigte Teilausgabe kann im Chat stehen bleiben. Für gespeicherte Anfragen gilt seit v23.9 die unten beschriebene Wartezeit.
+- Cloudflare speichert die Modellanfrage bis zum ersten gesicherten Zwischenstand und ersetzt sie durch die Ausgabe. Für den Abruf ist die Antwort dort bis zu sieben Tage verfügbar. Danach wird dieser Zwischenspeicher aufgeräumt. Bereits geladene Antworten bleiben im normalen Chatverlauf.
 - Das gilt für neue Textnachrichten mit verfügbarem Browserspeicher. Bei Anhängen, Bildkontext, SSH, manuellen Werkzeugen, Bearbeitungen, erneuter Generierung und sehr großen Modellanfragen bleibt der Tab erforderlich. Ohne Speicherbestätigung kann die Verarbeitung beim Schließen abbrechen.
-- Der Server führt den aktuellen Modellaufruf aus. Weitere Werkzeugschritte und nachträgliche Hinweise brauchen den geöffneten Chat. Beim Wiederöffnen führt Nemo keine angeforderten Aktionen aus. Für eigenständige Recherche mit Quellen und Teilaufträgen nutze **Plus → Im Hintergrund bearbeiten**.
+- Nachträgliche Hinweise brauchen den geöffneten Chat. Beim Wiederöffnen zeigt Nemo gespeicherte Ergebnisse an. Ein Abruf startet keine Werkzeuge. Für eigenständige Recherche mit Quellen und Teilaufträgen nutze **Plus → Im Hintergrund bearbeiten**.
+
+## Werkzeugaufrufe und Teilantworten im Hintergrund · v23.9
+
+Aktiviere **Einstellungen → Tools → Automatische Tool-Aufrufe** und sende eine normale Textnachricht. Probiere etwa „Finde die Semperoper und die Frauenkirche in Dresden und vergleiche die Orte auf einer Karte“. Warte auf **Auf dem Server gespeichert**. Öffne den Chat später im selben Browserprofil. Du siehst die Antwort und die zugehörigen Werkzeugergebnisse. **Stopp** beendet die weitere Verarbeitung. Bereits abgeschickte externe Anfragen können dabei noch abgeschlossen werden.
+
+- Bei nativen Werkzeugaufrufen kann der Server die Websuche, Wetter und Verkehr, Ortssuche und Ortsvergleich, Wikipedia, unterstützte Links und Preisportale, Microsoft Learn, Cloudflare Docs, DeepWiki, Bildgenerierung und vom Modell angeforderte Teilaufträge bearbeiten. Je nach Werkzeug erhalten die bereits konfigurierten Dienste die gleichen Eingaben wie bei geöffnetem Chat. Ergebnisse gehen zur Auswertung an das ausgewählte Modell.
+- Für Python im Browser und die Steuerung einer geöffneten Karte muss der Tab offen bleiben. Das gilt auch für gemeinsame Aufrufe mit solchen Werkzeugen, SSH, manuell über **Plus** gestartete Werkzeuge, Anhänge, vorab im Browser aufgeteilte Aufgaben und Modelle ohne native Werkzeugaufrufe. Kontoaktionen und Freigaben werden im Hintergrund nicht ausgeführt.
+- Bei HTTP 503 vor der Ausgabe versucht Nemo dieselbe Modellrunde nach 2, 5 und 10 Sekunden erneut. Längere Wartehinweise des Anbieters haben Vorrang. Das Zeitfenster für den Start der Wiederholungen beträgt 90 Sekunden. Der Chat zeigt den Versuch an. Bei einer endgültigen Absage kannst du **Neu generieren** wählen. Eine leere Fehlermeldung aus v23.8 wird dabei durch einen neuen Auftrag ersetzt.
+- Nemo sichert Zwischenstände im Browser und auf dem Server. Beim Wiederverbinden ergänzt es den vorhandenen Text. Falls nur ein Teil vorliegt, wähle **Antwort fortsetzen** und lass den Tab für die Fortsetzung offen. Bei einem Ausfall können die letzten Zeichen seit dem letzten Speicherstand fehlen.
 
 ## Update zur Roadmap · Weitere Bereiche im Tab Tools
 

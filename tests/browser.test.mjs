@@ -12,7 +12,7 @@ import {pathToFileURL} from 'node:url';
 import {buildSync} from 'esbuild';
 import {chromium} from 'playwright';
 
-let browser, worker, buildDir;
+let browser, worker, ChatReply, buildDir;
 import {base,postAuth,cookies,memoryD1} from './auth-helper.mjs';
 const authDb=memoryD1();
 let ownerCookie;
@@ -42,7 +42,7 @@ before(async()=>{
   const output=join(buildDir,'local.mjs');
   buildSync({stdin:{contents:readFileSync(join(buildDir,'worker.js'),'utf8'),loader:'js',resolveDir:buildDir},
     bundle:true,format:'esm',outfile:output,loader:{'.html':'text','.js':'text'}});
-  worker=(await import(pathToFileURL(output))).default;
+  ({default:worker,ChatReply}=await import(pathToFileURL(output)));
   const login=await postAuth(worker,{APP_PASSWORD:'test',DB:authDb},'login',{password:'test'});
   assert.equal(login.status,200);
   [ownerCookie]=cookies(login);
@@ -435,7 +435,7 @@ test('Project planner saves a schedule and opens results over an untouched proje
   assert.equal(page.url(),base+'/');
 });
 
-async function durableChat(t,onRead){
+async function durableChat(t,onRead,beforeSend){
   const starts=[],reads=[],stops=[];
   const {page}=await openChat(t,false,(params,route)=>{
     const id=route.request().headers()['x-nemo-reply'];
@@ -451,6 +451,7 @@ async function durableChat(t,onRead){
     reads.push(id);
     return onRead(route,reads.length);
   });
+  await beforeSend?.(page);
   await page.fill('#t','Erzähle eine Geschichte vom Mond.');
   await page.click('#sd');
   return {page,starts,reads,stops};
@@ -460,6 +461,208 @@ const moonAnswer={contentType:'text/event-stream',body:[
   {delta:{reasoning_content:'Entwurf'}},{delta:{content:'Der Mond '}},
   {delta:{content:'leuchtet.'},finish_reason:'stop'}
 ].map(choice=>'data: '+JSON.stringify({choices:[choice]})+'\n\n').join('')+'data: [DONE]\n\n'};
+
+const queueError={status:503,headers:{'x-nemo-reply':'stored'},
+  body:'router policy class "default" queue max_wait_ms limit reached (current=15002, limit=15000)'};
+
+async function showFirstWords(page){
+  // The old document gets an open stream. The next one uses its real GET.
+  await page.evaluate(()=>{
+    const original=window.fetch;
+    window.fetch=(url,init)=>{
+      if(!String(url).includes('/api/chat-reply?')||init?.method==='DELETE')return original(url,init);
+      const delta={reasoning_content:'Entwurf',content:'Der Mond '};
+      return Promise.resolve(new Response(new ReadableStream({
+        start(controller){
+          controller.enqueue(new TextEncoder().encode('data: '+JSON.stringify({choices:[{delta}]})+'\n\n'));
+        }
+      }),{headers:{'content-type':'text/event-stream','x-nemo-reply':'stored'}}));
+    };
+  });
+}
+for(const [kind,response] of Object.entries({
+  completed:moonAnswer,overloaded:queueError,shorter:{json:{choices:[{message:{content:'Der '}}]}},
+  changed:{json:{choices:[{message:{content:'Die Sonne scheint.'}}]}}
+})){
+  test('Durable text keeps visible words after reopening with '+kind+' replay',async t=>{
+    const {page,starts,reads,stops}=await durableChat(t,route=>route.fulfill(response),showFirstWords);
+    await page.getByText('Der Mond',{exact:true}).waitFor();
+    await page.reload();
+    await page.click('.chat-name');
+    if(kind==='completed'){
+      await page.getByText('Der Mond leuchtet.',{exact:true}).waitFor();
+    }else{
+      await page.waitForSelector('[data-a="continue"]');
+      await page.getByText('Der Mond',{exact:true}).waitFor();
+      assert.doesNotMatch(await page.innerText('#msgs'),/max_wait_ms|Sonne/);
+    }
+    assert.equal(await page.textContent('.w.a .tp'),'Entwurf');
+    assert.equal(await page.locator('.w.a').count(),1);
+    assert.equal(starts.length,1);
+    assert.deepEqual(reads,[starts[0].id]);
+    assert.deepEqual(stops,[]);
+  });
+}
+
+test('Durable text follows queued attempts past the local timeout without resubmitting',async t=>{
+  const ready=Promise.withResolvers();
+  const {page,starts,reads,stops}=await durableChat(t,async(route,n)=>{
+    assert.equal(route.request().headers()['x-nemo-attempt'],String(n));
+    if(n===1)return route.fulfill({status:202,headers:{'x-nemo-reply':'waiting'},json:{attempt:2,limit:4}});
+    await ready.promise;
+    return route.fulfill(moonAnswer);
+  },page=>page.evaluate(()=>{cfg.waitSeconds=1}));
+  await page.getByText('Modell ausgelastet · Versuch 2 von 4').first().waitFor();
+  await page.waitForTimeout(1200);
+  ready.resolve();
+  await page.getByText('Der Mond leuchtet.',{exact:true}).waitFor();
+  assert.equal(starts.length,1);
+  assert.deepEqual(reads,[starts[0].id,starts[0].id]);
+  assert.deepEqual(stops,[]);
+});
+
+test('Durable text explains a stored queue failure and manually retries the original turn once',async t=>{
+  const {page,starts,reads}=await durableChat(t,(route,n)=>route.fulfill(n===1?queueError:moonAnswer));
+  await page.waitForSelector('.w.a .err');
+  assert.match(await page.innerText('.w.a .err'),/ausgelastet/);
+  assert.doesNotMatch(await page.innerText('.w.a .err'),/max_wait_ms/);
+  assert.equal(starts.length,1);
+  await page.click('[data-a="rg"]');
+  await page.getByText('Der Mond leuchtet.',{exact:true}).waitFor();
+  assert.equal(starts.length,2);
+  assert.notEqual(starts[0].id,starts[1].id);
+  assert.deepEqual(reads,starts.map(s=>s.id));
+  assert.equal(await page.locator('.w.a').count(),1);
+  assert.deepEqual(starts[1].params.messages,starts[0].params.messages);
+});
+
+// Model and network fixtures drive the built alarm directly. Re-create the
+// object from persisted state to test redelivery without making real calls.
+async function replyFixture(env={},job){
+  const storage={
+    job,async get(){return structuredClone(this.job)},
+    async put(key,value){this.job=structuredClone(value)},
+    async setAlarm(time){this.alarm=time}
+  };
+  let ready;
+  const reply=new ChatReply({storage,blockConcurrencyWhile(fn){ready=fn()}},env);
+  await ready;
+  return reply;
+}
+const postReply=(reply,data)=>reply.fetch(new Request(base,{method:'POST',body:JSON.stringify(data)}));
+const savedReply=reply=>reply.fetch(new Request(base));
+
+test('Durable text bounds 503 retries and recovers a partial alarm without resubmitting',async()=>{
+  const reply=await replyFixture();
+  let requests=0;
+  reply.generate=async()=>{requests++;return new Response('busy',{status:503})};
+  await postReply(reply,{stream:true});
+  for(const ms of [2000,5000,10000]){
+    const now=Date.now();
+    await reply.alarm();
+    assert.ok(reply.storage.alarm>=now+ms);
+  }
+  await reply.alarm();
+  assert.equal((await savedReply(reply)).status,503);
+  assert.equal(requests,4);
+  const partial=await replyFixture({},{
+    partial:true,result:new TextEncoder().encode('Gesicherter Anfang'),meta:{status:200}
+  });
+  partial.generate=reply.generate;
+  await partial.alarm();
+  assert.equal(await (await savedReply(partial)).text(),'Gesicherter Anfang');
+  assert.equal(requests,4);
+});
+
+test('Durable tools finish consecutive model rounds without a viewer and replay one copy of each result',async t=>{
+  const first=Promise.withResolvers(),searches=[],prompts=[];
+  const job=await replyFixture({TAVILY_API_KEY:'local-test'});
+  t.mock.method(globalThis,'fetch',async(url,init)=>{
+    assert.equal(String(url),'https://api.tavily.com/search');
+    const {query}=JSON.parse(init.body);
+    searches.push(query);
+    return Response.json({results:[{title:query,url:'https://example.org/'+query,content:'Recherche '+query}]});
+  });
+  job.generate=async params=>{
+    prompts.push(structuredClone(params));
+    if(prompts.length===3)return new Response(moonAnswer.body,{headers:{'content-type':moonAnswer.contentType}});
+    return Response.json({choices:[{message:{tool_calls:[{id:'call'+prompts.length,type:'function',
+      function:{name:'web_search',arguments:JSON.stringify({query:prompts.length===1?'Mond':'Sonne'})}}]},finish_reason:'tool_calls'}]});
+  };
+  const {page,starts,reads,stops}=await durableChat(t,async(route,n)=>{
+    if(n===1){await first.promise;return route.abort().catch(()=>{})}
+    const result=await savedReply(job);
+    return route.fulfill({headers:Object.fromEntries(result.headers),body:await result.text()});
+  },page=>page.route(base+'/api/ping',r=>r.fulfill({json:{ok:true,tavilyKey:true}})));
+  await page.waitForSelector('#reply-state:visible');
+  assert.equal(starts[0].params._nemoTools.version,1);
+  assert.ok(starts[0].params.tools.some(t=>t.function.name==='web_search'));
+  await postReply(job,starts[0].params);
+  await page.route(base+'/away',r=>r.fulfill({contentType:'text/html',body:'<title>Pause</title>'}));
+  await page.goto(base+'/away');
+  first.resolve();
+  await job.alarm();
+  assert.deepEqual(searches,['Mond','Sonne']);
+  assert.ok(prompts.every(p=>!p._nemoTools));
+  assert.match(prompts[1].messages.at(-1).content,/\[1\] Mond/);
+  assert.match(prompts[2].messages.at(-1).content,/\[2\] Sonne/);
+  await page.goto(base);
+  await page.click('.chat-name');
+  await page.getByText('Der Mond leuchtet.',{exact:true}).waitFor();
+  assert.equal(await page.locator('.w.a .tool').count(),2);
+  assert.equal(await page.locator('.w.a .src a').count(),2);
+  await page.reload();
+  await page.click('.chat-name');
+  await page.getByText('Der Mond leuchtet.',{exact:true}).waitFor();
+  assert.equal(await page.locator('.w.a .tool').count(),2);
+  assert.deepEqual(reads,[starts[0].id,starts[0].id]);
+  assert.deepEqual(stops,[]);
+  assert.equal(starts.length,1);
+  assert.equal(prompts.length,3);
+  assert.equal(searches.length,2);
+});
+
+test('Durable tools keep a visible step exactly once when closing mid-stream',async t=>{
+  const hit={title:'Mond',url:'https://example.org/Mond',content:'Mondlicht'};
+  const data={index:1,steps:[{kind:'search',query:'Mond',provider:'web',results:[hit]}],sources:[hit],images:[]};
+  const chunk='data: '+JSON.stringify({nemo:data})+'\n\n';
+  const headers={'content-type':'text/event-stream','x-nemo-tools':'1','x-nemo-reply':'stored'};
+  const {page,starts}=await durableChat(t,route=>route.fulfill({headers,body:chunk+moonAnswer.body}),
+    page=>page.evaluate(({chunk,headers})=>{
+      const original=window.fetch;
+      window.fetch=(url,init)=>String(url).includes('/api/chat-reply?')?
+        Promise.resolve(new Response(new ReadableStream({
+          start(controller){controller.enqueue(new TextEncoder().encode(chunk))}
+        }),{headers})):original(url,init);
+    },{chunk,headers}));
+  await page.getByText('Websuche: Mond').waitFor();
+  await page.reload();
+  await page.click('.chat-name');
+  await page.getByText('Der Mond leuchtet.',{exact:true}).waitFor();
+  assert.equal(await page.locator('.w.a .tool').count(),1);
+  assert.equal(await page.locator('.w.a .src a').count(),1);
+  assert.equal(starts.length,1);
+});
+
+test('Durable tools reject partial, unoffered and repeated calls and leave local actions to the browser',async()=>{
+  let generated=0;
+  const tool=name=>({type:'function',function:{name}});
+  const call=name=>({id:'c',function:{name,arguments:'{"prompt":"Mond"}'}});
+  for(const [name,finish] of [['generate_image','length'],['ssh_program','tool_calls'],['run_python','tool_calls'],['generate_image','tool_calls']]){
+    const reply=await replyFixture({AI:{run:async()=>{generated++;return {image:'iVBORw0KGgo='}}}});
+    await postReply(reply,{_nemoTools:{version:1},tools:[tool('generate_image'),tool('run_python')],messages:[],stream:true});
+    let rounds=0;
+    reply.generate=async()=>Response.json({choices:[++rounds===1?
+      {message:{tool_calls:[call(name),call(name)]},finish_reason:finish}:
+      {message:{content:'Fertig'},finish_reason:'stop'}]});
+    await reply.alarm();
+    const text=await (await savedReply(reply)).text();
+    if(name==='run_python')assert.match(text,/tool_calls/);
+    else if(name==='ssh_program'||finish==='length')assert.match(text,/error/);
+    else assert.match(text,/Fertig/);
+  }
+  assert.equal(generated,1);
+});
 
 test('Durable text survives closing the page, replays once and remains in the next message context',async t=>{
   const first=Promise.withResolvers();

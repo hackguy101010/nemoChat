@@ -39,3 +39,10 @@ await Promise.all([
 ]);
 
 await copyFile(new URL('../nemo-ssh-status.py', import.meta.url), new URL('./public/nemo-ssh-status.py', import.meta.url));
+
+// Embed the same tool implementation in the chat page and the Worker.
+await build({
+  entryPoints:[fileURLToPath(new URL('../shared-tools.js',import.meta.url))],
+  outfile:fileURLToPath(new URL('./shared-tools.client.js',import.meta.url)),
+  bundle:true,format:'iife',globalName:'NemoTools',platform:'browser',target:'es2022',minify:true
+});

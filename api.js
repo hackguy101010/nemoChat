@@ -1,16 +1,13 @@
 import { forwardReply } from './chat-reply.js';
 import { synthesizeSpeech } from './speech.js';
-import { getOutlook, OutlookInputError } from './outlook.js';
 import { Hono } from 'hono';
 import { signedIn, unauthorized } from './auth.js';
-import { readBrowserPage, searchBrowserWikipedia, compareProductPage } from './browser-reader.js';
 import { manageAccount } from './github-account.js';
 import { chatSshCommands } from './ssh-commands.js';
 import { manageSshResource } from './ssh-resource.js';
 import { handleTaskPush } from './task-push.js';
-import { searchPlaces } from './maps.js';
-import { searchLearn, searchCloudflareDocs, searchDeepWiki, validRepository } from './docs-mcp.js';
-import { MODEL, postChat, postSearch, searchResults } from './providers.js';
+import { toolRoutes } from './tool-routes.js';
+import { MODEL, postChat } from './providers.js';
 import { readGitHub } from './github-reader.js';
 import { handleProjects } from './projects.js';
 import { handleProjectFiles } from './project-files.js';
@@ -32,12 +29,7 @@ api.use('*',async (c,next)=>{
 });
 
 api.post('/speech',c=>synthesizeSpeech(c.req.raw,c.env));
-api.post('/outlook',async c=>{
-  const req=c.req.raw;
-  const input=await req.json().catch(()=>null);
-  try{return json(await getOutlook(input,req.signal))}
-  catch(e){return json({error:e.message},e instanceof OutlookInputError?400:502)}
-});
+api.route('/',toolRoutes);
 api.all('/shares',c=>chatShares(c.req.raw,c.env,true));
 api.post('/github',c=>readGitHub(c.req.raw,c.env));
 api.post('/github/account',c=>manageAccount(c.req.raw,c.env));
@@ -61,9 +53,6 @@ api.get('/drive-config',({env})=>{
   return json({enabled:true,clientId,appId:String(appId),apiKey});
 });
 
-api.post('/browser-product',c=>compareProductPage(c.req.raw,c.env));
-api.post('/browser-wikipedia',c=>searchBrowserWikipedia(c.req.raw,c.env.BROWSER));
-api.post('/browser-page',c=>readBrowserPage(c.req.raw,c.env.BROWSER));
 api.all('/project-files',c=>handleProjectFiles(c.req.raw,c.env));
 api.on('ALL',['/ssh-job','/ssh-access'],c=>chatSshCommands(c.req.raw,c.env.DB));
 api.all('/ssh-resource',c=>manageSshResource(c.req.raw,c.env.DB));
@@ -74,33 +63,7 @@ api.all('/ping',({env})=>json({
   ok:true,nvidiaKey:!!env.NVIDIA_API_KEY,tavilyKey:!!env.TAVILY_API_KEY,sync:!!env.DB,model:MODEL
 }));
 
-const lookupRoutes = new Map([
-  ['/deepwiki', { search: searchDeepWiki, label: 'DeepWiki', needsRepository: true }],
-  ['/learn', { search: searchLearn, label: 'Microsoft Learn' }],
-  ['/cloudflare-docs', { search: searchCloudflareDocs, label: 'Cloudflare Docs' }],
-  ['/places', { search: searchPlaces, label: 'Kartensuche' }]
-]);
-for(const [path,lookup] of lookupRoutes){
-  api.post(path,c=>runLookup(c.req.raw,lookup));
-}
-async function runLookup(req,lookup){
-  let body;
-  try { body = await req.json(); } catch { return json({ error: 'Ungültige Suchanfrage.' }, 400); }
-  const query = typeof body?.query === 'string' ? body.query.trim() : '';
-  if (lookup.needsRepository && (!validRepository(body?.repo) || typeof body.query !== 'string')) {
-    return json({ error: 'Gib ein Repository als Besitzer/Name und optional eine Frage an.' }, 400);
-  }
-  if ((!query && !lookup.needsRepository) || query.length > 400) return json({ error: 'Gib eine Suchfrage mit höchstens 400 Zeichen ein.' }, 400);
-  try {
-    return json({ results: await lookup.search(query, req.signal, body?.repo) });
-  } catch (error) {
-    return json({ error: lookup.label + ' konnte die Suche nicht abschließen. ' + String(error.message || error).slice(0, 220) }, 502);
-  }
-}
-
-const detail=value=>typeof value==='string'?value:JSON.stringify(value);
-
-api.get('/chat-reply',c=>forwardReply(c.env,c.req.query('id'),c.req.method));
+api.get('/chat-reply',c=>forwardReply(c.env,c.req.query('id'),c.req.method,undefined,c.req.header('x-nemo-attempt')));
 api.delete('/chat-reply',c=>forwardReply(c.env,c.req.query('id'),'DELETE'));
 
 api.post('/chat',async c=>{
@@ -113,6 +76,7 @@ api.post('/chat',async c=>{
   const replyId=req.headers.get('x-nemo-reply');
   if(replyId&&env.CHAT_REPLIES&&body.stream===true)
     return forwardReply(env,replyId,'POST',JSON.stringify(body));
+  delete body._nemoTools;
   let up;
   try {
     up = await postChat(env, body, req.signal);
@@ -121,43 +85,6 @@ api.post('/chat',async c=>{
   const retryAfter = up.headers.get('retry-after');
   if (retryAfter !== null) headers.set('retry-after', retryAfter);
   return new Response(up.body, { status: up.status, headers });
-});
-
-api.post('/search',async c=>{
-  const req=c.req.raw,env=c.env;
-  if (!env.TAVILY_API_KEY) return json({ error: 'TAVILY_API_KEY ist in Cloudflare nicht gesetzt.' }, 500);
-  let q;
-  try { q = String((await req.json()).query || '').slice(0, 400); } catch { return json({ error: 'Ungültige Anfrage.' }, 400); }
-  if (!q.trim()) return json({ error: 'Leere Suche.' }, 400);
-  let r;
-  try {
-    r = await postSearch(env, q, req.signal);
-  } catch (e) { return json({ error: 'Suchdienst nicht erreichbar: ' + e.message }, 502); }
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) return json({ error: 'Suche fehlgeschlagen (' + r.status + '): ' + detail(j.detail?.error ?? j.error ?? '').slice(0, 200) }, 502);
-  return json({ results: searchResults(j) });
-});
-
-api.post('/image',async c=>{
-  const req=c.req.raw,ai=c.env.AI;
-  const input=await req.json().catch(()=>null);
-  const prompt=typeof input?.prompt==='string'?input.prompt.trim().slice(0,2000):'';
-  if(!prompt)return json({error:'Bitte gib eine Bildbeschreibung ein.'},400);
-  if(!ai?.run)return json({error:'Cloudflare Workers AI ist für die Bilderzeugung nicht eingerichtet.'},503);
-  req.signal.throwIfAborted();
-  let image;
-  try{
-    const result=await ai.run('@cf/black-forest-labs/flux-1-schnell',{prompt,steps:4});
-    image=result?.image;
-  }catch(e){
-    if(e?.httpCode===429||e?.status===429)
-      return json({error:'Cloudflare Workers AI ist ausgelastet oder das Bilderlimit ist erreicht. Bitte später erneut versuchen.'},429);
-    return json({error:'Cloudflare Workers AI konnte das Bild nicht erzeugen. Bitte prüfe die Beschreibung oder versuche es später erneut.'},502);
-  }
-  const type=typeof image==='string'&&(image.startsWith('/9j/')?'jpeg':image.startsWith('iVBORw0KGgo')?'png':null);
-  if(!type||!/^[A-Za-z0-9+\/]+={0,2}$/.test(image))
-    return json({error:'Cloudflare Workers AI hat keine gültigen Bilddaten geliefert.'},502);
-  return json({image:'data:image/'+type+';base64,'+image});
 });
 
 api.post('/sync',async c=>{

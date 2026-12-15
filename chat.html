@@ -821,7 +821,7 @@ button.p:hover{filter:brightness(1.09)}
   <div id="list"></div>
   <footer>
     <button id="cfgb" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-settings"/></svg>Einstellungen</button>
-    <span class="ver">v23.8</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
+    <span class="ver">v23.9</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
   </footer>
 </aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
@@ -849,7 +849,7 @@ button.p:hover{filter:brightness(1.09)}
 </section>
 <div id="msgs"></div>
 <div id="activity" class="stat" hidden><span class="dot" aria-hidden="true"></span><span id="phase-label" role="status" aria-atomic="true"></span><small id="phase-detail"></small><span id="phase-time" class="el" aria-hidden="true"></span><button id="stop-answer" type="button">Stopp</button></div>
-<div id="reply-state" role="status" hidden>Auf dem Server gespeichert. Die Textantwort läuft auch bei geschlossenem Tab weiter.</div>
+<div id="reply-state" role="status" hidden>Auf dem Server gespeichert. Die Antwort und unterstützte Werkzeuge laufen bei geschlossenem Tab weiter.</div>
 <div id="remark-state" role="status"></div>
 <div id="chips"></div>
 <div id="attachState" role="status"></div>
@@ -1441,7 +1441,7 @@ button.p:hover{filter:brightness(1.09)}
       </div>
       <div class="wait-box">
         <h4><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-clock"/></svg>Wartelimit</h4>
-        <small id="chat-wait-help">Nemo wartet standardmäßig 10 Sekunden auf die erste Ausgabe.</small>
+        <small id="chat-wait-help">Nemo wartet standardmäßig 10 Sekunden auf die erste Ausgabe. Bei gespeicherten Textanfragen bleibt für die Warteschlange mindestens 90 Sekunden Zeit.</small>
         <div class="wait-line">
           <label for="chat-wait">Alle Modelle</label>
           <span><input id="chat-wait" type="number" min="1" max="3600" step="1" required aria-describedby="chat-wait-help wait-error"> Sek.</span>
@@ -1729,7 +1729,7 @@ function view(m,i,last,live){
     +(r?'<details class="think"'+(th?' open':'')+'><summary>Denkprozess</summary><div class="tp">'+esc(r)+'</div></details>':'')
     +(m.steps||[]).map(s=>s.kind==='team'?chatTeamHtml(s,live):stepHtml(s,live)).join('')+'<div>'+md(c,RUNS.get(m))+'</div>'+(m.images||[]).filter(okImg).map(u=>'<div class="gen"><button class="file-thumb" type="button" data-picture="Erzeugtes Bild.'+(u.startsWith('data:image/jpeg;')?'jpg':u.startsWith('data:image/webp;')?'webp':'png')+'" aria-label="Erzeugtes Bild in der Vorschau öffnen"><img alt="Erzeugtes Bild" src="'+u+'"></button><a download="bild.jpg" href="'+u+'">Speichern</a></div>').join('')
     +(m.pdfSources?.length?'<details class="think"><summary>PDF-Kontext</summary>'+m.pdfSources.map(f=>'<div><strong>'+esc(f.name)+'</strong> · '+esc(f.info)+'</div>').join('')+'</details>':'')
-    +(sources?.length?'<div class="src">Quellen: '+sources.map((s,i)=>'<a href="'+esc(s.url)+'" target="_blank" rel="noopener">['+(i+1)+'] '+esc((s.title||s.url).slice(0,40))+'</a>').join('')+'</div>':'')+(m.note?'<div class="think">'+esc(m.note)+'</div>':'')+(m.err?'<div class="err">'+esc(m.err)+'</div>':'')
+    +(sources?.length?'<div class="src">Quellen: '+sources.map((s,i)=>'<a href="'+esc(s.url)+'" target="_blank" rel="noopener">['+(i+1)+'] '+esc((s.title||s.url).slice(0,40))+'</a>').join('')+'</div>':'')+(m.note?'<div class="think">'+esc(m.note)+'</div>':'')+(m.err?'<div class="err">'+esc(queueMessage(m.err))+'</div>':'')
     +(live||m.delivery?'':'<div class="act">'+(m.backgroundJob&&job?.state!=='done'?'':'<button data-a="cp">Kopieren</button><button data-a="tts">Vorlesen</button>')+branchButton+(last&&canContinueReply(m)?'<button data-a="continue"'+disabled+'>Antwort fortsetzen</button>':'')+(last&&!m.backgroundJob?'<button data-a="rg"'+disabled+'>Neu generieren</button>':'')+(m.model?'<span class="meta" title="'+esc(m.model)+'">'+esc(modelNames.get(m.model)||m.model)+'</span>':'')+(m.dur?'<span class="meta">'+m.dur+' s</span>':'')+'</div>')+'</div>';
 }
 function draw(){
@@ -1987,11 +1987,7 @@ class OutputActivity{
     }
   }
 }
-const docPlugins = {
-  deepwiki: { label: 'DeepWiki', tool: 'ask_deepwiki', path: '/api/deepwiki', topics: 'Aufbau und Funktionen des verlinkten öffentlichen GitHub-Repositories anhand seines DeepWiki' },
-  learn: { label: 'Microsoft Learn', tool: 'search_microsoft_learn', path: '/api/learn', topics: 'Windows, Azure, Microsoft 365 oder .NET' },
-  cloudflare: { label: 'Cloudflare Docs', tool: 'search_cloudflare_docs', path: '/api/cloudflare-docs', topics: 'Cloudflare Workers, Cron Triggers, Pages, R2, D1 oder KV' }
-};
+/* SHARED TOOLS */
 const preparingTool=new Map([
   ['ssh_program','Bereitet SSH-Auftrag vor …'],
   ['web_search','Bereitet Websuche vor …'],
@@ -2151,25 +2147,12 @@ function loadGoogleLogin(){
 /* GMAIL */
 /* GITHUB */
 /* BROWSER RESEARCH */
-function repositoryName(value){
-  let path=value.trim();
-  if(/^https:\/\//i.test(path)){
-    let url;
-    try{url=new URL(path)}catch{return ''}
-    if(url.origin!=='https://github.com'||url.username||url.password)return '';
-    path=url.pathname.slice(1).replace(/\/$/,'').replace(/\.git$/i,'');
-  }
-  return /^[a-z\d][a-z\d-]{0,38}\/[a-z\d._-]{1,100}$/i.test(path)&&!['.','..'].includes(path.split('/')[1])?path:'';
-}
 function repositoryRequest(text){
   const [first,...rest]=text.trim().split(/\r?\n/);
   const repo=repositoryName(first),query=rest.join('\n').trim();
   if(!repo)throw new Error('Schreibe in die erste Zeile Besitzer/Repository oder den vollständigen GitHub-Link zur Projektstartseite.');
   if(query.length>400)throw new Error('Die Frage unter dem Repository darf höchstens 400 Zeichen enthalten.');
   return {repo,query};
-}
-function linkedRepository(links){
-  return links.length===1?repositoryName(links[0]):'';
 }
 function decisionPrompt(names,sshCatalog){
   const formats=['{"tool":"none"}'];
@@ -2319,12 +2302,16 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null,continuing=fal
         }
         const durable=guide?.durable&&!subtask&&!wantsSsh&&!hasImg&&!continuing&&mode!=='decide'&&
           new TextEncoder().encode(request.body).length<=1024*1024;
-        const response=durable?await startDelivery(c,a,request,id,upd):await nemoFetch('/api/chat',request);
+        const serverTools=mode==='native'&&tools.length?{version:1,links:links.length<=2?links:[],sources:a.sources?.length||0}:null;
+        const response=durable?await startDelivery(c,a,request,id,upd,serverTools):await nemoFetch('/api/chat',request);
         if(!response.ok&&response.status<500)delete a.delivery;
         timing.phase=response.ok?'output':'http';
-        if(response.ok&&(a.phase==='Wartet auf '+label+' …'||a.phase==='Fragt '+label+' erneut an …')){
+        if(response.ok&&(a.delivery?.confirmed||a.phase==='Wartet auf '+label+' …'||a.phase==='Fragt '+label+' erneut an …')){
           ph(a,'Wartet auf die erste Modellausgabe …',label);upd();
         }
+        // The server already retried this saved request. Another POST would
+        // create a new paid generation with a different recovery ID.
+        if(response.status===503&&response.headers.get('x-nemo-reply')==='stored')return response;
         if(![408,503,504].includes(response.status))return response;
         timing.lastHttp=response.status;
         const after=retryAfterMs(response.headers);
@@ -2354,12 +2341,11 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null,continuing=fal
     let r;
     if(guide?.replay){
       const saved=a.delivery;
-      r=await readDelivery(saved.id,signal);
+      r=await readDelivery(a,signal,upd);
+      timing.phase=r.ok?'output':'http';
       if(r.ok){
-        // Replay starts with the first byte. Keep only prior, completed rounds.
-        a.content=a.content.slice(0,saved.content);
-        if(a.reasoning)a.reasoning=a.reasoning.slice(0,saved.reasoning);
         saved.confirmed=true;
+        ph(a,'Ruft gespeicherte Textantwort ab …',label);
         upd();
       }
     }else r=await request(mode);
@@ -2385,6 +2371,7 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null,continuing=fal
     a.model=mdl||ULTRA;
     const calls=[],activity=new OutputActivity();let text='',roundReasoning='',finish='',complete=false;
     const join=continuing?continuationReader(anchor):null;
+    const replay=guide?.replay?replayReader(a):null;
     const result=()=>{
       if(mode==='decide')return {decision:true,calls:parseToolDecision(text,names,guide?.sshCatalog),text:''};
       if(guide?.replay&&calls.length)throw new Error('Das Modell hat ein Werkzeug angefordert. Es wurde nach dem Schließen nicht ausgeführt. Bitte wähle „Neu generieren“.');
@@ -2392,8 +2379,14 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null,continuing=fal
       if(calls.length&&!offered.length&&!text.trim())throw new Error('Das Modell hat ein nicht verfügbares Werkzeug angefordert.');
       return {calls:offered,text,...(kimi&&roundReasoning?{reasoning_content:roundReasoning}:{})};
     };
+    const serverTools=a.delivery&&r.headers.get('x-nemo-tools')==='1';
     for await(const event of modelEvents(r)){
       if(event===MODEL_DONE){complete=true;break}
+      if(serverTools&&event.nemo){
+        progress();timing.sawTool=true;
+        applyToolEvent(a,event.nemo,upd);
+        continue;
+      }
       if(event.error)throw new Error(typeof event.error==='string'?event.error:event.error.message||'Der Modelldienst meldet einen Fehler.');
       const choice=event.choices?.[0];
       if(!choice)continue;
@@ -2410,8 +2403,14 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null,continuing=fal
       const content=dl.content&&join?join(dl.content):dl.content;
       if(content)text+=content;
       if(mode!=='decide'){
-        if(rs){a.reasoning=(a.reasoning||'')+rs;if(kimi)roundReasoning+=rs}
-        if(content)a.content+=content;
+        if(replay){
+          if(rs)replay.append('reasoning',rs);
+          if(content)replay.append('content',content);
+        }else{
+          if(rs){a.reasoning=(a.reasoning||'')+rs;if(kimi)roundReasoning+=rs}
+          if(content)a.content+=content;
+        }
+        if(rs||content)checkpointReply(a);
         let tool;
         for(const [position,delta] of fragments.entries()){
           if(!delta.id&&!delta.function?.name&&!delta.function?.arguments)continue;
@@ -2430,6 +2429,7 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null,continuing=fal
       if(finish){complete=true;break}
     }
     signal.throwIfAborted();
+    if(replay?.short())throw new Error('Der Server hat nur einen Teil der gespeicherten Ausgabe geliefert.');
     if(calls.length&&(finish==='length'||!complete))throw new Error('Der Werkzeugaufruf kam unvollständig an und wurde nicht ausgeführt.');
     if(timing.reasoning&&!timing.hasOutput){
       const reason=finish==='length'?' hat das Ausgabelimit beim Denken erreicht.':' hat nur Denktext geliefert.';
@@ -2449,11 +2449,19 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null,continuing=fal
     const controller=new AbortController(),deadline=Date.now()+seconds*1000;
     const timing={phase:'headers',reasoning:false,hasOutput:false,sawTool:false};
     const contentStart=guide?.replay?a.delivery.content:a.content.length;
+    let queueExtension=false;
     function onTimeout(){
+      // The provider can wait 15 s before even returning a queue rejection.
+      // Keep following the same confirmed job instead of deleting it at 10 s.
+      if(timing.phase==='headers'&&(a.delivery?.confirmed||guide?.replay)&&seconds<90&&!queueExtension){
+        queueExtension=true;
+        timer=setTimeout(onTimeout,(90-seconds)*1000);
+        return;
+      }
       const reason=timing.phase==='output'?'Die Verbindung stand, aber es kam noch keine Modellausgabe.':
         timing.lastHttp?'Der Chatdienst meldete zuletzt HTTP '+timing.lastHttp+'.':
         'Der Browser hat noch keine Antwortheader vom Chatdienst erhalten.';
-      controller.abort(new Error('Wartelimit für '+label+' erreicht ('+seconds+' s). '+reason));
+      controller.abort(new Error('Wartelimit für '+label+' erreicht ('+(queueExtension?90:seconds)+' s). '+reason));
     }
     function onIdle(){
       const error=new Error(label+' hat seit '+MODEL_IDLE_SECONDS+' Sekunden keine neuen Daten gesendet.');
@@ -2473,9 +2481,9 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null,continuing=fal
     catch(cause){
       sig.throwIfAborted();
       const error=controller.signal.aborted?controller.signal.reason:cause;
-      const nextTimeout=a.lastModelProgress?a.lastModelProgress+MODEL_IDLE_SECONDS*1000:deadline;
+      const nextTimeout=a.lastModelProgress?a.lastModelProgress+MODEL_IDLE_SECONDS*1000:deadline+(queueExtension?(90-seconds)*1000:0);
       const suspended=controller.signal.aborted&&(guide?.replay||document.hidden||!navigator.onLine||Date.now()>nextTimeout+1000);
-      if(a.delivery&&(error instanceof TypeError||error.transportLost||suspended)){
+      if(a.delivery&&(error instanceof TypeError||error.transportLost||suspended||(controller.signal.aborted&&timing.sawTool))){
         detached=true;
         throw Object.assign(new Error('Verbindung unterbrochen. Die gespeicherte Antwort kann erneut abgerufen werden.'),{detached:true});
       }
@@ -2519,7 +2527,14 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null,continuing=fal
   beginRound(a,hasImg,extra,final);upd();
   return requestRound('answer');
 }
+function queueMessage(message){
+  // Also cover queue errors already stored in v23.8 histories.
+  return /max_wait_ms|router policy class .*queue/i.test(message)
+    ?'Das gewählte Modell ist ausgelastet. Bitte wähle „Neu generieren“ oder wechsle das Modell.'
+    :message;
+}
 function hint(e){
+  if(e.status===503&&(/Das gewählte Modell ist weiterhin ausgelastet/.test(e.message)||queueMessage(e.message)!==e.message))return queueMessage(e.message);
   if(e.status===401)return 'Anmeldung abgelaufen oder Dienst nicht autorisiert.';
   if(e.status===403)return'NVIDIA lehnt den Zugriff ab (403). Prüfe den Key und die Freigabe „Public API Endpoints“ in deinem NVIDIA-Konto. '+e.message;
   if(e.status===429)return'Rate-Limit erreicht. Kurz warten und erneut versuchen.';
@@ -2699,7 +2714,10 @@ async function generateReply(source,mode,replacement=null,retrying=false){
     if(e.detached&&(replay||!navigator.onLine))pausedReplies.add(a);
     if(e.name!=='AbortError')a.err=hint(e);
     else if(ctl.signal.aborted&&!a.content)a.err='Generierung gestoppt.';
-    if(replay&&e.partialText)a.canContinue=true;
+    if(!ctl.signal.aborted&&!a.delivery&&split(a).c.trim()&&(replay||e.streamInterrupted||/max_wait_ms|503/.test(e.message))){
+      a.canContinue=true;
+      a.err='Die Ausgabe wurde unterbrochen. Der bisherige Text ist gespeichert. Wähle „Antwort fortsetzen“, um weiterzuschreiben.';
+    }
   }
   a.dur=previousDuration+Math.round((Date.now()-t0)/1000);delete a.phase;delete a.detail;delete a.p0;delete a.round;
   const stopped=ctl.signal.aborted;
@@ -2878,7 +2896,14 @@ $('#msgs').onclick=async e=>{
   if(b.dataset.a==='answer'&&m.role==='user')return generateReply(c,messageMode(m));
   if(b.dataset.a==='continue'&&canContinueReply(m))return generateReply(c,'continue');
   if(b.dataset.a==='rg'&&m.role==='assistant'&&c.msgs[i-1]?.role==='user'){
-    const result=await generateReply(c,messageMode(c.msgs[i-1],m),c.msgs.slice(0,i),true);
+    const mode=messageMode(c.msgs[i-1],m);
+    // Retrying a failed queue request has no answer to preserve. Keep the
+    // original user turn and persist the new delivery ID in the real chat.
+    if(mode==='chat'&&/503|max_wait_ms|Modell ist .*ausgelastet/i.test(m.err||'')&&!split(m).c.trim()&&!m.steps?.length&&!m.images?.length&&!m.outputs?.length&&!m.sources?.length){
+      c.msgs.pop();
+      return generateReply(c,mode);
+    }
+    const result=await generateReply(c,mode,c.msgs.slice(0,i),true);
     if(result?.error&&!result.keptAttempt&&cur()===c)alert(result.error+' Die bisherige Antwort bleibt erhalten.');
   }
 };
@@ -3957,28 +3982,7 @@ async function execTool(t,a,upd,sig,c,guide,extra){
     return 'Karte · '+mapActions[action]+'. Die Ansicht wurde angepasst. Du erhältst keine Bilddaten oder Messwerte.';
   }
   if(t.function.name==='delegate_work')return runChatTeam(args,c,a,upd,sig,guide,extra);
-  if(['search_wikipedia','compare_product_prices'].includes(t.function.name)){
-    const query=typeof args.query==='string'?args.query.trim():'';
-    if(!query||query.length>160||/[\r\n]/.test(query))return 'Die Suche braucht einen einzeiligen Suchbegriff mit höchstens 160 Zeichen.';
-    const mode=t.function.name==='search_wikipedia'?'wiki':'price';
-    return browserEvidence(await researchPages(guide.message,a,upd,sig,mode,query,args.interactive===true));
-  }
-  if(t.function.name==='read_linked_pages')return browserEvidence(await researchPages(guide.message,a,upd,sig));
-  if(t.function.name==='get_outlook')return outlookTool(args,a,upd,sig);
-  if(t.function.name==='compare_places'){
-    if(!validPlacePair(args.from,args.to))return 'Für den Kartenvergleich werden zwei Ortsnamen mit jeweils höchstens 400 Zeichen benötigt.';
-    return placePairText(await comparePlaces([args.from.trim(),args.to.trim()],a,upd,sig));
-  }
-  if(t.function.name==='search_places')return toolSearch(String(args.query||'').trim().slice(0,400),a,upd,sig,'map');
-  const docsMode=Object.keys(docPlugins).find(mode=>docPlugins[mode].tool===t.function.name);
-  if(docsMode){
-    const repo=docsMode==='deepwiki'?linkedRepository(browserLinks(guide?.message?.content)):'';
-    if(docsMode==='deepwiki'&&(!repo||a.steps?.some(step=>step.provider==='deepwiki')))return 'DeepWiki braucht einen einzelnen Repository-Link und kann pro Nachricht einmal verwendet werden.';
-    return toolSearch(String(args.query||'').slice(0,400),a,upd,sig,docsMode,repo);
-  }
-  if(t.function.name==='web_search')return toolSearch(String(args.query||''),a,upd,sig);
-  if(t.function.name==='generate_image')return toolImage(String(args.prompt||''),a,upd,sig);
-  if(t.function.name!=='run_python')return'Unbekanntes Werkzeug.';
+  if(t.function.name!=='run_python')return runPublicTool(t,args,a,upd,sig,guide);
   const st={id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),code:String(args.code||''),out:'',err:'',names:[],run:true};
   (a.steps=a.steps||[]).push(st);ph(a,'Führt Python-Code aus …');upd();
   const r=await runPy(st.code,x=>{ph(a,/Python wird geladen/.test(x)?'Lädt Python (einmalig, 10–30 s) …':/^Pakete/.test(x)?'Lädt Pakete …':/^Installiere/.test(x)?x:'Führt Python-Code aus …');upd()},c.msgs);
@@ -3993,23 +3997,11 @@ const mapActions={
 const T_MAP_CONTROL={type:'function',function:{name:'control_map',
   description:'Bedient die geöffnete Karte auf ausdrücklichen Wunsch. Wähle genau eine Aktion. focus_b ist nur bei zwei Orten möglich. Du siehst keine Kartendaten. Der Nutzer kann einen Messpunkt selbst in den Chat übernehmen.',
   parameters:{type:'object',properties:{action:{type:'string',enum:Object.keys(mapActions)}},required:['action'],additionalProperties:false}}};
-function validPlacePair(from,to){
-  return [from,to].every(q=>typeof q==='string'&&q.trim().length>0&&q.trim().length<=400);
-}
 function mapQueries(text){
   const names=text.split(/→|->/).map(q=>q.trim());
   if(names.length===1&&names[0]&&names[0].length<=400)return names;
   if(names.length===2&&validPlacePair(...names))return names;
   throw new Error('Gib einen Ort oder zwei Orte in der Form „Ort A → Ort B“ ein (jeweils höchstens 400 Zeichen).');
-}
-function placeDistance(a,b){
-  const radians=Math.PI/180;
-  const h=Math.sin((b.lat-a.lat)*radians/2)**2+
-    Math.cos(a.lat*radians)*Math.cos(b.lat*radians)*Math.sin((b.lon-a.lon)*radians/2)**2;
-  return 2*6371008.8*Math.asin(Math.sqrt(Math.max(0,Math.min(1,h))));
-}
-function mapLength(metres){
-  return metres<1000?Math.round(metres)+' m':(metres/1000).toLocaleString('de-DE',{maximumFractionDigits:2})+' km';
 }
 function measuredPathText([a,b],via){
   const route=[a,...via];
@@ -4023,39 +4015,6 @@ function measuredPathText([a,b],via){
   });
   const n=route.length-1;
   return 'Manuell gemessener Weg: ca. '+mapLength(total)+' · '+n+(n===1?' Teilstrecke':' Teilstrecken')+'\n'+rows.join('\n');
-}
-function pairDistanceLabel(step){
-  return Number.isFinite(step.metres)?'Luftlinie ca. '+mapLength(step.metres):'';
-}
-function placePairText(step){
-  const rows=step.ends.map((end,i)=>{
-    const place=end.place,label=i?'B':'A';
-    return label+' ('+end.query+'): '+(place?'['+end.number+'] '+[place.title,place.address].filter(Boolean).join(', ')+' · '+place.url:end.error||'Kein Ergebnis.');
-  });
-  rows.push(pairDistanceLabel(step)||'Eine Luftlinie ist erst mit beiden Kartenpunkten bestimmbar.');
-  if(step.ends.some(end=>end.multiple))rows.push('Bei mehreren Treffern wurde der jeweils erste verwendet.');
-  return rows.join('\n');
-}
-async function comparePlaces(names,a,upd,signal){
-  const step={kind:'placePair',id:crypto.randomUUID(),ends:names.map(query=>({query}))};
-  (a.steps??=[]).push(step);
-  for(const [i,end] of step.ends.entries()){
-    signal.throwIfAborted();ph(a,'Sucht Ort '+(i?'B':'A')+' …',end.query);upd();
-    try{
-      const matches=await searchChatWeb(end.query,signal,'map');
-      signal.throwIfAborted();
-      if(!matches.length){end.error='Kein Treffer. Ergänze Stadt oder Postleitzahl.';continue}
-      const place=matches[0];
-      end.place=place;end.multiple=matches.length>1;
-      const sources=(a.sources??=[]);
-      let index=sources.findIndex(source=>source.url===place.url);
-      if(index<0){index=sources.length;sources.push(place)}
-      end.number=index+1;
-    }catch(error){signal.throwIfAborted();end.error=error.message||'Die Ortssuche ist fehlgeschlagen.'}
-    finally{upd()}
-  }
-  if(step.ends.every(end=>end.place))step.metres=placeDistance(step.ends[0].place,step.ends[1].place);
-  upd();return step;
 }
 function placePairHtml(step,live){
   const rows=step.ends.map((end,i)=>{
@@ -4138,39 +4097,6 @@ function loadCap(){
   return entry.promise;
 }
 setTimeout(loadCap,400);
-async function searchChatWeb(q,signal,provider='web',repo=''){
-  const path=docPlugins[provider]?.path||(provider==='map'?'/api/places':'/api/search');
-  const r=await nemoFetch(path,{method:'POST',signal,headers:{'content-type':'application/json'},body:JSON.stringify({query:q.slice(0,provider==='web'?300:400),...(repo?{repo}:{})})});
-  const data=await r.json();
-  if(!r.ok||!Array.isArray(data.results))throw new Error(data.error||'Keine gültige Antwort vom Suchdienst.');
-  return data.results;
-}
-async function toolSearch(q,a,upd,sig,provider='web',repo=''){
-  const phase=docPlugins[provider]?'Durchsucht '+docPlugins[provider].label+' …':provider==='map'?'Sucht Orte auf der Karte …':'Sucht im Web …';
-  if(!q.trim()&&!repo)return'Fehler: Suchanfrage fehlt.';
-  ph(a,phase,repo||q.slice(0,60));upd();
-  const st={id:crypto.randomUUID(),kind:'search',provider,query:repo?repo+' · '+(q||'Themenübersicht'):q,results:null};(a.steps=a.steps||[]).push(st);
-  try{
-    const hits=await searchChatWeb(q,sig,provider,repo);
-    const base=(a.sources=a.sources||[]).length;st.results=hits;a.sources.push(...hits);upd();
-    return hits.length?hits.map((x,i)=>'['+(base+i+1)+'] '+x.title+' ('+x.url+')\n'+x.content).join('\n\n'):'Keine Ergebnisse.'}
-  catch(e){if(e.name==='AbortError')throw e;st.err=e.message;return'Suche fehlgeschlagen: '+e.message}}
-async function requestImage(prompt,signal){
-  const r=await nemoFetch('/api/image',{method:'POST',signal,headers:{'content-type':'application/json'},body:JSON.stringify({prompt:prompt.slice(0,2000)})});
-  const data=await r.json().catch(()=>null);
-  signal?.throwIfAborted();
-  if(!r.ok)throw new Error(data?.error||'Bilderzeugung fehlgeschlagen (HTTP '+r.status+').');
-  if(!okImg(data?.image))throw new Error('Keine gültigen Bilddaten erhalten.');
-  return data.image;
-}
-async function toolImage(q,a,upd,sig){
-  if(!q.trim())return'Fehler: Bildbeschreibung fehlt.';
-  ph(a,'Erzeugt Bild …');upd();
-  const st={id:'s'+Date.now().toString(36),kind:'img',prompt:q};(a.steps=a.steps||[]).push(st);
-  try{
-    const image=await requestImage(q,sig);
-    (a.images=a.images||[]).push(image);st.done=true;upd();return'Bild erzeugt und dem Nutzer angezeigt.'}
-  catch(e){if(e.name==='AbortError')throw e;st.err=e.message;return'Bilderzeugung fehlgeschlagen: '+e.message}}
 const RUNS=new WeakMap(),hs=x=>{let h=0;for(const c of x)h=(h*31+c.charCodeAt(0))|0;return h};
 const runHtml=r=>(r.st?'<div class="think">'+esc(r.st)+'</div>':'')+(r.out?'<pre class="o">'+esc(r.out)+'</pre>':'')+(r.imgs||[]).map(i=>'<button type="button" class="file-thumb" data-picture="Diagramm.png" aria-label="Diagramm in der Vorschau öffnen"><img alt="Diagramm" src="data:image/png;base64,'+i+'"></button>').join('')+(r.htmls||[]).map(h=>'<iframe class="ho" sandbox srcdoc="'+esc('<meta charset="utf-8"><style>body{margin:8px;font:14px system-ui,sans-serif}</style>'+h)+'"></iframe>').join('')+(r.files||[]).map(f=>(f.img?'<img alt="'+esc(f.n)+'" src="'+f.url+'">':'')+(previewable(previewType(f.n))?'<button type="button" class="file-action" data-output aria-label="Vorschau: '+esc(f.n)+'">Vorschau</button>':'')+'<a class="dl" href="'+f.url+'" download="'+esc(f.n.split('/').pop())+'">⬇ '+esc(f.n)+' ('+f.kb+' KB)</a>').join('')+(r.err?'<div class="err">'+esc(r.err)+'</div>':'');
 function pyMain(){

@@ -1,6 +1,13 @@
 # Offene Praxistests
 
-Stand v23.8 · 14. Dezember 2026
+Stand v23.9 · 15. Dezember 2026
+
+## Werkzeugaufrufe und Modellwarteschlange
+
+- [x] Im lokalen Worker die Verbindung während einer simulierten Bilderzeugung getrennt, anschließend eine abgewiesene Modellrunde wiederholt und dasselbe Bild und die Antwort zweimal abgerufen.
+- [x] In Chromium zwei aufeinanderfolgende Websuchen ohne geöffneten Chat, Quellen und die einmalige Anzeige eines vor dem Schließen sichtbaren Schritts geprüft. Überlastung, gekürzte und abweichende Wiedergaben nach den ersten Wörtern simuliert.
+- [ ] Angemeldet mit Nemotron 3 Ultra Wetter oder einen Ortsvergleich per normaler Textnachricht anfordern. Nach der Speicherbestätigung schließen, später öffnen und Vollständigkeit sowie einmalige Anzeige der Ergebnisse prüfen.
+- [ ] Echte Modellüberlastung beobachten. Die genaue Ursache des 503 nach dem ersten sichtbaren Text in v23.8 ließ sich aus dem Screenshot allein nicht feststellen.
 
 ## Normale Textantworten im Hintergrund
 

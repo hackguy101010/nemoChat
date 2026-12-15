@@ -5,17 +5,6 @@ const T_TEAM={type:'function',function:{name:'delegate_work',description:teamGui
     brief:{type:'string',description:'Konkreter Beitrag, den dieser Agent jetzt ausarbeiten soll'},
     query:{type:'string',description:'Optionale öffentliche Suchanfrage ohne private Inhalte'}
   },required:['title','brief']}}},required:['parts']}}};
-function chatParts(parts){
-  if(!Array.isArray(parts)||parts.length<2||parts.length>3)return null;
-  const seen=new Set(),normalized=[];
-  for(const item of parts){
-    const title=typeof item?.title==='string'?item.title.trim():'',brief=typeof item?.brief==='string'?item.brief.trim():'';
-    if(!title||title.length>120||!brief||brief.length>1000||seen.has(brief.toLowerCase()))return null;
-    if(item.query!=null&&(typeof item.query!=='string'||item.query.length>400))return null;
-    seen.add(brief.toLowerCase());normalized.push({title,brief,query:item.query?.trim()||'',state:'waiting'});
-  }
-  return normalized;
-}
 // Start independently requested deliverables without waiting for a model to describe them again.
 const researchDirective=/^(?:recherchier(?:e)?|research|look up|find sources)\b/i;
 function explicitChatParts(message,systemPrompt=''){

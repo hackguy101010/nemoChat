@@ -1,3 +1,4 @@
+import sharedTools from './office/shared-tools.client.js';
 import chatReply from './chat-reply.client.js';
 import { germanVoices, speechLimit } from './speech.js';
 import { signedIn } from './auth.js';
@@ -52,7 +53,15 @@ const chatHtml=chatPage
   .replace('/* CHAT REPLY */',()=>chatReply)
   .replace('/* CHAT AGENTS */',()=>chatAgents)
   .replace('/* SSH RESOURCE */',()=>sshResourceClient)
-  .replace('/* BROWSER RESEARCH */',()=> 'const cleanProductText = ' + cleanProductText.toString() + ';\nconst productProblem = ' + productProblem.toString() + ';\n' + browserResearch);
+  .replace('/* BROWSER RESEARCH */',()=>browserResearch)
+  .replace('/* SHARED TOOLS */',()=>`
+    ${sharedTools}
+    const {docPlugins,repositoryName,linkedRepository,validPlacePair,placeDistance,mapLength,pairDistanceLabel,placePairText,comparePlaces,searchChatWeb,requestImage,toolSearch,fetchOutlook,browserLinks,researchPages,browserEvidence,checkedBrowserPage,sharedMinimum,priceSource,browserTime,browserExcerpt,chatParts,runPublicTool}=NemoTools.createChatTools({
+      nemoFetch:(...args)=>nemoFetch(...args),ph:(...args)=>ph(...args),loadCap,
+      cleanProductText:${cleanProductText.toString()},productProblem:${productProblem.toString()},
+      okImg:url=>okImg(url),enabled:()=>cfg.tools!==false
+    });
+  `);
 
 function guestPage() {
   const page=`<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">

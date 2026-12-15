@@ -4,11 +4,38 @@ import worker,{ChatReply as RealReply} from './local.mjs';
 export class ChatReply extends RealReply{
   async generate(body){
     if(!body.model||!body.stream)throw Error('Missing model');
+    const prompt=body.messages[0].content;
+    if(prompt==='Werkzeug'){
+      if(body._nemoTools)throw Error('Internal metadata forwarded to model');
+      const events=choices=>new Response(choices.map(choice=>'data: '+JSON.stringify({choices:[choice]})+'\n\n').join('')+'data: [DONE]\n\n',
+        {headers:{'content-type':'text/event-stream'}});
+      if(body.messages.length===1){
+        this.env={AI:{run:async(model,input)=>{
+          if(this.generated||input.prompt!=='Mond')throw Error('Unexpected image request');
+          this.generated=true;
+          await new Promise(resolve=>setTimeout(resolve,220));
+          return {image:'iVBORw0KGgo='};
+        }}};
+        return events([
+          {delta:{tool_calls:[{index:0,id:'img',function:{name:'generate_',arguments:'{"prompt":'}}]}},
+          {delta:{tool_calls:[{index:0,function:{name:'image',arguments:'"Mond"}'}}]},finish_reason:'tool_calls'}
+        ]);
+      }
+      const result=body.messages.at(-1);
+      if(!this.generated||result.role!=='tool'||result.tool_call_id!=='img'||!result.content.includes('Bild erzeugt'))throw Error('Missing image');
+      if(!this.rejected){this.rejected=true;return new Response('busy',{status:503})}
+      return events([{delta:{content:'Mond fertig.'},finish_reason:'stop'}]);
+    }
+    if((prompt==='Warten'&&this.job.attempt===1)||prompt==='Überlastet'||prompt==='Stoppen')
+      return new Response('router policy class "default" queue max_wait_ms limit reached (current=15002, limit=15000)',{
+        status:503,headers:{'retry-after':prompt==='Überlastet'?'300':'1'}
+      });
     const encoder=new TextEncoder();
     return new Response(new ReadableStream({
       async start(controller){
         controller.enqueue(encoder.encode('data: '+body.messages[0].content+'\n\n'));
         await new Promise(resolve=>setTimeout(resolve,300));
+        if(prompt==='Teilantwort'){controller.error(new Error('Disconnect'));return}
         controller.enqueue(encoder.encode('data: '+ 'x'.repeat(250000)+'\n\ndata: [DONE]\n\n'));
         controller.close();
       }
@@ -127,6 +154,43 @@ export default {
     const unseenResult=await request('/api/chat-reply?id='+unseen,200,{cookie:access});
     check((await unseenResult.text()).endsWith('data: [DONE]\n\n'),'Expected completion without any viewer');
     await request('/api/chat-reply?id='+crypto.randomUUID(),404,{cookie:access});
+    // Reject the first generation, reconnect to the same ID while a new
+    // alarm is queued, and complete without a second browser POST.
+    async function queue(prompt){
+      const id=crypto.randomUUID();
+      await request('/api/chat',202,{...start,headers:{'x-nemo-reply':id},
+        body:{stream:true,messages:[{role:'user',content:prompt}]}});
+      return '/api/chat-reply?id='+id;
+    }
+    const imageId=crypto.randomUUID(),imagePath='/api/chat-reply?id='+imageId;
+    await request('/api/chat',202,{...start,headers:{'x-nemo-reply':imageId},
+      body:{stream:true,messages:[{role:'user',content:'Werkzeug'}],_nemoTools:{version:1},
+        tools:[{type:'function',function:{name:'generate_image'}}]}});
+    const watching=await request(imagePath,200,{cookie:access});
+    const toolReader=watching.body.getReader();
+    check(new TextDecoder().decode((await toolReader.read()).value).includes('generate_image'),'Missing tool start');
+    await toolReader.cancel();
+    const waiting=await queue('Warten'),stopWaiting=await queue('Stoppen');
+    const watch={cookie:access,headers:{'x-nemo-attempt':'1'}};
+    for(const url of [waiting,stopWaiting]){
+      const progress=await request(url,202,watch);
+      check(progress.headers.get('x-nemo-reply')==='waiting'&&(await progress.json()).attempt===2,'Missing queue progress');
+    }
+    await request(stopWaiting,204,{cookie:access,method:'DELETE'});
+    const limited=await request(await queue('Überlastet'),503,watch);
+    const error=(await limited.json()).error;
+    check(error.includes('ausgelastet')&&!error.includes('max_wait_ms'),'Untranslated queue rejection');
+    const partial=await queue('Teilantwort');
+    await new Promise(resolve=>setTimeout(resolve,2600));
+    const imageJob=await request(imagePath,200,{cookie:access});
+    const resultText=await imageJob.text();
+    check(imageJob.headers.get('x-nemo-tools')==='1'&&resultText.includes('Mond fertig.')&&resultText.includes('data:image/png;base64,')&&!resultText.includes('tool_calls'),'Unfinished tool job: '+resultText.slice(-400));
+    check(await (await request(imagePath,200,{cookie:access})).text()===resultText,'Replayed tool results changed');
+    const retry=await request(waiting,200,{cookie:access});
+    check((await retry.text()).includes('[DONE]'),'Retry without viewer failed');
+    await request(stopWaiting,410,{cookie:access});
+    const prefix=await request(partial,200,{cookie:access});
+    check((await prefix.text())==='data: Teilantwort\n\n','Lost partial response');
     await request('/api/chat-reply?id=invalid',400,{cookie:access});
     delete env.NVIDIA_API_KEY;
 
