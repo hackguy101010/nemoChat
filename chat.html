@@ -200,6 +200,8 @@ dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);bor
 #share-hours label:focus-within{outline:2px solid var(--accent)}
 #share-ack{font-weight:400;background:var(--bg)}
 #share-created{padding:14px;border:1px solid var(--accent);border-radius:12px}
+#share-link-info{display:block;color:var(--accent);font-size:14px;overflow-wrap:anywhere}
+#share-url{min-width:0}
 #share-created>div,#share-links>div{display:flex;align-items:center;gap:8px;margin:6px 0}
 #share-links button{margin-left:auto}
 #share-existing h4{margin-top:12px}
@@ -901,7 +903,7 @@ button.p:hover{filter:brightness(1.09)}
   <div id="list"></div>
   <footer>
     <button id="cfgb" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-settings"/></svg>Einstellungen</button>
-    <span class="ver">v29.4</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
+    <span class="ver">v29.5</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
   </footer>
 </aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
@@ -1406,7 +1408,8 @@ button.p:hover{filter:brightness(1.09)}
     </header>
     <div class="sheet-body">
       <section id="share-created" hidden><label for="share-url">Dein Link · jetzt kopieren</label>
-        <div><input id="share-url" type="text" readonly autocomplete="off" spellcheck="false"><button id="share-copy" class="p" type="button">Kopieren</button></div>
+        <strong id="share-link-info"></strong>
+        <div><input id="share-url" type="text" readonly autocomplete="off" spellcheck="false" aria-describedby="share-link-info"><button id="share-copy" class="p" type="button" aria-describedby="share-link-info">Kopieren</button></div>
         <small>Der Link wird nur jetzt angezeigt. Du kannst später weitere Links erstellen.</small>
       </section>
       <div id="share-feedback" role="status"></div>

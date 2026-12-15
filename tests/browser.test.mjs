@@ -2698,6 +2698,39 @@ test('Chat sharing sends only visible text to Nemo, checks quota and rejects rev
   assert.equal(calls,2);
 });
 
+test('Chat sharing refreshes immediately after sending during a slow poll and recovers after a network error',async t=>{
+  const f=sharingFixture(t),room=await f.create('reise','edit');
+  const visitor=await browser.newPage({serviceWorkers:'block',viewport:{width:320,height:590}});
+  const poll=Promise.withResolvers(),release=Promise.withResolvers();
+  t.after(async()=>{release.resolve();await visitor.close()});
+  visitor.setDefaultTimeout(4000);
+  let reads=0;
+  await visitor.route('**/*',async r=>{
+    const req=r.request();
+    if(req.url()===base+'/api/shared'&&req.postDataJSON().action==='read'){
+      reads++;
+      if(reads===2){poll.resolve();await release.promise;return r.abort().catch(()=>{})}
+      if(reads===4)return r.fulfill({status:503,json:{error:'Kurz offline'}});
+    }
+    return f.route(r);
+  });
+  await visitor.goto(base+'/geteilt#'+room.token);
+  await visitor.waitForSelector('#shared-compose');
+  await visitor.uncheck('#shared-ai');
+  await visitor.fill('#shared-input','Während der Aktualisierung');
+  await visitor.click('#shared-reload');await poll.promise;
+  await visitor.click('#shared-compose button');
+  await visitor.getByText('Während der Aktualisierung',{exact:true}).waitFor();
+  release.resolve();
+  assert.equal(reads,3);
+  assert.equal(await visitor.inputValue('#shared-input'),'');
+  await visitor.click('#shared-reload');
+  await visitor.getByText('Kurz offline',{exact:true}).waitFor();
+  await visitor.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+  await visitor.waitForSelector('#shared-state:not([data-error])');
+  assert.equal(await visitor.locator('#shared-stream article').count(),3);
+});
+
 test('Chat sharing on mobile previews the selection and connects owner, reader and collaborator in isolated pages',async t=>{
   const f=sharingFixture(t);
   const {page}=await openChat(t,true);
@@ -2720,12 +2753,16 @@ test('Chat sharing on mobile previews the selection and connects owner, reader a
   await page.tap('#share-create');
   await page.waitForSelector('#share-open:visible');
   const viewURL=await page.inputValue('#share-url');
+  assert.match(await page.textContent('#share-link-info'),/Nur ansehen.*bis/);
   assert.match(viewURL,/\/geteilt#[a-f0-9]{64}$/);
   await page.check('[name=share-role][value=edit]');
+  assert.match(await page.textContent('#share-feedback'),/nächsten Link/);
+  assert.match(await page.textContent('#share-link-info'),/Nur ansehen/);
   await page.check('#share-checked');
   await page.tap('#share-create');
   await page.waitForSelector('#share-links>div:nth-child(2)');
   const editURL=await page.inputValue('#share-url');
+  assert.match(await page.textContent('#share-link-info'),/Mitarbeiten.*bis/);
   assert.notEqual(editURL,viewURL);
   async function visit(url,mobile) {
     const visitor=await browser.newPage({serviceWorkers:'block',viewport:mobile?{width:320,height:710}:{width:920,height:700}});
@@ -2775,6 +2812,8 @@ test('Chat sharing on mobile previews the selection and connects owner, reader a
   await page.locator('#share-links>div').filter({hasText:'Mitarbeiten'}).locator('button').tap();
   await page.tap('#notice-action');
   await page.waitForFunction(()=>document.querySelectorAll('#share-links>div').length===1);
+  assert.equal(await page.inputValue('#share-url'),'');
+  assert.equal(await page.isVisible('#share-created'),false);
   await editor.click('#shared-reload');
   await editor.getByText('Zugriff beendet',{exact:true}).waitFor();
   assert.equal(await editor.locator('#shared-stream article').count(),0);

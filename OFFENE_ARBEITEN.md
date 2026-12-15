@@ -1,8 +1,10 @@
 # Offene Praxistests
 
-Stand v29.4 · 15. Dezember 2026
+Stand v29.5 · 15. Dezember 2026
 
 ## Prüfungen bestehender Funktionen
+
+- [x] **v29.5 · Berechtigungen und Aktualisierung geteilter Chats.** In getrennten Browserfenstern für Eigentümer und Gäste geprüft. Die Anzeige bleibt beim Rollenwechsel eindeutig und verschwindet nach dem Widerruf. Verzögerte Abfragen und ein vorübergehender Verbindungsfehler verursachten keine doppelten Beiträge.
 
 - [x] **v29.4 · Eigene API-Modelle.** Ladefehler, erneutes Öffnen während des Speicherns, veraltete Antworten und der Wechsel zwischen gültigen und ungeeigneten Endpunkten in Chromium geprüft.
 

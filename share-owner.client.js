@@ -5,7 +5,7 @@ function showSharedBar() {
 {
   const sheet=$('#share-dialog'),panel=$('#shared-dialog'),preview=$('#share-preview'),status=$('#share-feedback'),
     title=$('#share-title'),ack=$('#share-checked'),create=$('#share-create'),link=$('#share-url');
-  let session=null,clean=null,epoch=0;
+  let session=null,clean=null,epoch=0,issued=null,expiryTimer;
   const owner=(body,signal)=>shareRequest('/api/shares',null,body,signal);
   const role=()=>sheet.querySelector('[name=share-role]:checked').value;
   const date=t=>new Date(t).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'});
@@ -25,8 +25,20 @@ function showSharedBar() {
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)void index()});
 
   function clearLink() {
-    link.value='';$('#share-created').hidden=true;
+    clearTimeout(expiryTimer);issued=null;
+    link.value='';$('#share-created').hidden=true;$('#share-link-info').textContent='';
   }
+  function checkExpiry() {
+    clearTimeout(expiryTimer);
+    if(!issued?.expires)return;
+    const remaining=issued.expires-Date.now();
+    if(remaining>0){
+      expiryTimer=setTimeout(checkExpiry,Math.min(remaining,2147483647));
+      return;
+    }
+    clearLink();note('Der angezeigte Link ist abgelaufen. Erstelle bei Bedarf einen neuen Link.');
+  }
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkExpiry()});
   function update() {
     const s=session;
     if(!s)return;
@@ -67,6 +79,7 @@ function showSharedBar() {
   function render(s,data) {
     s.data=data;s.rows=[];preview.replaceChildren();ack.checked=false;
     const existing=!!data.room;
+    if(issued&&!data.links.some(item=>item.id===issued.id))clearLink();
     epoch++;
     if(existing)sharedChats.add(s.chat.id);else sharedChats.delete(s.chat.id);
     showSharedBar();
@@ -90,6 +103,7 @@ function showSharedBar() {
       desc.textContent=(item.role==='view'?'Nur ansehen':'Mitarbeiten')+' · '+item.id.slice(0,6);
       end.textContent='Erstellt '+date(item.created)+' · '+(item.expires?'bis '+date(item.expires):'Unbefristet');
       desc.append(end);remove.type='button';remove.textContent='Widerrufen';
+      remove.setAttribute('aria-label','Link '+item.id.slice(0,6)+' widerrufen');
       remove.onclick=()=>modify(s,'revoke',item.id);
       row.append(desc,remove);list.append(row);
     }
@@ -113,16 +127,18 @@ function showSharedBar() {
     if(!await confirmRemoval(deleting?'Gemeinsamen Verlauf löschen?':'Link widerrufen?',
       deleting?'Alle Links, gemeinsamen Beiträge und geteilten Dateikopien werden gelöscht. Dein privater Chat bleibt erhalten.':
       'Alle Personen mit diesem Link verlieren den Zugriff. Bereits geladene Inhalte bleiben bei ihnen.',
-      deleting?'Verlauf löschen':'Widerrufen'))return;
+      deleting?'Verlauf löschen':'Widerrufen',s.ctl.signal))return;
     await run(s,async()=>{
       await owner({action,link:id,chat:s.chat.id,room:s.data.room},s.ctl.signal);
       if(session!==s)return;
-      clearLink();await load(s);if(session===s)note(deleting?'Gemeinsamer Verlauf gelöscht.':'Link widerrufen.');
+      if(deleting||issued?.id===id)clearLink();
+      await load(s);if(session===s)note(deleting?'Gemeinsamer Verlauf gelöscht.':'Link widerrufen.');
     });
   }
   $('#share-chat').onclick=()=>{
     const chat=chats.find(c=>c.id===editingChat?.id);
     if(!chat)return;
+    session?.ctl.abort();
     const s=session={chat,ctl:new AbortController(),rows:[]};
     sheet.querySelector('[name=share-role][value=view]').checked=true;
     sheet.querySelector('[name=share-ttl][value="168"]').checked=true;
@@ -133,12 +149,15 @@ function showSharedBar() {
     });
   };
   sheet.onclose=()=>{
+    if(sheet.open)return;
     session?.ctl.abort();session=null;clearLink();preview.replaceChildren();$('#share-links').replaceChildren();title.value='';
+    note('');
   };
   $('#share-back').onclick=()=>sheet.close();
   function selectionChanged(e) {
     if(e.target!==ack)ack.checked=false;
-    note('');update();
+    note(issued&&['share-role','share-ttl'].includes(e.target?.name)?
+      'Die Auswahl gilt für den nächsten Link. Der angezeigte Link behält seine Rechte und Laufzeit.':'');update();
   }
   $('#share-options').onchange=selectionChanged;
   title.oninput=selectionChanged;
@@ -161,8 +180,12 @@ function showSharedBar() {
       clearLink();
       const result=await owner(body,s.ctl.signal);
       if(s!==session)return;
+      issued={id:result.id,expires:result.expires};
+      $('#share-link-info').textContent=(request.role==='view'?'Nur ansehen':'Mitarbeiten')+
+        ' · '+result.id.slice(0,6)+' · '+(result.expires?'bis '+date(result.expires):'Unbefristet');
       link.value=location.origin+'/geteilt#'+result.token;
       $('#share-created').hidden=false;ack.checked=false;
+      checkExpiry();
       sheet.querySelector('.sheet-body').scrollTop=0;
       link.focus();link.select();link.scrollLeft=0;
       note((request.role==='view'?'Leselink':'Mitarbeitslink')+' · '+result.id.slice(0,6)+' erstellt.');
@@ -170,8 +193,16 @@ function showSharedBar() {
     });
   };
   $('#share-copy').onclick=async()=>{
-    try{await navigator.clipboard.writeText(link.value);note('Link kopiert.')}
-    catch{link.focus();link.select();note('Link markiert. Du kannst ihn jetzt kopieren.')}
+    checkExpiry();
+    const current=issued;
+    if(!current||!link.value||!sheet.open)return;
+    try{
+      await navigator.clipboard.writeText(link.value);
+      if(issued===current&&sheet.open)note('Link kopiert.');
+    }catch{
+      if(issued!==current||!sheet.open)return;
+      link.focus();link.select();note('Link markiert. Du kannst ihn jetzt kopieren.');
+    }
   };
   async function openShared(chat,room) {
     if(!room||panel.open)return;
@@ -195,8 +226,8 @@ function showSharedBar() {
       const data=await owner({action:'manage',chat},AbortSignal.timeout(12000));
       if(curId!==chat)return;
       if(!data.room){sharedChats.delete(chat);showSharedBar();return}
-      openShared(chat,data.room);
-    }catch{button.textContent='Erneut öffnen'}
+      button.textContent='Gemeinsamen Verlauf öffnen';openShared(chat,data.room);
+    }catch{if(curId===chat)button.textContent='Erneut öffnen'}
     finally{button.disabled=false}
   };
 }

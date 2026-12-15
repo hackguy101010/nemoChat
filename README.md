@@ -166,6 +166,12 @@ Unter **Einstellungen → Tools** lassen sich zwei Funktionen getrennt einschalt
 
 Erinnerungen liegen in Cloudflare D1. Das ausgewählte Modell erhält bei aktivierter Funktion gespeicherte Notizen und angeforderte Dateiinformationen über Cloudflare. Originaldateien und lokale Kopien stehen nur im jeweiligen Browser zur Verfügung. Beim Ausschalten bleiben die Daten erhalten. Bereits versandte Nachrichten und Antworten bleiben beim Löschen einer Erinnerung unverändert. [Details und Grenzen](ROADMAP.md#langzeitgedächtnis-und-dateien--v250)
 
+## Chats teilen
+
+Öffne in der Chatliste **⋯ → Chat teilen**. Prüfe Titel, Texte und Anhänge, bevor du den Link erstellst. Jeder mit dem Link kann den gemeinsamen Verlauf lesen. Mit **Mitarbeiten** können Gäste auch schreiben und Nemo fragen.
+
+Neben **Kopieren** siehst du die tatsächlichen Rechte, die Kurzkennung und die Gültigkeit. Eine andere Auswahl gilt erst für den nächsten Link. Unter **Aktive Links** kannst du einzelne Links anhand der Kurzkennung widerrufen. Bereits heruntergeladene Kopien bleiben bei den Empfängern.
+
 ## Weitere Chatmodelle
 
 Im Modellmenü oben im Chat gibt es seit v23.11 auch **Mistral Large 4**, **Qwen4 35B**, **MiniMax M3.1 Flash** und **GLM-5.3 Flash** über den bestehenden NVIDIA-Zugang. Die Auswahl gilt für die nächste Nachricht auf diesem Gerät. Bei Bildanhängen verwenden diese vier Einträge das NVIDIA-Bildmodell.

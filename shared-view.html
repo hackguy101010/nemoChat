@@ -14,6 +14,8 @@
 #shared-surface header button{display:grid;place-items:center;min-width:40px;padding:8px}
 #shared-surface header svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 #shared-surface button:hover{border-color:var(--aqua)}
+#shared-surface :is(button,input,textarea):focus-visible{outline:2px solid var(--aqua);outline-offset:2px}
+#shared-surface header button:disabled svg{opacity:.7}
 #shared-surface button:disabled{opacity:.55;cursor:default}
 #shared-log{overflow:auto;flex:1;overscroll-behavior:contain}
 #shared-log>div{max-width:820px;margin:auto;padding:14px}
@@ -35,7 +37,14 @@
 #shared-surface label{display:flex;align-items:center;gap:7px;font:14px system-ui;cursor:pointer;margin:0}
 #shared-surface input{width:17px;height:17px;accent-color:var(--aqua)}
 #shared-state{margin:4px 0;overflow-wrap:anywhere}
-#shared-state[data-error]{color:#cc4d44}
+#shared-state[data-error]{color:light-dark(#b42318,#ff948b)}
+@media(max-width:480px){
+  #shared-surface :is(header,footer){padding-inline:12px}
+  #shared-log>div{padding:8px 12px}
+  #shared-stream article{max-width:96%;padding:10px 12px}
+  #shared-files button{max-width:100%;text-align:left}
+  #shared-surface header{gap:8px}
+}
 #shared-dialog #shared-surface{height:min(820px,89dvh)}
 </style>
 <section id="shared-surface" aria-label="Gemeinsamer Chat">

@@ -15,7 +15,7 @@ function mountShared(call,close) {
   const title=find('#shared-title'),stream=find('#shared-stream'),files=find('#shared-files'),log=find('#shared-log');
   const compose=find('#shared-compose'),state=find('#shared-state'),input=find('textarea'),form=find('form'),reload=find('#shared-reload');
   const life=new AbortController(),signal=life.signal;
-  let rev=null,reading=false,sending=false,hint='',expired=false;
+  let rev=null,reading=null,sending=false,hint='',expired=false,readFailed=false;
   title.textContent='Gemeinsamer Verlauf';
   stream.replaceChildren();files.replaceChildren();input.value='';compose.hidden=true;
   find('#shared-access').textContent='Nemo Chat · Geteilt';
@@ -27,7 +27,7 @@ function mountShared(call,close) {
     state.textContent=text;state.toggleAttribute('data-error',error);
   }
   function report(error) {
-    if (signal.aborted) return;
+    if (signal.aborted||expired) return;
     if (error.status===404||error.status===401) {
       expired=true;compose.hidden=true;reload.disabled=true;
       title.textContent='Zugriff beendet';stream.replaceChildren();files.replaceChildren();
@@ -69,18 +69,28 @@ function mountShared(call,close) {
       article.append(label,text);stream.append(article);
     }
     rev=data.rev;
-    if (near) log.scrollTop=log.scrollHeight;
+    if (near) {
+      log.scrollTop=log.scrollHeight;
+      const last=stream.lastElementChild;
+      if(last&&last.offsetHeight>log.clientHeight)
+        log.scrollTop+=last.getBoundingClientRect().top-log.getBoundingClientRect().top-10;
+    }
   }
   async function read(manual=false) {
     if (reading||sending||expired||signal.aborted) return;
-    reading=true;
+    const current=reading=new AbortController();
+    reload.disabled=true;
     try {
-      const data=await call({action:'read',rev},signal);
-      if (expired||signal.aborted||sending||data.rev<rev) return;
+      const data=await call({action:'read',rev},AbortSignal.any([signal,current.signal]));
+      if (reading!==current||expired||signal.aborted||sending||data.rev<rev) return;
       if (!data.unchanged) display(data);
-      if(manual||!state.hasAttribute('data-error'))note(hint);
-    } catch(error) {report(error)}
-    finally {reading=false}
+      if(manual||readFailed||!state.hasAttribute('data-error'))note(hint);
+      readFailed=false;
+    } catch(error) {
+      if(reading===current){readFailed=true;report(error)}
+    } finally {
+      if(reading===current&&!signal.aborted){reading=null;reload.disabled=expired}
+    }
   }
   reload.onclick=()=>read(true);
   input.addEventListener('invalid',event=>{
@@ -95,6 +105,9 @@ function mountShared(call,close) {
     e.preventDefault();
     if (sending||expired||signal.aborted||compose.hidden||!input.value.trim()) return;
     const ai=find('#shared-ai').checked;
+    // An older poll cannot confirm a write. Release its slot so the send
+    // always gets an immediate, fresh read, even on a slow connection.
+    reading?.abort();reading=null;readFailed=false;reload.disabled=true;
     sending=true;input.readOnly=true;find('[type=submit]').disabled=true;
     note(ai?'Nemo antwortet …':'Nachricht wird gesendet …');
     try {
@@ -116,6 +129,7 @@ function mountShared(call,close) {
   void read();
   return ()=>{
     life.abort();clearInterval(timer);stream.replaceChildren();files.replaceChildren();
+    title.textContent='Gemeinsamer Verlauf';state.textContent='';find('#shared-access').textContent='Nemo Chat';
     compose.hidden=true;input.value='';form.onsubmit=input.onkeydown=reload.onclick=null;
   };
 }
