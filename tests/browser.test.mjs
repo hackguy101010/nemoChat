@@ -5695,11 +5695,14 @@ async function agentFixture(t,model=()=>({text:'Fertig',done:true})){
   env.NVIDIA_API_KEY='local-only';
   env.TAVILY_API_KEY='local-only';
   const calls=[],queries=[],pages=[],models=[];
+  const place={type:'Point',coordinates:[13.74,51.05]};
   env.BROWSER={quickAction:async(method,options)=>{
     pages.push(options.url);
     return Response.json({success:true,result:'# Test\n\n'+'Langer Testauszug mit Quellen. '.repeat(60)});
   }};
   t.mock.method(globalThis,'fetch',async(url,init)=>{
+    if(url instanceof URL&&url.hostname==='photon.komoot.io')return Response.json({
+      features:[{geometry:place,properties:{name:'Dresden',type:'city'}}]});
     const payload=JSON.parse(init.body);
     if(url==='https://api.tavily.com/search'){
       queries.push(payload.query);
@@ -5957,7 +5960,8 @@ test('Agent workspace fences concurrent claims and drops results after stop or r
 });
 
 test('Agent workspace in Chromium keeps the chat draft, checks grants, recalls notes and fits mobile',async t=>{
-  const fixture=await agentFixture(t,data=>data.goal.startsWith('Prüfe,')?{suggestion:'Formuliere die Einladung.'}:
+  const fixture=await agentFixture(t,data=>data.planning?{actions:[data.goal==='Stadt finden'?{tool:'search',query:'Dresden'}:{tool:'folder'}]}:
+    data.goal.startsWith('Prüfe,')?{suggestion:'Formuliere die Einladung.'}:
     {text:'**Fertig**\n\n<img src=x onerror=alert(1)>',notes:'Nächster Termin',done:true});
   const id=await fixture.project('Reise','Details');
   const {page}=await openChat(t);
@@ -5971,7 +5975,7 @@ test('Agent workspace in Chromium keeps the chat draft, checks grants, recalls n
   await el('save-memory').click();
   await el('notebook').waitFor({state:'hidden'});
   await el('text').fill('Stadt finden');
-  await el('tool').selectOption('search');await el('target').fill('Dresden');
+  assert.equal(await frame.locator('#composer select,#composer input,#folder').count(),0);
   await el('send').click();
   await el('permission').waitFor();
   assert.deepEqual(fixture.queries,[]);
@@ -5988,14 +5992,18 @@ test('Agent workspace in Chromium keeps the chat draft, checks grants, recalls n
   await frame.locator('#found .user').waitFor();
   await frame.locator('#history [data-close]').click();
   await frame.locator('#notebook [data-close]').click();
-  await el('folder').click();
-  await frame.locator('[data-local=once]').click();
+  await el('text').fill('Lies die lokale Datei');
+  await el('send').click();
+  await el('permission').waitFor();
+  await frame.locator('[data-scope=once]').click();
   await el('picker').waitFor();
   await el('file').setInputFiles({name:'plan.md',mimeType:'text/plain',buffer:Buffer.from('Beispiel')});
-  await el('attach').click();
-  assert.match(await el('filename').textContent(),/plan.md/);
+  await el('excerpt').waitFor();
+  assert.match(await el('excerpt').textContent(),/plan.md/);
   assert.doesNotMatch(JSON.stringify(fixture.calls),/Beispiel/);
-  await el('remove').click();
+  await el('attach').click();
+  await frame.locator('article.answer strong').nth(1).waitFor();
+  assert.match(fixture.calls.at(-1).context.sources.folder,/Beispiel/);
   await el('text').fill('Agententwurf');
   await el('space').selectOption(id);
   await el('intro').waitFor();
@@ -6005,10 +6013,10 @@ test('Agent workspace in Chromium keeps the chat draft, checks grants, recalls n
   await frame.locator('[data-scope=agent]').click();
   await el('proposal').waitFor();
   await el('adopt').click();
-  assert.equal(await el('mode').inputValue(),'6');
-  assert.equal(fixture.calls.length,2);
+  assert.equal(await el('text').inputValue(),'Formuliere die Einladung.');
+  assert.equal(fixture.calls.length,5);
   await el('space').selectOption('personal');
-  await frame.locator('article.answer strong').waitFor();
+  await frame.locator('article.answer strong').nth(1).waitFor();
   assert.equal(await el('text').inputValue(),'Agententwurf');
   await page.setViewportSize({width:320,height:680});
   await el('settings').click();
@@ -6017,4 +6025,160 @@ test('Agent workspace in Chromium keeps the chat draft, checks grants, recalls n
   await el('back').click();
   await page.locator('#t').waitFor();
   assert.equal(await page.inputValue('#t'),'Chatentwurf');
+});
+
+test('Agent plans only permitted tools, runs them once after all approvals and stores output in its space',async t=>{
+  const {env,get,send,post,project,calls,queries,tick}=await agentFixture(t,d=>d.planning?{limit:50,actions:[
+    {tool:'gmail'},{tool:'project'},{tool:'ssh',action:'install_package'},{tool:'not_a_tool'},
+    {tool:'search',query:'Dresden'},{tool:'search',query:'zweite Suche'},{tool:'image',prompt:'Sonne'},
+    {tool:'map',place:'Dresden'},{tool:'team',parts:['Erkläre die Lage']},
+  ]}:{text:'Fertig',done:true,actions:[{tool:'gmail'}]});
+  const prompts=[];
+  env.AI={run:async(_,args)=>{prompts.push(args.prompt);return {image:'/9j/AAAA'}}};
+  let row=await post(await get(),'settings',{permissions:{gmail:'block',map:'always',team:'always'},watch:0});
+  row=await send(row,'Recherchiere Dresden',{tool:'auto'});
+  assert.equal(row.job.planning,true);
+  await tick(Date.now()+1);
+  row=await get();
+  assert.deepEqual(row.job.tools,['search','image','map','team']);
+  assert.equal(row.job.limit,1);
+  assert.equal(row.job.target,'Dresden');
+  row=await post(row,'approve',{tool:'search',scope:'once'});
+  await tick(Date.now()+1000);
+  assert.deepEqual(queries,[]);assert.deepEqual(prompts,[]);
+  row=await post(row,'approve',{tool:'image',scope:'agent'});
+  await post(row,'advance');
+  row=await get();
+  assert.equal(row.job,null);
+  assert.deepEqual(queries,['Dresden']);assert.deepEqual(prompts,['Sonne']);
+  assert.equal(calls.at(-1).context.sources.team[0].text,'Fertig');
+  assert.match(calls.at(-1).context.sources.search.text,/Fremder Text/);
+  const entry=row.entries.at(-1);
+  assert.equal(entry.tools,'search,image,map,team');
+  assert.equal(JSON.parse(entry.places)[0].title,'Dresden');
+  assert.equal(entry.hasImage,1);assert.equal(entry.image,undefined);
+  const query='&image='+entry.seq;
+  assert.equal((await get('personal',query)).image,'data:image/jpeg;base64,/9j/AAAA');
+  const id=await project('Zweiter Bereich','Test');
+  assert.equal((await get(id)).permissions.image,'ask');
+  assert.ok((await get(id,query)).error);
+  row=await post(row,'end');
+  assert.equal(row.permissions.image,'ask');assert.equal(row.permissions.map,'always');
+  await post(row,'clear');
+  assert.ok((await get('personal',query)).error);
+});
+
+test('Agent interactive grants are exclusive and reject stale, unrelated or replayed inputs',async t=>{
+  const {post,send,get,calls}=await agentFixture(t,d=>d.planning?{actions:[{tool:'drive'},{tool:'calendar'}]}:{text:'Ende'});
+  let row=await send(await get(),'Öffne Drive und meinen Kalender',{tool:'auto'});
+  await post(row,'advance');
+  row=await get();
+  const claim={key:row.job.key,tool:'drive'};
+  await post(row,'claim',claim,409);
+  row=await post(row,'approve',{scope:'once',tool:'drive'});
+  row=await post(row,'approve',{scope:'once',tool:'calendar'});
+  assert.equal(row.job.live,'drive');
+  await post(row,'input',{...claim,data:'vorzeitig'},409);
+  await post(row,'claim',claim);
+  await post(row,'claim',claim,409);
+  row=await get();
+  await post(row,'input',{...claim,tool:'calendar',data:'falsch'},409);
+  row=await post(row,'input',{...claim,data:'Testdatei'});
+  assert.equal(row.job.live,'calendar');
+  await post(row,'input',{...claim,data:'zweimal'},409);
+  await post(row,'claim',{...claim,tool:'calendar'});
+  const claimed=await get();
+  await post(row,'stop',{key:claim.key});
+  await post(claimed,'input',{...claim,tool:'calendar',data:'zu spät'},409);
+  assert.equal(calls.length,1);
+});
+
+test('Agent opens Gmail separately from chat settings and imports only the selected mail',async t=>{
+  const fixture=await agentFixture(t,d=>d.planning?{actions:[{tool:'gmail',query:'Workshop'}]}:{text:'Erledigt'});
+  const {page}=await openChat(t);
+  await fixture.route(page);
+  await page.route(base+'/api/gmail-config',r=>r.fulfill({json:{enabled:false}}));
+  await page.evaluate(()=>{cfg.plugins=false});
+  await page.click('#agent-open');
+  const frame=page.frameLocator('#agent-frame');
+  await frame.locator('#text').fill('Lies meine Workshop Mail');
+  await frame.locator('#send').click();
+  await frame.locator('#permission').waitFor();
+  assert.ok(await page.isHidden('#gmail-demo'));
+  await frame.locator('[data-scope=once]').click();
+  await page.click('#gmail-demo');
+  assert.equal(await page.inputValue('#gmail-query'),'Workshop');
+  await page.click('#gmail-list button');
+  await page.click('#gmail-add');
+  await frame.locator('article.answer').waitFor();
+  const result=fixture.calls.at(-1).context.sources.gmail;
+  assert.match(result,/Workshop in Dresden/);
+  assert.doesNotMatch(result,/Agenda für Montag/);
+  assert.equal(await page.evaluate(()=>cfg.plugins),false);
+  assert.equal((await fixture.get()).permissions.gmail,'ask');
+});
+
+test('Agent uses the supplied site in its own Cloud browser without importing chat grants',async t=>{
+  const fixture=await agentFixture(t,d=>d.planning?{actions:[{tool:'cloud',url:'https://ignored.example.org/'}]}:{text:'Erledigt'});
+  const {page}=await openChat(t);
+  await fixture.route(page);
+  const {bind,runs}=await cloudFixture(t);await bind(page);
+  await page.route(base+'/api/chat',r=>r.fulfill({json:{choices:[{message:{content:'{"action":"done","text":"Termin am Montag"}'}}]}}));
+  await page.click('#agent-open');
+  const frame=page.frameLocator('#agent-frame');
+  await frame.locator('#text').fill('Finde Veranstaltungen auf '+cloudStart.url);
+  await frame.locator('#send').click();
+  await frame.locator('[data-scope=once]').click();
+  await frame.locator('article.answer').waitFor();
+  assert.equal(runs.length,1);
+  assert.match(fixture.calls.at(-1).context.sources.cloud,/Termin am Montag/);
+  assert.doesNotMatch(fixture.calls.at(-1).context.sources.cloud,/CF-session|private-link|base64|ignored.example/);
+});
+
+test('Agent can reopen its map for measurement and requires fresh confirmation for Python',async t=>{
+  const fixture=await agentFixture(t,d=>d.planning?{actions:[d.goal==='Dresden'?{tool:'map',place:'Dresden'}:
+    d.goal==='Messmodus'?{tool:'mapView',action:'measure'}:{tool:'python',code:'print(42)'}]}:{text:'Erledigt'});
+  const {page}=await openChat(t);await fixture.route(page);
+  await page.click('#agent-open');
+  const frame=page.frameLocator('#agent-frame');
+  const send=async text=>{
+    await frame.locator('#text').fill(text);
+    await frame.locator('#send').click();
+    await frame.locator('[data-scope=once]').click();
+  };
+  await send('Dresden');
+  await frame.locator('article.answer button').waitFor();
+  await send('Messmodus');
+  await frame.frameLocator('#map iframe').locator('#measure-panel').waitFor();
+  await frame.locator('#map [data-close]').click();
+  await frame.locator('article.answer').nth(1).waitFor();
+  assert.match(fixture.calls.at(-1).context.sources.mapView,/measure/);
+  await send('Nutze Python');
+  await page.locator('#notice-dialog[open]').waitFor();
+  assert.match(await page.locator('#notice-info').textContent(),/print\(42\)/);
+  await page.click('#notice-cancel');
+  await frame.locator('article.notice').waitFor();
+  assert.equal((await fixture.get()).job,null);
+  assert.equal(fixture.calls.length,5);
+});
+
+test('Agent waits for both memory grants and honors a disabled file archive',async t=>{
+  const fixture=await agentFixture(t,d=>d.planning?{actions:[{tool:'memory'},{tool:'files'}]}:{text:'Erledigt'});
+  const {page}=await openChat(t);await fixture.route(page);
+  let asked=0;
+  await page.route(base+'/api/memories*',r=>{asked++;return r.fulfill({json:{items:[{text:'Farbe Grün'}]}})});
+  await page.evaluate(()=>Object.assign(cfg,{memoryEnabled:true,fileMemoryEnabled:false}));
+  await page.click('#agent-open');
+  const frame=page.frameLocator('#agent-frame');
+  await frame.locator('#text').fill('Nimm die gespeicherten Erinnerungen und liste Dateien aus allen Chats.');
+  await frame.locator('#send').click();
+  await frame.locator('[data-scope=once]').click();
+  await frame.locator('#permission-title').getByText(/Dateien anderer/).waitFor();
+  assert.equal(asked,0);
+  await frame.locator('[data-scope=once]').click();
+  await frame.locator('article.answer').waitFor();
+  assert.equal(asked,1);
+  const {memory,files}=fixture.calls.at(-1).context.sources;
+  assert.match(memory,/Farbe Grün/);
+  assert.match(files,/deaktiviert/);
 });

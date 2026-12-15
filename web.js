@@ -105,7 +105,7 @@ async function privatePage(req,env,content){
     'cross-origin-resource-policy':'same-origin',
     'permissions-policy':'camera=(), geolocation=(), payment=(), usb=(), serial=(), microphone=(self)',
     'content-security-policy':(content===chatHtml?"frame-ancestors 'none'":"frame-ancestors 'self'")+"; base-uri 'none'; object-src 'none'"};
-  if(content===agentPage)headers['content-security-policy']="default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'self'; object-src 'none'; base-uri 'none'; form-action 'none'";
+  if(content===agentPage)headers['content-security-policy']="default-src 'none'; img-src data:; frame-src 'self'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'self'; object-src 'none'; base-uri 'none'; form-action 'none'";
   if(!active)headers['content-security-policy']="default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
   return new Response(active?content:loginPage,{headers});
 }

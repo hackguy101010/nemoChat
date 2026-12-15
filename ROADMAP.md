@@ -4,10 +4,13 @@
 
 Stand 15. Dezember 2026 · Diese Übersicht enthält geplante Erweiterungen und bereits umgesetzte Punkte. Reihenfolge und Versionsnummern sind offen. Die [offenen Praxistests](OFFENE_ARBEITEN.md) bleiben separat erfasst.
 
-### Eigenständiger KI-Agent · v27.0
+### Eigenständiger KI-Agent · v27.2
+
+- [x] **Automatische Werkzeugwahl · v27.2.** Im Agentenchat nur das Ziel eingeben. Der Agent plant Werkzeuge, Plugins und Schrittzahl. Eigene Freigaben je Funktion und Bereich verwalten. Serveraktionen im Hintergrund ausführen und für lokale Schritte oder Konten auf den geöffneten Agenten warten.
+- [ ] Folgeaufrufe für komplexe Recherchen prüfen. Derzeit werden pro Auftrag bis zu fünf verschiedene Werkzeuge vor dem Lesen fremder Inhalte eingeplant.
 
 - [x] **Automatische Modellwahl · v27.1.** Je Schritt eines von sechs NVIDIA-Textmodellen passend zur Arbeitsart wählen, bei Ausfällen ein Ersatzmodell versuchen und das verwendete Modell im Verlauf anzeigen.
-- [x] Eigener Eintrag neben Chats und Projekten mit [Anleitung](README.md#ki-agent--v270). Persönlicher Bereich und ein unabhängiger Verlauf je Projekt.
+- [x] Eigener Eintrag neben Chats und Projekten mit [Anleitung](README.md#ki-agent--v272). Persönlicher Bereich und ein unabhängiger Verlauf je Projekt.
 - [x] Aufträge im Hintergrund mit gespeicherten Zwischenergebnissen, begrenzter Schrittzahl und Stopp. Offene Freigaben blockieren die Ausführung.
 - [x] Regelmäßige, abschaltbare Prüfungen auf offene Aufgaben und Fristen. Vorschläge als bearbeitbaren Entwurf anbieten. Neue Ergebnisse und Rückfragen in der Seitenleiste anzeigen.
 - [x] Eigene, serverseitig geprüfte Regeln für Projektkontext, Websuche, Browser und den Versand lokal ausgewählter Textauszüge. Einmal, bis zum Einsatzende, dauerhaft oder gesperrt.

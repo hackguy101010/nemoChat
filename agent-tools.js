@@ -1,0 +1,142 @@
+import { agentCompletion } from './agent-model.js';
+import { createChatTools } from './shared-tools.js';
+import { cleanProductText, productProblem } from './browser-reader.js';
+import { toolRoutes } from './tool-routes.js';
+
+// Registry and grants belong exclusively to the agent space. Input from the
+// planner is filtered here before a request is shown or a service is called.
+export const catalog={
+  project:['Projektkontext','Projektfakten und bis zu sechs Dateiauszüge für NVIDIA. Keine Projektchats.'],
+  search:['Websuche','Suchbegriff an Tavily.'],
+  browser:['Links lesen','Cloudflare liest direkt verlinkte Artikel oder Produktseiten.'],
+  wiki:['Wikipedia','Suchbegriff über den Lesebrowser an Wikipedia.'],
+  price:['Preisvergleich','Produktname an die Preisportale über Cloudflare.'],
+  map:['Karte und Entfernung','Ein oder zwei öffentliche Orte an die Ortssuche.'],
+  mapView:['Kartenansicht','Letzte Karte dieses Agenten öffnen und die Ansicht ändern. Kartenkacheln kommen von OpenStreetMap.'],
+  weather:['Wetter','Ort und Zeit für die Wettervorhersage an die Orts- und Wetterdienste.'],
+  traffic:['Verkehr','Straße oder Strecke an die Karten- und Verkehrsdienste.'],
+  learn:['Microsoft Learn','Frage an die Microsoft-Dokumentation.'],
+  cloudflare:['Cloudflare Docs','Frage an die Cloudflare-Dokumentation.'],
+  deepwiki:['DeepWiki','Öffentlicher GitHub-Link aus dem Auftrag und Frage an DeepWiki.'],
+  image:['Bild erzeugen','Beschreibung an Cloudflare Workers AI.'],
+  team:['Subagenten','Bis zu drei Teilaufträge an NVIDIA ohne eigene Werkzeuge.'],
+  memory:['Chat-Erinnerungen','Gespeicherte persönliche Erinnerungen und ggf. Projektnotizen bei eingeschaltetem Chat-Gedächtnis.'],
+  files:['Dateien anderer Chats','Bei aktiviertem Dateigedächtnis auch aus anderen Projekten auf diesem Gerät. Dateiliste oder Auszüge ausdrücklich genannter Dateien.'],
+  folder:['Lokale Ordner','Eine selbst gewählte Textdatei mit Vorschau. Kein Schreibzugriff.'],
+  github:['GitHub','Verlinktes Repository lesen oder Dateien im GitHub-Dialog auswählen.'],
+  gmail:['Gmail','Eine E-Mail im Gmail-Dialog auswählen. Kein Versand.'],
+  calendar:['Google Kalender','Termine im Kalenderdialog auswählen.'],
+  drive:['Google Drive','Datei im Google-Dialog auswählen.'],
+  ssh:['SSH-Leseabfragen','Systembericht oder freigegebene Versionsabfrage am gekoppelten Rechner.'],
+  python:['Python','Python im geöffneten Browser in einer eigenen Sitzung ausführen.'],
+  cloud:['Cloud-Browser','Im geöffneten Browser eine angegebene Website bedienen. Aktionen einzeln bestätigen.']
+};
+export const keys=Object.keys(catalog);
+export const interactive=['mapView','memory','files','folder','github','gmail','calendar','drive','ssh','python','cloud'];
+const publicNames={search:'web_search',browser:'read_linked_pages',wiki:'search_wikipedia',price:'compare_product_prices',
+  weather:'get_outlook',traffic:'get_outlook',learn:'search_microsoft_learn',cloudflare:'search_cloudflare_docs',
+  deepwiki:'ask_deepwiki',image:'generate_image',map:'search_places'};
+const toolsFor=env=>createChatTools({
+  nemoFetch:(path,init)=>toolRoutes.request(path.slice(4),init,env),
+  ph:()=>{},loadCap:()=>!!env.TAVILY_API_KEY,enabled:()=>true,
+  cleanProductText,productProblem,okImg:url=>/^data:image\/(jpeg|png);base64,/.test(url)
+});
+const trim=(v,n=400)=>typeof v==='string'?v.trim().slice(0,n):'';
+const views=['focus_a','focus_b','overview','zoom_in','zoom_out','north','south','east','west','measure','end_measure'];
+const readonly=['status','git_version','python_version','node_version','ffmpeg_version','pandoc_version','timezone'];
+function parameters(key,raw,goal,tools){
+  const q=trim(raw.query),to=trim(raw.to,100);
+  if(['weather','traffic','map'].includes(key)){
+    const place=trim(raw.place||q,100);
+    if(!place)return;
+    if(key==='map')return to?{from:place,to}:{query:place};
+    const args={kind:key,place,to};
+    if(Number.isInteger(raw.day)&&raw.day>=0&&raw.day<=6)args.day=raw.day;
+    if(Number.isInteger(raw.hour)&&raw.hour>=0&&raw.hour<=23)args.hour=raw.hour;
+    return args;
+  }
+  if(key==='mapView')return views.includes(raw.action)?{action:raw.action}:null;
+  if(key==='image')return {prompt:trim(raw.prompt||q||goal,2000)};
+  if(key==='python')return trim(raw.code,6000)?{code:trim(raw.code,6000)}:null;
+  if(key==='ssh')return readonly.includes(raw.action)?{action:raw.action}:null;
+  if(key==='team'){
+    const parts=Array.isArray(raw.parts)?raw.parts.slice(0,3).map(p=>trim(p,900)).filter(Boolean):[];
+    return parts.length?{parts}:null;
+  }
+  if(key==='browser'||key==='cloud'){
+    const links=tools.browserLinks(goal);
+    if(key==='browser'&&(!links.length||links.length>2))return;
+    if(key==='cloud'&&links.length>1)return;
+    return {links:links.slice(0,2)};
+  }
+  if(key==='github'||key==='deepwiki'){
+    const repo=tools.linkedRepository(tools.browserLinks(goal));
+    if(key==='deepwiki'&&!repo)return;
+    return key==='github'?{repo}:{repo,query:q};
+  }
+  if(key==='gmail')return {query:q&&goal.includes(q)?q:''};
+  if(key==='calendar'){
+    const date=v=>/^\d{4}-\d\d-\d\d$/.test(v)&&goal.includes(v)?v:'';
+    return {from:date(trim(raw.from)),to:date(to)};
+  }
+  if(['memory','files','folder','drive','project'].includes(key))return {};
+  return q?{query:q}:null;
+}
+export async function planTools(env,row,active){
+  const {job:j,permissions}=row.state;
+  const possible=keys.filter(k=>permissions[k]!=='block'&&(k!=='project'||row.id!=='personal'));
+  const system=`Wähle die passenden Werkzeuge für Nemos KI-Agenten. Plane nur für den aktuellen Nutzerauftrag. Antworte ausschließlich als JSON:
+{"actions":[{"tool":"search","query":"Dresden"}],"limit":1}. Keine Aktionen nötig: actions ist []. limit ist 1 für eine Antwort, 3, 6 oder 12 für komplexe Aufgaben.
+Wähle nur notwendige Werkzeuge, höchstens fünf, jedes einmal. Niemals für verneinte oder nur erklärte Aktionen. Alle Parameter gehen an die jeweiligen Dienste. Keine Geheimnisse, privaten Inhalte oder Kontodaten in öffentlichen Suchanfragen. Keine URLs erfinden. Verwende nur Schlüssel aus der folgenden Liste:
+`+possible.map(k=>k+' = '+catalog[k][0]).join('\n')+`
+search, wiki, price, learn, cloudflare, deepwiki brauchen query. map, traffic und weather brauchen place und optional to, day (0 bis 6 ab heute), hour (0 bis 23). mapView nur für die bestehende letzte Karte mit action aus ${views.join(', ')}. image braucht prompt. team braucht parts als Liste von bis zu drei kurzen Teilaufträgen. python braucht ausführbaren Python-Code in code ohne Netzwerk, Datei- oder Systemzugriff. ssh braucht action aus `+readonly.join(', ')+`. gmail optional query wörtlich aus dem Auftrag. calendar optional from und to als Datum YYYY-MM-DD. browser liest direkte Artikel-Links. cloud für interaktive Navigation. memory für gespeicherte Erinnerungen aus normalen Chats, files für frühere Dateianhänge aus Chats. memory, files, github, folder, drive, project, cloud und browser brauchen keine Parameter. Projektkontext nur bei Projektbezug. Persönliche Dienste nur auf ausdrücklichen Wunsch. Kein Werkzeug darf selbst weitere Werkzeuge anfordern.`;
+  const planner={...j,profile:'brief'};
+  const {result}=await agentCompletion(env,planner,[{role:'system',content:system},{role:'user',content:JSON.stringify({goal:j.goal,planning:true})}],active);
+  if(planner.unavailable)j.unavailable=planner.unavailable;
+  const actions=[],tools=toolsFor(env);
+  for(const raw of result.actions){
+    const key=raw?.tool;
+    if(!possible.includes(key)||actions.some(a=>a.key===key))continue;
+    if(['mapView','map'].includes(key)&&actions.some(a=>['mapView','map'].includes(a.key)))continue;
+    const args=parameters(key,raw,j.goal,tools);
+    if(!args)continue;
+    actions.push({key,args});
+    if(actions.length===5)break;
+  }
+  j.actions=actions;j.tools=actions.map(a=>a.key);
+  j.limit=[1,3,6,12].includes(result.limit)?result.limit:1;
+  j.planning=false;
+}
+
+export async function publicSources(env,j,active){
+  const tools=toolsFor(env),data={},signal=AbortSignal.timeout(90000);
+  for(const {key,args} of j.actions){
+    if(key==='project'||interactive.includes(key))continue;
+    if(!await active())throw Error('Auftrag beendet');
+    if(signal.aborted){data[key]={error:'Zeitlimit erreicht'};continue}
+    if(key==='team'){
+      data.team=await Promise.all(args.parts.map(async goal=>{
+        try{
+          const answer=await agentCompletion(env,{goal,tools:[],limit:1,step:0},[
+            {role:'system',content:'Bearbeite nur den Teilauftrag ohne Werkzeuge. Antworte als JSON {"text":"Beitrag","done":true}.'},
+            {role:'user',content:JSON.stringify({goal})}],active);
+          return {goal,model:answer.model,text:answer.result.text.slice(0,3000)};
+        }catch{return {goal,error:'Kein Ergebnis'}}
+      }));
+      continue;
+    }
+    const a={steps:[],images:[],sources:[]};
+    const name=key==='map'&&args.to?'compare_places':publicNames[key];
+    try{
+      const answer=await tools.runPublicTool({function:{name}},args,a,()=>{},signal,{message:{content:j.goal}});
+      data[key]={text:String(answer).slice(0,7000),sources:a.sources.slice(0,6).map(s=>({title:s.title,url:s.url}))};
+      if(a.images[0]){
+        if(a.images[0].length>1600000)throw Error();
+        j.image=a.images[0];
+      }
+      if(key==='map')j.places=a.sources.filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon))
+        .slice(0,args.to?2:1).map(({title,lat,lon,area})=>({title,lat,lon,area:!!area}));
+    }catch{data[key]={error:'Werkzeug nicht verfügbar. Keine Ergebnisse erfinden.'}}
+  }
+  return data;
+}

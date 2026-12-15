@@ -33,13 +33,14 @@ export function selection(job){
   return {preferred,primary,second};
 }
 
-function decode(raw,check,final){
+function decode(raw,check,final,planning){
   const text=raw.replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'').trim();
   let result;
   try{result=JSON.parse(text)}catch{
-    if(final&&!check&&text&&!/^[{\[]/.test(text))return {text,done:true};
+    if(final&&!planning&&!check&&text&&!/^[{\[]/.test(text))return {text,done:true};
     return null;
   }
+  if(planning)return Array.isArray(result?.actions)?result:null;
   if(check)return result?.suggestion===null||typeof result?.suggestion==='string'&&result.suggestion.length<=900?result:null;
   return typeof result?.text==='string'&&result.text.trim()?result:null;
 }
@@ -73,7 +74,7 @@ export async function agentCompletion(env,job,messages,active){
       if(typeof content!=='string'||choice.finish_reason==='length')continue;
       const raw=content.split('</think>').at(-1).trim();
       if(!raw||raw.startsWith('<think>'))continue;
-      const result=decode(raw,check,model===second);
+      const result=decode(raw,check,model===second,job.planning);
       if(result){
         if(model===second)job.unavailable=[...new Set([...(job.unavailable||[]),primary.id])];
         const reason=model===preferred?model.reason:'Ersatz für '+preferred.name+' · '+preferred.reason;

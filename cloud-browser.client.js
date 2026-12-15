@@ -9,14 +9,14 @@ const cloudWindow=(()=>{
   dialog.before(home);
   let current=null;
   function mount(){
-    if(!current?.resolve)return;
+    if(!current?.resolve||current.agent?.standalone)return;
     const slot=$('#msgs [data-cloud-slot]');
     if(!slot||current.owner!==curId){finish();return}
     if(dialog.parentElement!==slot)slot.append(dialog);
     if(!dialog.open)dialog.show();
   }
   function follow(){
-    if(current?.resolve&&dialog.isConnected){
+    if(current?.resolve&&!current.agent?.standalone&&dialog.isConnected){
       const list=$('#msgs');
       if(!current.scrolled||list.scrollHeight-list.clientHeight-list.scrollTop<240){
         list.scrollTop=list.scrollHeight;current.scrolled=true;
@@ -103,6 +103,7 @@ const cloudWindow=(()=>{
     el('provider').textContent='Mit Auftrag erhält das Modell sichtbaren Text und Bedienelemente. Empfänger ist '+
       current.recipient+'. Passwörter gehören nur ins Anmeldefeld.';
     el('send').textContent=resolve?'Für Antwort freigeben':'In Chatentwurf übernehmen';
+    if(agent?.standalone){sync();dialog.showModal();void navigate();return}
     if(resolve){
       dialog.classList.add('cb-inline');mount();
       if(current){sync();void navigate()}
@@ -575,7 +576,9 @@ const cloudWindow=(()=>{
           // including links with script handlers. Scrolling stays automatic.
           if(type!=='fill'||!(target.privateField||personal(text)||result.private===true)){
             const detail=({fill:'Eingabe',enter:'Absenden',click:'Klick'})[type]+' · '+target.label+(type==='fill'?'\n'+text:'');
-            const approved=await assistant.confirmStep(s.agent,s.site,detail+(dest?'\n'+dest.href:''));
+            const info=detail+(dest?'\n'+dest.href:'');
+            const approved=s.agent.standalone?await showNotice('KI-Agent · '+s.site,info,'Einmal erlauben'):
+              await assistant.confirmStep(s.agent,s.site,info);
             if(!active())return;
             if(!approved)return stop('Nicht freigegeben. Bitte selbst übernehmen.');
           }
@@ -618,6 +621,12 @@ const cloudWindow=(()=>{
     upd();sig.throwIfAborted();
     return c.id===curId&&content?content:'Cloud-Browser abgebrochen. Keine weiteren Schritte ausführen.';
   }
+  fromChat.agent=async(goal,signal)=>{
+    const site=cloudSite({content:goal});
+    if(!site)return 'Bitte gib eine eindeutige Website an.';
+    const content=await new Promise(resolve=>open({message:goal,signal,model:ULTRA,resolve,site,agent:{standalone:true}}));
+    return content?.limit||content;
+  };
   fromChat.mount=mount;
   fromChat.leave=()=>{if(current?.resolve)finish()};
   return fromChat;

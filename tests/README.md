@@ -87,7 +87,9 @@ Die Tests prüfen den Freigabedialog mit Escape und Ablehnen, einmalige, chatbez
 
 Weitere Fälle prüfen die lokale Dateivorschau mit einem simulierten Ordnerhandle, frühere Erinnerungen ohne Übertragung alter Texte, lokale Projektvorschläge, Fristen, Subagenten, Plugin-Auswahl, SSH, Übernahme einer erneut geprüften Korrektur und den Erhalt eines Entwurfs bei fehlerhafter Prüfung. Die schmale Ansicht verwendet 320 Pixel Breite. Echte Betriebssystemdialoge, Cloudflare-Kontingente, angeschlossene Geräte und reale Modellantworten sind in diesen Tests nicht abgedeckt.
 
-## Eigener KI-Agent · v27.0
+## Eigener KI-Agent · v27.2
+
+Mit `node --test --test-name-pattern='Agent ' tests/browser.test.mjs` laufen auch die Tests der automatischen Planung. Sie prüfen gesperrte und unbekannte Werkzeuge, mehrfache Freigaben, die Trennung von Agent und Chat, veraltete Eingaben und die Speicherung von Karten und Bildern. Chromium verwendet eine Gmail-Beispielnachricht, einen lokalen Cloud-Browser und simulierte Kartendaten. Der Python-Test lehnt die konkrete Ausführung ab.
 
 Mit `node --test --test-name-pattern='Agent workspace|Routing runs|Routing requires|Routing keeps' tests/browser.test.mjs` lassen sich die Tests des KI-Agenten, des Zeitgebers und der privaten Routen gezielt ausführen. `npm test` prüft zusätzlich die bisherigen Funktionen.
 

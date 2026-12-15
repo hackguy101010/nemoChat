@@ -1,3 +1,4 @@
+import { catalog, keys, interactive, planTools, publicSources } from './agent-tools.js';
 import { validId } from './projects.js';
 import { articleUrl, readBrowserPage } from './browser-reader.js';
 import { search } from './task-model.js';
@@ -12,7 +13,11 @@ const str=(v,max)=>typeof v==='string'&&v.length<=max;
 const allowed=(s,k)=>['agent','always'].includes(s.permissions[k]);
 const pending=s=>s.job?.tools.find(k=>!allowed(s,k)&&!s.job.once.includes(k))||null;
 const validScope=v=>['once','agent','always'].includes(v);
-const keys=['project','search','browser','folder'];
+const live=s=>!s.job?.data&&!pending(s)&&s.job?.actions?.find(a=>interactive.includes(a.key)&&!Object.hasOwn(s.job.inputs||{},a.key));
+function schedule(s,now){
+  s.job.running=false;
+  s.job.due=pending(s)||live(s)?null:now;
+}
 function enqueue(s,job,now){
   s.job={...job,key:crypto.randomUUID(),once:[],step:0,next:'',running:false,due:now};
   if(pending(s))s.job.due=null;
@@ -29,8 +34,10 @@ function cancel(s){
 async function snapshot(db,row){
   const {id,rev,state:s,unread}=row,j=s.job;
   const job=j?{key:j.key,kind:j.kind,step:j.step,limit:j.limit,goal:j.goal,next:j.next,running:j.running,
-    target:j.target,plannedModel:selection(j).primary.name,pending:pending(s),tools:j.tools,due:j.due}:null;
-  return json({id,rev,permissions:s.permissions,folderUntil:s.folderUntil||0,watch:s.watch,
+    planning:!!j.planning,live:live(s)?.key,claimed:!!j.claimed,
+    target:j.actions?Object.values(j.actions.find(a=>a.key===pending(s))?.args||{}).filter(v=>v!==undefined&&v!=='').join(' · ').slice(0,6000):j.target,
+    plannedModel:j.planning?'MiniMax M3.1 Flash':selection(j).primary.name,pending:pending(s),tools:j.tools,due:j.due}:null;
+  return json({id,rev,catalog,permissions:s.permissions,folderUntil:s.folderUntil||0,watch:s.watch,
     nextCheck:s.nextCheck,lastCheck:s.lastCheck,suggestion:s.suggestion,job,
     pinned:s.pinned,notes:s.notes,remember:s.remember,unread:!!unread,...await history(db,id)});
 }
@@ -69,7 +76,14 @@ export async function handleAgent(req,env){
   const row=await getSpace(db,id,!input);
   if(!row)return error('Arbeitsbereich nicht verfügbar.',404);
   const s=row.state,now=Date.now();
+  for(const key of keys)s.permissions[key]??='ask';
   if(!input){
+    if(q.has('image')){
+      const seq=Number(q.get('image'));
+      if(!Number.isSafeInteger(seq)||seq<1)return error();
+      const found=await db.prepare('SELECT image FROM agent_outputs JOIN agent_entries USING(seq) WHERE space=? AND seq=?').bind(id,seq).first();
+      return found?.image?json(found):error('Bild nicht verfügbar.',404);
+    }
     if(q.has('before')){
       const before=Number(q.get('before'));
       if(!Number.isSafeInteger(before)||before<=0)return error();
@@ -95,11 +109,11 @@ export async function handleAgent(req,env){
       return json({ok:true});
     case 'settings': {
       const p=input.permissions;
-      if(!p||keys.some(k=>!['ask','agent','always','block'].includes(p[k]))||![0,1,6,24].includes(input.watch))return error();
-      if(input.watch&&id!=='personal'&&p.project==='block')return error('Projektzugriff ist gesperrt.');
+      if(!p||keys.some(k=>!['ask','agent','always','block'].includes(p[k]??s.permissions[k]))||![0,1,6,24].includes(input.watch))return error();
+      if(input.watch&&id!=='personal'&&(p.project??s.permissions.project)==='block')return error('Projektzugriff ist gesperrt.');
       if(s.job)entry=['notice','Auftrag wegen geänderter Freigaben beendet.'];
       s.job=null;
-      s.permissions=Object.fromEntries(keys.map(k=>[k,p[k]]));
+      s.permissions=Object.fromEntries(keys.map(k=>[k,p[k]??s.permissions[k]]));
       s.folderUntil=0;
       s.watch=input.watch;
       s.nextCheck=s.watch?now+s.watch*HOUR:null;
@@ -122,6 +136,13 @@ export async function handleAgent(req,env){
     case 'send': {
       const {text,limit,tool,target,project,file}=input;
       if(s.job)return error('Der Agent hat noch einen Auftrag.',409);
+      if(tool==='auto'){
+        if(!str(text,12000)||!text.trim()||file!==undefined)return error();
+        s.suggestion='';
+        enqueue(s,{kind:'work',planning:true,goal:text.trim(),tools:[],limit:1},now);
+        entry=['user',text.trim()];
+        break;
+      }
       if(!str(text,12000)||!text.trim()||![1,3,6,12].includes(limit)||!['none','search','browser'].includes(tool)||
           typeof project!=='boolean'||(project&&id==='personal'))return error();
       const tools=project?['project']:[];
@@ -145,7 +166,28 @@ export async function handleAgent(req,env){
       if(!k||k!==input.tool||!validScope(scope)||s.permissions[k]==='block')return error();
       if(scope==='once')s.job.once.push(k);
       else s.permissions[k]=scope;
-      if(!pending(s))s.job.due=now;
+      schedule(s,now);
+      break;
+    }
+    case 'claim': {
+      const action=live(s);
+      if(!action||action.key!==input.tool||s.job.claimed||s.job.key!==input.key)return stale();
+      if(action.key==='mapView'){
+        const last=await db.prepare('SELECT places FROM agent_outputs JOIN agent_entries USING(seq) WHERE space=? AND places IS NOT NULL ORDER BY seq DESC LIMIT 1').bind(id).first();
+        action.args.points=last?JSON.parse(last.places):[];
+      }
+      s.job.claimed=true;
+      if(!await save(db,row))return stale();
+      return json({rev:row.rev,action});
+    }
+    case 'input': {
+      const action=live(s);
+      if(!action||!s.job.claimed||action.key!==input.tool||s.job.key!==input.key)return stale();
+      if(!str(input.data,16000)||!input.data.trim())return error();
+      (s.job.inputs??={})[action.key]=input.data;
+      if(action.key==='mapView')delete action.args.points;
+      delete s.job.claimed;
+      schedule(s,now);
       break;
     }
     case 'deny':
@@ -194,6 +236,7 @@ Erkenne eine konkrete, aktuell hilfreiche nächste Aufgabe anhand offener Punkte
 Schlage höchstens einen kurzen, selbstständig verständlichen Arbeitsauftrag vor, ohne ihn auszuführen.
 Keine allgemeinen Tipps oder Wiederholungen. Wenn nichts sinnvoll ist, antworte {"suggestion":null}, sonst {"suggestion":"..."}.`;
   return system+`
+Die App hat vorab Werkzeuge ausgewählt. Verwende nur tatsächlich vorhandene Quellen aus context.sources. Bei fehlenden Ergebnissen erkläre das knapp. Erfinde keine Toolaufrufe und fordere keine Zugangsdaten an.
 Antworte als {"text":"Ergebnis als Markdown","done":true,"next":"","nextProfile":"","notes":"..."}.
 Nur falls ein weiterer Schritt nötig ist, wähle für nextProfile die passende Arbeitsart des NÄCHSTEN Schritts:
 plan (Planung oder Synthese), code (Programmieren), analyse (Recherche oder Berechnung), write (Formulieren oder Übersetzen), brief (Kurzfassung), check (Prüfung).
@@ -213,6 +256,7 @@ async function sources(env,row,active){
     data.files=(await env.DB.prepare(`SELECT name,substr(excerpt,1,1800) AS excerpt FROM project_files
       WHERE project_id=? ORDER BY created DESC,id LIMIT 6`).bind(row.id).all()).results;
   }
+  if(j.actions)return {...data,...j.inputs,...await publicSources(env,j,active)};
   if(j.tools.includes('search')&&await active()){
     data.search=JSON.stringify(await search(env,j.target)).slice(0,8000);
   }
@@ -239,7 +283,7 @@ async function advance(env,row,now){
     watchJob(row,now,true);
   }
   const j=s.job;
-  if(pending(s)){
+  if(pending(s)||live(s)){
     j.due=null;
     return save(db,row,{notify:true});
   }
@@ -249,15 +293,20 @@ async function advance(env,row,now){
     return save(db,row,{notify:true,entry:['notice','Zeitlimit erreicht. Bitte prüfe den letzten Stand und starte bei Bedarf erneut.']});
   }
   j.running=true;
-  j.due=now+4*60000;
+  j.due=now+(j.actions?6:4)*60000;
   if(!await save(db,row))return;
   const active=async()=>!!await db.prepare('SELECT 1 FROM agent_spaces WHERE id=? AND rev=?').bind(row.id,row.rev).first();
   let entry;
   try{
     if(!env.NVIDIA_API_KEY)throw Error();
+    if(j.planning){
+      await planTools(env,row,active);
+      schedule(s,now);
+      return save(db,row,{notify:!!pending(s)||!!live(s)});
+    }
     const history=await context(db,row,j.goal+' '+j.next);
     j.data??=await sources(env,row,active);
-    delete j.file;
+    delete j.file;delete j.inputs;
     const material={pinned:s.pinned,notes:s.remember?s.notes:'',...history,sources:j.data};
     if(j.previous)material.previousStep=j.previous;
     const check=j.kind==='check';
@@ -292,7 +341,10 @@ async function advance(env,row,now){
         if(s.watch)s.nextCheck=now+s.watch*HOUR;
       }
     }
-    if(entry&&output)entry.push(output.model,output.reason);
+    if(entry&&output){
+      entry.push(output.model,output.reason,j.step===1&&j.actions?{tools:j.tools,image:j.image,places:j.places}:null);
+      delete j.image;delete j.places;
+    }
   }catch{
     cancel(s);
     entry=['notice','Der Schritt ist fehlgeschlagen. Prüfe Dienst, Quelle und Modellzugang. Bisherige Ergebnisse bleiben erhalten.'+

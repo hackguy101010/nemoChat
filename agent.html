@@ -57,7 +57,12 @@ footer.wrap{padding-top:6px;padding-bottom:max(12px,env(safe-area-inset-bottom))
 #composer:focus-within{border-color:var(--accent)}
 textarea,input[type=text]{width:100%;resize:vertical}
 #text{min-height:54px;max-height:24vh;border:none;resize:none;outline:none;padding:6px;font-size:16px}
-#target{margin-bottom:6px}#send{margin-left:auto}
+article img{max-width:100%;height:auto;border-radius:12px}
+#permission-detail{max-height:28vh;overflow:auto;overflow-wrap:anywhere}
+#rights{overflow:auto;max-height:40dvh;padding-right:6px}
+#rights label{flex-wrap:wrap;gap:6px}
+#rights small{border-bottom:1px solid var(--edge);padding-bottom:8px}
+#composer .hint{flex:1;min-width:120px}#send{margin-left:auto}
 #composer .row{gap:6px}
 #composer button,#composer select{font-size:13px;padding:7px 9px}
 .between{justify-content:space-between}
@@ -77,6 +82,7 @@ dialog .actions{justify-content:flex-end}
   #bar{padding:7px 11px}#bar .grow{flex-basis:50%}.wrap{padding:10px 12px}#intro{margin-top:2vh;gap:10px}
   #composer button,#composer select{padding:6px;font-size:13px}#composer{padding:7px}dialog{padding:14px}
 }
+#map{width:min(980px,98vw)}#map iframe{width:100%;height:68dvh;border:none}
 </style>
 </head>
 <body>
@@ -98,14 +104,14 @@ dialog .actions{justify-content:flex-end}
     <p>Ich behalte unsere Ziele und Zwischenergebnisse im Blick. Wähle oben einen Bereich für persönliche Themen oder ein Projekt.</p>
     <button id="example"><b>Länger an einem Auftrag arbeiten</b>Ich kann über mehrere Schritte weiterarbeiten, auch wenn du Nemo schließt.</button>
     <button id="monitor"><b>Von mir aus Hilfe anbieten</b>Lege unter Freigaben fest, wann ich nach offenen Punkten sehen soll.</button>
-    <small>Hier gelten eigene Freigaben. Normale Chats bleiben getrennt. Nachrichten und Ergebnisse werden bei Cloudflare gespeichert und über NVIDIA verarbeitet. Das Modell kann bei jedem Schritt wechseln.</small>
+    <small>Hier gelten eigene Freigaben. Normale Chats bleiben getrennt. Nachrichten und Ergebnisse werden bei Cloudflare gespeichert und über NVIDIA verarbeitet. Ich wähle Modell, Werkzeuge und Schrittzahl selbst. Für persönliche Dienste und lokale Dateien brauche ich deine Mithilfe.</small>
   </section>
   <div id="timeline"></div>
   <div id="job" hidden></div>
   <section id="permission" class="card" hidden>
     <h3 id="permission-title"></h3><p id="permission-detail"></p>
-    <div class="row"><button data-scope="once" class="primary">Einmal freigeben</button><button data-scope="agent">Für Assistent freigeben</button><button data-scope="always">Für immer freigeben</button><button id="deny">Ablehnen</button></div>
-    <small>Einmal gilt für diesen Auftrag. Für Assistent gilt bis „Einsatz beenden“. Immer gilt bis zum Widerruf. Deine Wahl gilt für diese Funktion in diesem Bereich auf allen Geräten.</small>
+    <div class="row"><button data-scope="once" class="primary">Einmal freigeben</button><button data-scope="agent">Für Agenten freigeben</button><button data-scope="always">Für immer freigeben</button><button id="deny">Ablehnen</button></div>
+    <small>Einmal gilt für diesen Auftrag. Für Agenten gilt bis „Einsatz beenden“. Immer gilt bis zum Widerruf. Deine Wahl gilt für diese Funktion in diesem Bereich auf allen Geräten.</small>
   </section>
   <section id="proposal" class="card" hidden>
     <h3>Mein Vorschlag</h3><small id="suggestion-model"></small><p id="suggestion-text"></p>
@@ -115,23 +121,16 @@ dialog .actions{justify-content:flex-end}
 <footer class="wrap">
   <div id="error" role="alert"></div>
   <div id="composer">
-    <div id="attached" class="between" hidden><small id="filename"></small><button id="remove">Entfernen</button></div>
     <textarea id="text" rows="2" maxlength="12000" aria-label="Nachricht" placeholder="Schreib deinem Agenten …"></textarea>
-    <input type="text" id="target" aria-label="Suchbegriff oder Link" hidden>
     <div class="row">
-      <select id="mode" aria-label="Arbeitsdauer"><option value="1">Antwort</option><option value="3">Bis 3 Schritte</option><option value="6">Bis 6 Schritte</option><option value="12">Bis 12 Schritte</option></select>
-      <select id="tool" aria-label="Werkzeug"><option value="none">Ohne Tool</option><option value="search">Websuche</option><option value="browser">Browser</option></select>
-      <button id="folder">Ordner</button>
-      <label id="include" hidden><input type="checkbox" id="project" checked> Projekt</label>
+      <small class="hint">Modell und Werkzeuge automatisch · NVIDIA über Cloudflare</small>
       <button class="primary" id="send" disabled>Senden</button>
     </div>
-    <small class="hint">Automatische Modellwahl · NVIDIA-Cloud über Cloudflare</small>
-    <small id="tool-info" hidden></small>
   </div>
 </footer>
 <dialog id="options" aria-labelledby="opts-title">
   <div class="between"><h2 id="opts-title">Freigaben</h2><button data-close>Schließen</button></div>
-  <small>Nur für den ausgewählten KI-Agenten. Auf allen Geräten. „Für Assistent“ endet über „Einsatz beenden“. Eine Dauerfreigabe gilt bis zum Widerruf.</small>
+  <small>Nur für den ausgewählten KI-Agenten. Auf allen Geräten. „Für Agenten“ endet über „Einsatz beenden“. Eine Dauerfreigabe gilt bis zum Widerruf. Ergebnisse gehen über Cloudflare an NVIDIA. Separate Anmeldungen und Bestätigungen bleiben nötig.</small>
   <label class="between">Im Hintergrund prüfen<select id="interval"><option value="0">Aus</option><option value="1">Stündlich</option><option value="6">Alle 6 Stunden</option><option value="24">Täglich</option></select></label>
   <small>Prüft beim Einschalten und danach regelmäßig, auch bei geschlossenem Tab. Sendet bei Änderungen oder am nächsten Tag Kontext an NVIDIA. In Projekten werden dafür Projektfakten und Dateiauszüge angefragt. Vorschläge starten keine Aufträge.</small>
   <div id="rights"></div>
@@ -159,18 +158,17 @@ dialog .actions{justify-content:flex-end}
 </dialog>
 <dialog id="local" aria-labelledby="folder-title">
   <div class="between"><h2 id="folder-title">Lokale Textdatei</h2><button data-close>Abbrechen</button></div>
-  <small>Einmal gilt für eine Nachricht innerhalb von zehn Minuten. „Für Assistent“ gilt bis zum Ende des Einsatzes, „Immer“ bis zum Widerruf in diesem Bereich.</small>
-  <small>Nur du wählst die Datei aus. Kein Hintergrundzugriff auf deinen Rechner. Erst beim Senden geht der bestätigte Auszug an Cloudflare und NVIDIA.</small>
-  <div class="row" id="folder-permission"><button data-local="once">Einmal freigeben</button><button data-local="agent">Für Assistent freigeben</button><button data-local="always">Für immer freigeben</button></div>
-  <div class="row" id="picker" hidden><button id="pick-folder">Ordner wählen</button><button id="pick-file">Datei wählen</button><input id="file" type="file" hidden accept=".txt,.md,.csv,.tsv,.json,.log"></div>
+  <small>Nur du wählst die Datei aus. Mit „Auszug senden“ geht die Vorschau an Cloudflare und NVIDIA.</small>
+  <div class="row" id="picker"><button id="pick-folder">Ordner wählen</button><button id="pick-file">Datei wählen</button><input id="file" type="file" hidden accept=".txt,.md,.csv,.tsv,.json,.log"></div>
   <select aria-label="Datei im Ordner" id="files" hidden></select>
   <div id="excerpt" class="preview plain" hidden></div>
   <div id="file-status" class="error" role="alert"></div>
-  <button id="attach" class="primary" hidden>Vorschau übernehmen</button>
+  <button id="attach" class="primary" hidden>Auszug senden</button>
 </dialog>
 <dialog id="confirm" aria-labelledby="confirm-title">
   <h2 id="confirm-title">Diesen Bereich zurücksetzen?</h2>
   <p>Das löscht Verlauf, Gedächtnis, Freigaben und Aufträge dieses Agenten unwiderruflich. Projektdateien und normale Chats bleiben erhalten.</p>
   <div class="actions"><button data-close>Abbrechen</button><button class="danger" id="erase">Endgültig löschen</button></div>
 </dialog>
+<dialog id="map"><div class="between"><h2>Karte</h2><button data-close>Schließen</button></div></dialog>
 </body></html>

@@ -1,11 +1,15 @@
 # Offene Praxistests
 
-Stand v27.1 · 15. Dezember 2026
+Stand v27.2 · 15. Dezember 2026
 
 ## KI-Agent
 
+- [x] v27.2 lokal mit simulierten Diensten geprüft. Automatische Planung, gesperrte und doppelte Aufrufe, getrennte Freigaben, Gmail-Auswahl, Karte mit Messmodus, Bildabruf, Ablehnen von Python, Cloud-Browser und konkurrierende Tabs.
+- [ ] **Werkzeugwahl live testen.** In einem Projekt die Websuche sperren und Wetter einmal erlauben. Im persönlichen Agenten den Unterschied prüfen. Danach Wetter und Karte kombinieren und den Tab nach den Freigaben schließen. Die Ergebnisse nach dem Öffnen kontrollieren.
+- [ ] Mit Testdaten die Google-Dienste, GitHub-Dateiauswahl, SSH-Leseabfragen, Python-Ausgabe, lokale Dateien, Erinnerungen und Cloud-Browser im geöffneten KI-Agenten prüfen. Dabei normale Chatfreigaben ausgeschaltet lassen. Kontoverbindungen, erforderliche Gerätekopplung sowie die Schalter für das Speichern von Erinnerungen und Dateien beachten.
+
 - [x] v27.1 mit simulierten NVIDIA-Antworten getestet. Modellwechsel zwischen Planung, Code und Dokumentation, Anzeige im Verlauf und in Suchtreffern, ungültige Auswahl, Überlastung ohne doppelte Werkzeuge, Stopp vor dem Ersatzaufruf und Zurücksetzen geprüft.
-- [ ] **Automatische Modellwahl live prüfen.** Im KI-Agenten „Bis 6 Schritte“ wählen und Planung, Python-Beispiel und Anleitung anfordern. Bei jedem Ergebnis Modell und Arbeitsart prüfen. Anschließend „Jetzt prüfen“ testen. Verfügbarkeit der sechs Textmodelle mit dem eingerichteten NVIDIA-Zugang, Antwortqualität, Laufzeit und mögliche Wechsel auf Ersatzmodelle festhalten.
+- [ ] **Automatische Modellwahl live prüfen.** Im KI-Agenten Planung, Python-Beispiel und Anleitung anfordern. Bei jedem Ergebnis Modell und Arbeitsart prüfen. Anschließend „Jetzt prüfen“ testen. Verfügbarkeit der sechs Textmodelle mit dem eingerichteten NVIDIA-Zugang, Antwortqualität, Laufzeit und mögliche Wechsel auf Ersatzmodelle festhalten.
 
 - [x] Mit lokalem Worker, temporärer D1 und simulierten Diensten den Auftrag ohne geöffneten Tab fortsetzen, Berechtigungen einzeln prüfen, Stopp und Widerruf während einer Antwort testen. Die [Testübersicht](tests/README.md) beschreibt den Umfang.
 - [x] In Chromium zwischen Chat, persönlichem Agenten und Projekt wechseln. Einen älteren Beschluss aus einem mehrseitigen Testverlauf finden. Eine Datei nur in der Vorschau auswählen. Dialogbreite bei 320 Pixeln prüfen.

@@ -2,18 +2,18 @@
 
 Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) enthält den aktuellen Stand, die Bedienung der einzelnen Funktionen und die nächsten Entwicklungsschritte. Die [Liste der offenen Praxistests](OFFENE_ARBEITEN.md) hält fest, was noch zu testen und weiterzuentwickeln ist.
 
-## KI-Agent · v27.0
+## KI-Agent · v27.2
 
 Öffne **KI-Agent** in der Seitenleiste oder [direkt in Nemo](https://nemo-chat.hackguy-101010.workers.dev/#agent). Wähle **Persönlich** oder ein Projekt. Jeder Bereich hat einen eigenen Verlauf, eigene Freigaben und ein eigenes Gedächtnis. Ein Klick auf **Zum Chat** bringt dich zu deinem bisherigen Chatentwurf zurück.
 
-1. Schreibe dein Ziel. Mit **Antwort** erhältst du eine einzelne Antwort. Für größere Aufträge kannst du bis zu **3, 6 oder 12 Schritte** erlauben. Probiere etwa „Erarbeite einen Umzugsplan für Mai. Erstelle eine Checkliste, prüfe die Reihenfolge und fasse offene Entscheidungen zusammen.“
-2. Wähle bei Bedarf **Websuche** und einen Suchbegriff, **Browser** und einen unterstützten Link oder **Ordner** und eine Textdatei. Im Projekt kannst du **Projekt** abwählen, wenn der Agent keine neuen Projektinformationen lesen soll.
-3. Sobald der Server den Auftrag gespeichert hat, kannst du den Tab schließen. Der Agent speichert Zwischenergebnisse im Verlauf und kann früher fertig sein. Unter **Stopp** beendest du die weitere Arbeit. Pro Bereich läuft ein Auftrag gleichzeitig.
+1. Schreibe nur dein Ziel, etwa „Vergleiche das Wetter in Dresden und Leipzig für morgen und zeige die Entfernung auf der Karte.“ Der Agent wählt Modell, Werkzeuge und Umfang von einem bis zu zwölf Arbeitsschritten.
+2. Unter **Freigaben** regelst du je Bereich, was der Agent darf. Standardmäßig fragt er nach. Bei **Sperren** fällt die Funktion für diesen Bereich aus der Auswahl.
+3. Serveraufträge laufen nach der Freigabe auch bei geschlossenem Tab weiter. Bei einer offenen Rückfrage wartet der Agent. Unter **Stopp** beendest du die weitere Arbeit. Pro Bereich läuft ein Auftrag gleichzeitig.
 4. Über **Freigaben → Im Hintergrund prüfen** kannst du stündliche, sechsstündliche oder tägliche Prüfungen aktivieren. Voreinstellung ist **Aus**. Mit **Jetzt prüfen** testest du es einmal. Bei einer offenen Aufgabe bietet Nemo einen Entwurf an. Prüfe ihn vor dem Senden. Neue Ergebnisse und wartende Rückfragen erkennst du an **Neu** in der Seitenleiste.
 
 ### Wie wählt der Agent das Modell? · v27.1
 
-Die Auswahl läuft automatisch im eigenständigen **KI-Agenten**. Wähle zum Ausprobieren **Bis 6 Schritte** und schreibe „Erstelle einen Plan, implementiere die Beispielrechnung in Python und formuliere eine kurze Anleitung.“ Der Agent kann mehrere Teile in einem Schritt erledigen oder vorzeitig abschließen.
+Die Auswahl läuft automatisch im eigenständigen **KI-Agenten**. Schreibe zum Ausprobieren „Erstelle einen Plan, implementiere die Beispielrechnung in Python und formuliere eine kurze Anleitung.“ Der Agent kann mehrere Teile in einem Schritt erledigen oder vorzeitig abschließen.
 
 Vor dem ersten Schritt wertet der Worker den Auftrag und die gewählten Werkzeuge aus. Anschließend kann das laufende Modell die Arbeitsart für den nächsten Schritt vorschlagen. Fehlt diese Angabe, wertet der Worker den nächsten Arbeitsschritt aus. Die Zuordnung ist eine Voreinstellung, keine gemessene Rangliste.
 
@@ -40,12 +40,27 @@ Alle zusätzlichen Zugriffe stehen zunächst auf **Nachfragen**. Du kannst sie e
 
 | Auswahl | Gültigkeit im KI-Agenten |
 | --- | --- |
-| Einmal freigeben | Für den angezeigten Auftrag einschließlich seiner Schritte. Die Quelle wird einmal abgerufen. Bei lokalen Texten gilt die Wahl für eine Nachricht innerhalb von zehn Minuten. |
-| Für Assistent freigeben | Für diese Funktion bis **Einsatz beenden** oder Widerruf, auch bei geschlossenem Tab. |
+| Einmal freigeben | Für den angezeigten Auftrag einschließlich seiner Schritte. Das Werkzeug wird einmal eingeplant. |
+| Für Agenten freigeben | Für diese Funktion bis **Einsatz beenden** oder Widerruf, auch bei geschlossenem Tab. |
 | Für immer freigeben | Für diese Funktion bis zum Widerruf oder Zurücksetzen des Bereichs. |
 | Ablehnen | Der wartende Auftrag endet. Bei einer laufenden Prüfung pausiert auch das Intervall. |
 
-Nemo speichert den Agentenverlauf bei Cloudflare und sendet den nötigen Kontext je Schritt an das ausgewählte Modell in der NVIDIA-Cloud. Die Websuche sendet den eingegebenen Suchbegriff an Tavily. Der Browser liest öffentliche Seiten von Wikipedia, MDN, Microsoft Learn, Geizhals oder Idealo. Im Projekt erhält das Modell nach Freigabe Fakten und Textauszüge aus bis zu sechs Dateien. Eine lokale Textdatei wählst du selbst und prüfst bis zu 8.000 Zeichen vor dem Senden. Es gibt keinen unbeaufsichtigten Zugriff auf deinen PC. Gib keine Geheimnisse ein. Bereits übermittelte Daten lassen sich durch Widerruf nicht zurückholen. Antworten und Notizen können Angaben aus Quellen enthalten.
+Nemo speichert den Agentenverlauf bei Cloudflare und sendet den nötigen Kontext je Schritt an das ausgewählte Modell in der NVIDIA-Cloud. Die Websuche sendet den vom Agenten gewählten Suchbegriff an Tavily. Der Browser liest öffentliche Seiten von Wikipedia, MDN, Microsoft Learn, Geizhals oder Idealo. Im Projekt erhält das Modell nach Freigabe Fakten und Textauszüge aus bis zu sechs Dateien. Eine lokale Textdatei wählst du selbst und prüfst bis zu 8.000 Zeichen vor dem Senden. Es gibt keinen unbeaufsichtigten Zugriff auf deinen PC. Gib keine Geheimnisse ein. Bereits übermittelte Daten lassen sich durch Widerruf nicht zurückholen. Antworten und Notizen können Angaben aus Quellen enthalten.
+
+### Welche Werkzeuge kann ich freigeben?
+
+Der Agent plant anhand deines neuen Auftrags bis zu fünf verschiedene Werkzeuge. Für die Auswahl erhält NVIDIA über Cloudflare den Auftrag. Der Agent liest Quellen erst nach Klärung aller Freigaben. Ergebnisse stehen auch den folgenden Schritten zur Verfügung. Am ersten Ergebnis stehen die gewählten Werkzeuge.
+
+| Nutzung | Funktionen |
+| --- | --- |
+| Auf dem Server | Projektkontext, Websuche, Links lesen, Wikipedia, Preisvergleich, Karte und Entfernung, Wetter, Verkehr, Microsoft Learn, Cloudflare Docs, DeepWiki, Bildgenerierung über Workers AI und bis zu drei Subagenten |
+| Mit geöffnetem Agenten | Kartenansicht, interaktiver Cloud-Browser, GitHub, Gmail, Kalender, Drive, SSH-Leseabfragen, Python, lokale Textdateien, gespeicherte Chat-Erinnerungen und Dateien aus anderen Chats |
+
+Probiere „Fasse meine Workshop-Mail aus Gmail zusammen“. Erst nach deiner Auswahl geht die Nachricht an den Agenten. Bei GitHub kann er zu einem Repository-Link eine Übersicht lesen. Für einzelne Dateien öffnet er den Auswahldialog. E-Mails versenden, GitHub-Änderungen veröffentlichen und SSH-Schreibaktionen gehören nicht zu den automatischen Funktionen.
+
+Für Python bestätigst du den konkreten Code vor der Ausführung. Diagramme und Dateien kannst du direkt im Browser ansehen oder herunterladen. Die Textausgabe geht an den Agenten. Chat-Erinnerungen und das Dateigedächtnis brauchen zusätzlich den jeweiligen Schalter unter **Einstellungen → Tools**. Nenne bei Dateien den genauen Namen. Die **Kartenansicht** kann die letzte Karte des Bereichs erneut öffnen, etwa mit „Aktiviere auf der letzten Karte den Messmodus“.
+
+Bleib bei interaktiven Schritten im Agenten. Hat ein anderer Tab den Schritt schon begonnen, wird er dort fortgesetzt. Wurde dieser Tab geschlossen, kannst du den Auftrag stoppen und erneut senden. So lässt sich eine Aktion nicht versehentlich doppelt starten.
 
 ## Persönlicher Assistent · v26.0
 

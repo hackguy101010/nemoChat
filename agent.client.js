@@ -3,18 +3,13 @@
   const $=id=>document.getElementById(id);
   const post=type=>{if(parent!==window)parent.postMessage('agent-'+type,location.origin)};
   const visible=()=>!document.hidden&&!window.frameElement?.hidden;
-  const labels={project:'Projektkontext',browser:'Browser',search:'Websuche',folder:'Lokale Ordner'};
-  const details={
-    project:'Fakten und Auszüge aus bis zu sechs Projektdateien für NVIDIA. Keine Projektchats.',
-    search:'Nur der Suchbegriff geht zu Tavily. NVIDIA erhält die Ergebnisse.',
-    browser:'Cloudflare liest den angegebenen öffentlichen Link. NVIDIA erhält einen Auszug.',
-    folder:'Eine lokal ausgewählte Textdatei mit Vorschau. Kein Schreibzugriff.'
-  };
+  const labels={},details={};
+  let activeInput,startedRev;
   const names={user:'Du',answer:'Nemo',step:'Zwischenergebnis',notice:'Status',suggestion:'Vorschlag'};
   const drafts=new Map();
   const stamp=t=>new Date(t).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'});
   let space='personal',state,writing=false,generation=0,busyRead=false,entries=[],more=false,lastPoll=0;
-  let attached=null,preview=null,handles=[],pickerVersion=0,seenRev,dialogRev;
+  let preview=null,handles=[],pickerVersion=0,seenRev,dialogRev;
   const md=window.markdownit?.({html:false,linkify:false,typographer:false}).disable(['image','autolink']);
   function report(e){$('error').textContent=e?.message||''}
   async function request(query='',body){
@@ -51,18 +46,38 @@
     }else{
       body.className='plain';body.textContent=item.body;
     }
+    if(item.tools)label.textContent+=' · '+item.tools.split(',').map(k=>labels[k]||k).join(', ');
     el.append(label,body);
+    if(item.hasImage){
+      const button=document.createElement('button'),id=space;
+      button.textContent='Bild anzeigen';
+      button.onclick=async()=>{
+        button.disabled=true;
+        try{
+          const data=await request('?space='+id+'&image='+item.seq);
+          const img=document.createElement('img');
+          img.src=data.image;img.alt='Erzeugtes Bild';
+          button.replaceWith(img);
+        }catch(e){button.disabled=false;report(e)}
+      };
+      el.append(button);
+    }
+    if(item.places){
+      const b=document.createElement('button');
+      b.textContent='Karte öffnen';
+      b.onclick=()=>openMap(JSON.parse(item.places));
+      el.append(b);
+    }
     return el;
   }
   const bottom=()=>{$('scroll').scrollTop=$('scroll').scrollHeight};
   function enable(){
     const busy=writing||!state;
     for(const id of ['settings','memory','stop','deny','check','dismiss','adopt','apply','end','erase'])$(id).disabled=busy;
-    $('space').disabled=writing;
+    $('space').disabled=writing||!!activeInput;
     $('save-memory').disabled=busy||!!state?.job;
-    $('folder').disabled=busy||!!state?.job;
     $('send').disabled=busy||!!state?.job||!$('text').value.trim();
-    document.querySelectorAll('[data-scope],[data-local]').forEach(b=>b.disabled=busy);
+    document.querySelectorAll('[data-scope]').forEach(b=>b.disabled=busy);
   }
   function ack(){
     if(!visible()||!state?.unread||state.rev===seenRev)return;
@@ -78,24 +93,30 @@
     }else{
       entries=data.entries;more=data.more;
     }
+    if(activeInput&&activeInput.rev!==data.rev)activeInput.abort();
+    for(const [key,[name,detail]] of Object.entries(data.catalog)){
+      labels[key]=name;details[key]=detail;
+    }
     state=data;
     const j=state.job,k=j?.pending;
     $('timeline').replaceChildren(...entries.filter(e=>!(e.kind==='suggestion'&&e===entries.at(-1)&&state.suggestion)).map(article));
     $('older').hidden=!more;
     $('intro').hidden=!!entries.length||!!j;
-    $('include').hidden=space==='personal';
     $('stop').hidden=!j;
     $('check').hidden=!!j||!!state.suggestion;
     $('dot').className=k?'wait':j||state.watch?'on':'';
-    const progress=j?.kind==='check'?'Prüfung':j?.limit===1?'Antwort':'Schritt '+(j?.step+1)+' von '+j?.limit;
-    $('status').textContent=k?'Freigabe erforderlich':j?progress+(j.running?' läuft …':' eingeplant'):
+    const progress=j?.planning?'Werkzeugwahl':j?.kind==='check'?'Prüfung':j?.limit===1?'Antwort':'Schritt '+(j?.step+1)+' von '+j?.limit;
+    $('status').textContent=k?'Freigabe erforderlich':j?.live?'Wartet auf '+labels[j.live]:j?progress+(j.running?' läuft …':' eingeplant'):
       state.suggestion?'Ein Vorschlag wartet':state.watch?'Nächste Prüfung · '+stamp(state.nextCheck):'Bereit · Hintergrundprüfungen aus';
     $('job').hidden=!j||!!k;
-    $('job').textContent=j?(j.next||progress)+(j.plannedModel?' · Vorgesehenes Modell: '+j.plannedModel:'')+' · Du kannst den Tab schließen.':'';
+    $('job').textContent=j?.live?labels[j.live]+' · '+(j.claimed&&!activeInput?
+      'Schon in einem Tab begonnen. Wenn dieser geschlossen wurde, stoppe den Auftrag und sende ihn erneut.':
+      'Lass den Agenten für diesen Schritt geöffnet.'):
+      j?[j.next||progress,j.tools.map(t=>labels[t]).join(', '),j.plannedModel,'Du kannst den Tab schließen.'].filter(Boolean).join(' · '):'';
     $('permission').hidden=!k;
     if(k){
       $('permission-title').textContent=labels[k]+' freigeben?';
-      $('permission-detail').textContent=details[k]+(k==='project'?'':'\n'+j.target);
+      $('permission-detail').textContent=details[k]+(j.target?'\n'+j.target:'')+'\nErgebnisse gehen über Cloudflare an NVIDIA.';
     }
     $('proposal').hidden=!state.suggestion;
     $('suggestion-text').textContent=state.suggestion;
@@ -114,6 +135,7 @@
       if(gen!==generation)return;
       if(!data.unchanged)render(data);
       else ack();
+      if(state)void kick(state);
       lastPoll=Date.now();
     }catch(e){
       if(gen===generation){report(e);if(e.status===404)void spaces()}
@@ -125,10 +147,45 @@
   // An open page expedites the first step. Cron can claim the same persisted job if the page disappears.
   async function kick(data){
     const j=data.job;
-    if(!j||j.pending||j.running||j.step||j.due===null)return;
+    if(!j||j.pending||j.running||j.step||writing||activeInput||!visible()||state?.rev!==data.rev||startedRev===data.rev)return;
+    if(j.live){
+      if(!j.claimed&&!document.querySelector('dialog[open]'))return handleInput(data);
+      return;
+    }
+    if(j.due===null)return;
+    startedRev=data.rev;
     try{await request('',{action:'advance',id:data.id,rev:data.rev})}
     catch(e){if(e.status&&e.status!==409&&space===data.id)report(e)}
     finally{void refresh()}
+  }
+  async function handleInput({job:j,id,rev}){
+    if(!['folder','mapView'].includes(j.live)&&(parent===window||!parent.nemoAgentInput)){
+      report(Error('Öffne den KI-Agenten über die Seitenleiste von Nemo Chat, um fortzufahren.'));return;
+    }
+    const controller=activeInput=new AbortController(),signal=controller.signal;
+    controller.rev=rev;
+    const job={key:j.key,tool:j.live};
+    generation++;writing=true;enable();
+    try{
+      const claim=await request('',{action:'claim',id,rev,...job});
+      controller.rev=state.rev=claim.rev;
+      j.claimed=true;
+      writing=false;enable();
+      const value=j.live==='mapView'?await openMap(claim.action.args.points,claim.action.args.action,signal):
+        j.live==='folder'?await pickLocal(signal):
+        await parent.nemoAgentInput(window,j.goal,claim.action,signal,id);
+      if(signal.aborted||state.rev!==claim.rev)return;
+      if(value)await mutate('input',{...job,data:String(value).slice(0,16000)},claim.rev);
+      else await mutate('stop',job,claim.rev);
+    }catch(e){
+      if(!signal.aborted&&e.status!==409){
+        writing=false;
+        if(j.claimed)await mutate('stop',job,controller.rev);
+        report(e);
+      }
+    }finally{
+      activeInput=null;writing=false;enable();void refresh();
+    }
   }
   async function mutate(action,extra={},rev=state?.rev){
     if(writing||!state)return false;
@@ -139,8 +196,7 @@
       render(data,true);
     }catch(e){
       report(e);
-      if(action==='folder')$('file-status').textContent=e.message;
-      else document.querySelectorAll('dialog[open]').forEach(d=>d.close());
+      document.querySelectorAll('dialog[open]').forEach(d=>d.close());
     }finally{writing=false;enable()}
     if(data){void kick(data);post('seen')}
     else void refresh();
@@ -148,13 +204,10 @@
   }
   function changeSpace(id){
     if(writing||space===id)return;
-    drafts.set(space,{text:$('text').value,mode:$('mode').value,tool:$('tool').value,target:$('target').value,project:$('project').checked});
+    drafts.set(space,$('text').value);
     space=id;generation++;state=null;entries=[];lastPoll=0;
     for(const d of document.querySelectorAll('dialog[open]'))d.close();
-    const d=drafts.get(id)||{};
-    $('text').value=d.text||'';$('mode').value=d.mode||'1';$('tool').value=d.tool||'none';$('target').value=d.target||'';
-    $('project').checked=d.project??true;
-    toolInfo();setAttached(null);report();
+    $('text').value=drafts.get(id)||'';report();
     $('timeline').replaceChildren();
     for(const el of ['intro','older','job','permission','proposal','stop'])$(el).hidden=true;
     $('status').textContent='Verbinde …';enable();
@@ -178,30 +231,18 @@
   $('menu').onclick=()=>post('menu');
   $('back').onclick=()=>{if(parent===window)location.href='/';else post('back')};
   document.addEventListener('pointerdown',()=>post('touch'));
-  function toolInfo(){
-    const tool=$('tool').value;
-    $('target').hidden=tool==='none';$('tool-info').hidden=tool==='none';
-    $('target').maxLength=tool==='search'?400:2400;
-    $('target').placeholder=tool==='search'?'Suchbegriff für Tavily':'Direkter HTTPS-Link zur Seite';
-    $('tool-info').textContent=tool==='search'?details.search:'Wikipedia, MDN, Microsoft Learn, Geizhals oder Idealo. Nur lesen.';
-  }
-  $('tool').onchange=()=>{$('target').value='';toolInfo();if(!$('target').hidden)$('target').focus()};
   $('text').oninput=()=>{enable();$('text').style.height='auto';$('text').style.height=$('text').scrollHeight+'px'};
   $('text').onkeydown=e=>{
     if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!matchMedia('(pointer:coarse)').matches){e.preventDefault();$('send').click()}
   };
   $('send').onclick=async()=>{
-    const text=$('text').value,tool=$('tool').value,target=$('target').value.trim(),limit=Number($('mode').value);
-    if(tool!=='none'&&!target){$('target').focus();return}
-    const ok=await mutate('send',{text,limit,tool,target,project:space!=='personal'&&$('project').checked,file:attached?.text});
-    if(ok){
+    const text=$('text').value;
+    if(await mutate('send',{text,tool:'auto'})){
       if($('text').value===text)$('text').value='';
-      $('mode').value='1';$('target').value='';$('tool').value='none';toolInfo();
-      setAttached(null);$('text').oninput();
+      $('text').oninput();
     }
   };
   $('example').onclick=()=>{
-    $('mode').value='6';
     $('text').value||='Erarbeite einen konkreten Plan, prüfe die offenen Fragen und erstelle einen ersten Entwurf für ';
     $('text').oninput();$('text').focus();
   };
@@ -211,7 +252,7 @@
   $('dismiss').onclick=()=>mutate('dismiss');
   $('adopt').onclick=()=>{
     if($('text').value.trim()){report(Error('Speichere oder entferne zuerst deinen Entwurf.'));return}
-    $('text').value=state.suggestion;$('mode').value='6';$('tool').value='none';$('target').value='';toolInfo();
+    $('text').value=state.suggestion;
     $('text').oninput();$('text').focus();
   };
   for(const btn of document.querySelectorAll('[data-scope]'))btn.onclick=()=>mutate('approve',{scope:btn.dataset.scope,tool:state.job.pending});
@@ -226,7 +267,7 @@
       if(k==='project'&&space==='personal')continue;
       const label=document.createElement('label'),select=document.createElement('select'),help=document.createElement('small');
       label.className='between';select.id='right-'+k;
-      for(const [v,title] of Object.entries({ask:'Nachfragen',agent:'Für Assistent',always:'Immer',block:'Sperren'}))select.add(new Option(title,v));
+      for(const [v,title] of Object.entries({ask:'Nachfragen',agent:'Für Agenten',always:'Immer',block:'Sperren'}))select.add(new Option(title,v));
       select.value=state.permissions[k];label.append(name,select);help.textContent=details[k];
       $('rights').append(label,help);
     }
@@ -236,14 +277,13 @@
   $('apply').onclick=async()=>{
     const permissions={...state.permissions};
     for(const k of Object.keys(labels))if($('right-'+k))permissions[k]=$('right-'+k).value;
-    if(await mutate('settings',{watch:Number($('interval').value),permissions},dialogRev)){$('options').close();setAttached(null)}
+    if(await mutate('settings',{watch:Number($('interval').value),permissions},dialogRev)){$('options').close()}
   };
-  $('end').onclick=async()=>{if(await mutate('end',{},dialogRev)){$('options').close();setAttached(null)}};
+  $('end').onclick=async()=>{if(await mutate('end',{},dialogRev)){$('options').close()}};
   $('clear').onclick=()=>{$('options').close();$('confirm').showModal()};
   $('erase').onclick=async()=>{
     if(await mutate('clear',{},dialogRev)){
-      drafts.delete(space);$('text').value='';$('target').value='';$('mode').value='1';$('tool').value='none';
-      toolInfo();setAttached(null);$('confirm').close();enable();
+      drafts.delete(space);$('text').value='';$('confirm').close();enable();
     }
   };
   $('memory').onclick=()=>{
@@ -283,31 +323,26 @@
   $('query').onkeydown=e=>{if(e.key==='Enter')void find(false)};
   $('find').onclick=()=>find(false);
   $('more-results').onclick=()=>find(true);
-  function setAttached(item){
-    attached=item;
-    $('attached').hidden=!item;$('filename').textContent=item?.name||'';
-  }
   function clearPreview(){
     pickerVersion++;preview=null;
     $('file-status').textContent='';$('excerpt').textContent='';
     $('excerpt').hidden=$('attach').hidden=true;
   }
-  function localAccess(){
-    const approved=['always','agent'].includes(state.permissions.folder)||state.folderUntil>Date.now();
-    $('folder-permission').hidden=approved;$('picker').hidden=!approved;
-    $('pick-folder').hidden=!window.showDirectoryPicker;
+  function pickLocal(signal){
+    return new Promise(resolve=>{
+      let value;
+      const close=()=>$('local').close();
+      signal.addEventListener('abort',close,{once:true});
+      $('pick-folder').hidden=!window.showDirectoryPicker;
+      $('attach').onclick=()=>{value=preview?.text;close()};
+      $('local').onclose=()=>{
+        signal.removeEventListener('abort',close);
+        clearPreview();handles=[];$('files').replaceChildren();$('files').hidden=true;$('file').value='';
+        resolve(value);
+      };
+      $('local').showModal();
+    });
   }
-  $('remove').onclick=()=>setAttached(null);
-  $('folder').onclick=()=>{
-    if(state.permissions.folder==='block')return report(Error('Lokale Ordner sind gesperrt. Ändere dies unter Freigaben.'));
-    dialogRev=state.rev;localAccess();$('local').showModal();
-  };
-  $('local').onclose=()=>{
-    clearPreview();handles=[];$('files').replaceChildren();$('files').hidden=true;$('file').value='';
-  };
-  for(const btn of document.querySelectorAll('[data-local]'))btn.onclick=async()=>{
-    if(await mutate('folder',{scope:btn.dataset.local},dialogRev))localAccess();
-  };
   const supported=name=>/^[^.\x00-\x1f][^\x00-\x1f]{0,148}\.(txt|md|csv|tsv|json|log)$/i.test(name)&&
     !/(passw|secret|token|credential|private.?key|\.env|api.?key)/i.test(name);
   async function loadFile(getFile){
@@ -347,7 +382,42 @@
     const handle=handles[$('files').value];
     if(handle)void loadFile(()=>handle.getFile());else clearPreview();
   };
-  $('attach').onclick=()=>{setAttached(preview);$('local').close();$('text').focus()};
+  function openMap(points,action,signal){
+    if(!points.length)return 'Noch keine Karte in diesem Agentenbereich.';
+    if($('map').open)return 'Eine Karte ist bereits geöffnet.';
+    const frame=document.createElement('iframe'),dialog=$('map');
+    frame.points=points;frame.title='Karte';
+    frame.src='/place-map/#'+encodeURIComponent(JSON.stringify(points));
+    const result=new Promise(resolve=>{
+      const close=()=>dialog.close();
+      signal?.addEventListener('abort',close,{once:true});
+      const timer=setTimeout(()=>resolve('Karte konnte nicht geladen werden.'),15000);
+      dialog.addEventListener('close',()=>{
+        signal?.removeEventListener('abort',close);clearTimeout(timer);resolve('Karte geschlossen.');
+      },{once:true});
+      frame.onload=()=>{
+        signal?.removeEventListener('abort',close);clearTimeout(timer);
+        const ok=!action||frame.contentWindow?.nemoMapControl?.(action);
+        resolve(ok?'Karte geöffnet · '+(action||'Übersicht'):'Ansicht nicht verfügbar.');
+      };
+    });
+    dialog.append(frame);dialog.showModal();
+    return result;
+  }
+  $('map').onclose=()=>$('map').querySelector('iframe')?.remove();
+  window.addEventListener('message',e=>{
+    if(e.origin!==location.origin||e.source!==$('map').querySelector('iframe')?.contentWindow)return;
+    if(e.data?.type==='nemo-map-close')$('map').close();
+    if(['nemo-map-path','nemo-map-point'].includes(e.data?.type)){
+      const points=e.data.via||[e.data];
+      if(!Array.isArray(points)||!points.every(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon)))return;
+      const route=e.data.via&&parent!==window&&parent.measuredPathText;
+      const result=route?route($('map').querySelector('iframe').points,points):
+        'Kartenpunkte · '+points.map(p=>p.lat.toFixed(5)+', '+p.lon.toFixed(5)).join(' → ');
+      $('text').value+=($('text').value?'\n':'')+result;
+      $('text').oninput();$('map').close();
+    }
+  });
   window.addEventListener('message',e=>{
     if(e.origin!==location.origin||e.source!==parent||e.data!=='agent-refresh')return;
     void spaces();void refresh();

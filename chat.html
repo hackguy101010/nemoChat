@@ -897,7 +897,7 @@ button.p:hover{filter:brightness(1.09)}
   <div id="list"></div>
   <footer>
     <button id="cfgb" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-settings"/></svg>Einstellungen</button>
-    <span class="ver">v27.1</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
+    <span class="ver">v27.2</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
   </footer>
 </aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
@@ -3468,6 +3468,62 @@ function toggleChatList(){
 function dismissChatDrawer(){sidebar.classList.remove('open');panelLayout()}
 $('#menu').onclick=toggleChatList;
 let agentFrame;
+// The agent owns the job and grants. Reuse the interactive clients without
+// sharing the current conversation, attachments, Python state or model.
+window.nemoAgentInput=async(source,goal,{key,args},signal,space)=>{
+  if(!agentFrame||source!==agentFrame.contentWindow||agentFrame.hidden||busy||document.querySelector('dialog[open]'))
+    throw Error('Bitte schließe laufende Chat-Aktionen ab und versuche es erneut.');
+  signal.throwIfAborted();
+  if(key==='memory'||key==='files'){
+    if(key==='memory'&&!cfg.memoryEnabled||key==='files'&&!cfg.fileMemoryEnabled)
+      return 'Funktion ist unter Einstellungen → Tools deaktiviert.';
+    const chat={projectId:space==='personal'?null:space};
+    const result=await memory.recall(chat,{content:goal},signal,{}, {notes:key==='memory',files:key==='files'});
+    return JSON.stringify(result);
+  }
+  if(key==='cloud')return cloudWindow.agent(goal,signal);
+  if(key==='ssh')return automaticSsh(args.action,{steps:[]},()=>{},signal);
+  if(key==='python'){
+    if(!await showNotice('KI-Agent · Python ausführen?',args.code,'Einmal ausführen'))return null;
+    signal.throwIfAborted();
+    const history=[],stop=()=>releasePython(history);
+    signal.addEventListener('abort',stop,{once:true});
+    try{
+      const r=await runPy(args.code,()=>{},history);
+      if(r.files?.length||r.imgs?.length){
+        const dialog=document.createElement('dialog');
+        dialog.className='sheet';
+        const body=document.createElement('div'),button=document.createElement('button');
+        body.className='sheet-body';button.textContent='Weiter';
+        for(const img of r.imgs||[]){
+          const node=document.createElement('img');node.alt='Diagramm';
+          node.style.maxWidth='100%';node.src='data:image/png;base64,'+img;body.append(node);
+        }
+        for(const file of r.files||[]){
+          const link=document.createElement('a');link.textContent=file.n;link.download=file.n;link.href=file.url;
+          body.append(link,document.createElement('br'));
+        }
+        body.prepend('KI-Agent · Lokale Python-Ergebnisse',document.createElement('br'));
+        body.append(button);dialog.append(body);document.body.append(dialog);
+        const close=()=>dialog.close();
+        button.onclick=close;
+        signal.addEventListener('abort',close,{once:true});
+        try{
+          signal.throwIfAborted();
+          await new Promise(resolve=>{dialog.onclose=resolve;dialog.showModal()});
+        }finally{
+          signal.removeEventListener('abort',close);dialog.remove();
+          for(const f of r.files||[])URL.revokeObjectURL(f.url);
+        }
+      }
+      return [r.out||'Keine Textausgabe.',r.err||'',r.files?.length||r.imgs?.length?
+        'Diagramme und Dateien wurden lokal zum Abruf angeboten.':''].filter(Boolean).join('\n');
+    }finally{signal.removeEventListener('abort',stop);stop()}
+  }
+  if(key==='github'&&args.repo&&!/\b(datei\w*|file\w*|quellcode|code|readme)\b/i.test(goal))return repositoryOverview(args.repo,signal);
+  if(['github','gmail','calendar','drive'].includes(key))return requestSelection(key,args,{content:goal},args.repo,signal,ULTRA);
+  throw Error('Unbekannte Agentenaktion.');
+};
 function showAgent(open){
   if(open){
     closePreview(false);
