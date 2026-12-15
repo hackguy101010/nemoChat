@@ -8,11 +8,12 @@ Seit v22.0 öffnet sich die Anmeldung vor Chat und Aufgaben. Melde dich auf der 
 
 Unter **Einstellungen → Verbindung & Limits → Passkey hinzufügen** kannst du innerhalb von fünf Minuten nach einer Anmeldung einen Passkey einrichten. Bestätige die Einrichtung auf deinem Gerät. Zum Ausprobieren **Abmelden → Mit Passkey anmelden** wählen. Das App-Passwort bleibt als Ersatz verfügbar. [Sitzungen, Daten und Schlüssel](ROADMAP.md#anmeldung-und-passkeys--v220)
 
-## Langzeitgedächtnis und Dateien · v25.0
+## Langzeitgedächtnis und Dateien · v25.1
 
 Unter **Einstellungen → Tools** lassen sich zwei Funktionen getrennt einschalten. Beide sind auf jedem Gerät zunächst aus. Nach **Speichern** öffnet **Plus → Gedächtnis & Dateien** die Verwaltung.
 
 - **Langzeitgedächtnis** einschalten. Schreibe „Merke dir: Ich bevorzuge kurze Antworten.“ oder klicke unter einer Nachricht auf **Merken**. Prüfe den Text, wähle alle privaten Chats oder ein Projekt und bestätige mit **Erinnerung speichern**. Über die Verwaltung kannst du Einträge suchen, bearbeiten und löschen.
+- **Erinnerungen vorschlagen** ist bei aktivem Langzeitgedächtnis voreingestellt. Schreibe zum Beispiel „Ich arbeite mit Linux. Wie installiere ich Git?“ Unter der Antwort kannst du den ersten Satz über **Vorschlag prüfen** bearbeiten und bestätigen oder über **Verwerfen** ausblenden. Die Erkennung läuft anhand typischer Formulierungen im Browser. Du kannst sie separat abschalten.
 - **Dateien aus allen Chats** einschalten. Suche nach Dateiname oder Chat, öffne die Vorschau oder hänge eine Datei erneut an. „Was steht in Notizen.txt?“ nutzt bei einem eindeutigen Namen den verfügbaren Textauszug. „Welche Dateien aus anderen Chats kennst du?“ fragt die Dateinamen ab. **Lokal behalten** speichert eine eigene Kopie in diesem Browser, auch wenn du den ursprünglichen Chat löschst.
 
 Erinnerungen liegen in Cloudflare D1. Das ausgewählte Modell erhält bei aktivierter Funktion gespeicherte Notizen und angeforderte Dateiinformationen über Cloudflare. Originaldateien und lokale Kopien stehen nur im jeweiligen Browser zur Verfügung. Beim Ausschalten bleiben die Daten erhalten. Bereits versandte Nachrichten und Antworten bleiben beim Löschen einer Erinnerung unverändert. [Details und Grenzen](ROADMAP.md#langzeitgedächtnis-und-dateien--v250)

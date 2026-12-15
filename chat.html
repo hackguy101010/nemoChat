@@ -508,6 +508,12 @@ button.p:hover{filter:brightness(1.09)}
 #memory-status{overflow-wrap:anywhere;margin:0 auto 0 0}
 #memory-tools{border-top:1px solid var(--line);padding-top:16px;display:grid;gap:12px}
 #memory-tools h4{margin:0}
+.memory-suggestion{margin-top:14px;padding:12px 14px;border:1px solid var(--edge);background:var(--wash);border-radius:12px;font-size:14px}
+.memory-suggestion strong{color:var(--accent)}
+.memory-suggestion small{color:var(--mute)}
+.memory-suggestion div{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.memory-suggestion button{font-size:13px;padding:7px 12px}
+.memory-suggestion [data-a=review-note]{border-color:var(--accent)}
 #tools-pane .sheet-switch{flex:none}
 #tools-pane #ssh-settings{width:100%;margin-top:4px;justify-content:space-between}
 #ssh-chat-off{color:var(--subtle);background:var(--wash);padding:10px;border-radius:10px}
@@ -848,7 +854,7 @@ button.p:hover{filter:brightness(1.09)}
   <div id="list"></div>
   <footer>
     <button id="cfgb" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-settings"/></svg>Einstellungen</button>
-    <span class="ver">v25.0</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
+    <span class="ver">v25.1</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
   </footer>
 </aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
@@ -1590,12 +1596,17 @@ button.p:hover{filter:brightness(1.09)}
           <span>Langzeitgedächtnis<small>Gespeicherte Erinnerungen im privaten Chat nutzen. Schreibe „Merke dir: …“ oder wähle „Merken“ unter einer Nachricht.</small></span>
           <input type="checkbox" class="sheet-switch" id="memory-enabled">
         </label>
+        <label class="sheet-option" for="memory-suggestions">
+          <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-pin"/></svg>
+          <span>Erinnerungen vorschlagen<small>Bei aktivem Langzeitgedächtnis prüft dieser Browser deine neuen Nachrichten auf Vorlieben und Entscheidungen. Du bestätigst jeden Eintrag vor dem Speichern.</small></span>
+          <input type="checkbox" class="sheet-switch" id="memory-suggestions">
+        </label>
         <label class="sheet-option" for="file-memory-enabled">
           <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-folder"/></svg>
           <span>Dateien aus allen Chats<small>Anhänge und erzeugte Dateien auch aus anderen Projekten finden, ansehen und wiederverwenden. Bei einem eindeutigen Dateinamen erhält das Modell Textauszüge, auf Nachfrage eine Dateiliste.</small></span>
           <input type="checkbox" class="sheet-switch" id="file-memory-enabled">
         </label>
-        <small>Beide Schalter gelten nach dem Speichern auf diesem Gerät. Das gewählte Chatmodell erhält die genutzten Inhalte über Cloudflare. Ausschalten behält gespeicherte Einträge.</small>
+        <small>Diese Schalter gelten nach dem Speichern auf diesem Gerät. Das gewählte Chatmodell erhält die genutzten Inhalte über Cloudflare. Ausschalten behält gespeicherte Einträge.</small>
         <button type="button" id="memory-manage" aria-haspopup="dialog">Gedächtnis &amp; Dateien verwalten</button>
       </div>
     </section>
@@ -1854,7 +1865,8 @@ function view(m,i,last,live){
     +(m.steps||[]).map(s=>s.kind==='team'?chatTeamHtml(s,live):stepHtml(s,live)).join('')+'<div>'+md(c,RUNS.get(m))+'</div>'+(m.images||[]).filter(okImg).map(u=>'<div class="gen"><button class="file-thumb" type="button" data-picture="Erzeugtes Bild.'+(u.startsWith('data:image/jpeg;')?'jpg':u.startsWith('data:image/webp;')?'webp':'png')+'" aria-label="Erzeugtes Bild in der Vorschau öffnen"><img alt="Erzeugtes Bild" src="'+u+'"></button><a download="bild.jpg" href="'+u+'">Speichern</a></div>').join('')
     +(m.pdfSources?.length?'<details class="think"><summary>PDF-Kontext</summary>'+m.pdfSources.map(f=>'<div><strong>'+esc(f.name)+'</strong> · '+esc(f.info)+'</div>').join('')+'</details>':'')
     +(sources?.length?'<div class="src">Quellen: '+sources.map((s,i)=>'<a href="'+esc(s.url)+'" target="_blank" rel="noopener">['+(i+1)+'] '+esc((s.title||s.url).slice(0,40))+'</a>').join('')+'</div>':'')+(m.note?'<div class="think">'+esc(m.note)+'</div>':'')+(m.err?'<div class="err">'+esc(queueMessage(m.err))+'</div>':'')
-    +(live||m.delivery?'':'<div class="act">'+(m.backgroundJob&&job?.state!=='done'?'':'<button data-a="cp">Kopieren</button><button data-a="tts">Vorlesen</button>')+remember+branchButton+(last&&canContinueReply(m)?'<button data-a="continue"'+disabled+'>Antwort fortsetzen</button>':'')+(last&&!m.backgroundJob?'<button data-a="rg"'+disabled+'>Neu generieren</button>':'')+(m.model?'<span class="meta" title="'+esc(m.model)+'">'+esc(modelNames.get(m.model)||m.model)+'</span>':'')+(m.dur?'<span class="meta">'+m.dur+' s</span>':'')+'</div>')+'</div>';
+    +(live||m.delivery?'':'<div class="act">'+(m.backgroundJob&&job?.state!=='done'?'':'<button data-a="cp">Kopieren</button><button data-a="tts">Vorlesen</button>')+remember+branchButton+(last&&canContinueReply(m)?'<button data-a="continue"'+disabled+'>Antwort fortsetzen</button>':'')+(last&&!m.backgroundJob?'<button data-a="rg"'+disabled+'>Neu generieren</button>':'')+(m.model?'<span class="meta" title="'+esc(m.model)+'">'+esc(modelNames.get(m.model)||m.model)+'</span>':'')+(m.dur?'<span class="meta">'+m.dur+' s</span>':'')+'</div>')
+    +(last&&!live?memory.suggestion(m):'')+'</div>';
 }
 function draw(){
   if(preview&&preview.owner!==curId)closePreview(false);
@@ -2892,6 +2904,7 @@ async function generateReply(source,mode,replacement=null,retrying=false){
       }
     }
   }
+  if(error)memory.discard(a);
   if(!replacement||!error||keptAttempt)touchChat(source,!replay);
   activeReply=null;activeConversation=null;activeGuidance=null;busy=false;ctl=null;setBtn();save();side();draw();
   if(!error&&chats.includes(source))void nameNewChat(source,guide?.model);
@@ -3020,6 +3033,7 @@ $('#msgs').onclick=async e=>{
   if(b.classList.contains('rn')){if(m)runBlock(b,c.msgs,i);return}
   if(b.classList.contains('cp')){navigator.clipboard.writeText(b.closest('.code').querySelector('pre').textContent);b.textContent='Kopiert';setTimeout(()=>b.textContent='Kopieren',1200);return}
   if(!m)return;
+  if(b.dataset.a==='review-note'||b.dataset.a==='skip-note')return memory.review(m,b.dataset.a==='skip-note');
   if(b.dataset.a==='remember'&&cfg.memoryEnabled)return memory.open('notes',m.role==='user'?m.content:split(m).c);
   if(b.dataset.a==='refresh-job'){watchChatJobs(true);return}
   if(b.dataset.a==='change-job')return changeChatJob(m,b);
@@ -3573,10 +3587,17 @@ $('#chat-wait').oninput=$('#model-wait').oninput=resetWaitError;
 $('#tp').oninput=showTemperature;
 let settingsDirty=false;
 settings.addEventListener('input',()=>{settingsDirty=true});
+function syncSuggestionSwitch(){
+  $('#memory-suggestions').disabled=!$('#memory-enabled').checked;
+}
+$('#memory-enabled').onchange=syncSuggestionSwitch;
 function openCfg(msg){
   speechPlayer.prepareSettings();
   settingsDirty=false;
-  $('#memory-enabled').checked=cfg.memoryEnabled===true;$('#file-memory-enabled').checked=cfg.fileMemoryEnabled===true;
+  $('#memory-suggestions').checked=cfg.memorySuggestions!==false;
+  $('#memory-enabled').checked=cfg.memoryEnabled===true;
+  $('#file-memory-enabled').checked=cfg.fileMemoryEnabled===true;
+  syncSuggestionSwitch();
   $('#cloud-enabled').checked=cfg.cloudBrowser!==false;
   $('#cloud-permissions').open=false;void cloudAccess.render();
   $('#plugins-enabled').checked=cfg.plugins===true;
@@ -3604,7 +3625,9 @@ $('#sv').onclick=()=>{
   }
   const modelWaits={...cfg.modelWaits,[id]:override.valueAsNumber};
   if(override.value==='')delete modelWaits[id];
-  cfg={...cfg,memoryEnabled:$('#memory-enabled').checked,fileMemoryEnabled:$('#file-memory-enabled').checked,modelWaits,waitSeconds:wait.valueAsNumber,temp:+$('#tp').value,sys:$('#sy').value,tools:$('#tl').checked,plugins:$('#plugins-enabled').checked,cloudBrowser:$('#cloud-enabled').checked,sshEnabled:$('#ssh-enabled').checked};
+  cfg={...cfg,
+    memoryEnabled:$('#memory-enabled').checked,memorySuggestions:$('#memory-suggestions').checked,fileMemoryEnabled:$('#file-memory-enabled').checked,
+    modelWaits,waitSeconds:wait.valueAsNumber,temp:+$('#tp').value,sys:$('#sy').value,tools:$('#tl').checked,plugins:$('#plugins-enabled').checked,cloudBrowser:$('#cloud-enabled').checked,sshEnabled:$('#ssh-enabled').checked};
   if(!cfg.sshEnabled&&selectedTool==='ssh')selectTool('chat');
   memory.syncControls();if(!busy)draw();
   speechPlayer.saveSettings();
@@ -4071,7 +4094,7 @@ async function turn(c,a,upd,sig,guide,resuming=false){
   }
   if(guide?.message.mode==='chat'&&!guide.privateResult&&!guide.quotedData&&!guide.sshCatalog&&!resuming&&
       !guide.message.cloudUpload&&(cfg.memoryEnabled||cfg.fileMemoryEnabled)){
-    guide.recall=await memory.recall(c,guide.message,sig);
+    guide.recall=await memory.recall(c,guide.message,sig,a);
     sig.throwIfAborted();
     if(guide.recall.notice)a.note=guide.recall.notice;
     // Untrusted extracts from another chat may not initiate tool calls.

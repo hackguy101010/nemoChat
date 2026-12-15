@@ -4909,6 +4909,85 @@ test('Memory opt-in, explicit saves, cancellation, recall in a new chat, edits a
   await page.click('#memory-done');assert.doesNotMatch(await ask('Farbe?'),/Ozeanblau/);
 });
 
+test('Memory suggestions use one user sentence and require explicit, editable confirmation',async t=>{
+  const {page,settings,ask,calls,sent}=await memoryChat(t);
+  const card=page.locator('.memory-suggestion');
+  await ask('Ich mag kurze Antworten.');
+  assert.equal(await card.count(),0);
+  assert.deepEqual(calls,[]);
+  await settings(true,false);
+  const text='Ich bevorzuge kurze Antworten.';
+  await ask('Hallo! '+text+' Was ist DNS?');
+  await card.waitFor();
+  assert.equal(await card.locator('p').textContent(),text);
+  assert.equal(sent.length,2);
+  assert.deepEqual(calls,['GET']);
+  await page.click('[data-a=review-note]');
+  assert.equal(await page.inputValue('#memory-text'),text);
+  assert.equal(await page.inputValue('#memory-scope'),'');
+  await page.click('#memory-cancel');await page.click('#memory-done');
+  assert.equal(calls.includes('PUT'),false);
+  await page.click('[data-a=review-note]');
+  await page.fill('#memory-text','Ich bevorzuge kompakte Antworten.');
+  await page.click('#memory-save');await page.getByText('Erinnerung gespeichert.',{exact:true}).waitFor();
+  await page.click('#memory-done');
+  assert.equal(await card.count(),0);
+  assert.equal(calls.filter(x=>x==='PUT').length,1);
+  await page.click('#nw');
+  assert.match(await ask('Was ist DNS?'),/kompakte Antworten/);
+  await ask('ich bevorzuge kompakte Antworten!');
+  assert.equal(await card.count(),0);
+  await ask(text);
+  assert.equal(await card.count(),0);
+});
+
+test('Memory suggestions skip sensitive, temporary and ambiguous messages, respect dismiss and opt-out',async t=>{
+  const {page,settings,ask,calls}=await memoryChat(t);
+  await settings(true,false);
+  const card=page.locator('.memory-suggestion');
+  for(const text of ['Ich nutze heute Linux.','Ich mag diesen Stil?','Ich nutze ein Passwort zum Testen.',
+    'Ich verwende eine neue API-Key-Datei.','Ich mag Blau. Bitte nicht speichern.','Ich nutze Linux. Speichere das nicht.','Ich verwende <code>Linux</code>.']){
+    await ask(text);
+    assert.equal(await card.count(),0,text);
+  }
+  await ask('Wir haben uns für Cloudflare entschieden.');
+  await page.click('[data-a=skip-note]');
+  assert.equal(await card.count(),0);
+  await ask('Wir haben uns für Cloudflare entschieden');
+  assert.equal(await card.count(),0);
+  await ask('Ich möchte, dass du mir immer auf Deutsch antwortest.');
+  await card.waitFor();
+  await ask('Bitte antworte immer auf Deutsch.');
+  await card.waitFor();
+  await page.click('#cfgb');await page.click('#tools-tab');
+  await page.uncheck('#memory-suggestions');await page.click('#sv');
+  assert.equal(await card.count(),0);
+  await page.reload();await page.click('#nw');
+  await ask('Ich arbeite mit Linux.');
+  assert.equal(await card.count(),0);
+  assert.ok(await page.isVisible('.w.a [data-a=remember]'));
+  assert.ok(calls.every(x=>x==='GET'));
+});
+
+test('Memory suggestions on mobile show the project scope and do not overflow',async t=>{
+  const {page,settings,ask,calls}=await memoryChat(t,true);
+  const project={id:crypto.randomUUID(),revision:1,name:'Reise & Hotel',facts:'',shareHistory:false};
+  await page.route(base+'/api/projects**',r=>r.fulfill({json:{projects:[project],project}}));
+  await page.route(base+'/api/project-files**',r=>r.fulfill({json:{files:[]}}));
+  await settings(true,false);
+  await page.reload();await page.click('#menu');
+  await page.click('[data-start-project]');
+  await ask('Für dieses Projekt verwenden wir TypeScript.');
+  const card=page.locator('.memory-suggestion');
+  await card.waitFor();
+  assert.equal(await card.locator('small').textContent(),'Projekt · Reise & Hotel');
+  assert.ok(await card.evaluate(e=>e.scrollWidth<=e.clientWidth&&e.getBoundingClientRect().right<=innerWidth));
+  await page.click('[data-a=review-note]');
+  assert.equal(await page.inputValue('#memory-scope'),project.id);
+  await page.click('#memory-done');
+  assert.ok(!calls.includes('PUT'));
+});
+
 test('Memory files work independently across chats, reload, preview, source deletion and attachment',async t=>{
   const {page,settings,ask,open,calls}=await memoryChat(t);
   await settings(false,true);

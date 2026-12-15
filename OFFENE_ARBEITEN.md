@@ -1,8 +1,11 @@
 # Offene Praxistests
 
-Stand v25.0 · 15. Dezember 2026
+Stand v25.1 · 15. Dezember 2026
 
 ## Langzeitgedächtnis und Dateien
+
+- [x] Vorschläge in Chromium mit simulierten Antworten geprüft. Bearbeiten, Bestätigen, Verwerfen, Abbrechen, doppelte Einträge, temporäre Aussagen, separate Deaktivierung und die Projektvorauswahl auf einem schmalen Bildschirm getestet.
+- [ ] **v25.1 live ausprobieren.** Langzeitgedächtnis einschalten. „Ich bevorzuge kurze Antworten. Was bedeutet DNS?“ senden. Vorschlag prüfen und speichern. In einem neuen Chat dieselbe Vorliebe wiederholen und prüfen, dass kein doppelter Vorschlag erscheint. In einem Projekt „Wir haben uns für TypeScript entschieden.“ senden und die Projektauswahl prüfen. **Verwerfen** und danach **Erinnerungen vorschlagen** ausschalten. Gespeicherte Notizen sollten weiterhin verfügbar sein.
 
 - [x] In Chromium mit simuliertem Modell beide Schalter getrennt geprüft. Erinnerungen gespeichert, in einem neuen Chat abgerufen, bearbeitet und gelöscht. Schmale Ansicht, Abbruch, Textauszug, gleichnamige Dateien, Vorschau, erneutes Anhängen und lokale Kopien nach dem Löschen des Ursprungschats getestet.
 - [x] Geschützte API, Projektgrenzen, parallele Änderungen, Auflösen eines Projekts und Speichern mit temporärer D1-Datenbank geprüft.
