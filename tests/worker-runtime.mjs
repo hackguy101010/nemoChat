@@ -132,6 +132,36 @@ export default {
         const second=await current();
         check(second.goals[0].runs===2&&calls===4,'Recurring goal skipped a run');
         await send(second,'clear');
+
+        // Exercise automatic tool planning, a real internal Hono map request
+        // and a second invocation using D1, without a browser to drive it.
+        let lookups=0,answers=0;
+        globalThis.fetch=async(url,init)=>{
+          const u=new URL(url);
+          if(u.hostname==='photon.komoot.io'){
+            const name=u.searchParams.get('q');
+            lookups++;
+            return Response.json({features:[{properties:{name,type:'city',countrycode:'DE'},
+              geometry:{type:'Point',coordinates:name==='Dresden'?[13.7,51.06]:[12.4,51.3]}}]});
+          }
+          const data=JSON.parse(JSON.parse(init.body).messages[1].content);
+          if(data.planning)return Response.json({choices:[{message:{content:JSON.stringify({actions:[
+            {tool:'map',args:{from:'Dresden',to:'Leipzig'}}]})}}]});
+          check(data.context.sources.map.text.includes('Luftlinie'),'Tool result lost before answer');
+          answers++;
+          return Response.json({choices:[{message:{content:'Beide Orte sind auf der Karte.'}}]});
+        };
+        await send(await current(),'send',{text:'Zeige Dresden und Leipzig auf einer Karte.',tool:'auto'});
+        await worker.scheduled({scheduledTime:tick+1000},env,ctx);
+        const plan=await current();
+        check(plan.job?.pending==='map'&&!lookups,'Unexpected map access');
+        await send(plan,'approve',{tool:'map',scope:'once'});
+        await worker.scheduled({scheduledTime:tick+61000},env,ctx);
+        check((await current()).job?.stage==='answer'&&lookups===2&&!answers,'Missing map checkpoint');
+        await worker.scheduled({scheduledTime:tick+121000},env,ctx);
+        const result=await current();
+        check(!result.job&&answers===1&&lookups===2&&JSON.parse(result.entries.at(-1).places).length===2,'Map or model retry error');
+        await send(result,'clear');
       }finally{globalThis.fetch=original;delete env.NVIDIA_API_KEY}
     }
 

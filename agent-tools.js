@@ -49,7 +49,7 @@ const readonly=['status','git_version','python_version','node_version','ffmpeg_v
 function parameters(key,raw,goal,tools){
   const q=trim(raw.query),to=trim(raw.to,100);
   if(['weather','traffic','map'].includes(key)){
-    const place=trim(raw.place||q,100);
+    const place=trim(raw.place||raw.from||q,100);
     if(!place)return;
     if(key==='map')return to?{from:place,to}:{query:place};
     const args={kind:key,place,to};
@@ -84,6 +84,46 @@ function parameters(key,raw,goal,tools){
   if(['memory','files','folder','drive','project'].includes(key))return {};
   return q?{query:q}:null;
 }
+// A small deterministic path for explicit trips between two named places.
+// No model is needed to extract this pair. Ambiguous phrases stay with the
+// normal planner. Every proposed action still passes the same permission gate.
+function tripPlan(goal){
+  if(goal.length>400||/\b(?:nicht|ohne|kein\w*|nur|statt|beispiel|niemals|weder|ignorier\w*)\b|[<>@/:"`]/iu.test(goal))return;
+  if(!/^(?:bitte\s+)?(?:plane?|organisiere?|erstelle?|zeige?|berechne?)\s/iu.test(goal))return;
+  const pair=goal.match(/\bvon\s+(\p{Lu}[\p{L}-]*(?:\s+(?:(?:am|an der|im)\s+)?\p{Lu}[\p{L}-]*){0,3})\s+nach\s+(\p{Lu}[\p{L}-]*(?:\s+(?:(?:am|an der|im)\s+)?\p{Lu}[\p{L}-]*){0,3})(?=[.!?,]|$)/u);
+  if(!pair||!/\b(?:ausflug|tagesausflug|fahrt|reise|route|entfernung|luftlinie)\b/i.test(goal))return;
+  if(/\d|\b(?:montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|woche|wochenende|kalender|datei\w*|browser|mail|projekt\w*|python|bild|github|wikipedia|tool\w*)\b/i.test(goal))return;
+  const [,from,to]=pair;
+  const day=/übermorgen/i.test(goal)?2:/\bmorgen\b/i.test(goal)?1:0;
+  const actions=[];
+  if(/\bwetter\b/i.test(goal))actions.push({tool:'weather',place:to,day});
+  if(/\bverkehr\b/i.test(goal))actions.push({tool:'traffic',place:from,to,day});
+  if(/\b(?:karte|entfernung|luftlinie)\b/i.test(goal))actions.push({tool:'map',place:from,to});
+  if(/\bsehenswürdigkeiten\b/i.test(goal))actions.push({tool:'search',query:'Sehenswürdigkeiten '+to});
+  if(actions.length)return {actions,limit:1};
+}
+
+// Normalize common chat and function-call envelopes before validating all
+// keys, arguments, URLs, duplicate calls and the per-space allowlist.
+function proposals(actions){
+  const out=[];
+  for(const item of actions.slice(0,20)){
+    const call=item?.function??item;
+    let key=call?.tool??call?.name;
+    if(typeof key!=='string')continue;
+    let raw=call.arguments??call.args??call.parameters??call;
+    if(typeof raw==='string'){try{raw=JSON.parse(raw)}catch{continue}}
+    if(!raw||typeof raw!=='object'||Array.isArray(raw))continue;
+    if(key==='get_outlook'){
+      if(raw.kind==='both'){out.push({...raw,tool:'weather'},{...raw,tool:'traffic'});continue}
+      if(!['weather','traffic'].includes(raw.kind))continue;
+      key=raw.kind;
+    }else if(key==='compare_places')key='map';
+    else key=Object.keys(publicNames).find(k=>publicNames[k]===key)||key;
+    out.push({...raw,tool:key});
+  }
+  return out;
+}
 export async function planTools(env,row,active){
   const {job:j,permissions}=row.state;
   const possible=keys.filter(k=>!Object.hasOwn(feeds,k)&&permissions[k]!=='block'&&(k!=='project'||row.id!=='personal'));
@@ -91,12 +131,17 @@ export async function planTools(env,row,active){
 {"actions":[{"tool":"search","query":"Dresden"}],"limit":1}. Keine Aktionen nötig: actions ist []. limit ist 1 für eine Antwort, 3, 6 oder 12 für komplexe Aufgaben.
 Wähle nur notwendige Werkzeuge, höchstens fünf, jedes einmal. Niemals für verneinte oder nur erklärte Aktionen. Alle Parameter gehen an die jeweiligen Dienste. Keine Geheimnisse, privaten Inhalte oder Kontodaten in öffentlichen Suchanfragen. Keine URLs erfinden. Verwende nur Schlüssel aus der folgenden Liste:
 `+possible.map(k=>k+' = '+catalog[k][0]).join('\n')+`
-search, wiki, price, learn, cloudflare, deepwiki brauchen query. map, traffic und weather brauchen place und optional to, day (0 bis 6 ab heute), hour (0 bis 23). mapView nur für die bestehende letzte Karte mit action aus ${views.join(', ')}. image braucht prompt. team braucht parts als Liste von bis zu drei kurzen Teilaufträgen. python braucht ausführbaren Python-Code in code ohne Netzwerk, Datei- oder Systemzugriff. ssh braucht action aus `+readonly.join(', ')+`. gmail optional query wörtlich aus dem Auftrag. calendar optional from und to als Datum YYYY-MM-DD. browser liest direkte Artikel-Links. cloud für interaktive Navigation. memory für gespeicherte Erinnerungen aus normalen Chats, files für frühere Dateianhänge aus Chats. memory, files, github, folder, drive, project, cloud und browser brauchen keine Parameter. Projektkontext nur bei Projektbezug. Persönliche Dienste nur auf ausdrücklichen Wunsch. Kein Werkzeug darf selbst weitere Werkzeuge anfordern.`;
-  const planner={...j,profile:'brief'};
-  const {result}=await agentCompletion(env,planner,[{role:'system',content:system},{role:'user',content:JSON.stringify({goal:j.goal,planning:true})}],active);
-  if(planner.unavailable)j.unavailable=planner.unavailable;
+search, wiki, price, learn, cloudflare, deepwiki brauchen query. map, traffic und weather brauchen place und optional to, day (0 bis 6 ab heute), hour (0 bis 23). Beispiel für zwei Orte: {"tool":"map","place":"Bonn","to":"Köln"}. Jeder Eintrag ist ein flaches Objekt. mapView nur für die bestehende letzte Karte mit action aus ${views.join(', ')}. image braucht prompt. team braucht parts als Liste von bis zu drei kurzen Teilaufträgen. python braucht ausführbaren Python-Code in code ohne Netzwerk, Datei- oder Systemzugriff. ssh braucht action aus `+readonly.join(', ')+`. gmail optional query wörtlich aus dem Auftrag. calendar optional from und to als Datum YYYY-MM-DD. browser liest direkte Artikel-Links. cloud für interaktive Navigation. memory für gespeicherte Erinnerungen aus normalen Chats, files für frühere Dateianhänge aus Chats. memory, files, github, folder, drive, project, cloud und browser brauchen keine Parameter. Projektkontext nur bei Projektbezug. Persönliche Dienste nur auf ausdrücklichen Wunsch. Kein Werkzeug darf selbst weitere Werkzeuge anfordern.`;
+  let result=tripPlan(j.goal);
+  if(!result){
+    const planner={...j,profile:'brief'};
+    const reply=await agentCompletion(env,planner,[{role:'system',content:system},{role:'user',content:JSON.stringify({goal:j.goal,planning:true})}],active);
+    result=reply.result;
+    j.plannedBy=reply.id;
+    if(planner.unavailable)j.unavailable=planner.unavailable;
+  }
   const actions=[],tools=toolsFor(env);
-  for(const raw of result.actions){
+  for(const raw of proposals(result.actions)){
     const key=raw?.tool;
     if(!possible.includes(key)||actions.some(a=>a.key===key))continue;
     if(['mapView','map'].includes(key)&&actions.some(a=>['mapView','map'].includes(a.key)))continue;
@@ -105,6 +150,7 @@ search, wiki, price, learn, cloudflare, deepwiki brauchen query. map, traffic un
     actions.push({key,args});
     if(actions.length===5)break;
   }
+  if(result.actions.some(a=>a?.tool!=='none')&&!actions.length)j.noValidTool=true;
   j.actions=actions;j.tools=actions.map(a=>a.key);
   j.limit=[1,3,6,12].includes(result.limit)?result.limit:1;
   j.planning=false;
@@ -132,9 +178,18 @@ export async function publicSources(env,j,active){
     try{
       const answer=await tools.runPublicTool({function:{name}},args,a,()=>{},signal,{message:{content:j.goal}});
       data[key]={text:String(answer).slice(0,7000),sources:a.sources.slice(0,6).map(s=>({title:s.title,url:s.url}))};
+      // Error bodies and access details do not belong in journal entries or prompts.
+      if(a.steps.some(s=>s.err)||/^(Suche fehlgeschlagen|Abruf fehlgeschlagen|Bilderzeugung fehlgeschlagen|Fehler:)/i.test(answer)){
+        data[key]={error:key==='search'&&!env.TAVILY_API_KEY?'Websuche in Cloudflare nicht eingerichtet.':'Abruf fehlgeschlagen.'};
+      }else if(a.steps[0]?.kind==='outlook'&&a.steps[0].summary){
+        data[key].text=a.steps[0].summary;
+      }
       if(a.images[0]){
         if(a.images[0].length>1600000)throw Error();
         j.image=a.images[0];
+      }
+      if(key==='map'&&a.steps[0]?.kind==='placePair'&&a.steps[0].ends.some(e=>e.error)){
+        data[key]={error:'Mindestens ein Kartenpunkt konnte nicht ermittelt werden.'};
       }
       if(key==='map')j.places=a.sources.filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon))
         .slice(0,args.to?2:1).map(({title,lat,lon,area})=>({title,lat,lon,area:!!area}));

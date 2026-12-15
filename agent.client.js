@@ -109,7 +109,7 @@
     $('check').hidden=!!j||!!state.suggestion;
     const nextGoal=state.goals.filter(g=>g.status==='active').sort((a,b)=>a.next-b.next)[0];
     $('dot').className=k?'wait':j||state.watch||nextGoal?'on':'';
-    const progress=j?.goalId?'Ziel · Schritt '+(j.step+1):j?.planning?'Werkzeugwahl':j?.kind==='check'?'Prüfung':j?.limit===1?'Antwort':'Schritt '+(j?.step+1)+' von '+j?.limit;
+    const progress=j?.goalId?'Ziel · Schritt '+(j.step+1):j?.planning?'Werkzeugwahl':j?.kind==='check'?'Prüfung':j?.stage==='tools'?'Werkzeugabruf':j?.limit===1?'Antwort':'Schritt '+(j?.step+1)+' von '+j?.limit;
     $('status').textContent=k?'Freigabe erforderlich':j?.live?'Wartet auf '+labels[j.live]:j?progress+(j.running?' läuft …':' eingeplant'):
       state.suggestion?'Ein Vorschlag wartet':nextGoal&&(!state.watch||nextGoal.next<state.nextCheck)?
       'Nächster Ziellauf · '+stamp(nextGoal.next):state.watch?'Nächste Prüfung · '+stamp(state.nextCheck):'Bereit · Hintergrundprüfungen aus';
@@ -117,7 +117,7 @@
     $('job').textContent=j?.live?labels[j.live]+' · '+(j.claimed&&!activeInput?
       'Schon in einem Tab begonnen. Wenn dieser geschlossen wurde, stoppe den Auftrag und sende ihn erneut.':
       'Lass den Agenten für diesen Schritt geöffnet.'):
-      j?[j.next||progress,j.tools.map(t=>labels[t]).join(', '),j.plannedModel,'Du kannst den Tab schließen.'].filter(Boolean).join(' · '):'';
+      j?[j.next||progress,j.tools.map(t=>labels[t]).join(', '),j.stage==='tools'?'':j.plannedModel,'Du kannst den Tab schließen.'].filter(Boolean).join(' · '):'';
     $('permission').hidden=!k;
     if(k){
       $('permission-title').textContent=labels[k]+' freigeben?';

@@ -110,3 +110,9 @@ Mit `node --test --test-name-pattern='Agent workspace|Routing runs|Routing requi
 - Aufrufe mit simulierten Quellen prüfen feste Abfrageziele, abgelehnte und einmalige Rechte, unterdrückte Doppelmeldungen, getrennte Konten, verschlüsselte Erneuerungstoken und das Entfernen einer Verbindung. Für Push gibt es eigene Prüfungen zu Geräteanmeldung, verschlüsseltem Versand und Aufräumen.
 - Chromium prüft den Weg von der Eingabe zum Dauerauftrag einschließlich der Ansicht bei 320 Pixeln. Eine simulierte Google-Antwort macht die Terminvorschau prüfbar. Vor Bestätigung darf keine Änderung erfolgen. Eine andere Uhrzeit verwirft die Vorschau. Die bestätigte Änderung enthält die gelesene Version und behält die Dauer bei.
 - Der Sprachtest simuliert Mikrofon und lokale Stimme, prüft den Verzicht auf Werkzeugplanung und unterbricht das Gespräch. Echte Konten, Betriebssystemberechtigungen und Push-Zustellung sind Teil der [offenen Praxistests](../OFFENE_ARBEITEN.md#ki-agent).
+
+## Werkzeugaufrufe im KI-Agenten · v28.1
+
+`node --test --test-name-pattern='Agent |Routing runs|Routing requires' tests/browser.test.mjs` testet den Weg von der Planung bis zur Antwort. Der Ausflug Dresden–Leipzig nutzt lokale Testantworten von Geocodierung, Wetter, Routing, Verkehrsdaten, Websuche und NVIDIA. Die Browserprüfung wartet auf alle vier Freigaben und simuliert zwei ausgefallene Modelle vor einer erfolgreichen Textantwort. Andere Fälle prüfen den vollständigen Modellausfall mit erhaltener Karte, fehlende Websuche, gesperrte Funktionen, Widerruf nach dem Abruf, native Aufrufe und die Anzeige des Fehlerorts ohne vertraulichen Antworttext.
+
+Im Test `Routing runs` führt der gebaute Worker die interne Kartensuche mit zwei Testorten aus. Ein weiterer Zeitgeberaufruf liest den gespeicherten Stand aus temporärer D1 und erstellt die Antwort, ohne nochmals die Ortsdaten abzurufen.

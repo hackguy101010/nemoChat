@@ -2,7 +2,7 @@
 
 Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) enthält den aktuellen Stand, die Bedienung der einzelnen Funktionen und die nächsten Entwicklungsschritte. Die [Liste der offenen Praxistests](OFFENE_ARBEITEN.md) hält fest, was noch zu testen und weiterzuentwickeln ist.
 
-## KI-Agent · v28.0
+## KI-Agent · v28.1
 
 Öffne **KI-Agent** in der Seitenleiste oder [direkt in Nemo](https://nemo-chat.hackguy-101010.workers.dev/#agent). Wähle **Persönlich** oder ein Projekt. Jeder Bereich hat einen eigenen Verlauf, eigene Freigaben und ein eigenes Gedächtnis. Ein Klick auf **Zum Chat** bringt dich zu deinem bisherigen Chatentwurf zurück.
 
@@ -10,6 +10,14 @@ Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) e
 2. Unter **Freigaben** regelst du je Bereich, was der Agent darf. Standardmäßig fragt er nach. Bei **Sperren** fällt die Funktion für diesen Bereich aus der Auswahl.
 3. Serveraufträge laufen nach der Freigabe auch bei geschlossenem Tab weiter. Bei einer offenen Rückfrage wartet der Agent. Unter **Stopp** beendest du die weitere Arbeit. Pro Bereich läuft ein Auftrag gleichzeitig.
 4. Über **Freigaben → Im Hintergrund prüfen** kannst du stündliche, sechsstündliche oder tägliche Prüfungen aktivieren. Voreinstellung ist **Aus**. Mit **Jetzt prüfen** testest du es einmal. Bei einer offenen Aufgabe bietet Nemo einen Entwurf an. Prüfe ihn vor dem Senden. Neue Ergebnisse und wartende Rückfragen erkennst du an **Neu** in der Seitenleiste.
+
+### Werkzeuge ausprobieren und Fehler einordnen
+
+Probiere im KI-Agenten „Plane einen Tagesausflug von Dresden nach Leipzig. Berücksichtige Wetter, Verkehr und Sehenswürdigkeiten und zeige mir die Entfernung auf der Karte.“ Bei der Einstellung **Nachfragen** siehst du die Freigaben für Wetter, Verkehr, Karte und Websuche nacheinander. Mit **Einmal freigeben** gibst du sie für diesen Auftrag frei. Erst nach allen erforderlichen Freigaben beginnt der Abruf. Bei zwei gefundenen Orten kannst du über **Karte öffnen** die Luftlinie ansehen. Die Fahrstrecke kann davon abweichen.
+
+Der Status unterscheidet **Werkzeugwahl**, **Werkzeugabruf** und **Antwort**. Nach dem Abruf speichert Nemo die Ergebnisse für die Antwort zwischen. Der Wechsel auf ein anderes Modell wiederholt die Werkzeugaufrufe nicht. Fällt ein einzelner Dienst aus, zeigt Nemo einen Hinweis zur betroffenen Quelle. Scheitert die abschließende KI-Antwort, können vorhandene Karten, Wetter- und Verkehrsangaben oder öffentliche Fundstellen trotzdem beim Status stehen. Solche Daten sind noch keine Zusammenfassung durch die KI.
+
+Bei einem Fehler helfen die angezeigte Phase, Modellname und gegebenenfalls HTTP-Status zur Eingrenzung. Keine Schlüssel oder privaten Inhalte weitergeben. Bei weiterhin angezeigter alter Versionsnummer die Seite neu laden. Alte Fehlermeldungen bleiben im Verlauf erhalten. Ein bereits beendeter Auftrag startet durch das Update nicht automatisch neu.
 
 ### Ein Ziel über Wochen verfolgen
 
@@ -50,7 +58,7 @@ Vor dem ersten Schritt wertet der Worker den Auftrag und die gewählten Werkzeug
 | Kurze Antworten und Zusammenfassungen | MiniMax M3.1 Flash |
 | Kontrolle und Hintergrundprüfungen | GLM-5.3 Flash |
 
-Der laufende Auftrag zeigt das vorgesehene Modell. Im Verlauf steht beim Ergebnis, welches Modell es geliefert hat und aus welchem Grund. Bei Überlastung, fehlender Verfügbarkeit oder unbrauchbaren Antworten kann ein zweites Modell denselben Schritt versuchen. Dafür fragt Nemo die einmal freigegebenen Quellen nicht erneut ab. Die Auswahl beschränkt sich auf die sechs integrierten Textmodelle über Cloudflare und NVIDIA. Eigene API-Endpunkte und das Bildmodell bleiben ausgeschlossen. Die Modellwahl im normalen Chat bleibt unverändert.
+Der laufende Auftrag zeigt das vorgesehene Modell. Im Verlauf steht beim Ergebnis, welches Modell es geliefert hat und aus welchem Grund. Bei Überlastung, fehlender Verfügbarkeit oder unbrauchbaren Antworten kann ein Ersatzmodell denselben Schritt versuchen. Nach automatischen Werkzeugabrufen kann bei Bedarf auch ein drittes Modell die Antwort übernehmen. Dafür fragt Nemo die einmal freigegebenen Quellen nicht erneut ab. Die Auswahl beschränkt sich auf die sechs integrierten Textmodelle über Cloudflare und NVIDIA. Eigene API-Endpunkte und das Bildmodell bleiben ausgeschlossen. Die Modellwahl im normalen Chat bleibt unverändert.
 
 ### Was bleibt über lange Zeit erhalten?
 

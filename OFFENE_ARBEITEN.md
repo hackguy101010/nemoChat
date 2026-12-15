@@ -1,8 +1,11 @@
 # Offene Praxistests
 
-Stand v28.0 · 15. Dezember 2026
+Stand v28.1 · 15. Dezember 2026
 
 ## KI-Agent
+
+- [x] **v28.1 lokal geprüft.** Den gemeldeten Ausflug Dresden–Leipzig im Projekt und im Browser mit simulierten Diensten getestet. Bei Ausfall der Antwort bleiben Wetter, Verkehr und Karte sichtbar. Zusätzlich überprüft sind native Funktionsaufrufe, fehlende Websuche, Modellwechsel, Widerruf und die Fortsetzung nach einem gespeicherten Kartenabruf in `workerd` mit D1.
+- [ ] **Praxistest des gemeldeten Fehlers.** Version prüfen und den [Tagesausflug](README.md#werkzeuge-ausprobieren-und-fehler-einordnen) im Projekt erneut absenden. Bei aktivierten Nachfragen jede Quelle einmal erlauben. Die Orte, Luftlinie, Verkehrsmeldungen und Quellen mit den echten Diensten prüfen. Die damalige Ursache lässt sich aus dem allgemeinen Hinweis von v27.2 allein nicht feststellen.
 
 - [x] **v28.0 lokal geprüft.** Wiederholte Läufe, Rückfrage, Fortsetzung, identische Quellen, Einmalfreigabe, gesperrte Quellen, Abbruch, Konflikte und Terminbestätigung, Stimme und Push. Die externen Dienste waren simuliert.
 - [ ] **Erster echter Dauerauftrag.** In einem Testprojekt montags ein Briefing mit öffentlicher Suchanfrage einrichten. Ersten Lauf sofort starten. Danach auf dem zweiten Gerät kontrollieren, einmal freigeben und die spätere Rückfrage prüfen. Währenddessen ein zweites Ziel ohne Quelle laufen lassen. Am Ende beide Ziele entfernen.

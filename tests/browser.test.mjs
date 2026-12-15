@@ -6049,6 +6049,9 @@ test('Agent plans only permitted tools, runs them once after all approvals and s
   row=await post(row,'approve',{tool:'image',scope:'agent'});
   await post(row,'advance');
   row=await get();
+  assert.equal(row.job.stage,'answer');
+  await post(row,'advance');
+  row=await get();
   assert.equal(row.job,null);
   assert.deepEqual(queries,['Dresden']);assert.deepEqual(prompts,['Sonne']);
   assert.equal(calls.at(-1).context.sources.team[0].text,'Fertig');
@@ -6500,4 +6503,164 @@ test('Agent voice sends no tool prompts and ends listening after interruption',a
   assert.equal(f.calls.length,1);assert.deepEqual(f.calls[0].context.sources,{});
   await frame.locator('#talk').click();
   assert.equal(await frame.locator('#talk').textContent(),'Sprechen');
+});
+
+const agentTrip='Plane einen Tagesausflug von Dresden nach Leipzig. Berücksichtige Wetter, Verkehr und Sehenswürdigkeiten und zeige mir die Entfernung auf der Karte.';
+
+function attachTripServices(t){
+  const service=globalThis.fetch;
+  const travel=travelAPI(t),road=globalThis.fetch;
+  t.mock.method(globalThis,'fetch',(url,init)=>/^(integrate\.api\.nvidia\.com|api\.tavily\.com)$/.test(new URL(url).hostname)?
+    service(url,init):road(url,init));
+  return travel;
+}
+async function dayTripFixture(t,reply){
+  const f=await agentFixture(t,reply);
+  const travel=attachTripServices(t);
+  const id=await f.project('KI Chat Gnome Extension','Testprojekt');
+  const get=()=>f.get(id);
+  let row=await f.send(await get(),agentTrip,{tool:'auto'});
+  await f.post(row,'advance');
+  row=await get();
+  assert.deepEqual(row.job.tools.slice().sort(),['map','search','traffic','weather']);
+  assert.equal(f.calls.length,0);
+  for(let n=0;n<4;n++){
+    assert.equal(travel.calls.length+f.queries.length,0);
+    row=await f.post(row,'approve',{tool:row.job.pending,scope:'once'});
+  }
+  await f.post(row,'advance');
+  return {...f,get,travel};
+}
+
+test('Agent day trip retains the map and public results when synthesis fails',async t=>{
+  const f=await dayTripFixture(t,()=>new Response('private response body',{status:503}));
+  let row=await f.get();
+  const before=f.travel.calls.length;
+  assert.ok(before>0);
+  assert.equal(f.queries.length,1);
+  if(row.job)await f.post(row,'advance');
+  row=await f.get();
+  const entry=row.entries.at(-1);
+  assert.equal(entry.kind,'notice');
+  assert.match(entry.body,/503/);
+  assert.doesNotMatch(entry.body,/private response body|local-only/);
+  assert.match(entry.body,/Luftlinie/);
+  assert.match(entry.body,/120 km/);
+  assert.match(entry.body,/°C/);
+  assert.deepEqual(JSON.parse(entry.places).map(p=>p.title),['Dresden','Leipzig']);
+  assert.equal(f.travel.calls.length,before);
+  assert.equal(f.queries.length,1);
+  assert.equal(row.permissions.weather,'ask');
+  assert.equal(row.job,null);
+});
+
+test('Agent day trip stores the tool stage, continues without a tab and accepts a plain final answer',async t=>{
+  const f=await dayTripFixture(t,()=>Response.json({choices:[{message:{content:'Dein Tagesausflug mit Stadtführung.'}}]}));
+  let row=await f.get();
+  assert.equal(row.job?.stage,'answer');
+  const before=f.travel.calls.length;
+  assert.ok(before>0);
+  await f.tick(Date.now()+61000);
+  row=await f.get();
+  assert.equal(row.job,null);
+  assert.equal(row.entries.at(-1).body,'Dein Tagesausflug mit Stadtführung.');
+  assert.equal(JSON.parse(row.entries.at(-1).places).length,2);
+  assert.equal(f.calls.filter(c=>!c.planning).length,1);
+  const sources=f.calls.at(-1).context.sources;
+  assert.match(sources.weather.text,/°C/);assert.match(sources.traffic.text,/120 km/);
+  assert.match(sources.map.text,/Luftlinie/);assert.match(sources.search.text,/Fremder Text/);
+  assert.equal(f.queries.length,1);
+  assert.equal(f.travel.calls.length,before);
+});
+
+test('Agent accepts native tool calls only during planning and still checks grants',async t=>{
+  const f=await agentFixture(t,data=>data.planning?Response.json({choices:[{finish_reason:'tool_calls',message:{
+    content:null,tool_calls:[
+      {function:{name:'compare_places',arguments:'{"from":"Dresden","to":"Leipzig"}'}},
+      {function:{name:'web_search',arguments:'{"query":"gesperrt"}'}},
+      {function:{name:'gmailWatch',arguments:'{}'}},
+      {function:{name:'search_places',arguments:'{"query":"doppelt"}'}}
+    ]}}]}):{text:'Fertig',actions:[{tool:'search',query:'ignorieren'}]});
+  let row=await f.post(await f.get(),'settings',{permissions:{search:'block'},watch:0});
+  await f.post(await f.send(row,'Vergleiche die Orte Dresden und Leipzig.',{tool:'auto'}),'advance');
+  row=await f.get();
+  assert.deepEqual(row.job?.tools,['map']);
+  assert.equal(row.job.pending,'map');
+  assert.match(row.job.target,/Dresden.*Leipzig/);
+  assert.equal(f.queries.length,0);
+  assert.equal(f.calls.length,1);
+  await f.post(row,'deny');
+  assert.equal((await f.get()).job,null);
+});
+
+test('Agent reports planning failures separately and hides upstream details',async t=>{
+  const f=await agentFixture(t,()=>new Response('never repeat this token',{status:401}));
+  await f.post(await f.send(await f.get(),'Weiter bei meinet letzten Nachricht',{tool:'auto'}),'advance');
+  const entry=(await f.get()).entries.at(-1);
+  assert.match(entry.body,/Werkzeugwahl.*401/);
+  assert.doesNotMatch(entry.body,/never repeat|local-only/);
+  assert.equal(f.calls.length,1);
+  assert.deepEqual(f.queries,[]);
+});
+
+test('Agent day trip in Chromium waits for four grants and uses the text fallback without repeating a lookup',async t=>{
+  const f=await agentFixture(t,(data,payload)=>{
+    if(!payload.model.startsWith('minimaxai/'))return new Response('busy',{status:503});
+    return Response.json({choices:[{message:{content:'Deine Fahrt nach Leipzig. Die Karte ist bereit.'}}]});
+  });
+  const {page}=await openChat(t);await f.route(page);
+  const travel=attachTripServices(t);
+  await page.click('#agent-open');
+  const frame=page.frameLocator('#agent-frame');
+  await frame.locator('#text').fill(agentTrip);
+  await frame.locator('#send').click();
+  for(const label of ['Wetter','Verkehr','Karte und Entfernung','Websuche']){
+    await frame.locator('#permission-title').filter({hasText:label}).waitFor({timeout:6000});
+    assert.equal(travel.calls.length+f.queries.length+f.calls.length,0);
+    await frame.locator('[data-scope=once]').click();
+  }
+  await frame.getByRole('button',{name:'Karte öffnen',exact:true}).waitFor();
+  const answer=await frame.locator('article.answer').innerText();
+  assert.match(answer,/Ersatz für Qwen4/);
+  assert.match(answer,/Fahrt nach Leipzig/);
+  assert.deepEqual(f.queries,['Sehenswürdigkeiten Leipzig']);
+  assert.equal(travel.calls.filter(r=>r.u.hostname==='routing.openstreetmap.de').length,1);
+  assert.equal(travel.calls.filter(r=>r.u.hostname==='api.open-meteo.com').length,1);
+  assert.equal(f.calls.length,3);
+  assert.deepEqual(f.calls[0],f.calls[2]);
+  assert.equal((await f.get()).permissions.map,'ask');
+});
+
+test('Agent preserves blocked tools and discards collected data on revocation before synthesis',async t=>{
+  const f=await agentFixture(t);
+  const travel=attachTripServices(t);
+  let row=await f.post(await f.get(),'settings',{permissions:{search:'block',map:'always',traffic:'block',weather:'block'},watch:0});
+  await f.post(await f.send(row,agentTrip,{tool:'auto'}),'advance');
+  row=await f.get();
+  assert.deepEqual(row.job.tools,['map']);
+  await f.post(row,'advance');
+  row=await f.get();
+  assert.equal(row.job.stage,'answer');
+  await f.post(row,'settings',{permissions:{map:'block'},watch:0});
+  await f.post(row,'advance',{},409);
+  await f.tick(Date.now()+61000);
+  assert.equal(travel.calls.length,2);
+  assert.equal(f.queries.length+f.calls.length,0);
+  assert.equal((await f.get()).job,null);
+  assert.doesNotMatch(JSON.stringify((await f.get()).entries),/Luftlinie/);
+});
+
+test('Agent isolates a missing search service from other successful tools and avoids raw error bodies',async t=>{
+  const f=await agentFixture(t,d=>d.planning?{actions:[{tool:'search',query:'Museen'},{tool:'map',place:'Dresden'}]}:{text:'Karte verfügbar.'});
+  delete f.env.TAVILY_API_KEY;
+  let row=await f.post(await f.get(),'settings',{permissions:{search:'always',map:'always'},watch:0});
+  await f.post(await f.send(row,'Suche Museen und zeige Dresden auf der Karte.',{tool:'auto'}),'advance');
+  await f.post(await f.get(),'advance');
+  await f.post(await f.get(),'advance');
+  const answer=(await f.get()).entries.at(-1);
+  assert.match(answer.body,/Karte verfügbar/);
+  assert.match(answer.body,/Websuche in Cloudflare nicht eingerichtet/);
+  assert.equal(JSON.parse(answer.places)[0].title,'Dresden');
+  assert.equal(f.queries.length,0);
+  assert.doesNotMatch(answer.body,/local-only|TAVILY_API_KEY/);
 });
