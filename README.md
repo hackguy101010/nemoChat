@@ -8,6 +8,15 @@ Seit v22.0 öffnet sich die Anmeldung vor Chat und Aufgaben. Melde dich auf der 
 
 Unter **Einstellungen → Verbindung & Limits → Passkey hinzufügen** kannst du innerhalb von fünf Minuten nach einer Anmeldung einen Passkey einrichten. Bestätige die Einrichtung auf deinem Gerät. Zum Ausprobieren **Abmelden → Mit Passkey anmelden** wählen. Das App-Passwort bleibt als Ersatz verfügbar. [Sitzungen, Daten und Schlüssel](ROADMAP.md#anmeldung-und-passkeys--v220)
 
+## Langzeitgedächtnis und Dateien · v25.0
+
+Unter **Einstellungen → Tools** lassen sich zwei Funktionen getrennt einschalten. Beide sind auf jedem Gerät zunächst aus. Nach **Speichern** öffnet **Plus → Gedächtnis & Dateien** die Verwaltung.
+
+- **Langzeitgedächtnis** einschalten. Schreibe „Merke dir: Ich bevorzuge kurze Antworten.“ oder klicke unter einer Nachricht auf **Merken**. Prüfe den Text, wähle alle privaten Chats oder ein Projekt und bestätige mit **Erinnerung speichern**. Über die Verwaltung kannst du Einträge suchen, bearbeiten und löschen.
+- **Dateien aus allen Chats** einschalten. Suche nach Dateiname oder Chat, öffne die Vorschau oder hänge eine Datei erneut an. „Was steht in Notizen.txt?“ nutzt bei einem eindeutigen Namen den verfügbaren Textauszug. „Welche Dateien aus anderen Chats kennst du?“ fragt die Dateinamen ab. **Lokal behalten** speichert eine eigene Kopie in diesem Browser, auch wenn du den ursprünglichen Chat löschst.
+
+Erinnerungen liegen in Cloudflare D1. Das ausgewählte Modell erhält bei aktivierter Funktion gespeicherte Notizen und angeforderte Dateiinformationen über Cloudflare. Originaldateien und lokale Kopien stehen nur im jeweiligen Browser zur Verfügung. Beim Ausschalten bleiben die Daten erhalten. Bereits versandte Nachrichten und Antworten bleiben beim Löschen einer Erinnerung unverändert. [Details und Grenzen](ROADMAP.md#langzeitgedächtnis-und-dateien--v250)
+
 ## Weitere Chatmodelle
 
 Im Modellmenü oben im Chat gibt es seit v23.11 auch **Mistral Large 4**, **Qwen4 35B**, **MiniMax M3.1 Flash** und **GLM-5.3 Flash** über den bestehenden NVIDIA-Zugang. Die Auswahl gilt für die nächste Nachricht auf diesem Gerät. Bei Bildanhängen verwenden diese vier Einträge das NVIDIA-Bildmodell.

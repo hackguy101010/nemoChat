@@ -3151,10 +3151,10 @@ test('Routing requires a session and same origin across owner endpoints, includi
   const {env,login}=authFixture(t);
   const [cookie]=cookies(await login());
   const routes={
-    GET:['models','chat-reply','ping','calendar-config','drive-config','gmail-config','project-files','projects','task-plans','ssh-job','ssh-resource','unknown'],
+    GET:['memories','models','chat-reply','ping','calendar-config','drive-config','gmail-config','project-files','projects','task-plans','ssh-job','ssh-resource','unknown'],
     POST:['chat','image','sync','search','cloudflare-docs','learn','deepwiki','places','outlook','speech','browser-product','browser-wikipedia',
       'browser-page','cloud-browser','github','github/account','task-push','ssh-access','shares'],
-    PUT:['models','project-files','projects','task-plans'],PATCH:['task-plans','ssh-access'],DELETE:['models','chat-reply','projects','ssh-resource']
+    PUT:['memories','models','project-files','projects','task-plans'],PATCH:['task-plans','ssh-access'],DELETE:['memories','models','chat-reply','projects','ssh-resource']
   };
   for(const [method,paths] of Object.entries(routes)){
     for(const path of paths){
@@ -4810,4 +4810,172 @@ test('Cloud browser bounds repeated changes and refreshes manual actions without
   await page.waitForSelector('#cb-live:enabled');
   assert.ok(await remote.evaluate(()=>scrollY>0));
   await page.click('#cb-end');
+});
+
+test('Memory scopes, revision conflicts, project deletion and private responses',async t=>{
+  const {env,login,read}=authFixture(t);
+  const [cookie]=cookies(await login());
+  const write=(body,method='PUT',path='memories')=>worker.fetch(new Request(base+'/api/'+path,{method,headers:{
+    cookie,origin:base,'content-type':'application/json'},body:JSON.stringify(body)}),env);
+  const project=crypto.randomUUID(),id=crypto.randomUUID();
+  await write({id:project,revision:0,name:'Studium',facts:'',shareHistory:false},'PUT','projects');
+  assert.equal((await write({id,text:' ',revision:0})).status,400);
+  assert.equal((await write({id,text:'a'.repeat(1001),revision:0})).status,400);
+  assert.equal((await write({id,text:'Leipzig',revision:0,project:crypto.randomUUID()})).status,409);
+  assert.equal((await write({id,text:'Leipzig',revision:0,project})).status,201);
+  assert.equal((await write({id:crypto.randomUUID(),text:'Deutsch',revision:0})).status,201);
+  const get=async query=>{
+    const response=await read('/api/memories'+query,cookie);
+    assert.match(response.headers.get('cache-control'),/no-store/);
+    return (await response.json()).items.map(row=>row.text).sort();
+  };
+  assert.deepEqual(await get(''),['Deutsch']);
+  assert.deepEqual(await get('?project='+crypto.randomUUID()),['Deutsch']);
+  assert.deepEqual(await get('?project='+project),['Deutsch','Leipzig']);
+  assert.equal((await write({id,text:'Berlin',revision:1,project})).status,200);
+  assert.equal((await write({id,text:'Stale',revision:1})).status,409);
+  assert.equal((await write({id,revision:1},'DELETE')).status,409);
+  assert.deepEqual(await get('?view=manage'),['Berlin','Deutsch']);
+  await write({id:project,revision:1},'DELETE','projects');
+  assert.deepEqual(await get('?view=manage'),['Deutsch']);
+});
+
+async function memoryChat(t,mobile=false){
+  const {env,login}=authFixture(t);
+  const [cookie]=cookies(await login()),sent=[],calls=[];
+  const {page}=await openChat(t,mobile,(params,route)=>{
+    sent.push(params);
+    return route.fulfill(answer({content:'Antwort Nummer '+sent.length}));
+  });
+  await page.route(base+'/api/memories**',async route=>{
+    const req=route.request();
+    calls.push(req.method());
+    const res=await worker.fetch(new Request(req.url(),{method:req.method(),headers:{
+      cookie,origin:base,'content-type':'application/json'},body:req.postData()||undefined}),env);
+    return route.fulfill({status:res.status,json:await res.json()});
+  });
+  async function settings(mem,files,save=true){
+    if(mobile)await page.click('#menu');
+    await page.click('#cfgb');await page.click('#tools-tab');
+    await page.setChecked('#memory-enabled',mem);await page.setChecked('#file-memory-enabled',files);
+    await page.click(save?'#sv':'#cx');
+  }
+  async function ask(text){
+    const number=sent.length+1;
+    await page.fill('#t',text);await page.click('#sd');
+    await page.getByText('Antwort Nummer '+number,{exact:true}).waitFor();
+    return JSON.stringify(sent.at(-1).messages.at(-1));
+  }
+  async function open(){
+    await page.click('#toolsToggle');await page.click('#memory-tool');
+  }
+  return {page,settings,ask,open,sent,calls};
+}
+
+test('Memory opt-in, explicit saves, cancellation, recall in a new chat, edits and deletion',async t=>{
+  const {page,settings,ask,open,sent,calls}=await memoryChat(t);
+  await settings(true,true,false);
+  assert.ok(await page.isHidden('#memory-tool'));
+  await ask('Erste Frage');
+  assert.deepEqual(calls,[]);
+  await settings(true,false);
+  await page.click('.w.a [data-a="remember"]');
+  assert.equal(await page.inputValue('#memory-text'),'Antwort Nummer 1');
+  await page.click('#memory-done');
+  await page.fill('#t','Merke dir: Ich bevorzuge die Farbe Smaragdgrün.');
+  await page.click('#sd');
+  assert.equal(await page.inputValue('#memory-text'),'Ich bevorzuge die Farbe Smaragdgrün.');
+  await page.click('#memory-save');
+  await page.getByText('Erinnerung gespeichert.',{exact:true}).waitFor();
+  assert.equal(sent.length,1);
+  assert.equal(await page.inputValue('#t'),'');
+  await page.click('#memory-done');
+  await page.reload();await page.click('#nw');
+  assert.match(await ask('Meine Lieblingsfarbe?'),/Smaragdgrün/);
+  assert.ok(!await page.evaluate(()=>JSON.stringify(localStorage).includes('Smaragdgrün')));
+  await open();await page.locator('#memory-list').getByText('Bearbeiten').click();
+  await page.fill('#memory-text','Ich mag Ozeanblau.');
+  await page.click('#memory-save');await page.getByText('Erinnerung gespeichert.',{exact:true}).waitFor();
+  await page.click('#memory-done');
+  const message=await ask('Und jetzt?');
+  assert.match(message,/Ozeanblau/);assert.doesNotMatch(message,/Smaragdgrün/);
+  await settings(false,false);
+  const count=calls.length;
+  assert.doesNotMatch(await ask('Was weißt du?'),/Ozeanblau|Langzeitgedächtnis/);
+  assert.equal(calls.length,count);
+  await settings(true,false);await open();
+  await page.locator('#memory-list .remove').click();await page.click('#remove-confirm');
+  await page.getByText('Erinnerung gelöscht.',{exact:true}).waitFor();
+  await page.click('#memory-done');assert.doesNotMatch(await ask('Farbe?'),/Ozeanblau/);
+});
+
+test('Memory files work independently across chats, reload, preview, source deletion and attachment',async t=>{
+  const {page,settings,ask,open,calls}=await memoryChat(t);
+  await settings(false,true);
+  await page.setInputFiles('#fi',[
+    {name:'Notizen.txt',mimeType:'text/plain',buffer:Buffer.from('Projektname Mondstein')},
+    {name:'Andere.txt',mimeType:'text/plain',buffer:Buffer.from('Vertraulich Amethyst')}
+  ]);
+  await ask('Nimm diese Dateien auf.');
+  await page.click('#nw');
+  const unrelated=await ask('Hallo');
+  assert.doesNotMatch(unrelated,/Notizen|Andere|Amethyst|Mondstein/);
+  const result=await ask('Was steht in Notizen.txt?');
+  assert.match(result,/Mondstein/);assert.doesNotMatch(result,/Amethyst|Andere\.txt/);
+  assert.doesNotMatch(await ask('Was steht in Alt-Notizen.txt?'),/Mondstein/);
+  assert.deepEqual(calls,[]);
+  await open();await page.fill('#memory-search','notizen');
+  await page.getByText('Lokal behalten',{exact:true}).click();
+  await page.getByText('Kopie auf diesem Gerät gespeichert.',{exact:true}).waitFor();
+  await page.locator('#memory-list').getByText('Ansehen',{exact:true}).click();
+  await page.locator('#preview-content').getByText('Projektname Mondstein').waitFor();
+  await page.click('#close-preview');await page.waitForSelector('#memory-dialog[open]');
+  await page.click('#memory-done');
+  await page.evaluate(async()=>{chats=chats.filter(c=>!c.msgs.some(m=>m.docs?.length));await persist()});
+  await page.reload();await page.click('#nw');
+  assert.match(await ask('Lies Notizen.txt.'),/Mondstein/);
+  await open();await page.locator('#memory-list').getByText('Anhängen').click();
+  await page.locator('#chips').getByText('Notizen.txt',{exact:true}).waitFor();
+  await page.click('#chips [data-x]');
+  await settings(false,false);
+  assert.doesNotMatch(await ask('Lies Notizen.txt.'),/Mondstein/);
+  await settings(false,true);
+  await open();await page.getByText('Kopie löschen',{exact:true}).click();await page.click('#remove-confirm');
+  await page.getByText('Lokale Kopie gelöscht.',{exact:true}).waitFor();
+  await page.click('#memory-done');
+  assert.doesNotMatch(await ask('Lies Notizen.txt.'),/Mondstein/);
+});
+
+test('Memory mobile dialogs fit narrow screens and cancel preserves drafts',async t=>{
+  const {page,settings}=await memoryChat(t,true);
+  await page.setViewportSize({width:320,height:560});
+  await settings(true,true);
+  await page.fill('#t','Merke dir: Mein Lieblingsessen ist Pizza.');
+  await page.tap('#sd');
+  assert.ok(await page.locator('#memory-dialog').evaluate(d=>d.scrollWidth<=d.clientWidth+1&&d.getBoundingClientRect().right<=innerWidth));
+  await page.tap('#memory-cancel');await page.tap('#memory-files');
+  await page.tap('#memory-done');
+  assert.equal(await page.inputValue('#t'),'Merke dir: Mein Lieblingsessen ist Pizza.');
+});
+
+test('Memory distinguishes duplicate filenames, omits upload-only items and never offers tools with recalled files',async t=>{
+  const {page,settings,ask,sent}=await memoryChat(t);
+  await settings(false,true);
+  await page.evaluate(()=>{
+    const file=(name,text,upload=false)=>({role:'user',mode:'chat',content:'Test',cloudUpload:upload,
+      docs:[{name,text,type:'text/plain',fileId:crypto.randomUUID()}]});
+    chats.push({id:crypto.randomUUID(),title:'Dateien',ts:42,msgs:[
+      file('Privat.txt','Uploadgeheimnis',true),file('Gleich.txt','Text A'),file('Gleich.txt','Text B'),
+      file('Test.txt','Testinhalt')]});
+  });
+  const list=await ask('Welche Dateien aus anderen Chats kennst du?');
+  assert.match(list,/Test\.txt/);
+  assert.doesNotMatch(list,/Privat\.txt|Uploadgeheimnis|Text A|Text B|Testinhalt/);
+  const duplicate=await ask('Was steht in Gleich.txt?');
+  assert.match(duplicate,/Mehrere Treffer/);
+  assert.doesNotMatch(duplicate,/Text A|Text B/);
+  assert.match(await ask('Lies Test.txt.'),/Testinhalt/);
+  assert.equal(sent.at(-1).tools,undefined);
+  assert.doesNotMatch(await ask('Lies Test.txt.bak.'),/Testinhalt/);
+  assert.doesNotMatch(await ask('Lies Privat.txt.'),/Uploadgeheimnis/);
 });

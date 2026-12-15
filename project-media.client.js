@@ -222,14 +222,18 @@ function collectPythonFiles(message,key,result){
   for(const [i,html] of (result.html||[]).entries())add('HTML-Ausgabe '+(i+1)+'.html',new Blob([html],{type:'text/html'}),true);
   if(outputs.length||!result.err)message.outputs=(message.outputs||[]).filter(f=>f.key!==key).concat(outputs);
 }
-function chatProjectFiles(project){
+function chatProjectFiles(project,allChats=false){
   const entries=[],seen=new Set();
-  for(const c of chats.filter(c=>c.projectId===project).sort((a,b)=>(b.activity??b.ts)-(a.activity??a.ts))){
-    for(const m of [...c.msgs].reverse()){
+  for(const c of chats.filter(c=>allChats||c.projectId===project).sort((a,b)=>(b.activity??b.ts)-(a.activity??a.ts))){
+    for(let index=c.msgs.length-1;index>=0;index--){
+      const m=c.msgs[index];
+      if(allChats&&m.cloudUpload)continue;
+      let part=0;
       const add=(name,type,blob,image,text,kind,id,passive=false)=>{
+        if(allChats&&!id)id=JSON.stringify([c.id,index,part++,kind,name]);
         if(id&&seen.has(id))return;
         if(id)seen.add(id);
-        entries.push({name,type,blob,image,text,passive,origin:c.title+' · '+kind});
+        entries.push({name,type,blob,image,text,passive,id,origin:c.title+' · '+kind});
       };
       for(const d of m.docs||[])add(d.name,docKind(d),d.localFile,d.img,d.text,'Anhang',d.fileId);
       for(const [i,image] of (m.images||[]).entries())if(okImg(image)){

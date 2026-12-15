@@ -84,6 +84,14 @@ export default {
       await request('/api/models',200,{cookie:access,method:'DELETE',body:{ref:selected}});
       await request('/api/chat',409,{cookie:access,body:{model:selected,messages:[]}});
     }
+    {
+      const id=crypto.randomUUID();
+      await request('/api/memories',200,{cookie:access});
+      await request('/api/memories',201,{cookie:access,method:'PUT',body:{id,revision:0,text:'Kurze Antworten'}});
+      const result=await request('/api/memories',200,{cookie:access});
+      check((await result.json()).items[0].text==='Kurze Antworten','Memory not stored');
+      await request('/api/memories',200,{cookie:access,method:'DELETE',body:{id,revision:1}});
+    }
     const saved=await request('/api/sync',200,{cookie:access,body:{
       since:0,chats:[{id:'sample',ts:Date.now(),data:'sample chat'}]
     }});

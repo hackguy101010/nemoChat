@@ -1,3 +1,4 @@
+import memoryClient from './memory.client.js';
 import customModels from './custom-models.client.js';
 import sharedTools from './office/shared-tools.client.js';
 import chatReply from './chat-reply.client.js';
@@ -58,6 +59,7 @@ const chatHtml=chatPage
   .replace('/* PLUGINS */',()=>pluginClient)
   .replace('/* GOOGLE DRIVE */',()=>driveClient)
   .replace('/* PROJECT MEDIA */',()=>projectMedia)
+  .replace('/* MEMORY */',()=>memoryClient)
   .replace('/* CUSTOM MODELS */',()=>customModels)
   .replace('/* CHAT REPLY */',()=>chatReply)
   .replace('/* CHAT AGENTS */',()=>chatAgents)

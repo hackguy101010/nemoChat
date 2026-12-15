@@ -1,6 +1,13 @@
 # Offene Praxistests
 
-Stand v24.2 · 15. Dezember 2026
+Stand v25.0 · 15. Dezember 2026
+
+## Langzeitgedächtnis und Dateien
+
+- [x] In Chromium mit simuliertem Modell beide Schalter getrennt geprüft. Erinnerungen gespeichert, in einem neuen Chat abgerufen, bearbeitet und gelöscht. Schmale Ansicht, Abbruch, Textauszug, gleichnamige Dateien, Vorschau, erneutes Anhängen und lokale Kopien nach dem Löschen des Ursprungschats getestet.
+- [x] Geschützte API, Projektgrenzen, parallele Änderungen, Auflösen eines Projekts und Speichern mit temporärer D1-Datenbank geprüft.
+- [ ] In der veröffentlichten App eine harmlose Vorliebe mit „Merke dir: Ich möchte kurze Antworten.“ speichern. In einem neuen Chat prüfen, dann ändern und löschen. Eine Projekterinnerung in einem zweiten Projekt auf Abgrenzung prüfen.
+- [ ] Die Dateisuche separat einschalten und eine Testdatei aus einem anderen Chat öffnen. „Lokal behalten“ ausprobieren, anschließend die lokale Kopie löschen. Auf einem zweiten Gerät prüfen, welche Auszüge synchronisiert wurden.
 
 ## Cloud-Browser
 
@@ -82,8 +89,9 @@ Stand v24.2 · 15. Dezember 2026
 
 ## KI-Stimmen
 
+- [x] Praxistest der KI-Stimmen am 15. Dezember 2026 durch den Nutzer bestätigt. Die Sprachausgabe funktioniert wie gewünscht.
+
 - [x] NVIDIA-Anfrage mit Testschlüssel, deutsche Stimmnamen, Sitzungsschutz und Audioantwort lokal geprüft. Die mobile Simulation spielt WAV-Testdateien ab und prüft Pause, Fortsetzen, Wechsel und Abbruch.
-- [ ] Mit dem produktiven NVIDIA-Zugang unter **Einstellungen → Stimmen** mit dem Filter **KI** je eine Hörprobe mit Mia und Pascal abspielen. Aussprache, Klang und Verzögerung auf dem eigenen Gerät vergleichen.
 - [ ] Eine längere Antwort mit einer KI-Stimme vorlesen lassen. Danach bei einem Wetterbericht die gespeicherte Stimme und den Wechsel zu einer Browserstimme im Player prüfen.
 
 ## Wetter, Verkehr und Vorlesen

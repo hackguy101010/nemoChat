@@ -9,7 +9,8 @@ Stand 15. Dezember 2026 · Diese Übersicht enthält geplante Erweiterungen und 
 - [x] **Automatische Auswahl im Chat.** Nemo kann je nach Freigabe allgemeine Tools, Plugins und SSH-Leseabfragen wählen.
 - [ ] **Werkzeuge und Anmeldungen.** Die automatische Auswahl auf weitere Teilaufgaben und Konten ausweiten. Fehlt eine Anmeldung, erklärt Nemo, welches Konto er wofür braucht, und öffnet einen geschützten Anmeldedialog. Zugangsdaten gehören weder in den Chatverlauf noch ins Modellgedächtnis.
 - [ ] **Proaktive Projektarbeit.** In freigegebenen Projekten erkennt er offene Arbeiten, schlägt einen konkreten nächsten Schritt vor und fragt, ob er damit beginnen soll. Ohne Zustimmung bleibt es beim Vorschlag.
-- [ ] **Kontext und Langzeitgedächtnis.** Er berücksichtigt relevante frühere Entscheidungen, Dateien, Ziele und Arbeitsweisen über mehrere Chats hinweg. Persönliche Vorlieben und projektbezogene Fakten bleiben unterscheidbar. Nutzer können gespeicherte Einträge ansehen, korrigieren und löschen.
+- [x] **Langzeitgedächtnis · v25.0.** Bestätigte Vorlieben, Entscheidungen und Ziele chatübergreifend oder für ein Projekt nutzen, einsehen, korrigieren und löschen. Dateien über einen eigenen Schalter einbeziehen.
+- [ ] **Weiterer Ausbau des Kontexts.** Relevante frühere Entscheidungen und Arbeitsweisen auch ohne explizit gespeicherte Notiz erkennen und zur Übernahme vorschlagen.
 - [ ] **Rollen und Rechte.** Nutzer legen je Rolle, Ordner, Konto und Werkzeug fest, ob der Assistent keinen Zugriff hat, lesen oder auch schreiben darf. Dieselben Grenzen gelten für Subagenten und Hintergrundaufträge.
 - [ ] **Freigaben und Übergaben.** Bei Unsicherheit hält der Assistent an und stellt eine konkrete Rückfrage oder übergibt den Schritt an einen Menschen. Vor riskanten oder unwiderruflichen Aktionen zeigt er Ziel, betroffene Daten und Folgen und wartet auf die Zustimmung des Nutzers. Zahlungen, externe E-Mails und unwiderrufliche Änderungen erfordern jedes Mal eine ausdrückliche Bestätigung.
 - [x] **Freigaben im Cloud-Browser.** Ab v24.1 können Nutzer eine Nutzung einmalig, im aktuellen Chat oder dauerhaft für die angezeigte Website erlauben und gemerkte Freigaben widerrufen.
@@ -49,7 +50,7 @@ Stand 15. Dezember 2026 · Diese Übersicht enthält geplante Erweiterungen und 
 
 ### Text-to-Speech
 
-- [x] **v23.0** · Lange Antworten und Wetter- und Verkehrsberichte abschnittsweise vorlesen, Stimme und Tempo wählen, pausieren und fortsetzen. Die mobile Bedienung ist mit Touch-Simulation geprüft. Hörtests auf echten Geräten sind offen.
+- [x] **v23.0** · Lange Antworten und Wetter- und Verkehrsberichte abschnittsweise vorlesen, Stimme und Tempo wählen, pausieren und fortsetzen. Die mobile Bedienung ist mit Touch-Simulation geprüft. Der Nutzer hat die KI-Stimmen im Praxistest bestätigt. Plattformübergreifende Tests sind separat erfasst.
 - [x] **v23.1** · [Deutsche KI-Stimmen mit Hörprobe](#ki-stimmen--v231) für Antworten und Berichte.
 - [x] **v23.2** · [Lokal oder Cloud](#lokal-oder-cloud--v232) bei der Stimm- und Modellauswahl anzeigen. Vor dem Wetter- oder Verkehrsabruf erklären, wer welche Angaben erhält.
 - [x] **v23.3** · [Stimmenauswahl](#stimmenauswahl--v233) mit Suche, Gruppen und Hörproben für KI- und Browserstimmen in Chat, Bericht und Player.
@@ -82,7 +83,7 @@ Ab jetzt gibt es für Nutzer genau zwei Versionsbestandteile **X.Y**. Bereits ve
 - **Y** steigt pro veröffentlichtem Update mit Fehlerbehebungen, Verbesserungen oder kleineren Unterfunktionen. Mehrere Testschritte für denselben Ausbau bleiben innerhalb derselben Hauptversion. Auch reine Fehlerkorrekturen erhalten keine dritte Zahl.
 - Änderungen nur an der Roadmap, Dokumentation oder Testliste lassen die App-Version unverändert.
 
-Die SSH-Erweiterung folgte als **v19.7** auf **v19.6**. Die Chatfreigaben kamen mit **v20.0**, die erweiterte Bildanalyse mit **v21.0**. Die neue Anmeldung mit Passkeys ist **v22.0**. Die Umstellung der Routen auf Hono folgte als **v22.1**. Wetter, Verkehr und Vorlesen kamen mit **v23.0**. Die KI-Stimmen folgten mit **v23.1**. **v23.2** zeigt die Verarbeitungsorte und Empfänger an. **v23.3** ergänzt die durchsuchbare Stimmenauswahl. **v23.4** verschiebt sie in die Einstellungen. **v23.5** ergänzt den Tab Tools. **v23.6** wechselt den Bilddienst und verbreitert das Eingabefeld. **v23.7** zentriert die Eingabezeile und fasst die Bedienelemente rechts als Symbole zusammen. **v23.8** lässt normale Textantworten bei geschlossenem Tab weiterlaufen. **v23.9** ergänzt automatische Werkzeugaufrufe, Zwischenstände und Wiederholungen bei überlasteten Modellen. **v23.10** ergänzt die Quellenauswahl je Zeitplan. **v23.11** ergänzt vier NVIDIA-Modelle und eigene Chat-APIs. **v23.12** trennt die automatische Auswahl von Tools, Plugins und SSH. **v24.0** führt den interaktiven Cloud-Browser ein. **v24.1** integriert ihn mit Vorschau und Freigaben in den Chat. **v24.2** aktualisiert veraltete Ansichten automatisch und meldet dem Modell, in welche Richtung es scrollen kann.
+Die SSH-Erweiterung folgte als **v19.7** auf **v19.6**. Die Chatfreigaben kamen mit **v20.0**, die erweiterte Bildanalyse mit **v21.0**. Die neue Anmeldung mit Passkeys ist **v22.0**. Die Umstellung der Routen auf Hono folgte als **v22.1**. Wetter, Verkehr und Vorlesen kamen mit **v23.0**. Die KI-Stimmen folgten mit **v23.1**. **v23.2** zeigt die Verarbeitungsorte und Empfänger an. **v23.3** ergänzt die durchsuchbare Stimmenauswahl. **v23.4** verschiebt sie in die Einstellungen. **v23.5** ergänzt den Tab Tools. **v23.6** wechselt den Bilddienst und verbreitert das Eingabefeld. **v23.7** zentriert die Eingabezeile und fasst die Bedienelemente rechts als Symbole zusammen. **v23.8** lässt normale Textantworten bei geschlossenem Tab weiterlaufen. **v23.9** ergänzt automatische Werkzeugaufrufe, Zwischenstände und Wiederholungen bei überlasteten Modellen. **v23.10** ergänzt die Quellenauswahl je Zeitplan. **v23.11** ergänzt vier NVIDIA-Modelle und eigene Chat-APIs. **v23.12** trennt die automatische Auswahl von Tools, Plugins und SSH. **v24.0** führt den interaktiven Cloud-Browser ein. **v24.1** integriert ihn mit Vorschau und Freigaben in den Chat. **v24.2** aktualisiert veraltete Ansichten automatisch und meldet dem Modell, in welche Richtung es scrollen kann. **v25.0** ergänzt das Langzeitgedächtnis und den Zugriff auf Dateien aus anderen Chats.
 
 ## Eingabe und Hinweise · v9.6
 
@@ -691,7 +692,7 @@ Die Erkennung privater Inhalte ist heuristisch. Im Hauptdokument werden gängige
 Diese Übersicht zeigt den Ausbau unter **Einstellungen → Tools**. Die Termine für offene Punkte stehen noch aus.
 
 - [x] Cloud-Browser mit automatischer Bedienung im Chat, Vorschau und Freigaben je Website · v24.1
-- [ ] Gedächtnis zwischen Chats mit einsehbaren, korrigierbaren und löschbaren Einträgen
+- [x] Gedächtnis zwischen Chats mit einsehbaren, korrigierbaren und löschbaren Einträgen und separater Dateisuche · v25.0
 - [ ] Passwortmanager mit separater Freigabe je Chat
 - [ ] Lokale Ordner mit getrennten Lese- und Schreibrechten
 - [ ] Terminal-Sandbox auf dem eigenen PC. Für die Umsetzung bleibt die ausdrückliche Genehmigung erforderlich.
@@ -711,3 +712,21 @@ Nemo unterstützt öffentliche HTTPS-Endpunkte für OpenAI-kompatible Chat Compl
 
 - [ ] Claude und ChatGPT als benutzerdefinierte Modelle über die Anmeldung beim jeweiligen Anbieter einbinden. Nutzer sollen weder eine Endpunkt-URL noch einen API-Schlüssel eingeben müssen. Vor der Umsetzung prüfen, welche offiziellen Anmeldeverfahren den Modellzugriff aus Nemo erlauben.
 - [ ] Eine lokal laufende Ollama-Instanz und ihre installierten Modelle automatisch erkennen. Nutzer können gefundene Modelle direkt übernehmen und im Chat als lokal auswählen, ohne URL oder API-Schlüssel einzugeben.
+
+## Langzeitgedächtnis und Dateien · v25.0
+
+In **Einstellungen → Tools** gibt es die beiden unabhängigen Schalter **Langzeitgedächtnis** und **Dateien aus allen Chats**. Beide sind standardmäßig aus und werden auf diesem Gerät gespeichert. **Plus → Gedächtnis & Dateien** öffnet die Verwaltung, sobald mindestens eine Funktion aktiv ist. Über die Einstellungen kannst du auch bei ausgeschalteten Funktionen gespeicherte Einträge und lokale Kopien löschen.
+
+### Erinnerungen
+
+Schreibe im normalen Chat „Merke dir: Ich nutze Linux.“ oder wähle unter einer Nachricht **Merken**. Prüfe den Inhalt und wähle den Geltungsbereich. Der Befehl öffnet zunächst den Editor. Erst die Bestätigung speichert die Notiz. In Projektchats ist das aktuelle Projekt vorausgewählt. Beim Auflösen des Projekts werden die zugehörigen Notizen gelöscht.
+
+Nemo speichert bis zu 100 Notizen mit je 1.000 Zeichen in Cloudflare D1. Für eine private Chatfrage erhalten Einträge mit passenden Suchbegriffen und Einträge zum aktuellen Projekt Vorrang. Bis zu 20 Notizen mit insgesamt höchstens 6.000 Zeichen können das ausgewählte Modell erreichen, auch allgemeine Vorlieben ohne Worttreffer. Unter der Antwort steht, wie viele Erinnerungen berücksichtigt wurden. Speichere keine Zugangsdaten. Die Notizen geben keine Werkzeuge oder Konten frei.
+
+### Dateien
+
+Die Suche berücksichtigt verfügbare Chat-Anhänge und erzeugte Dateien, auch aus anderen Projekten. Reine Cloud-Browser-Uploads bleiben ausgenommen. Du kannst nach Dateiname oder Ursprungschat filtern, eine Vorschau öffnen und die Datei erneut anhängen. Originale bleiben im bisherigen Browser. Auf anderen Geräten stehen je nach Synchronisierung Textauszüge oder Bildvorschauen zur Verfügung. Eine mit **Lokal behalten** angelegte Kopie bleibt bis zum Löschen der Kopie oder der Browserdaten erhalten.
+
+Nemo sendet auf Nachfrage bis zu 50 Dateinamen oder bei eindeutig genannten Dateien bis zu drei Textauszüge von je maximal 6.000 Zeichen über Cloudflare an das gewählte Chatmodell. Bei gleichen Namen die gewünschte Datei über die Liste anhängen. Für die Bildanalyse ein Bild erneut anhängen. Bei automatisch abgerufenen Dateidaten werden für diese Antwort keine weiteren Werkzeuge angeboten.
+
+Diese Funktionen erweitern die normale private Chatantwort. Freigegebene Gastchats und geplante Aufgaben erhalten keinen eigenen Zugriff auf das Gedächtnis. Bereits gestartete Aufträge, versandte Inhalte und bisherige Antworten bleiben beim Abschalten oder Löschen unverändert.

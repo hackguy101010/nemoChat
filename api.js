@@ -9,6 +9,7 @@ import { manageSshResource } from './ssh-resource.js';
 import { handleTaskPush } from './task-push.js';
 import { toolRoutes } from './tool-routes.js';
 import { MODEL } from './providers.js';
+import { handleMemories } from './memories.js';
 import { handleModels, isCustom, sendChat } from './custom-models.js';
 import { readGitHub } from './github-reader.js';
 import { handleProjects } from './projects.js';
@@ -32,6 +33,7 @@ api.use('*',async (c,next)=>{
   await next();
 });
 
+api.on(['GET','PUT','DELETE'],'/memories',c=>handleMemories(c.req.raw,c.env));
 api.on(['GET','PUT','DELETE'],'/models',c=>handleModels(c.req.raw,c.env));
 api.post('/cloud-browser',c=>cloudBrowser(c.req.raw,c.env,c.get('ownerSession')));
 api.post('/speech',c=>synthesizeSpeech(c.req.raw,c.env));
