@@ -6,6 +6,8 @@ Stand 15. Dezember 2026 · Diese Übersicht enthält geplante Erweiterungen und 
 
 ### Verbesserungen bestehender Funktionen
 
+- [x] **v29.3 · Lange Antworten und Freigaben im KI-Agenten.** Auf kleinen Bildschirmen beginnen neue Freigaben mit Zweck und Ziel. Lange Antworten öffnen sich am Anfang. Bereits angezeigte Bilder bleiben bei Aktualisierungen erhalten. Die lokale Stimme liest auch über 5.000 Zeichen hinaus.
+
 - [x] **v29.2 · Sichtbare Zugangsdaten.** Nemo verdeckt eingeblendete Passwörter und SSH-Codes nach 30 Sekunden und beim Wechsel in einen anderen Tab. Nach einem Anmeldefehler ist das Eingabefeld wieder verdeckt. Sperrt sich der Passwortmanager, schließt sich auch eine offene Löschbestätigung.
 
 ### Eigenständiger KI-Agent · v29.1

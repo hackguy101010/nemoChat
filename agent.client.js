@@ -32,7 +32,7 @@
   }
   function article(item){
     const el=document.createElement('article');
-    el.className=item.kind;
+    el.className=item.kind;el.dataset.seq=item.seq;
     const label=document.createElement('small'),body=document.createElement('div');
     label.textContent=names[item.kind]+' · '+stamp(item.created);
     if(item.model)label.textContent+=' · '+item.model+' · '+item.reason;
@@ -57,8 +57,8 @@
           const data=await request('?space='+id+'&image='+item.seq);
           const img=document.createElement('img');
           img.src=data.image;img.alt='Erzeugtes Bild';
-          button.replaceWith(img);
-        }catch(e){button.disabled=false;report(e)}
+          if(button.isConnected&&space===id)button.replaceWith(img);
+        }catch(e){button.disabled=false;if(button.isConnected&&space===id)report(e)}
       };
       el.append(button);
     }
@@ -71,7 +71,25 @@
     if(item.kind==='answer')outputControls(el,item);
     return el;
   }
-  const bottom=()=>{$('scroll').scrollTop=$('scroll').scrollHeight};
+  function showLatest(target){
+    const log=$('scroll');
+    log.scrollTop=log.scrollHeight;
+    if(target&&!target.hidden){
+      // Show the beginning of a long answer or grant, inside the agent only.
+      const gap=target.getBoundingClientRect().top-log.getBoundingClientRect().top;
+      if(gap<10)log.scrollTop+=gap-10;
+    }
+  }
+  function syncTimeline(items){
+    // Entries are immutable. Keep loaded images and focused controls in place.
+    const timeline=$('timeline');
+    let node=timeline.firstElementChild;
+    for(const item of items){
+      if(node?.dataset.seq===String(item.seq))node=node.nextElementSibling;
+      else timeline.insertBefore(article(item),node);
+    }
+    while(node){const old=node;node=node.nextElementSibling;old.remove()}
+  }
   function enable(){
     const busy=writing||!state;
     for(const id of ['settings','memory','stop','deny','check','dismiss','adopt','apply','end','erase'])$(id).disabled=busy;
@@ -89,7 +107,8 @@
   }
   function render(data,force=false){
     const log=$('scroll'),near=log.scrollHeight-log.scrollTop-log.clientHeight<110;
-    const same=state?.id===data.id;
+    const same=state?.id===data.id,last=entries.at(-1)?.seq;
+    const newGrant=data.job?.pending&&(!same||state.job?.key!==data.job.key||state.job?.pending!==data.job.pending);
     if(same&&entries.length&&data.entries.some(e=>e.seq===entries.at(-1)?.seq)){
       entries=[...entries.filter(e=>e.seq<data.entries[0].seq),...data.entries];
       more=more&&data.more;
@@ -102,7 +121,7 @@
     }
     onSpeechResult(state,data);state=data;goalStatus();
     const j=state.job,k=j?.pending;
-    $('timeline').replaceChildren(...entries.filter(e=>!(e.kind==='suggestion'&&e===entries.at(-1)&&state.suggestion)).map(article));
+    syncTimeline(entries.filter(e=>!(e.kind==='suggestion'&&e===entries.at(-1)&&state.suggestion)));
     $('older').hidden=!more;
     $('intro').hidden=!!entries.length||!!j;
     $('stop').hidden=!j;
@@ -122,13 +141,18 @@
     if(k){
       $('permission-title').textContent=labels[k]+' freigeben?';
       $('permission-detail').textContent=details[k]+(j.goalId?'\nDauerauftrag · '+j.goal:'')+(j.target?'\n'+j.target:'')+'\nErgebnisse gehen über Cloudflare an NVIDIA.';
+      if(newGrant)$('permission-detail').scrollTop=0;
     }
     $('proposal').hidden=!state.suggestion;
     $('suggestion-text').textContent=state.suggestion;
     const proposal=entries.at(-1);
     $('suggestion-model').textContent=proposal?.kind==='suggestion'&&proposal.model?proposal.model+' · '+proposal.reason:'';
     enable();
-    if(force||!same||near||k)bottom();
+    if(!$('intro').hidden)log.scrollTop=0;
+    else if(newGrant||force||!same||near){
+      const latest=proposal?.seq!==last&&['answer','step','notice'].includes(proposal?.kind);
+      showLatest(k?$('permission'):state.suggestion?$('proposal'):latest?$('timeline').lastElementChild:$('job'));
+    }
     ack();
   }
   async function refresh(){
@@ -215,23 +239,23 @@
     drafts.set(space,$('text').value);
     space=id;generation++;state=null;entries=[];lastPoll=0;
     for(const d of document.querySelectorAll('dialog[open]'))d.close();
-    $('text').value=drafts.get(id)||'';report();
+    $('text').value=drafts.get(id)||'';$('text').oninput();report();
     $('timeline').replaceChildren();
     for(const el of ['intro','older','job','permission','proposal','stop'])$(el).hidden=true;
     $('status').textContent='Verbinde …';enable();
     void refresh();void spaces();
   }
   $('older').onclick=async()=>{
-    const gen=generation,log=$('scroll');
+    const gen=generation,log=$('scroll'),before=entries[0].seq;
     $('older').disabled=true;
     try{
-      const page=await request('?space='+space+'&before='+entries[0].seq);
-      if(gen!==generation)return;
+      const page=await request('?space='+space+'&before='+before);
+      if(gen!==generation||before!==entries[0]?.seq)return;
       const previous=log.scrollHeight,pos=log.scrollTop;
       entries.unshift(...page.entries);more=page.more;
       $('timeline').prepend(...page.entries.map(article));$('older').hidden=!more;
       log.scrollTop=pos+log.scrollHeight-previous;
-    }catch(e){report(e)}
+    }catch(e){if(gen===generation)report(e)}
     finally{$('older').disabled=false}
   };
   $('space').onchange=()=>changeSpace($('space').value);

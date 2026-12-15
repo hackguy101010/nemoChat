@@ -1,8 +1,10 @@
 # Offene Praxistests
 
-Stand v29.2 · 15. Dezember 2026
+Stand v29.3 · 15. Dezember 2026
 
 ## Prüfungen bestehender Funktionen
+
+- [x] **v29.3 · Lange Antworten und Freigaben im KI-Agenten.** In Chromium mit 320 Pixeln Breite geprüft. Die simulierte lokale Stimme liest den vollständigen Text mit Emoji. Ein verspätetes Ereignis nach dem Stoppen startet keine weitere Wiedergabe.
 
 - [x] **v29.2 · Sichtbare Zugangsdaten.** Anmeldung mit falschem Passwort, virtuellem Passkey und zweitem Tab, manuelles Kopieren von SSH-Codes und automatische Sperre während einer Löschbestätigung in Chromium geprüft.
 

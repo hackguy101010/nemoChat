@@ -234,23 +234,43 @@
   let recognition,speaking=false,readNext=null,dialogue=null;
   function silence(){
     if(recognition){const current=recognition;recognition=null;current.abort()}
-    if(speaking)window.speechSynthesis?.cancel();
-    speaking=false;$('talk').textContent='Sprechen';
+    if(speaking){speaking=false;window.speechSynthesis?.cancel()}
+    $('talk').textContent='Sprechen';
   }
   function speak(text,call=null){
     silence();
     const synth=window.speechSynthesis;
     const voice=synth?.getVoices().find(v=>v.localService&&v.lang.toLowerCase().startsWith('de'));
     if(!voice){stopVoice();return report(Error('Keine lokale deutsche Stimme verfügbar.'))}
-    const utterance=new SpeechSynthesisUtterance(text.slice(0,5000));
-    utterance.voice=voice;utterance.lang=voice.lang;
-    utterance.onend=()=>{
-      if(speaking!==utterance)return;
-      speaking=false;$('talk').textContent='Sprechen';
-      if(call&&call===dialogue)listenTurn(call);
-    };
-    utterance.onerror=()=>{if(speaking===utterance)stopVoice()};
-    speaking=utterance;$('talk').textContent=call?'Gespräch beenden':'Vorlesen stoppen';synth.speak(utterance);
+    // Keep only one utterance queued. A late event after cancel must never
+    // start another chunk or reopen the microphone.
+    let offset=0;
+    function next(){
+      if(!visible()||(call&&call!==dialogue))return stopVoice();
+      let part=text.slice(offset,offset+220);
+      if(offset+part.length<text.length){
+        const cut=Math.max(part.lastIndexOf('. '),part.lastIndexOf('? '),part.lastIndexOf('! '),part.lastIndexOf('\n'));
+        const end=cut>=80?cut:part.lastIndexOf(' ');
+        if(end>=40)part=part.slice(0,end+1);
+        else if(/[\uD800-\uDBFF]$/.test(part))part=part.slice(0,-1);
+      }
+      offset+=part.length;
+      const utterance=new SpeechSynthesisUtterance(part);
+      utterance.voice=voice;utterance.lang=voice.lang;
+      utterance.onend=()=>queueMicrotask(()=>{
+        if(speaking!==utterance)return;
+        if(offset<text.length)return next();
+        speaking=false;$('talk').textContent='Sprechen';
+        if(call&&call===dialogue)listenTurn(call);
+      });
+      utterance.onerror=()=>{
+        if(speaking!==utterance)return;
+        stopVoice();report(Error('Die lokale Stimme konnte den Text nicht vorlesen.'));
+      };
+      speaking=utterance;
+      try{synth.speak(utterance)}catch{utterance.onerror()}
+    }
+    $('talk').textContent=call?'Gespräch beenden':'Vorlesen stoppen';next();
   }
   $('talk').onclick=()=>{
     if(speaking||recognition||dialogue)return stopVoice();
@@ -266,7 +286,11 @@
     r.onresult=e=>{
       if(r!==recognition||!visible()||space!==id||$('text').value!==before)return;
       const transcript=e.results[0][0].transcript;
-      $('text').value=(before+(before?' ':'')+transcript).slice(0,12000);
+      const draft=before+(before?' ':'')+transcript;
+      if(draft.length>$('text').maxLength){
+        stopVoice();return report(Error('Das Diktat war zu lang. Dein bisheriger Entwurf bleibt erhalten.'));
+      }
+      $('text').value=draft;
       $('text').oninput();$('text').focus();
       readNext=$('read-aloud').checked?{draft:$('text').value}:null;
     };

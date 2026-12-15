@@ -6705,6 +6705,56 @@ test('Agent routines opt in separately for device push and send only encrypted p
   assert.equal((await push('DELETE','agent')).keep,false);
 });
 
+test('Agent reads a long answer in full with a local voice and ignores late events after stop',async t=>{
+  const body='a'.repeat(219)+'🚲 '+('Satz mit mehreren Wörtern. '.repeat(215))+'Ende.';
+  const f=await agentFixture(t,()=>({text:body,done:true}));
+  const job=await f.send(await f.get(),'Hallo');
+  await f.post(job,'advance');
+  const {page}=await openChat(t,true);await f.route(page);
+  await page.addInitScript(()=>{
+    window.parts=[];
+    window.SpeechSynthesisUtterance=class{constructor(text){this.text=text}};
+    Object.defineProperty(window,'speechSynthesis',{value:{
+      getVoices:()=>[{localService:false,lang:'de-DE'},{localService:true,lang:'de-AT'}],
+      speak:u=>{window.parts.push([u.text,u.voice.localService]);window.last=u;if(!window.pause)u.onend()},
+      cancel:()=>window.last.onerror()
+    }});
+  });
+  await page.goto(base+'/agent');
+  const read=page.getByRole('button',{name:'Vorlesen',exact:true});
+  await read.click();
+  await page.waitForFunction(()=>window.parts.length&&document.querySelector('#talk').textContent==='Sprechen');
+  const parts=await page.evaluate(()=>window.parts);
+  assert.equal(parts.map(([s])=>s).join(''),body);
+  assert.ok(parts.every(([s,local])=>local&&s.length<=220&&s.isWellFormed()));
+  await page.evaluate(()=>window.pause=true);
+  await read.click();
+  await page.click('#talk');
+  await page.evaluate(()=>window.last.onend());
+  assert.equal(await page.evaluate(()=>window.parts.length),parts.length+1);
+  assert.equal(await page.textContent('#error'),'');
+});
+
+test('Agent shows the grant and the beginning of a long reply on a small phone',async t=>{
+  const f=await agentFixture(t,d=>d.planning?{actions:[{tool:'search',query:'Museen Leipzig'}]}:
+    {text:'## Leipzig\n\n'+'Termin und Details. '.repeat(120),done:true});
+  const {page}=await openChat(t,true);await f.route(page);
+  await page.setViewportSize({width:320,height:570});
+  await page.goto(base+'/agent');
+  const inView=async selector=>{
+    await page.waitForSelector(selector);
+    const box=await page.locator(selector).boundingBox(),log=await page.locator('#scroll').boundingBox();
+    assert.ok(box.y>=log.y&&box.y+box.height<=log.y+log.height,selector);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
+  };
+  await inView('#intro h2');
+  await page.fill('#text','Museen in Leipzig');
+  await page.click('#send');
+  await inView('#permission-title');await inView('#permission-detail');
+  await page.click('[data-scope=once]');
+  await inView('article.answer h2');
+});
+
 test('Agent voice sends no tool prompts and ends listening after interruption',async t=>{
   const f=await agentFixture(t,()=>({text:'Testantwort',done:true}));
   const {page}=await openChat(t);await f.route(page);
