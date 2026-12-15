@@ -33,9 +33,10 @@ const cloudAccess=(()=>{
   }
   async function lookup(site,kind,chat){
     try{
-      const row=(chat&&await store('get',id(site,kind,chat)))||await store('get',id(site,kind,null));
+      const login=kind.startsWith('login|');
+      const row=(chat&&await store('get',id(site,kind,chat)))||(!login&&await store('get',id(site,kind,null)));
       if(!row)return null;
-      if(row.kind!==kind||row.site!==site||row.chat&&row.chat!==chat)return null;
+      if(row.kind!==kind||row.site!==site||(login||row.chat)&&row.chat!==chat)return null;
       if(!row.data)return {id:row.id};
       const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:row.iv,additionalData:enc.encode(row.id)},row.key,row.data);
       return {id:row.id,secret:JSON.parse(new TextDecoder().decode(bytes))};
@@ -44,6 +45,7 @@ const cloudAccess=(()=>{
   const remove=id=>store('delete',id);
   async function dropChat(chat){
     if(!chat)return;
+    cloudWindow.dropChat(chat);
     for(const row of await store('getAll'))if(row.chat===chat)await remove(row.id);
   }
   async function render(){
@@ -55,7 +57,7 @@ const cloudAccess=(()=>{
       for(const row of grants){
         const div=document.createElement('div'),label=document.createElement('span'),button=document.createElement('button');
         const kind=row.kind.startsWith('login|')?'Anmeldung':row.kind==='upload'?'Upload':row.kind==='fill'?'Persönliche Eingaben':'Private Seiteninhalte';
-        const scope=row.chat?'Chat „'+(chats.find(c=>c.id===row.chat)?.title||'Nicht verfügbar')+'“':'Immer';
+        const scope=row.chat?'Chat „'+(chats.find(c=>c.id===row.chat)?.title||'Nicht verfügbar')+'“':row.kind.startsWith('login|')?'Alte Freigabe · inaktiv':'Immer';
         label.textContent=kind+' · '+row.site+' · '+scope;
         button.textContent='Widerrufen';button.type='button';
         button.onclick=async()=>{await remove(row.id);await render()};

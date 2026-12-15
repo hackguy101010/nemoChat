@@ -1,0 +1,96 @@
+<style>
+#vault{width:min(534px,94vw);overflow-wrap:anywhere}
+#vault [hidden]{display:none!important}
+#vault .sheet-body{gap:14px}
+#vault .sheet-head h3{min-width:0}
+#vault form,#vault label,#vault-list,#vault-grants{display:grid;min-width:0;gap:8px;margin:0}
+#vault form{gap:14px}
+#vault p{margin:0}
+#vault :is(.vault-actions,.vault-row){display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#vault .vault-actions{justify-content:flex-end}
+#vault .vault-row{padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+#vault .vault-row>div{flex:1 1 190px;min-width:0}
+#vault .vault-row small{margin-top:2px}
+#vault .vault-row button,#vault .vault-actions button{font-size:13px;padding:7px 10px}
+#vault .vault-danger{color:var(--err)}
+#vault-error{color:var(--err);font-size:14px}
+#vault-error:empty,#vault-grants:empty{display:none}
+#vault-destination{background:var(--wash);padding:12px 14px;border-radius:12px}
+#vault-destination strong{display:block;color:var(--accent)}
+#vault-register,#vault-entries,#vault-review{display:grid;gap:14px;min-width:0}
+#vault .vault-empty{text-align:center;color:var(--subtle);padding:18px 8px}
+#vault-lock{margin-right:auto}
+#vault .vault-back{margin-right:auto}
+#vault-open{width:100%;justify-content:space-between}
+#vault-open small{margin:0}
+@media(max-width:400px){
+  #vault .sheet-head .sheet-mark{display:none}
+  #vault .vault-row>div{flex-basis:100%}
+  #vault .sheet-foot button{padding-inline:10px}
+}
+</style>
+<dialog id="vault" class="nemo-sheet" aria-labelledby="vault-title">
+  <div class="sheet-layout">
+    <header class="sheet-head">
+      <span class="sheet-mark"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-lock"/></svg></span>
+      <h3 id="vault-title">Passwortmanager</h3>
+      <button type="button" class="sheet-x" aria-label="Schließen"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-x"/></svg></button>
+    </header>
+    <div class="sheet-body">
+      <div id="vault-destination" hidden>
+        <strong id="vault-origin"></strong>
+        <small id="vault-purpose"></small>
+      </div>
+      <form id="vault-unlock" autocomplete="off" hidden>
+        <p id="vault-intro"></p>
+        <label>Masterpasswort
+          <input id="vault-master" type="password" maxlength="512" autocomplete="off" required>
+        </label>
+        <div id="vault-register" hidden>
+          <label>Masterpasswort wiederholen
+            <input id="vault-repeat" type="password" maxlength="512" autocomplete="new-password">
+          </label>
+          <small>Wähle mindestens 12 Zeichen und bewahre das Masterpasswort sicher auf. Bei Verlust oder nach dem Löschen der Browserdaten kann Nemo die Einträge nicht wiederherstellen.</small>
+        </div>
+        <button class="p" id="vault-unlock-action"></button>
+      </form>
+      <div id="vault-entries" hidden>
+        <label>Konten durchsuchen<input id="vault-search" type="search" placeholder="Website oder Nutzername" autocomplete="off" spellcheck="false"></label>
+        <div id="vault-list"></div>
+        <button class="p" id="vault-add">Zugang hinzufügen</button>
+        <div id="vault-grants"></div>
+        <small>Alle Einträge liegen verschlüsselt in diesem Browser. Nach fünf Minuten ohne Tresoraktivität sperrt Nemo den Tresor und beendet seine Freigaben in diesem Tab.</small>
+      </div>
+      <form id="vault-edit" autocomplete="off" hidden>
+        <label>Website<input id="vault-site" inputmode="url" required maxlength="3000" spellcheck="false" autocapitalize="off" placeholder="https://www.beispiel.de"></label>
+        <small>Nur die genaue HTTPS-Adresse der Website gilt. Unterseiten teilen denselben Zugang, andere Subdomains brauchen einen eigenen Eintrag.</small>
+        <label>Nutzername oder E-Mail<input id="vault-account" maxlength="320" spellcheck="false" autocapitalize="off" autocomplete="off" required></label>
+        <label>Passwort<input id="vault-password" type="password" autocomplete="new-password" maxlength="1024" spellcheck="false" required></label>
+        <div class="vault-actions">
+          <button type="button" id="vault-show">Anzeigen</button>
+          <button type="button" id="vault-generate">Passwort erzeugen</button>
+        </div>
+        <div class="vault-actions">
+          <button type="button" class="vault-back">Abbrechen</button>
+          <button class="p" id="vault-save">Zugang speichern</button>
+        </div>
+      </form>
+      <div id="vault-review" hidden>
+        <h4>Dieses Konto zur Anmeldung verwenden?</h4>
+        <div class="vault-row"><div><strong id="vault-selected"></strong><small id="vault-selected-site"></small></div></div>
+        <p id="vault-recipient"></p>
+        <small>Cloudflare übermittelt die Zugangsdaten an die Website. <span id="vault-scope">Die Chatfreigabe gilt bis zur Sperre nur für dieses Konto, diese Website und dieses Modell. Abzweigungen fragen erneut.</span></small>
+        <div class="vault-actions">
+          <button class="vault-back">Zurück</button>
+          <button id="vault-chat">Für diesen Chat</button>
+          <button id="vault-once" class="p">Einmal zulassen</button>
+        </div>
+      </div>
+      <div id="vault-error" role="alert"></div>
+    </div>
+    <footer class="sheet-foot">
+      <button id="vault-lock" hidden>Sperren</button>
+      <button id="vault-close">Schließen</button>
+    </footer>
+  </div>
+</dialog>

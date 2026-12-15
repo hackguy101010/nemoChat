@@ -753,6 +753,7 @@ button.p:hover{filter:brightness(1.09)}
     <path id="ui-folder" d="M3 7a2 2 0 0 1 2-2h4l2.5 2.5H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
     <path id="ui-down" d="m6 9 6 6 6-6"/>
     <g id="ui-info"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></g>
+    <g id="ui-lock"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 4v3"/></g>
     <path id="ui-trash" d="M3 6h18M9 6V3h6v3m-10 0 1 13a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-13m-9 4v7m4-7v7"/>
     <path id="ui-stars" d="m10 4 2.1 6.4L18 13l-5.9 2.2L10 22l-2.3-6.8L2 13l5.7-2.6zM19 2v6m-3-3h6"/>
     <g id="ui-sliders"><path d="M4 7h3m5 0h8M4 17h8m5 0h3"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></g>
@@ -897,7 +898,7 @@ button.p:hover{filter:brightness(1.09)}
   <div id="list"></div>
   <footer>
     <button id="cfgb" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-settings"/></svg>Einstellungen</button>
-    <span class="ver">v28.1</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
+    <span class="ver">v29.0</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
   </footer>
 </aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
@@ -1659,7 +1660,10 @@ button.p:hover{filter:brightness(1.09)}
         <span>Cloud-Browser verwenden<small>Nemo kann Websites direkt im Chat bedienen. Für Zugangsdaten, private Inhalte und Uploads kannst du Freigaben erteilen.</small></span>
         <input id="cloud-enabled" type="checkbox" class="sheet-switch">
       </label>
-      <details id="cloud-permissions"><summary>Browser-Freigaben verwalten</summary><small>Freigaben und gespeicherte Anmeldedaten gelten auf diesem Gerät. Widerrufen löscht auch die zugehörigen Zugangsdaten.</small><div id="cloud-rules"></div></details>
+      <button id="vault-open" type="button" aria-haspopup="dialog" aria-controls="vault">
+        <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-lock"/></svg>Passwortmanager<small id="vault-state">Gesperrt</small>
+      </button>
+      <details id="cloud-permissions"><summary>Browser-Freigaben verwalten</summary><small>Hier kannst du manuelle Anmeldungen und Browser-Regeln auf diesem Gerät widerrufen. Freigaben für Tresoreinträge findest du im Passwortmanager.</small><div id="cloud-rules"></div></details>
       <div>
         <label class="sheet-option" for="ssh-enabled">
           <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-plug"/></svg>

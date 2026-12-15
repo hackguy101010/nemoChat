@@ -67,9 +67,15 @@ Nemo fordert bei Beenden, Abmelden oder einem fehlgeschlagenen Schritt den Sitzu
 
 ### Freigaben und Dateiübertragung ab v24.1
 
-`cloud-access.client.js` verwaltet auf diesem Gerät wiederverwendbare Regeln in IndexedDB. Der Schlüssel der Regel enthält HTTPS-Ursprung, Zweck und gegebenenfalls Chat-ID und Modell. Eine gespeicherte Anmeldung wird mit AES-GCM und einem nicht exportierbaren Web-Crypto-Schlüssel verschlüsselt. Schlüssel und verschlüsselte Daten liegen im selben Browserprofil. Das schützt nicht vor Code, der mit den Rechten dieser Website läuft, oder vor anderen Nutzern des geöffneten Profils. Einmalige Freigaben werden nicht gespeichert. Widerruf entfernt die lokale Regel. Die Chatlöschung entfernt die zu diesem Chat gehörenden Regeln.
+`cloud-access.client.js` verwaltet auf diesem Gerät wiederverwendbare Regeln in IndexedDB. Der Schlüssel der Regel enthält HTTPS-Ursprung, Zweck und gegebenenfalls Chat-ID und Modell. Eine manuell eingegebene, für den Chat gemerkte Anmeldung wird mit AES-GCM und einem nicht exportierbaren Web-Crypto-Schlüssel verschlüsselt. Schlüssel und verschlüsselte Daten liegen im selben Browserprofil. Das schützt nicht vor Code, der mit den Rechten dieser Website läuft, oder vor anderen Nutzern des geöffneten Profils. Einmalige Freigaben werden nicht gespeichert. Widerruf entfernt die lokale Regel. Die Chatlöschung entfernt die zu diesem Chat gehörenden Regeln.
 
 Die Worker-Route nimmt die bestätigte Anmeldung als JSON und die Datei als binären Request mit geprüften Metadaten in `X-Nemo-Upload` entgegen. `cloud-transfer.js` verbindet sich über [connectSession](https://developers.cloudflare.com/browser-run/reference/browser-binding-api/) mit dem bestehenden Tab. Der Worker prüft die Seitenadresse samt Hash, überträgt Dateien bis 64 MiB in Blöcken und verwendet die feste Funktion aus `cloud-receive.browser.js` in einem isolierten JavaScript-Kontext. Anmeldedaten werden als Argumente übergeben. Website und Cloudflare können sie verarbeiten. Es gibt keine zusätzliche Datenbankmigration und keinen neuen API-Schlüssel.
+
+### Passwortmanager ab v29.0
+
+`vault.client.js` verwaltet eine eigene IndexedDB `nemo-vault` im Browserprofil. PBKDF2 mit SHA-256, 600 000 Iterationen und einem zufälligen 16-Byte-Salt leitet aus dem Masterpasswort einen nicht exportierbaren AES-GCM-Schlüssel mit 256 Bit ab. Der Schlüssel bleibt im Arbeitsspeicher. Jeder Schreibvorgang verschlüsselt die gesamte Liste einschließlich Website und Kontoname mit einem neuen 12-Byte-IV. Die Revision wird authentifiziert und innerhalb der Schreibtransaktion geprüft. Änderungen sperren andere geöffnete Tabs über BroadcastChannel.
+
+Freigaben im Tab verweisen auf eine Eintrags-ID für den jeweiligen Chat, Ursprung und Modell. Der Cloud-Browser prüft vor der Übergabe den aktuellen Auftrag und den ausgewählten Eintrag. Der persönliche Assistent und der KI-Agent überspringen alle gemerkten Anmeldungen. Alte globale Login-Regeln aus `nemo-browser-access` bleiben zum Löschen sichtbar und werden nicht mehr verwendet. Der Tresor hat keine eigene Serverroute. Nur die genehmigte Anmeldung verwendet den bestehenden Übertragungsweg über Cloudflare. Bei entsperrtem Tresor muss der Code der Nemo-Website und des Browsers vertrauenswürdig sein.
 
 ## Persönlicher Assistent ab v26.0
 

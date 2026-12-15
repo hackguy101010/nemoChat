@@ -21,6 +21,8 @@ import gmailClient from './gmail.client.js';
 import calendarClient from './calendar.client.js';
 import cloudView from './cloud-view.html';
 import cloudAccess from './cloud-access.client.js';
+import vaultView from './vault.html';
+import vaultClient from './vault.client.js';
 import cloudClient from './cloud-browser.client.js';
 import pluginClient from './plugin.client.js';
 import driveClient from './drive.client.js';
@@ -59,8 +61,8 @@ const chatHtml=chatPage
   .replace('/* GITHUB */',()=>githubClient)
   .replace('/* GMAIL */',()=>gmailClient)
   .replace('/* GOOGLE CALENDAR */',()=>calendarClient)
-  .replace('<!-- CLOUD VIEW -->',()=>cloudView)
-  .replace('/* CLOUD BROWSER */',()=>cloudAccess+'\n'+cloudClient)
+  .replace('<!-- CLOUD VIEW -->',()=>vaultView+'\n'+cloudView)
+  .replace('/* CLOUD BROWSER */',()=>cloudAccess+'\n'+cloudClient.replace('/* PASSWORD VAULT */',()=>vaultClient))
   .replace('/* PLUGINS */',()=>pluginClient)
   .replace('/* GOOGLE DRIVE */',()=>driveClient)
   .replace('/* PROJECT MEDIA */',()=>projectMedia)

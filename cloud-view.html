@@ -162,11 +162,12 @@
       <strong id="cb-ask">Nächster Schritt</strong>
       <div id="cb-confirm"></div>
       <div id="cb-auth" hidden>
+       <button id="cb-vault" type="button" aria-haspopup="dialog" aria-controls="vault"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-lock"/></svg>Passwortmanager</button>
        <label id="cb-account-label" for="cb-account">Nutzername oder E-Mail</label>
        <input id="cb-account" autocapitalize="off" autocomplete="off" maxlength="320" spellcheck="false">
        <label for="cb-secret">Passwort</label>
        <input id="cb-secret" type="password" maxlength="1024" autocomplete="new-password">
-       <small>Das Passwort geht über Cloudflare an diese Website. Bei „Für diesen Chat“ und „Immer“ speichert Nemo es verschlüsselt auf diesem Gerät. Widerruf unter Einstellungen → Tools.</small>
+       <small>Das Passwort geht über Cloudflare an diese Website. Bei „Für diesen Chat“ merkt sich Nemo manuelle Eingaben separat in den Browser-Freigaben auf diesem Gerät.</small>
       </div>
       <div id="cb-pick" hidden><label for="cb-local">Datei für diese Website auswählen</label><input id="cb-local" type="file"><small>Bis 64 MiB. Die Auswahl gilt nur für diesen Auftrag.</small></div>
       <small id="cb-scope"></small>

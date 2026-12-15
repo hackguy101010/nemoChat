@@ -55,8 +55,8 @@ after(async()=>{
   await browser?.close();
 });
 
-async function openChat(t,mobile=false,reply,timezoneId){
-  const page=await browser.newPage({serviceWorkers:'block',viewport:mobile?{width:390,height:800}:{width:1280,height:800},
+async function openChat(t,mobile=false,reply,timezoneId,context){
+  const page=context?await context.newPage():await browser.newPage({serviceWorkers:'block',viewport:mobile?{width:390,height:800}:{width:1280,height:800},
     hasTouch:mobile,isMobile:mobile,timezoneId,locale:'de-DE'});
   await page.context().addCookies([{url:base,name:ownerCookie.split('=')[0],value:ownerCookie.split('=')[1],secure:true,httpOnly:true,sameSite:'Strict'}]);
   const errors=[],queries=[],requests=[];
@@ -4618,6 +4618,186 @@ test('Cloud browser opens its own public HTTPS site in an independent profile',a
   await remote.locator('form').evaluate(e=>e.action='https://different.example.org/');
   assert.equal((await post('cloud-browser',{...attempt,approve:true},cookie)).status,409);
   assert.equal(await remote.locator('#password').inputValue(),'');
+});
+
+const vaultMaster='local-only-test-passphrase';
+async function createVault(page){
+  await page.fill('#vault-master',vaultMaster);
+  await page.fill('#vault-repeat',vaultMaster);
+  await page.click('#vault-unlock-action');
+  await page.waitForSelector('#vault-add');
+}
+async function addLogin(page,site='https://demo.example.org',account='sample-vault-name'){
+  await page.click('#vault-add');
+  if(site)await page.fill('#vault-site',site);
+  await page.fill('#vault-account',account);
+  await page.fill('#vault-password','demo-vault-secret');
+  await page.click('#vault-save');
+  await page.waitForSelector('#vault-list .vault-row');
+}
+test('Password vault mobile encrypts all fields, locks, rejects a bad password and supports changes',async t=>{
+  const {page}=await openChat(t,true);
+  await page.setViewportSize({width:320,height:560});
+  const payloads=[];
+  page.on('request',req=>payloads.push(req.postData()));
+  const open=async()=>{
+    await page.tap('#menu');await page.tap('#cfgb');await page.tap('#tools-tab');await page.tap('#vault-open');
+  };
+  await open();await createVault(page);
+  await page.tap('#vault-add');
+  await page.fill('#vault-site','http://demo.example.org');
+  await page.fill('#vault-account','sample-vault-name');
+  await page.tap('#vault-generate');
+  assert.equal((await page.inputValue('#vault-password')).length,24);
+  await page.tap('#vault-save');
+  assert.ok(await page.isHidden('#vault-review'));
+  assert.ok(await page.isHidden('#vault-unlock'));
+  await page.waitForSelector('#vault-error:not(:empty)');
+  await page.fill('#vault-site','demo.example.org');
+  await page.fill('#vault-password','demo-vault-secret');
+  await page.tap('#vault-save');await page.waitForSelector('#vault-list .vault-row');
+  assert.equal(await page.inputValue('#vault-password'),'');
+  assert.ok(await page.locator('#vault').evaluate(el=>[el,el.querySelector('.sheet-body')].every(e=>e.scrollWidth<=e.clientWidth+1)));
+  const snapshot=await page.evaluate(async()=>{
+    const req=indexedDB.open('nemo-vault');
+    const row=await new Promise(resolve=>{req.onsuccess=()=>{
+      const read=req.result.transaction('vault').objectStore('vault').get('data');
+      read.onsuccess=()=>{req.result.close();resolve(read.result)};
+    }});
+    return {names:Object.keys(row).sort(),bytes:new TextDecoder().decode(row.data),stored:JSON.stringify(localStorage)};
+  });
+  assert.deepEqual(snapshot.names,['data','iv','revision','salt','version']);
+  await page.tap('#vault-lock');
+  assert.equal(await page.textContent('#vault-list'),'');
+  await page.reload();await open();
+  await page.fill('#vault-master','wrong-password');await page.tap('#vault-unlock-action');
+  await page.getByText(/Masterpasswort falsch/).waitFor();
+  assert.ok(await page.isHidden('#vault-add'));
+  await page.clock.install();
+  await page.fill('#vault-master',vaultMaster);await page.tap('#vault-unlock-action');
+  await page.getByRole('button',{name:'Bearbeiten',exact:true}).tap();
+  assert.ok(await page.locator('#vault-site').evaluate(e=>e.readOnly));
+  assert.equal(await page.inputValue('#vault-password'),'demo-vault-secret');
+  await page.fill('#vault-password','updated-vault-secret');await page.tap('#vault-save');
+  await page.getByRole('button',{name:'Bearbeiten',exact:true}).tap();
+  assert.equal(await page.inputValue('#vault-password'),'updated-vault-secret');
+  await page.tap('#vault-edit .vault-back');
+  await page.tap('#vault-list .vault-danger');await page.tap('#notice-action');
+  await page.getByText('Noch keine Zugänge gespeichert.').waitFor();
+  await page.clock.fastForward(301000);
+  assert.ok(await page.isHidden('#vault'));
+  assert.equal(await page.textContent('#vault-state'),'Gesperrt');
+  assert.doesNotMatch(JSON.stringify({snapshot,payloads}),/vault-secret|sample-vault-name|local-only-test-passphrase/);
+});
+
+test('Password vault locks a second tab on change and rejects a stale write even without notifications',async t=>{
+  const context=await browser.newContext({serviceWorkers:'block'});
+  t.after(()=>context.close());
+  const tab=async()=>{
+    const {page}=await openChat(t,false,null,undefined,context);
+    await page.click('#cfgb');await page.click('#tools-tab');await page.click('#vault-open');
+    return page;
+  };
+  const unlock=async page=>{
+    await page.fill('#vault-master',vaultMaster);await page.click('#vault-unlock-action');
+    await page.waitForSelector('#vault-add');
+  };
+  const first=await tab();await createVault(first);
+  const second=await tab();await unlock(second);
+  await addLogin(first);
+  await second.waitForSelector('#vault',{state:'hidden'});
+  assert.equal(await second.textContent('#vault-state'),'Gesperrt');
+  await context.addInitScript(()=>{window.BroadcastChannel=undefined});
+  const stale=await tab();await unlock(stale);
+  await stale.click('#vault-list button:first-of-type');
+  await stale.fill('#vault-password','discard-this-change');
+  await addLogin(first,'https://demo.example.org','second-account');
+  await first.getByText('second-account',{exact:true}).waitFor();
+  await stale.click('#vault-save');
+  await stale.getByText(/Tresor wurde in einem anderen Tab geändert/).waitFor();
+  assert.ok(await stale.isHidden('#vault'));
+  await second.click('#vault-open');await unlock(second);
+  assert.equal(await second.locator('#vault-list .vault-row').count(),2);
+  await second.fill('#vault-search','sample-vault-name');
+  await second.click('#vault-list button:first-of-type');
+  assert.equal(await second.inputValue('#vault-password'),'demo-vault-secret');
+});
+
+test('Password vault offers the agent one use only and stops a site reflecting the password',async t=>{
+  const {page}=await openChat(t);
+  const {remote,bind}=await cloudFixture(t);await bind(page);
+  await remote.route(cloudStart.url,r=>r.fulfill({contentType:'text/html',body:
+    '<!doctype html><form method="post"><input autocomplete="username"><input id="pw" type=password autocomplete="current-password"><button>Anmelden</button></form>'+
+    '<script>document.querySelector("form").onsubmit=e=>{e.preventDefault();document.body.textContent=document.querySelector("#pw").value}</script>'}));
+  const outbound=[];
+  page.on('request',req=>{
+    if(req.url()!==base+'/api/cloud-browser'||req.postDataJSON().type!=='login')outbound.push(req.postData());
+  });
+  const result=page.evaluate(url=>cloudWindow.agent('Melde mich auf '+url+' an.',new AbortController().signal),cloudStart.url);
+  await page.click('#cb-vault',{timeout:8000});
+  await createVault(page);await addLogin(page,null);
+  await page.click('#vault-list button');
+  assert.match(await page.innerText('#vault-purpose'),/KI-Agent.*Nur für diesen Schritt/);
+  assert.ok(await page.isHidden('#vault-chat'));
+  await page.click('#vault-once');
+  const reply=await result;
+  assert.match(reply,/Schutz deiner Daten/);
+  assert.doesNotMatch(JSON.stringify([reply,outbound]),/demo-vault-secret|local-only-test-passphrase/);
+});
+
+test('Password vault requires per-chat consent, supports one use, revocation and isolates forks and origins',async t=>{
+  const {page}=await openChat(t,false,(_,r)=>r.fulfill(answer({content:'Anfrage beendet.'})));
+  const {remote,bind,programs}=await cloudFixture(t);await bind(page);
+  page.setDefaultTimeout(11000);
+  const model=[],logins=[];
+  await remote.route('https://demo.example.org/**',r=>r.fulfill({contentType:'text/html',body:
+    '<!doctype html><form method="post"><input autocomplete="username"><input type=password autocomplete="current-password"><button>Anmelden</button></form>'+
+    '<script>document.querySelector("form").onsubmit=e=>{e.preventDefault();document.body.textContent="Angemeldet"}</script>'}));
+  page.on('request',req=>{
+    if(req.url()===base+'/api/cloud-browser'&&req.postDataJSON().type==='login')logins.push(req.postDataJSON());
+    else model.push(req.postData());
+  });
+  await page.route(base+'/api/chat',r=>{
+    if(r.request().postDataJSON().stream)return r.fallback();
+    return r.fulfill(answer({content:JSON.stringify({action:'done',text:'Fertig'})}));
+  });
+  const send=async()=>{
+    await page.fill('#t','Öffne im Cloud-Browser https://demo.example.org/ und melde mich an.');
+    await page.click('#sd');
+  };
+  const done=()=>page.waitForFunction(()=>!busy);
+  const pick=async()=>{
+    await page.click('#cb-vault');
+    await page.waitForSelector('#vault-list .vault-row');
+    assert.equal(await page.locator('#vault-list .vault-row').count(),1);
+    await page.click('#vault-list button');
+    await page.waitForSelector('#vault-review');
+    assert.match(await page.innerText('#vault-review'),/sample-vault-name[\s\S]*demo.example.org[\s\S]*NVIDIA/);
+  };
+  await page.click('#cfgb');await page.click('#tools-tab');await page.click('#vault-open');
+  await createVault(page);await addLogin(page);await addLogin(page,'https://other.example.org','other-account');
+  await page.click('#vault-close');await page.click('#cx');
+  await page.evaluate(()=>cloudAccess.save('https://demo.example.org','login|'+(activeModel()||ULTRA),null,{account:'old',password:'legacy'}));
+  await send();await page.waitForSelector('#cb-vault');
+  assert.equal(await page.isVisible('#cb-always'),false);
+  await pick();assert.equal(logins.length,0);
+  await page.click('#vault-once');await done();
+  assert.equal(logins.length,1);assert.equal(logins[0].password,'demo-vault-secret');
+  await send();await pick();assert.equal(logins.length,1);
+  await page.click('#vault-chat');await done();
+  await send();await done();assert.equal(logins.length,3);
+  const first=await page.evaluate(()=>curId);
+  await page.evaluate(()=>forkChat(cur(),cur().msgs.length-1));
+  assert.notEqual(await page.evaluate(()=>curId),first);
+  await send();await pick();await page.click('#vault-close');await done();
+  assert.equal(logins.length,3);
+  await page.evaluate(id=>switchChat(id),first);
+  await page.click('#cfgb');await page.click('#tools-tab');await page.click('#vault-open');
+  await page.click('#vault-grants button');
+  await page.click('#vault-close');await page.click('#cx');
+  await send();await page.waitForSelector('#cb-vault');await page.click('#cb-no');await done();
+  assert.equal(logins.length,3);
+  assert.doesNotMatch(JSON.stringify([model,programs,await page.evaluate(()=>[localStorage,chats])]),/demo-vault-secret|sample-vault-name|other-account|local-only-test-passphrase/);
 });
 
 test('Cloud browser permissions are bound to site, purpose, chat and model',async t=>{

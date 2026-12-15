@@ -2,6 +2,18 @@
 
 Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) enthält den aktuellen Stand, die Bedienung der einzelnen Funktionen und die nächsten Entwicklungsschritte. Die [Liste der offenen Praxistests](OFFENE_ARBEITEN.md) hält fest, was noch zu testen und weiterzuentwickeln ist.
 
+## Passwortmanager · v29.0
+
+Öffne **Einstellungen → Tools → Passwortmanager**. Lege ein eigenes Masterpasswort mit mindestens zwölf Zeichen fest. Unter **Zugang hinzufügen** gibst du die genaue Website, etwa `https://konto.beispiel.de`, und den Nutzernamen ein. Du kannst dein Passwort eingeben oder eines erzeugen. Das Erzeugen ändert kein Passwort auf der Website. Mehrere Konten pro Website lassen sich durchsuchen, bearbeiten und löschen.
+
+**Der Tresor liegt verschlüsselt in diesem Browserprofil.** Nemo synchronisiert ihn nicht. Bewahre das Masterpasswort sicher auf. Gehen das Masterpasswort oder die Browserdaten verloren, kann Nemo die Einträge nicht wiederherstellen.
+
+1. Starte im Chat oder über **+** einen Cloud-Browser-Auftrag. Bei einem unterstützten Anmeldeformular wähle **Passwortmanager**. Nur Konten der genauen HTTPS-Website werden angeboten.
+2. Prüfe Konto, Website, Zweck und Empfänger. Wähle **Einmal zulassen**, **Für diesen Chat** oder **Ablehnen**. Ein anderer Chat, eine Abzweigung oder ein anderes Modell braucht eine eigene Freigabe. Der persönliche Assistent und der KI-Agent fragen für jeden Anmeldeschritt neu.
+3. Unter **Aktive Chatfreigaben** kannst du einzelne Freigaben widerrufen. **Sperren**, Neuladen und fünf Minuten ohne Bedienung des Tresors beenden alle Tresorfreigaben dieses Tabs. Beende eine bereits angemeldete Cloud-Browser-Sitzung bei Bedarf separat.
+
+Nur der ausgewählte Zugang geht bei der Anmeldung über Cloudflare an die Website. Das Masterpasswort bleibt lokal. Nemo hält die Anmeldefelder vom Modell fern. Nach der Anmeldung erhält der angezeigte Modellanbieter sichtbare Seiteninhalte für den Auftrag. Verwende nur vertrauenswürdige Websites.
+
 ## KI-Agent · v28.1
 
 Öffne **KI-Agent** in der Seitenleiste oder [direkt in Nemo](https://nemo-chat.hackguy-101010.workers.dev/#agent). Wähle **Persönlich** oder ein Projekt. Jeder Bereich hat einen eigenen Verlauf, eigene Freigaben und ein eigenes Gedächtnis. Ein Klick auf **Zum Chat** bringt dich zu deinem bisherigen Chatentwurf zurück.
@@ -162,8 +174,8 @@ Schreibe im Chat „Öffne im Cloud-Browser https://de.wikipedia.org/ und suche 
 - **Cloudflare-Limits.** Bei einer kurzen Startsperre wartet Nemo bis zu 25 Sekunden und versucht es automatisch einmal erneut. **Schließen** bricht das Warten ab. Ist die tägliche Browserzeit laut Cloudflare verbraucht, zeigt Nemo den nächsten Tageswechsel in deiner Ortszeit. Ein Modellwechsel ändert dieses Limit nicht.
 - **Kimi K3.1 Pro.** Fehlt ein vollständiger, gültiger Browserschritt, fragt Nemo Kimi einmal erneut. Bereits ausgeführte Klicks und Eingaben bleiben dabei erhalten. Bei einem dauerhaften Fehler kannst du im selben Tab fortsetzen oder selbst übernehmen.
 - **Automatisch aktualisieren und scrollen.** Ändert sich die Seite vor einem Klick, liest Nemo die Ansicht neu und entscheidet anhand der aktuellen Links und Felder weiter. Liegt das Ziel weiter unten, kann Nemo mehrfach scrollen. Im Protokoll unter **Schritte** siehst du die einzelnen Aktionen.
-- **Anmeldung und Upload** haben getrennte Freigaben. Prüfe die Zieladresse. Verwende für Zugangsdaten ausschließlich die Anmeldefelder im Browser. Ein Passwort gehört weder in die Chatnachricht noch in eine URL. Die Sitzung läuft bei Cloudflare. Die Website erhält die freigegebenen Eingaben und Dateien.
-- **Einmal zulassen**, **Für diesen Chat**, **Immer zulassen** oder **Ablehnen** gelten für den angezeigten Zweck und die Website. Gemerkte Anmeldedaten werden auf diesem Gerät verschlüsselt gespeichert. Unter **Einstellungen → Tools → Browser-Freigaben verwalten** kannst du sie widerrufen.
+- **Anmeldung und Upload** haben getrennte Freigaben. Prüfe die Zieladresse. Verwende den Passwortmanager oder die separaten Anmeldefelder im Browser. Ein Passwort gehört weder in die Chatnachricht noch in eine URL. Die Sitzung läuft bei Cloudflare. Die Website erhält die freigegebenen Eingaben und Dateien.
+- Für Anmeldungen entfällt **Immer zulassen**. Frühere globale Anmelderegeln sind inaktiv. Manuell eingegebene und für einen Chat gemerkte Anmeldungen liegen separat auf diesem Gerät. Sie lassen sich unter **Einstellungen → Tools → Browser-Freigaben verwalten** widerrufen. Andere Zwecke wie Uploads haben weiterhin eigene Regeln.
 - **Cloud-Browser verwenden** ist unter **Einstellungen → Tools** standardmäßig aktiv. Eine früher gespeicherte Abschaltung bleibt erhalten. Die manuelle Bedienung über Plus ist unabhängig davon möglich.
 - **Pause**, **Live übernehmen** und **Beenden** geben dir die Kontrolle. Bei Passkeys, zusätzlichen Sicherheitsabfragen oder nicht unterstützten Formularen kann eine Übernahme nötig sein. Halte den privaten Live-Link geheim. Schließe den Live-Tab danach und wähle **Aktualisieren** und **Fortsetzen**.
 

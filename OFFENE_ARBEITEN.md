@@ -1,6 +1,13 @@
 # Offene Praxistests
 
-Stand v28.1 · 15. Dezember 2026
+Stand v29.0 · 15. Dezember 2026
+
+## Passwortmanager
+
+- [x] Mit simulierten Konten im lokalen Worker und Chromium geprüft. Erstellung, verschlüsselter Speicher, falsches Masterpasswort, Kontenverwaltung, genaue Zielwebsite, einmalige Freigabe, Chatfreigabe, Widerruf und erneute Abfrage in einer Abzweigung.
+- [ ] Auf PC und Smartphone mit einem Testkonto die Anmeldung über den veröffentlichten Cloud-Browser in Chat und Agent testen. Nach Sperre, Tabwechsel und Neuladen die Freigaben prüfen. Keine echten Zugangsdaten im Chat angeben.
+- [x] Mehrere Tabs in Chromium geprüft. Änderungen sperren den anderen Tab. Selbst bei deaktivierten Tab-Benachrichtigungen konnte ein veralteter Stand die neueren Einträge nicht überschreiben.
+- [x] Die automatische Sperre nach fünf Minuten und die Einzelfreigabe im KI-Agenten lokal geprüft. Eine Testseite, die das Passwort im Klartext zurückgab, führte zum Abbruch vor der Modellanfrage.
 
 ## KI-Agent
 

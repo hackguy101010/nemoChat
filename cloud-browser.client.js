@@ -3,6 +3,7 @@ const T_CLOUD={type:'function',function:{name:'cloud_browser',
   parameters:{type:'object',properties:{},additionalProperties:false}}};
 
 const cloudWindow=(()=>{
+  /* PASSWORD VAULT */
   const dialog=$('#cloud'),el=id=>dialog.querySelector('#cb-'+id),bar=el('url'),task=el('task'),screen=el('screen');
   const json={'content-type':'application/json'},path='/api/cloud-browser';
   const home=document.createComment('Cloud-Browser');
@@ -77,6 +78,7 @@ const cloudWindow=(()=>{
   }
   function finish(data){
     const s=current;if(!s)return;
+    s.passwords.clear();
     current=null;clearTimeout(s.expiry);s.retry?.abort();s.ai?.abort();s.signal?.removeEventListener('abort',cancel);
     s.pending?.resolve(null);
     release(s.handle);forget();dialog.close();dialog.classList.remove('cb-inline','cb-working');
@@ -98,6 +100,7 @@ const cloudWindow=(()=>{
     current.files=files;
     current.recipient=isCustom(id)?apiModels.detail(id):'NVIDIA über Cloudflare';
     current.privateSites=new Set();current.loginSites=new Set();
+    current.passwords=new Set();
     bar.value=link||'';
     task.value=message?(message.replaceAll(link||'','').trim().slice(0,1600)||'Lies die Seite und fasse sie zusammen.') :'';
     el('provider').textContent='Mit Auftrag erhält das Modell sichtbaren Text und Bedienelemente. Empfänger ist '+
@@ -181,6 +184,15 @@ const cloudWindow=(()=>{
         const response=await nemoFetch(path,{method:'POST',headers,body:file||body,signal:AbortSignal.timeout(file?180000:48000)});
         const result=await response.json();
         if(current!==s){if(command.type==='open')release(result.handle);return null}
+        // Stop before a page reflecting a submitted password can enter a model
+        // prompt, a step label, the manual excerpt or a chat message.
+        if(s.passwords.size){
+          const {image,handle,stamp,...observation}=result;
+          const containsSecret=value=>typeof value==='string'?[...s.passwords].some(p=>value.includes(p)):
+            value&&typeof value==='object'&&Object.values(value).some(containsSecret);
+          if(containsSecret(observation))
+            throw Error('Die Website zeigt Anmeldedaten an. Die Sitzung wurde zum Schutz deiner Daten beendet.');
+        }
         if(response.status===429&&result.limit){
           const start=command.type==='open';
           if(start&&!retried&&Number.isInteger(result.retryMs)&&result.retryMs>0&&result.retryMs<=25000){
@@ -280,6 +292,12 @@ const cloudWindow=(()=>{
     const purpose=['login','read'].includes(kind)?kind+'|'+s.model:kind;
     // Do not silently use a saved rule on a site reached by an unexpected redirect.
     const expected=site===s.site;
+    const vault=login?{site,chat:s.owner,model:s.model,agent:s.agent?.standalone?'KI-Agent':s.agent?'Persönlicher Assistent':null,recipient:s.recipient,signal}:null;
+    if(vault&&!s.agent&&expected&&s.owner){
+      const approval=await passwordVault.login(vault).catch(()=>null);
+      if(current!==s||signal.aborted||s.frame!==frame||s.owner!==curId)return null;
+      if(approval){record('Chatfreigabe · '+site);return approval}
+    }
     let saved=expected&&!s.agent?await cloudAccess.lookup(site,purpose,s.owner):null;
     if(current!==s||signal?.aborted||s.frame!==frame||s.loading||s.pending)return null;
     if(login&&(!saved?.secret?.password||login.userId>=0&&!saved.secret.account))saved=null;
@@ -289,7 +307,7 @@ const cloudWindow=(()=>{
     }
     return new Promise(resolve=>{
       clearPrompt();
-      s.pending={kind,purpose,site,file,login,resolve,saved};
+      s.pending={kind,purpose,site,file,login,resolve,saved,vault,frame};
       el('ask').textContent={login:'Anmeldung erlauben?',upload:'Upload erlauben?',read:'Private Seite verwenden?',fill:'Private Angabe verwenden?'}[kind];
       el('confirm').textContent=summary;
       el('auth').hidden=!login;
@@ -302,7 +320,7 @@ const cloudWindow=(()=>{
         el('confirm').textContent='Deine gespeicherte Freigabe gilt für '+site+'. Die gewählte Datei wird sofort hochgeladen.';
       }
       el('yes').hidden=!!saved;
-      el('always').hidden=!!saved||!!s.agent;
+      el('always').hidden=!!saved||!!s.agent||!!login;
       if(s.agent){el('chat').hidden=true;el('scope').textContent='Nur für diesen Schritt · '+site}
       if(saved)el('chat').hidden=true;
       note();sync();
@@ -310,6 +328,24 @@ const cloudWindow=(()=>{
       if(login)(login.userId<0?el('secret'):el('account')).focus({preventScroll:true});
     });
   }
+  el('vault').onclick=async()=>{
+    const s=current,p=s?.pending;
+    if(!p?.vault||p.busy||s.loading||s.owner!==curId)return;
+    p.busy=true;
+    const valid=()=>current===s&&s.pending===p&&s.frame===p.frame&&!s.loading&&
+      !p.vault.signal.aborted&&s.owner===curId&&origin(s)===p.site;
+    try{
+      const choice=await passwordVault.open(p.vault);
+      if(!choice||!valid())return;
+      if(choice.denied){el('no').click();return}
+      const approval=await passwordVault.login(p.vault,choice);
+      if(!valid())return;
+      if(!approval)throw Error();
+      s.pending=null;clearPrompt();sync();p.resolve(approval);
+    }catch{
+      if(valid())note('Der Zugang ist nicht mehr verfügbar. Öffne den Passwortmanager erneut.',true);
+    }finally{p.busy=false}
+  };
   async function grant(scope){
     const s=current,p=s?.pending;
     if(!p||s.agent&&scope!=='once'||p.busy||s.loading||s.owner!==curId||origin(s)!==p.site)return;
@@ -317,6 +353,7 @@ const cloudWindow=(()=>{
     if(p.kind==='upload'&&!fileOK(file))return note('Wähle eine Datei mit maximal 64 MiB.',true);
     let secret;
     if(p.login){
+      if(scope==='always'||scope==='chat'&&!s.owner)return;
       secret={account:el('account').value.trim(),password:el('secret').value};
       if(!secret.password||(p.login.userId>=0&&!secret.account))return note('Bitte fülle die Anmeldefelder aus.',true);
     }
@@ -358,10 +395,12 @@ const cloudWindow=(()=>{
     if(s.loginSites.has(site)){stop('Anmeldung noch nicht abgeschlossen. Bitte live übernehmen und aktualisieren.');return false}
     const grant=await requestGrant(s,'login','Darf ich mich auf '+site+' anmelden?\n'+s.recipient+
       ' erhält die sichtbaren Kontoinhalte für diesen Auftrag.',{login:form});
-    if(!grant||current!==s)return false;
+    if(!grant||current!==s||!s.auto||s.owner!==curId||s.frame.login!==form||origin(s)!==site)return false;
     s.loginSites.add(site);
+    s.passwords.add(grant.secret.password);
     const ok=await send({type:'login',...form,approve:true,...grant.secret});
-    if(!ok)return false;
+    grant.complete?.(ok&&current===s&&!s.frame.sensitive&&!s.frame.login&&site===origin(s));
+    if(!ok||current!==s)return false;
     if(s.frame.login){
       if(grant.id)await cloudAccess.remove(grant.id).catch(()=>{});
       stop('Die Anmeldung erfordert deine Übernahme. Prüfe sie im Live-Tab und aktualisiere danach.');
@@ -628,6 +667,7 @@ const cloudWindow=(()=>{
     return content?.limit||content;
   };
   fromChat.mount=mount;
+  fromChat.dropChat=passwordVault.dropChat;
   fromChat.leave=()=>{if(current?.resolve)finish()};
   return fromChat;
 })();
