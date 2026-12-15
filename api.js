@@ -1,7 +1,8 @@
 import { forwardReply } from './chat-reply.js';
 import { synthesizeSpeech } from './speech.js';
 import { Hono } from 'hono';
-import { signedIn, unauthorized } from './auth.js';
+import { cloudBrowser } from './cloud-browser.js';
+import { ownerSessionId, unauthorized } from './auth.js';
 import { manageAccount } from './github-account.js';
 import { chatSshCommands } from './ssh-commands.js';
 import { manageSshResource } from './ssh-resource.js';
@@ -25,11 +26,14 @@ api.use('*',async (c,next)=>{
       req.headers.get('sec-fetch-site')==='cross-site'){
     return json({error:'Unzulässige Anfrage.'},403);
   }
-  if(!await signedIn(req,c.env))return unauthorized();
+  const sid=await ownerSessionId(req,c.env);
+  if(!sid)return unauthorized();
+  c.set('ownerSession',sid);
   await next();
 });
 
 api.on(['GET','PUT','DELETE'],'/models',c=>handleModels(c.req.raw,c.env));
+api.post('/cloud-browser',c=>cloudBrowser(c.req.raw,c.env,c.get('ownerSession')));
 api.post('/speech',c=>synthesizeSpeech(c.req.raw,c.env));
 api.route('/',toolRoutes);
 api.all('/shares',c=>chatShares(c.req.raw,c.env,true));

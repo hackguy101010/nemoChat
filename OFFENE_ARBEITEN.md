@@ -1,6 +1,13 @@
 # Offene Praxistests
 
-Stand v23.12 · 15. Dezember 2026
+Stand v24.0 · 15. Dezember 2026
+
+## Cloud-Browser
+
+- [x] Lokalen Worker mit zwei isolierten Chromium-Kontexten geprüft. Navigation, Eingabefeld, Enter, Scrollen, Ergebnisprüfung, Upload, Abbruch, Übernahme, Schalter im Chat, fremde Anmeldung und Sitzungsende getestet. Cloudflare-Bindung und Modellantworten simuliert.
+- [ ] Auf der veröffentlichten Website über Plus eine öffentliche Wikipedia-Seite öffnen. KI-Auftrag starten und die vorgeschlagenen Schritte auf dem Smartphone und am PC prüfen.
+- [ ] Die Live-Ansicht mit dem Cloudflare-Konto öffnen, eine harmlose Suche selbst ausführen, anschließend in Nemo aktualisieren und die Sitzung beenden.
+- [ ] Bei einer eigenen Testseite einen unkritischen Upload und das Verhalten bei abgelaufener Sitzung prüfen.
 
 ## Plugins und SSH
 

@@ -33,6 +33,7 @@ async function installation(db){
     await db.batch([
       'CREATE TABLE IF NOT EXISTS auth_install (id INTEGER PRIMARY KEY, seed TEXT NOT NULL)',
       'CREATE TABLE IF NOT EXISTS auth_sessions (id TEXT PRIMARY KEY, token TEXT UNIQUE, created INTEGER, expires INTEGER, credential TEXT)',
+      'CREATE TABLE IF NOT EXISTS auth_browsers (handle TEXT PRIMARY KEY, sid TEXT, session TEXT, target TEXT, mobile INTEGER, step INTEGER, busy INTEGER, expires INTEGER)',
       'CREATE TABLE IF NOT EXISTS auth_spent (token TEXT PRIMARY KEY, sid TEXT, expires INTEGER)',
       'CREATE TABLE IF NOT EXISTS auth_challenges (nonce TEXT PRIMARY KEY, challenge TEXT, kind TEXT, sid TEXT, expires INTEGER)',
       'CREATE TABLE IF NOT EXISTS auth_keys (id TEXT PRIMARY KEY, owner TEXT, public_key TEXT, counter INTEGER, created INTEGER, name TEXT)',
@@ -79,9 +80,13 @@ async function verified(req,ctx){
     .bind(claims.sid,now()).first();
 }
 
-export async function signedIn(req,env){
+export async function ownerSessionId(req,env){
   if(!cookie(req,ACCESS)||!env.APP_PASSWORD||!env.DB)return false;
-  return !!await verified(req,await context(env,new URL(req.url).origin));
+  return (await verified(req,await context(env,new URL(req.url).origin)))?.id;
+}
+
+export async function signedIn(req,env){
+  return !!await ownerSessionId(req,env);
 }
 
 async function issue(ctx,sid,token,expires){
@@ -211,7 +216,12 @@ export async function authApi(req,env,action){
     const session=await verified(req,ctx);
     if(action==='logout'){
       const token=cookie(req,REFRESH);
-      await db.prepare('DELETE FROM auth_sessions WHERE id=? OR token=?').bind(session?.id||'',token?await fingerprint(ctx,token):'').run();
+      const revoked=await db.prepare('DELETE FROM auth_sessions WHERE id=? OR token=? RETURNING id')
+        .bind(session?.id||'',token?await fingerprint(ctx,token):'').all();
+      if(env.BROWSER?.closeSession)for(const {id} of revoked.results){
+        const tabs=await db.prepare('DELETE FROM auth_browsers WHERE sid=? RETURNING session').bind(id).all();
+        await Promise.allSettled(tabs.results.map(tab=>env.BROWSER.closeSession(tab.session)));
+      }
       return reply({ok:true},200,[ACCESS,REFRESH,CHALLENGE].map(name=>setCookie(name,'',0))
         .concat(['__Host-nemo-gh','__Host-nemo-gh-flow'].map(name=>name+'=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax')));
     }
@@ -241,6 +251,6 @@ export async function cleanAuth(env){
   if(!env.DB||!env.APP_PASSWORD)return;
   // Run once per hour, including on installations with no active sessions.
   await installation(env.DB);
-  await env.DB.batch(['auth_spent','auth_sessions','auth_attempts','auth_challenges'].map(
+  await env.DB.batch(['auth_browsers','auth_spent','auth_sessions','auth_attempts','auth_challenges'].map(
     table=>env.DB.prepare('DELETE FROM '+table+' WHERE expires<=?').bind(now())));
 }

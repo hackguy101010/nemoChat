@@ -165,8 +165,8 @@ export async function* toolStream(first,body,context,env,generate,signal){
     body.messages.push({role:'assistant',content:text,tool_calls:calls,...(body.reasoning_effort&&reasoning?{reasoning_content:reasoning}:{})},...results);
     // Personal calls are eligible only before any public tool result.
     // Keep web content from triggering a plugin or an SSH read.
-    if(offered.has('use_plugin')||offered.has('ssh_read')){
-      offered.delete('use_plugin');offered.delete('ssh_read');
+    if(offered.has('use_plugin')||offered.has('ssh_read')||offered.has('cloud_browser')){
+      offered.delete('cloud_browser');offered.delete('use_plugin');offered.delete('ssh_read');
       body.tools=body.tools.filter(t=>offered.has(t.function.name));
     }
     if(count>=maxCalls||duplicates>=2){

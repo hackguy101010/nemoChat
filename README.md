@@ -16,6 +16,14 @@ Unter **Eigene API-Modelle …** eine Vorlage für OpenAI, Mistral, Google, Deep
 
 Nemo erwartet eine öffentliche HTTPS-Adresse für OpenAI-kompatible Chat Completions. Ein abschließendes `/v1` ergänzt Nemo um `/chat/completions`. Verwende keine Zugangsdaten in der Adresse. Nemo folgt keinen Weiterleitungen. Der Worker verschlüsselt Schlüssel mit AES-GCM und bindet sie an Eintrag und URL. In D1 liegt der verschlüsselte Wert. Nach Änderungen von `APP_PASSWORD` oder `JWT_SECRET` den Schlüssel pro Eintrag neu eingeben. Die Browserauswahl und Hintergrundaufträge referenzieren die jeweilige Version des Eintrags. Nach Änderungen auf einem anderen Gerät die Seite neu laden und das Modell erneut wählen.
 
+## Cloud-Browser · v24.0
+
+Öffne **Plus → Cloud-Browser**, wähle **Wikipedia** und gib als Auftrag etwa „Suche nach Dresden und nenne mir den Fluss durch die Stadt“ ein. Mit **Öffnen & starten** beginnt Nemo. Ohne Auftrag öffnest du die Seite zur eigenen Bedienung. Die bisherige **Browser-Recherche** bleibt für einfache Seitenvergleiche verfügbar.
+
+- **Pause** hält Nemo an. Mit **Live übernehmen** einen privaten Link anfordern und **Live-Ansicht öffnen** wählen. Anmeldungen im Cloudflare-Tab selbst durchführen. Den Link nicht weitergeben. Danach den Live-Tab schließen und in Nemo **Aktualisieren** wählen.
+- **Einstellungen → Tools → Cloud-Browser vorschlagen** erlaubt dem Modell, bei einem Link im Chat die Sitzung anzubieten. Der Schalter ist anfangs aus. Manuell ist der Browser jederzeit über Plus erreichbar.
+- **Beenden** schließt die Sitzung. Die Laufzeit nutzt das Cloudflare-Browserkontingent. [Schritte, Freigaben und Datenübertragung](ROADMAP.md#interaktiver-cloud-browser--v240)
+
 ## Ausprobieren
 
 - Über **Plus → Bild erzeugen** ein Motiv beschreiben und senden. FLUX.1 Schnell läuft bei Cloudflare Workers AI. Bei aktivierten automatischen Tool-Aufrufen kann Nemo das Werkzeug auch selbst wählen.

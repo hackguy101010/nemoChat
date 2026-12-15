@@ -18,7 +18,8 @@ Stand 15. Dezember 2026 · Diese Übersicht enthält geplante Erweiterungen und 
 
 ### Cloud-Browser
 
-- [ ] Die bestehende Browser-Recherche zu einer isolierten, interaktiven Browsersitzung ausbauen. Der Assistent soll mit Maus und Tastatur navigieren, Formulare ausfüllen und Ergebnisse prüfen können. Nutzer können den aktuellen Stand sehen, die Sitzung anhalten und bei Anmeldungen oder Rückfragen selbst übernehmen. Für Uploads und verbindliche Aktionen gelten die Freigaberegeln des Assistenten.
+- [x] **v24.0** · [Interaktiver Cloud-Browser](#interaktiver-cloud-browser--v240) mit separater Sitzung, Seitenansicht, KI-Navigation, manueller Live-Übernahme, Pause und einmaligen Freigaben.
+- [ ] Wiederverwendbare Freigaberegeln für begrenzte Uploads mit Widerruf in den Einstellungen ergänzen.
 
 ### Coding-Tab
 
@@ -79,7 +80,7 @@ Ab jetzt gibt es für Nutzer genau zwei Versionsbestandteile **X.Y**. Bereits ve
 - **Y** steigt pro veröffentlichtem Update mit Fehlerbehebungen, Verbesserungen oder kleineren Unterfunktionen. Mehrere Testschritte für denselben Ausbau bleiben innerhalb derselben Hauptversion. Auch reine Fehlerkorrekturen erhalten keine dritte Zahl.
 - Änderungen nur an der Roadmap, Dokumentation oder Testliste lassen die App-Version unverändert.
 
-Die SSH-Erweiterung folgte als **v19.7** auf **v19.6**. Die Chatfreigaben kamen mit **v20.0**, die erweiterte Bildanalyse mit **v21.0**. Die neue Anmeldung mit Passkeys ist **v22.0**. Die Umstellung der Routen auf Hono folgte als **v22.1**. Wetter, Verkehr und Vorlesen kamen mit **v23.0**. Die KI-Stimmen folgten mit **v23.1**. **v23.2** zeigt die Verarbeitungsorte und Empfänger an. **v23.3** ergänzt die durchsuchbare Stimmenauswahl. **v23.4** verschiebt sie in die Einstellungen. **v23.5** ergänzt den Tab Tools. **v23.6** wechselt den Bilddienst und verbreitert das Eingabefeld. **v23.7** zentriert die Eingabezeile und fasst die Bedienelemente rechts als Symbole zusammen. **v23.8** lässt normale Textantworten bei geschlossenem Tab weiterlaufen. **v23.9** ergänzt automatische Werkzeugaufrufe, Zwischenstände und Wiederholungen bei überlasteten Modellen. **v23.10** ergänzt die Quellenauswahl je Zeitplan. **v23.11** ergänzt vier NVIDIA-Modelle und eigene Chat-APIs. **v23.12** trennt die automatische Auswahl von Tools, Plugins und SSH.
+Die SSH-Erweiterung folgte als **v19.7** auf **v19.6**. Die Chatfreigaben kamen mit **v20.0**, die erweiterte Bildanalyse mit **v21.0**. Die neue Anmeldung mit Passkeys ist **v22.0**. Die Umstellung der Routen auf Hono folgte als **v22.1**. Wetter, Verkehr und Vorlesen kamen mit **v23.0**. Die KI-Stimmen folgten mit **v23.1**. **v23.2** zeigt die Verarbeitungsorte und Empfänger an. **v23.3** ergänzt die durchsuchbare Stimmenauswahl. **v23.4** verschiebt sie in die Einstellungen. **v23.5** ergänzt den Tab Tools. **v23.6** wechselt den Bilddienst und verbreitert das Eingabefeld. **v23.7** zentriert die Eingabezeile und fasst die Bedienelemente rechts als Symbole zusammen. **v23.8** lässt normale Textantworten bei geschlossenem Tab weiterlaufen. **v23.9** ergänzt automatische Werkzeugaufrufe, Zwischenstände und Wiederholungen bei überlasteten Modellen. **v23.10** ergänzt die Quellenauswahl je Zeitplan. **v23.11** ergänzt vier NVIDIA-Modelle und eigene Chat-APIs. **v23.12** trennt die automatische Auswahl von Tools, Plugins und SSH. **v24.0** führt den interaktiven Cloud-Browser ein.
 
 ## Eingabe und Hinweise · v9.6
 
@@ -649,11 +650,26 @@ Unter **Einstellungen → Tools** entscheiden drei unabhängige Schalter, was Ne
 
 Für die persönliche Auswahl und SSH muss der Chat geöffnet bleiben. Beim späteren Abrufen einer gespeicherten Antwort startet Nemo keine persönliche Abfrage. Nach einer automatischen Plugin-Auswahl oder einer automatischen SSH-Leseabfrage schließt Nemo die Antwort ohne weitere Werkzeugaufrufe ab. [Einrichtung und Datenübertragung](INTEGRATIONEN.md#automatische-auswahl-im-chat)
 
+## Interaktiver Cloud-Browser · v24.0
+
+1. **Plus → Cloud-Browser** öffnet einen Dialog. Eine öffentliche HTTPS-Adresse eintragen oder den Wikipedia-Vorschlag wählen. Erst **Öffnen** startet eine eigene Sitzung in Cloudflare Browser Run. Die Website hat ein separates Browserprofil. Die vorhandene Browser-Recherche für Artikel und Produkte bleibt bestehen.
+2. **Selbst bedienen.** In das Seitenbild tippen, mit den Pfeilen scrollen und mit **Aktualisieren** eine neue Ansicht abrufen. Für erkannte Textfelder erscheint eine Eingabe. Über **Seitentext** lässt sich der sichtbare Text prüfen und bearbeiten.
+3. **Mit Nemo arbeiten.** Einen Auftrag eintragen. **Öffnen & starten** oder **Nemo starten** erlaubt bis zu acht Schritte pro Durchlauf. Nemo liest sichtbare Texte und Bedienelemente, kann scrollen und schlägt Klicks, Eingaben oder Enter vor. Vor jedem solchen Vorschlag den angezeigten Inhalt und das Ziel prüfen. **Einmal erlauben** führt diesen Schritt aus. **Ablehnen** oder **Pause** stoppt die weitere Steuerung. Eine bereits übermittelte Aktion kann noch ankommen. Bei einem Wechsel in den Hintergrund pausiert die KI.
+4. **Live übernehmen** pausiert Nemo und fordert einen privaten, kurz gültigen Link an. **Live-Ansicht öffnen** öffnet den Tab bei Cloudflare. Dort selbst mit Maus und Tastatur arbeiten. Link geheim halten. Passwörter und Codes gehören ausschließlich auf die geprüfte Zielseite. Schließe den Live-Tab und wähle **Aktualisieren**, bevor du die Aufgabe fortsetzt. Die Vorschau im Dialog aktualisiert sich nach Schritten und auf Anforderung.
+5. **Datei übertragen.** Wenn ein Dateifeld erkannt wird, eine lokale Datei bis 2 MiB wählen. Vor dem Übertragen Dateiname, Größe und Website prüfen. Eine Freigabe gilt einmalig. Die Website kann sofort mit der Verarbeitung beginnen. Für sensible oder verbindliche Schritte wie Bezahlen und Versenden selbst übernehmen.
+6. **Ergebnis prüfen.** Bei manuellem Start wird der freigegebene Text an den bestehenden Chatentwurf angehängt. Bei einer Anfrage aus dem laufenden Chat wird er nach **Für Antwort freigeben** direkt für die Antwort verwendet. Beides beendet die Sitzung. **Beenden** verwirft die Auswahl. Die abgeschlossenen Aktionen auf der Website bleiben wirksam.
+
+Unter **Einstellungen → Tools** lässt sich **Cloud-Browser vorschlagen** unabhängig von anderen Werkzeugen einschalten. Bei einem Link im normalen Chat kann das Modell den Dialog mit der Nutzeradresse öffnen. Die Person bestätigt den Start. Aus einem gespeicherten Hintergrundauftrag oder bei dessen späterem Abruf startet keine interaktive Sitzung.
+
+**Daten und Grenzen.** Cloudflare betreibt die Sitzung. Zielseiten erhalten die dort eingegebenen Daten und freigegebenen Dateien. Mit KI-Auftrag erhält das ausgewählte Modell über Cloudflare den Auftrag, die Seitenadresse ohne Suchparameter und Fragment, Titel, sichtbare Textauszüge, Bedienelemente und bisherige KI-Schritte. Dies kann nach einer Anmeldung persönliche Daten umfassen. Empfänger ist NVIDIA oder der ausgewählte eigene API-Anbieter. Das Seitenbild und der private Live-Link gehen nicht an das Modell. Bei erkannten Passwort- und Codefeldern pausiert Nemo. Eine automatische Erkennung kann Felder übersehen. Keine Geheimnisse im Auftrag oder in URLs angeben.
+
+Die Sitzung nutzt das Cloudflare-Kontingent und kann nach zwei Minuten Inaktivität ablaufen. Die KI arbeitet im Hauptdokument einer Seite. Manche Websites blockieren Cloud-Browser oder benötigen eine persönliche Übernahme, etwa bei eingebetteten Formularen, Anmeldungen oder Sonderfenstern.
+
 ## Update zur Roadmap · Weitere Bereiche im Tab Tools
 
-Für spätere Versionen sind unter **Einstellungen → Tools** folgende Bereiche vorgesehen. Der Zeitpunkt ist offen.
+Diese Übersicht zeigt den Ausbau unter **Einstellungen → Tools**. Die Termine für offene Punkte stehen noch aus.
 
-- [ ] Cloud-Browser und die zugehörigen Freigaben
+- [x] Cloud-Browser mit Vorschlägen im Chat und einmaligen Freigaben · v24.0
 - [ ] Gedächtnis zwischen Chats mit einsehbaren, korrigierbaren und löschbaren Einträgen
 - [ ] Passwortmanager mit separater Freigabe je Chat
 - [ ] Lokale Ordner mit getrennten Lese- und Schreibrechten

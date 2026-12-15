@@ -3153,7 +3153,7 @@ test('Routing requires a session and same origin across owner endpoints, includi
   const routes={
     GET:['models','chat-reply','ping','calendar-config','drive-config','gmail-config','project-files','projects','task-plans','ssh-job','ssh-resource','unknown'],
     POST:['chat','image','sync','search','cloudflare-docs','learn','deepwiki','places','outlook','speech','browser-product','browser-wikipedia',
-      'browser-page','github','github/account','task-push','ssh-access','shares'],
+      'browser-page','cloud-browser','github','github/account','task-push','ssh-access','shares'],
     PUT:['models','project-files','projects','task-plans'],PATCH:['task-plans','ssh-access'],DELETE:['models','chat-reply','projects','ssh-resource']
   };
   for(const [method,paths] of Object.entries(routes)){
@@ -4300,4 +4300,218 @@ test('Plugin routing leaves personal calls from the background worker for the li
     assert.match(await res.text(),new RegExp(name));
     assert.equal(requests,1);
   }
+});
+
+// Execute the exact worker-generated Browser Run script in a second, isolated
+// Chromium context. The fixture site is served entirely from memory.
+async function cloudFixture(t){
+  const {login,env}=authFixture(t);
+  const [cookie]=cookies(await login());
+  const remote=await browser.newPage({serviceWorkers:'block'});
+  t.after(()=>remote.close());
+  await remote.route('**/*',route=>route.fulfill({contentType:'text/html',body:`<!doctype html>
+    <meta charset="utf-8"><title>Institut für Astronomie</title>
+    <style>body{margin:0;padding:24px;font:18px system-ui;color:#152448;background:#f4f7ff}input,button{padding:10px;font:inherit;max-width:90%}a{display:block;margin:20px auto}</style>
+    <h2>Institut für Astronomie</h2>
+    <form><input type="search" placeholder="Suche"><button>Suchen</button></form>
+    <p id="result">Nächste Vorlesung am Montag</p>
+    <a href="/mittag">Mittagessen</a>
+    <input type=file name="Unterlagen"><div style="height:950px"></div>Am Seitenende
+    <script>
+    document.querySelector('form').onsubmit=e=>{e.preventDefault();document.querySelector('#result').textContent='Ergebnis für '+document.querySelector('input').value};
+    </script>`}));
+  const runs=[],closes=[],lives=[];
+  env.BROWSER={
+    async script(code,options){
+      runs.push(options);
+      const result=await Function('return ('+code+')')()({page:remote});
+      return Response.json({success:true,result},{headers:{'cf-browser-session-id':'CF-session','cf-browser-target-id':'CF-tab'}});
+    },
+    async getLiveView(id,options){
+      lives.push([id,options]);return {devtoolsFrontendUrl:'https://live.browser.run/ui/view?jwt=private-link'};
+    },
+    async closeSession(id){closes.push(id)}
+  };
+  const call=(action,token=cookie)=>worker.fetch(new Request(base+'/api/cloud-browser',{
+    method:'POST',headers:{origin:base,cookie:token,'content-type':'application/json'},body:JSON.stringify(action)
+  }),env);
+  const bind=page=>page.route(base+'/api/cloud-browser',async route=>{
+    const r=await call(route.request().postDataJSON());
+    await route.fulfill({status:r.status,json:await r.json()});
+  });
+  return {login,env,cookie,call,bind,runs,closes,lives,remote};
+}
+const cloudStart={type:'open',url:'https://demo.example.org/'};
+function cloudNext(frame,type,extra={}){
+  return {type,address:frame.address,stamp:frame.stamp,step:frame.step,handle:frame.handle,...extra};
+}
+test('Cloud browser isolates sessions, checks targets and rejects duplicate or unapproved actions',async t=>{
+  const {call,env,runs,remote,closes,login}=await cloudFixture(t);
+  for(const url of ['http://example.org','https://user:pass@example.org','https://localhost','https://127.0.0.1','https://[::1]','https://0x7f000001','https://example.org:8080','file:///etc/hosts']){
+    assert.equal((await call({type:'open',url})).status,400);
+  }
+  assert.equal((await call({type:'evaluate',code:'return 1'})).status,400);
+  assert.equal(runs.length,0);
+  const r=await call(cloudStart);assert.equal(r.status,200);
+  assert.match(r.headers.get('cache-control'),/no-store/);
+  const frame=await r.json();
+  assert.match(frame.text,/Astronomie/);assert.match(frame.image,/^\/9j\//);
+  assert.doesNotMatch(JSON.stringify(frame),/CF-session|CF-tab/);
+  const link=frame.elements.find(e=>e.type==='a');
+  const step=cloudNext(frame,'click',{id:link.id,label:link.label,kind:link.type,dest:link.dest,scroll:0});
+  assert.equal((await call(step)).status,400);
+  step.approve=true;
+  const [other]=cookies(await login());
+  assert.equal((await call(step,other)).status,410);
+  assert.equal(runs.length,1);
+  await remote.locator('a').evaluate(e=>e.textContent='Anderer Link');
+  const next=await (await call(step)).json();
+  assert.equal(next.changed,true);
+  assert.equal((await call(step)).status,410);
+  assert.equal(remote.url(),cloudStart.url);
+  assert.equal(runs[1].sessionId,'CF-session');assert.equal(runs[1].targetId,'CF-tab');
+  await call(cloudNext(next,'close'));
+  assert.deepEqual(closes,['CF-session']);
+  assert.equal((await call(cloudNext(next,'refresh'))).status,410);
+  assert.equal((await env.DB.prepare('SELECT count(*) n FROM auth_browsers').first()).n,0);
+});
+
+test('Cloud browser confirms each keyboard action, checks the result and preserves the draft',async t=>{
+  const {page}=await openChat(t);
+  const {bind,remote,closes}=await cloudFixture(t);await bind(page);
+  const prompts=[];
+  await page.route(base+'/api/chat',route=>{
+    const body=route.request().postDataJSON();
+    prompts.push(body);
+    const input=JSON.parse(body.messages[1].content);
+    const id=input.seite.elements.find(e=>e.type==='search').id;
+    const command=[{action:'fill',id,text:'Mond'},{action:'enter',id},{action:'done',text:'Mond gefunden'}][prompts.length-1];
+    return route.fulfill({json:{choices:[{message:{content:JSON.stringify(command)}}]}});
+  });
+  await page.fill('#t','Bestehender Entwurf');
+  await page.click('#toolsToggle');await page.click('#cloud-tool');
+  await page.fill('#cb-url',cloudStart.url);await page.fill('#cb-task','Suche nach Mond');
+  await page.click('#cb-start');await page.waitForSelector('#cb-yes');
+  assert.match(await page.innerText('#cb-confirm'),/Mond/);
+  assert.equal(await remote.inputValue('input[type=search]'),'');
+  assert.ok(!JSON.stringify(prompts).includes('Bestehender Entwurf'));
+  await page.click('#cb-yes');await page.getByText('Enter drücken',{exact:false}).waitFor();
+  assert.equal(await remote.inputValue('input[type=search]'),'Mond');
+  assert.match(await remote.innerText('#result'),/Vorlesung/);
+  await page.click('#cb-yes');await page.waitForSelector('#cb-send');
+  assert.match(prompts.at(-1).messages[1].content,/Ergebnis für Mond/);
+  assert.equal(await page.inputValue('#cb-output'),'Mond gefunden');
+  await page.click('#cb-send');
+  assert.match(await page.inputValue('#t'),/^Bestehender Entwurf[\s\S]*Cloud-Browser[\s\S]*Mond gefunden/);
+  await page.waitForTimeout(100);
+  assert.deepEqual(closes,['CF-session']);
+});
+
+test('Cloud browser on mobile allows manual clicks, scrolling, upload refusal and live takeover',async t=>{
+  const {page}=await openChat(t,true);const {bind,remote,lives}=await cloudFixture(t);
+  await bind(page);await page.tap('#toolsToggle');await page.tap('#cloud-tool');
+  await page.fill('#cb-url','demo.example.org');
+  await page.tap('#cb-start');await page.waitForSelector('#cb-screen');
+  await page.locator('#cb-screen').evaluate(i=>i.decode());
+  assert.ok(await page.locator('#cloud').evaluate(d=>d.scrollWidth<=d.clientWidth+1&&d.getBoundingClientRect().right<=innerWidth));
+  const box=await remote.locator('input[type=search]').boundingBox();
+  const img=await page.locator('#cb-screen').boundingBox();
+  await page.touchscreen.tap(img.x+(box.x+10)*img.width/412,img.y+(box.y+10)*img.height/580);
+  await page.fill('#cb-input','Saturn');await page.tap('#cb-typing button:first-of-type');
+  await page.waitForSelector('#cb-typing:not([hidden])');
+  assert.equal(await remote.inputValue('input[type=search]'),'Saturn');
+  const file={name:'beispiel.txt',mimeType:'text/plain',buffer:Buffer.from('Beispiel')};
+  await page.setInputFiles('#cb-file',file);
+  assert.match(await page.innerText('#cb-confirm'),/beispiel.txt.*demo.example.org/);
+  await page.tap('#cb-no');
+  assert.equal(await remote.locator('input[type=file]').evaluate(e=>e.files.length),0);
+  await page.setInputFiles('#cb-file',file);await page.tap('#cb-yes');
+  await page.waitForSelector('#cb-live:enabled');
+  assert.equal(await remote.locator('input[type=file]').evaluate(e=>e.files[0].text()),'Beispiel');
+  await page.tap('[data-cb="down"]');await page.waitForSelector('#cb-live:enabled');
+  assert.ok(await remote.evaluate(()=>scrollY>0));
+  await page.tap('#cb-live');await page.waitForSelector('#cb-live-link');
+  assert.equal(lives[0][1].targetId,'CF-tab');assert.equal(lives[0][1].expiresInMs,60000);
+  assert.ok(await page.isDisabled('#cb-run'));
+  await page.tap('[data-cb="refresh"]');await page.waitForSelector('#cb-live-link',{state:'hidden'});
+  assert.equal(await page.getAttribute('#cb-live-link','href'),null);
+  await page.tap('#cb-end');
+  assert.doesNotMatch(await page.evaluate(()=>JSON.stringify(localStorage)),/private-link|beispiel.txt|Saturn/);
+});
+
+test('Cloud browser pauses before late AI replies and blocks automatic input on login screens',async t=>{
+  const {page}=await openChat(t);
+  const {bind,remote,runs}=await cloudFixture(t);await bind(page);
+  const pending=Promise.withResolvers(),started=Promise.withResolvers();
+  let requests=0;
+  await page.route(base+'/api/chat',async route=>{
+    requests++;started.resolve();await pending.promise;
+    await route.fulfill({json:{choices:[{message:{content:'{"action":"down"}'}}]}}).catch(()=>{});
+  });
+  await page.click('#toolsToggle');await page.click('#cloud-tool');
+  await page.fill('#cb-url',cloudStart.url);await page.fill('#cb-task','Scrolle nach unten');
+  await page.click('#cb-start');await page.waitForSelector('#cb-pause');await started.promise;
+  await page.click('#cb-pause');pending.resolve();
+  await remote.evaluate(()=>document.body.insertAdjacentHTML('afterbegin','<input type="password" value="sensitive">'));
+  await page.click('[data-cb="refresh"]');
+  await page.getByText('Anmeldung oder geschütztes Feld erkannt.',{exact:false}).waitFor();
+  assert.equal(requests,1);assert.equal(runs.length,2);
+  assert.ok(await page.isDisabled('#cb-run'));assert.ok(await page.isDisabled('#cb-copy'));
+  await page.keyboard.press('Escape');
+  assert.equal(await page.getAttribute('#cb-screen','src'),null);
+});
+
+test('Cloud browser in chat requests opt-in, shares only a reviewed result and prevents more tool calls',async t=>{
+  const {page,send,rounds,done}=await autoChat(t,'cloud_browser',{url:'https://ignored.example.org/'},{plugins:false});
+  const {bind,runs}=await cloudFixture(t);await bind(page);
+  await page.click('#cfgb');await page.click('#tools-tab');
+  assert.equal(await page.isChecked('#cloud-enabled'),false);
+  await page.check('#cloud-enabled');await page.click('#sv');await page.reload();
+  await send('Finde Veranstaltungen auf '+cloudStart.url);
+  await page.waitForSelector('#cloud[open]');
+  assert.deepEqual(rounds[0].tools.map(x=>x.function.name),['cloud_browser']);
+  assert.equal(await page.inputValue('#cb-url'),cloudStart.url);assert.equal(runs.length,0);
+  await page.fill('#cb-task','');await page.click('#cb-start');await page.click('#cb-copy');
+  assert.match(await page.inputValue('#cb-output'),/Astronomie/);
+  await page.fill('#cb-output','Veranstaltung am Montag');await page.click('#cb-send');
+  const sent=await done();
+  assert.match(sent,/Veranstaltung am Montag/);
+  assert.doesNotMatch(sent,/Astronomie|CF-session|private-link|Vorlesung|base64/);
+});
+
+test('Cloud browser disallows AI-invented uploads',async t=>{
+  const {page}=await openChat(t);
+  const {bind,runs,remote}=await cloudFixture(t);await bind(page);
+  await page.route(base+'/api/chat',r=>r.fulfill({json:{choices:[{message:{content:'{"action":"upload","id":0,"text":"datei"}'}}]}}));
+  await page.click('#toolsToggle');await page.click('#cloud-tool');
+  await page.fill('#cb-url',cloudStart.url);await page.fill('#cb-task','Finde den nächsten Termin');
+  await page.click('#cb-start');await page.getByText('Kein eindeutiger Schritt',{exact:false}).waitFor();
+  assert.equal(runs.length,1);assert.equal(await remote.inputValue('input[type=search]'),'');
+  await page.click('#cb-end');
+});
+
+test('Cloud browser releases failed starts and reports service limits without leaking credentials',async t=>{
+  const {call,env,closes}=await cloudFixture(t);
+  env.BROWSER.script=async()=>new Response('service-secret',{status:429,headers:{'cf-browser-session-id':'failed-session'}});
+  const r=await call(cloudStart);
+  assert.equal(r.status,429);assert.doesNotMatch(await r.text(),/service-secret/);
+  assert.deepEqual(closes,['failed-session']);
+  delete env.BROWSER;
+  assert.equal((await call(cloudStart)).status,503);
+});
+
+test('Cloud browser follows an approved link, rejects a stale URL and closes on logout',async t=>{
+  const {call,env,cookie,remote,closes}=await cloudFixture(t);
+  const a=await (await call(cloudStart)).json();
+  const link=a.elements.find(e=>e.type==='a');
+  const b=await (await call(cloudNext(a,'click',{
+    id:link.id,label:link.label,kind:link.type,dest:link.dest,scroll:0,approve:true
+  }))).json();
+  assert.equal(b.address,'https://demo.example.org/mittag');
+  await remote.evaluate(()=>history.replaceState(null,'','?new=1'));
+  const r=await call(cloudNext(b,'scroll',{direction:1}));
+  assert.equal((await r.json()).changed,true);
+  const logout=await postAuth(worker,env,'logout',{},cookie);
+  assert.equal(logout.status,200);
+  assert.deepEqual(closes,['CF-session']);
 });

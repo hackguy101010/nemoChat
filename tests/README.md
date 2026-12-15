@@ -6,6 +6,8 @@ Der Test baut die Cloudflare-Dateien per Wrangler im Trockenlauf und lädt die e
 
 Mit `node --test --test-name-pattern='Image generation|Composer fills|Background job|Routing runs' tests/browser.test.mjs` werden die Bildroute mit simulierter Workers-AI-Bindung, beide Aufrufwege, die Breite der Eingabe und das Wiederöffnen eines Chats geprüft. Der Zeitgeber läuft mit temporärer D1 und simulierten Diensten. Es wird kein reales Bildkontingent verbraucht.
 
+Mit `node --test --test-name-pattern='Cloud browser' tests/browser.test.mjs` läuft das vom Worker erzeugte Playwright-Programm in einem zweiten Chromium-Kontext mit einer lokalen Testseite. Die Tests simulieren Cloudflare-Sitzungen, Live-Links und KI-Antworten. Sie prüfen Freigabe, Pause, Zielwechsel, Einmaligkeit, Smartphone-Steuerung, Sitzungsgrenzen, Abmeldung und Rückgabe in den Chat.
+
 Mit `node --test --test-name-pattern='Plugin routing' tests/browser.test.mjs` werden die getrennten Schalter für Tools, Plugins und SSH, die Dienstwahl, Freigaben und Abbruch im Chat geprüft. Modell, Konten und SSH-Gerät sind simuliert.
 
 Mit `node --test --test-name-pattern='Travel|Speech|Routing' tests/browser.test.mjs` werden Wetter, Verkehr, Aufgabenlauf und Vorlesen geprüft. Die Wetter-, Orts-, Routen- und Verkehrsdienste sind nachgebildet. Der Laufzeittest führt einen fälligen Verkehrsauftrag mit lokaler Antwort und temporärem D1 aus. Chromium simuliert Wortgrenzen, nachgeladene Stimmen und verspätete Ereignisse nach einem Abbruch. Die Audioausgabe auf realen Geräten bleibt ein Praxistest.
