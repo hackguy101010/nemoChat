@@ -1,3 +1,24 @@
+// Set the page colors before the first paint, including login and standalone tasks.
+const nemoTheme=(()=>{
+  const system=matchMedia('(prefers-color-scheme: dark)');
+  let mode='system';
+  function paint(){
+    const dark=mode==='dark'||(mode==='system'&&system.matches);
+    document.documentElement.dataset.theme=dark?'dark':'light';
+    const meta=document.querySelector('meta[name="theme-color"]');
+    if(meta)meta.content=dark?'#0E1217':'#F3F5F8';
+  }
+  function apply(value){
+    mode=value==='light'||value==='dark'?value:'system';
+    paint();
+  }
+  try{mode=JSON.parse(localStorage.getItem('nc.cfg'))?.theme}catch{}
+  apply(mode);
+  system.addEventListener('change',paint);
+  document.addEventListener('DOMContentLoaded',paint);
+  return apply;
+})();
+
 (() => {
   // Runs before the chat or planner reads the old configuration.
   try{

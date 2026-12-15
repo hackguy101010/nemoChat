@@ -1,6 +1,5 @@
 <style>
-:host{color-scheme:light dark;--bg:#f3f5f8;--panel:#fff;--ink:#151a22;--muted:#556477;--line:#dce1e9;--accent:#0b6e78;--on:#fff;--error:#a62a20}
-@media(prefers-color-scheme:dark){:host{--bg:#0e1217;--panel:#151b23;--ink:#e7eaf0;--muted:#a5b0bf;--line:#303a46;--accent:#4dc1c9;--on:#06222a;--error:#ffa499}}
+:host{--bg:light-dark(#f3f5f8,#0e1217);--panel:light-dark(#fff,#151b23);--ink:light-dark(#151a22,#e7eaf0);--muted:light-dark(#556477,#a5b0bf);--line:light-dark(#dce1e9,#303a46);--accent:light-dark(#0b6e78,#4dc1c9);--on:light-dark(#fff,#06222a);--error:light-dark(#a62a20,#ffa499)}
 :host{display:block;color:var(--ink);font:14px/1.5 system-ui,"Segoe UI",sans-serif;--wash:color-mix(in srgb,var(--accent) 10%,var(--panel));--edge:color-mix(in srgb,var(--ink) 12%,var(--line))}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -86,8 +85,7 @@ legend{margin-top:0}
 .answer h1,.answer h2{display:block}
 .agent-part{margin:.5rem 0;padding:.5rem .75rem;border-left:2px solid var(--line);overflow-wrap:anywhere}
 dialog{background:var(--panel);color:var(--ink);border:1px solid var(--edge);padding:0;width:min(464px,94vw);box-shadow:0 26px 88px #0308164d,0 6px 24px #03081620;border-radius:20px}
-dialog::backdrop{background:rgba(7,15,28,.48);backdrop-filter:blur(4px)}
-@media(prefers-color-scheme:dark){dialog::backdrop{background:#02060b9c}}
+dialog::backdrop{background:light-dark(#070f1c7a,#02060b9c);backdrop-filter:blur(4px)}
 #question form{display:flex;flex-direction:column;max-height:calc(100dvh - 40px)}
 #question h2{flex:none;padding:16px var(--pad);gap:12px;border-bottom:1px solid var(--line);font-size:19px;letter-spacing:-.02em}
 #question svg{width:38px;height:38px;padding:8px;border-radius:12px;background:color-mix(in srgb,var(--error) 10%,var(--panel));color:var(--error)}

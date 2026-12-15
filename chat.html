@@ -10,11 +10,10 @@
 <link rel="icon" href="/icon-192.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" onload="draw()"></script>
-<meta name="theme-color" content="#F3F5F8" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0E1217" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#F3F5F8">
 <style>
-:root{color-scheme:light dark;--bg:#F3F5F8;--panel:#fff;--ink:#151A22;--mute:#667085;--line:#DCE1E9;--accent:#0B6E78;--on:#fff;--user:#E3EBF3;--code:#EAEEF3;--err:#B42318}
-@media(prefers-color-scheme:dark){:root{--bg:#0E1217;--panel:#151B23;--ink:#E7EAF0;--mute:#8D97A6;--line:#26303C;--accent:#3FB6C3;--on:#06222A;--user:#1C2835;--code:#0A0E13;--err:#F97066}}
+:root{color-scheme:light;--bg:#F3F5F8;--panel:#fff;--ink:#151A22;--mute:#667085;--line:#DCE1E9;--accent:#0B6E78;--on:#fff;--user:#E3EBF3;--code:#EAEEF3;--err:#B42318}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0E1217;--panel:#151B23;--ink:#E7EAF0;--mute:#8D97A6;--line:#26303C;--accent:#3FB6C3;--on:#06222A;--user:#1C2835;--code:#0A0E13;--err:#F97066}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
@@ -415,7 +414,7 @@ main{container-type:inline-size}
 #toolsPanel button:hover{background:var(--wash)}
 dialog{accent-color:var(--accent)}
 dialog::backdrop{background:rgba(7,15,28,.48);backdrop-filter:blur(4px)}
-@media(prefers-color-scheme:dark){dialog::backdrop{background:#02060b9c}}
+:root[data-theme=dark] dialog::backdrop{background:#02060b9c}
 .nemo-sheet{
   --gutter:24px;
   --ceiling:calc(100dvh - 36px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
@@ -439,13 +438,13 @@ dialog::backdrop{background:rgba(7,15,28,.48);backdrop-filter:blur(4px)}
 .nemo-sheet label,.sheet-body h4{font-size:14px;font-weight:600;color:var(--ink);margin:0 0 7px}
 .nemo-sheet small,.scale{color:var(--subtle);font-size:13px;font-weight:400;line-height:1.4}
 .nemo-sheet small{display:block;margin-top:5px}
-.nemo-sheet input:not([type=checkbox],[type=range]),.nemo-sheet textarea,#chat-project{
+.nemo-sheet input:not([type=checkbox],[type=range],[type=radio]),.nemo-sheet textarea,#chat-project{
   display:block;width:100%;min-width:0;background:var(--bg);border:1px solid var(--edge);border-radius:10px;
   padding:10px 12px;color:var(--ink);font:inherit;font-size:15px;min-height:44px
 }
 .nemo-sheet textarea{resize:vertical;min-height:75px}
 .nemo-sheet :is(input,textarea)::placeholder{color:var(--mute);opacity:1}
-.nemo-sheet :is(input,textarea):not([type=checkbox],[type=range]):focus,#chat-project[aria-expanded=true]{
+.nemo-sheet :is(input,textarea):not([type=checkbox],[type=range],[type=radio]):focus,#chat-project[aria-expanded=true]{
   outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--wash);background:var(--panel)
 }
 #dg input[aria-invalid=true],#chat-settings input[aria-invalid=true]{border-color:var(--err);box-shadow:0 0 0 3px color-mix(in srgb,var(--err) 12%,transparent)}
@@ -530,6 +529,24 @@ button.p:hover{filter:brightness(1.09)}
 .settings-tabs{margin:0 var(--gutter);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;background:var(--bg);border:1px solid var(--line);border-radius:13px}
 .settings-tabs button[role=tab],#voice-filters button{padding:6px;min-height:38px;border-color:transparent;color:var(--subtle)}
 .settings-tabs button[role=tab][aria-selected=true],#voice-filters button[aria-pressed=true]{background:var(--panel);color:var(--accent);box-shadow:0 1px 4px #07162b21;border:1px solid var(--line)}
+#dg .settings-tabs{grid-template-columns:repeat(6,minmax(0,1fr))}
+#dg .settings-tabs button{grid-column:span 2}
+#dg .settings-tabs button:nth-child(-n+2){grid-column:span 3}
+#appearance-pane fieldset{margin:0;padding:0;border:0;min-width:0}
+#appearance-pane legend{font-weight:600;padding:0;margin-bottom:12px}
+.theme-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.theme-options label{display:flex;flex-direction:column;align-items:center;gap:8px;cursor:pointer;border:1px solid var(--edge);border-radius:12px;padding:7px 6px 10px}
+.theme-options label:has(:checked){background:var(--wash);border-color:var(--accent);color:var(--accent)}
+.theme-options label:has(:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.theme-options input{margin:0;accent-color:var(--accent)}
+.theme-preview{display:block;width:100%;height:68px;border-radius:7px;border:1px solid var(--line);background:
+ linear-gradient(#39b2bb 0 0) 84% 26% / 46% 10px,
+ linear-gradient(#8997a9 0 0) 18% 58% / 62% 4px,
+ linear-gradient(#8997a9 0 0) 13% 74% / 42% 4px,
+ var(--sample);background-repeat:no-repeat}
+.theme-preview.light{--sample:#f3f5f8}
+.theme-preview.dark{--sample:#151b23}
+.theme-preview.system{--sample:linear-gradient(110deg,#f3f5f8 50%,#151b23 50%)}
 #tv{color:var(--accent);background:var(--wash);font-weight:650;font-variant-numeric:tabular-nums;padding:2px 8px;border-radius:7px}
 #tp{appearance:none;display:block;height:20px;margin:0;cursor:pointer;padding:0;border:none;background:linear-gradient(to right,var(--accent) var(--fill),var(--edge) var(--fill)) center / 100% 5px no-repeat}
 #tp::-webkit-slider-thumb{appearance:none;height:17px;width:17px;border-radius:50%;background:var(--accent);border:2px solid var(--panel);box-shadow:0 1px 4px #0004}
@@ -557,7 +574,7 @@ button.p:hover{filter:brightness(1.09)}
   .sheet-head{padding-block:13px;gap:10px}.sheet-head h3{font-size:18px}
   .sheet-body{padding-block:16px;gap:15px}
   .sheet-foot{padding-block:12px;gap:6px}.sheet-foot button{padding:8px 10px;font-size:13px}
-  .nemo-sheet input:not([type=checkbox],[type=range]),.nemo-sheet textarea,#chat-project{font-size:16px}
+  .nemo-sheet input:not([type=checkbox],[type=range],[type=radio]),.nemo-sheet textarea,#chat-project{font-size:16px}
   .settings-tabs button[role=tab],#voice-filters button{font-size:13px;padding:5px 1px}
   .settings-tabs .ui-icon{display:none}
   .nemo-sheet .sheet-option{padding:12px;gap:8px}
@@ -612,7 +629,7 @@ button.p:hover{filter:brightness(1.09)}
 .effort-gauge[data-level=low]{--angle:-55deg;color:#48858d}
 .effort-gauge[data-level=medium]{--angle:0deg;color:#086c77}
 .effort-gauge[data-level=full]{--angle:105deg;color:#063b46}
-@media(prefers-color-scheme:dark){
+:root[data-theme=dark]{
   .effort-gauge[data-level=off]{color:#c2c2c2}
   .effort-gauge[data-level=low]{color:#67c3c9}
   .effort-gauge[data-level=medium]{color:#39acb8}
@@ -855,7 +872,7 @@ button.p:hover{filter:brightness(1.09)}
   <div id="list"></div>
   <footer>
     <button id="cfgb" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-settings"/></svg>Einstellungen</button>
-    <span class="ver">v25.5</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
+    <span class="ver">v25.6</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
   </footer>
 </aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
@@ -1485,6 +1502,7 @@ button.p:hover{filter:brightness(1.09)}
       <button role="tab" id="model-tab" aria-controls="model-pane" aria-selected="true"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-sliders"/></svg>Modell &amp; Antworten</button>
       <button role="tab" id="connection-tab" aria-controls="connection-pane" aria-selected="false" tabindex="-1"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-plug"/></svg>Verbindung</button>
       <button role="tab" id="voices-tab" aria-controls="voices-pane" aria-selected="false" tabindex="-1">Stimmen</button>
+      <button role="tab" id="appearance-tab" aria-controls="appearance-pane" aria-selected="false" tabindex="-1">Aussehen</button>
       <button role="tab" id="tools-tab" aria-controls="tools-pane" aria-selected="false" tabindex="-1">Tools</button>
     </div>
     <section class="sheet-body" id="model-pane" role="tabpanel" aria-labelledby="model-tab">
@@ -1561,6 +1579,17 @@ button.p:hover{filter:brightness(1.09)}
       <label class="sheet-option"><span>Hinweis vor dem Vorlesen<small>Zeigt, wo der Text verarbeitet wird. Bei einer neuen Stimme erscheint der Hinweis erneut.</small></span>
         <input id="voice-notify" class="sheet-switch" type="checkbox" checked>
       </label>
+    </section>
+    <section class="sheet-body" id="appearance-pane" role="tabpanel" aria-labelledby="appearance-tab" hidden>
+      <fieldset>
+        <legend>Farbschema</legend>
+        <div class="theme-options">
+          <label><span class="theme-preview light" aria-hidden="true"></span>Hell<input type="radio" name="theme" value="light"></label>
+          <label><span class="theme-preview dark" aria-hidden="true"></span>Dunkel<input type="radio" name="theme" value="dark"></label>
+          <label><span class="theme-preview system" aria-hidden="true"></span>System<input type="radio" name="theme" value="system" checked></label>
+        </div>
+        <small>„System“ folgt dem Farbschema deines Geräts. Du siehst Änderungen sofort. Mit „Speichern“ behältst du die Auswahl in diesem Browser.</small>
+      </fieldset>
     </section>
     <section class="sheet-body" id="tools-pane" role="tabpanel" aria-labelledby="tools-tab" hidden>
       <label class="sheet-option" for="tl">
@@ -3605,7 +3634,11 @@ function connectionStatus(text='',state=''){
 function resetConnection(){
   pingController?.abort();pingController=null;$('#ts').disabled=false;connectionStatus();
 }
-settings.addEventListener('close',()=>{if(!settings.open)resetConnection()});
+const themes=[...settings.querySelectorAll('input[name=theme]')];
+for(const option of themes)option.onchange=()=>nemoTheme(option.value);
+settings.addEventListener('close',()=>{
+  if(!settings.open){resetConnection();nemoTheme(cfg.theme)}
+});
 $('#md').oninput=()=>{showModelWait();resetWaitError()};
 $('#chat-wait').oninput=$('#model-wait').oninput=resetWaitError;
 $('#tp').oninput=showTemperature;
@@ -3618,6 +3651,7 @@ $('#memory-enabled').onchange=syncSuggestionSwitch;
 function openCfg(msg){
   speechPlayer.prepareSettings();
   settingsDirty=false;
+  (themes.find(option=>option.value===cfg.theme)||themes.find(option=>option.value==='system')).checked=true;
   $('#memory-suggestions').checked=cfg.memorySuggestions!==false;
   $('#memory-enabled').checked=cfg.memoryEnabled===true;
   $('#file-memory-enabled').checked=cfg.fileMemoryEnabled===true;
@@ -3649,7 +3683,7 @@ $('#sv').onclick=()=>{
   }
   const modelWaits={...cfg.modelWaits,[id]:override.valueAsNumber};
   if(override.value==='')delete modelWaits[id];
-  cfg={...cfg,
+  cfg={...cfg,theme:themes.find(option=>option.checked).value,
     memoryEnabled:$('#memory-enabled').checked,memorySuggestions:$('#memory-suggestions').checked,fileMemoryEnabled:$('#file-memory-enabled').checked,
     modelWaits,waitSeconds:wait.valueAsNumber,temp:+$('#tp').value,sys:$('#sy').value,tools:$('#tl').checked,plugins:$('#plugins-enabled').checked,cloudBrowser:$('#cloud-enabled').checked,sshEnabled:$('#ssh-enabled').checked};
   if(!cfg.sshEnabled&&selectedTool==='ssh')selectTool('chat');

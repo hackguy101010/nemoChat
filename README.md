@@ -2,6 +2,10 @@
 
 Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) enthält den aktuellen Stand, die Bedienung der einzelnen Funktionen und die nächsten Entwicklungsschritte. Die [Liste der offenen Praxistests](OFFENE_ARBEITEN.md) hält fest, was noch zu testen und weiterzuentwickeln ist.
 
+## Aussehen · v25.6
+
+Unter **Einstellungen → Aussehen** kannst du **Hell**, **Dunkel** oder **System** wählen. Standardmäßig folgt Nemo dem Farbschema deines Geräts. Du siehst die Änderung sofort. **Speichern** merkt sich die Auswahl in diesem Browser, **Abbrechen** stellt die bisherige Ansicht wieder her.
+
 ## Wartelimit · v25.5
 
 Unter **Einstellungen → Modell & Antworten → Wartelimit** legst du die Wartezeit für alle Modelle fest. Im zweiten Feld kannst du für das ausgewählte Modell eine andere Zeit angeben. Lass es leer, um das allgemeine Limit zu verwenden.

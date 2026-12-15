@@ -1,6 +1,10 @@
 # Offene Praxistests
 
-Stand v25.5 · 15. Dezember 2026
+Stand v25.6 · 15. Dezember 2026
+
+## Aussehen
+
+- [ ] Auf einem Smartphone in **Einstellungen → Aussehen** die Option **System** speichern und das Farbschema des Geräts wechseln. Prüfen, ob Chat und Aufgabenansicht mitwechseln.
 
 ## Wartelimit
 

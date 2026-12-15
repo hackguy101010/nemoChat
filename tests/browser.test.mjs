@@ -5316,3 +5316,35 @@ test('Nemo dialogs replace validation bubbles and return focus to the invalid fi
   assert.equal(await page.isVisible('#project-name:focus'),true);
   assert.equal(await page.isVisible('#project-dialog'),true);
 });
+
+test('Appearance settings preview light and dark, cancel, save and follow system on mobile',async t=>{
+  const {page}=await openChat(t,true);
+  await page.setViewportSize({width:320,height:560});
+  const expectTheme=async mode=>{
+    await page.waitForSelector('html[data-theme='+mode+']');
+    assert.equal(await page.evaluate(()=>getComputedStyle(document.body).backgroundColor),
+      mode==='dark'?'rgb(14, 18, 23)':'rgb(243, 245, 248)');
+    assert.equal(await page.getAttribute('meta[name=theme-color]','content'),mode==='dark'?'#0E1217':'#F3F5F8');
+  };
+  const open=async()=>{
+    if(!await page.isVisible('#side.open'))await page.tap('#menu');
+    await page.tap('#cfgb');
+    await page.tap('#dg [role=tab]#appearance-tab');
+    assert.ok(await page.isVisible('#appearance-pane'));
+    assert.ok(await page.locator('#dg').evaluate(d=>[d,d.querySelector('.settings-tabs'),d.querySelector('#appearance-pane')].every(el=>el.scrollWidth<=el.clientWidth+1)));
+  };
+  await page.emulateMedia({colorScheme:'light'});
+  await open();await expectTheme('light');
+  assert.ok(await page.isChecked('input[value=system]'));
+  await page.tap('.theme-preview.dark');await expectTheme('dark');
+  await page.tap('#cx');await expectTheme('light');
+  await open();await page.tap('.theme-preview.dark');await page.tap('#sv');
+  await page.reload();await expectTheme('dark');
+  await open();assert.ok(await page.isChecked('input[value=dark]'));
+  await page.emulateMedia({colorScheme:'dark'});
+  await page.tap('.theme-preview.light');await expectTheme('light');
+  await page.keyboard.press('Escape');await expectTheme('dark');
+  await open();await page.tap('.theme-preview.system');await page.tap('#sv');
+  await page.emulateMedia({colorScheme:'light'});await expectTheme('light');
+  await page.emulateMedia({colorScheme:'dark'});await expectTheme('dark');
+});

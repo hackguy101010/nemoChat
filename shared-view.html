@@ -1,7 +1,7 @@
 <style>
-#shared-surface{--paper:#fff;--ground:#f3f5f8;--stroke:#dce1e9;--aqua:#0b6e78;--caption:#526176;--type:#151a22;--mine:#e0edf3;--contrast:white;color-scheme:light dark;
+:root:has(>body>#shared-surface){color-scheme:light dark}
+#shared-surface{--paper:light-dark(#fff,#151b23);--ground:light-dark(#f3f5f8,#0e1217);--stroke:light-dark(#dce1e9,#303b48);--aqua:light-dark(#0b6e78,#47c1ce);--caption:light-dark(#526176,#a1adbe);--type:light-dark(#151a22,#e7eaf0);--mine:light-dark(#e0edf3,#1c303e);--contrast:light-dark(white,#07252b);
   color:var(--type);background:var(--ground);font:16px/1.55 system-ui,sans-serif;display:flex;flex-direction:column;height:100dvh;min-height:0;isolation:isolate}
-@media(prefers-color-scheme:dark){#shared-surface{--paper:#151b23;--ground:#0e1217;--stroke:#303b48;--aqua:#47c1ce;--caption:#a1adbe;--type:#e7eaf0;--mine:#1c303e;--contrast:#07252b}}
 #shared-surface,#shared-surface *{box-sizing:border-box}
 #shared-surface [hidden]{display:none!important}
 #shared-surface :is(header,footer){background:var(--paper);padding:14px max(16px,calc((100% - 800px)/2));border-block:1px solid var(--stroke)}
