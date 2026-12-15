@@ -2,6 +2,21 @@
   const dialog = $('#ssh-dialog');
   const message = $('#ssh-message');
   const codeInput = $('#ssh-code');
+  const jobCode = $('#ssh-job-code');
+  let maskTimer;
+  function maskCodes(){
+    clearTimeout(maskTimer);
+    codeInput.type=jobCode.type='password';
+  }
+  function selectCode(field){
+    if(!dialog.open||document.hidden||!field.value)return false;
+    maskCodes();
+    field.type='text';field.focus();field.select();
+    maskTimer=setTimeout(maskCodes,30000);
+    return true;
+  }
+  for(const field of [codeInput,jobCode])field.addEventListener('blur',maskCodes);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)maskCodes()});
   let state = null;
   let issued = null;
   let pending = false;
@@ -98,10 +113,11 @@
       ? (state.catalog ? 'Online · '+modes[state.catalog.mode]+(state.catalog.allowRemoval?' · Deinstallationen erlaubt':'') : 'Befehlshelfer offline oder veraltet') : '';
     const programNames = state?.access && state.catalog?.programs.filter(p=>p.name.startsWith('local_')).map(p=>p.name.slice(6));
     $('#ssh-program-list').textContent = programNames?.length ? 'Verfügbare eigene Programme: ' + programNames.join(', ') : '';
-    $('#ssh-job-code-area').hidden = !(commandCode && commandCode.id === state?.access);
-    $('#ssh-job-code').value = $('#ssh-job-code-area').hidden ? '' : commandCode.value;
+    maskCodes();
+    $('#ssh-job-code-area').hidden = !(dialog.open && commandCode && commandCode.id === state?.access);
+    jobCode.value = $('#ssh-job-code-area').hidden ? '' : commandCode.value;
     $('#ssh-refresh').disabled = pending;
-    const showCode = !!issued && state?.pairing === issued.pairing;
+    const showCode = dialog.open && !!issued && state?.pairing === issued.pairing;
     codeInput.value = showCode ? issued.code : '';
     $('#ssh-code-area').hidden = !showCode;
     message.textContent = feedback || (report ? 'Zuletzt empfangener Bericht' : state?.access ? 'Befehlszugang aktiv.' :
@@ -213,12 +229,11 @@
       await navigator.clipboard.writeText(field.value);
       message.textContent = 'Befehlscode kopiert. Füge ihn im Terminal des Befehlshelfers ein.';
     } catch {
-      field.type = 'text'; field.focus(); field.select();
-      message.textContent = 'Der Befehlscode ist zum Kopieren markiert.';
+      if(selectCode(field))message.textContent = 'Der Befehlscode ist für 30 Sekunden zum Kopieren markiert.';
     }
   };
   $('#ssh-close').onclick = () => dialog.close();
-  dialog.addEventListener('close', () => { codeInput.type = 'password'; codeInput.value = ''; $('#ssh-job-code').type = 'password'; $('#ssh-job-code').value = ''; });
+  dialog.addEventListener('close', () => { maskCodes();codeInput.value=jobCode.value=''; });
   $('#ssh-refresh').onclick = () => request('GET');
   $('#ssh-create').onclick = () => request('POST');
   $('#ssh-revoke').onclick = async () => {
@@ -231,10 +246,7 @@
       await navigator.clipboard.writeText(codeInput.value);
       message.textContent = 'Kopplungscode kopiert. Füge ihn im Terminal an der Abfrage des SSH-Helfers ein.';
     } catch {
-      codeInput.type = 'text';
-      codeInput.focus();
-      codeInput.select();
-      message.textContent = 'Der Kopplungscode ist markiert. Kopiere ihn über dein Gerät.';
+      if(selectCode(codeInput))message.textContent = 'Der Kopplungscode ist für 30 Sekunden zum Kopieren markiert.';
     }
   };
   $('#ssh-attach').onclick = async () => {

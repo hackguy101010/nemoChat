@@ -4,7 +4,7 @@ const passwordVault=(()=>{
   const encoder=new TextEncoder(),decoder=new TextDecoder();
   const idle=5*60*1000,grants=new Map();
   const channel=window.BroadcastChannel?new BroadcastChannel('nemo-vault'):null;
-  let database,session=null,view=null,timer;
+  let database,session=null,view=null,timer,maskTimer;
 
   function openDatabase(){
     return database??=new Promise((resolve,reject)=>{
@@ -74,19 +74,31 @@ const passwordVault=(()=>{
   }
   if(channel)channel.onmessage=lock;
   addEventListener('pagehide',lock);
-  document.addEventListener('visibilitychange',unlocked);
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden)reveal(false);
+    unlocked();
+  });
   for(const type of ['pointerdown','keydown','input'])dialog.addEventListener(type,()=>{
     if(unlocked())touch();
   });
+  function reveal(visible){
+    clearTimeout(maskTimer);
+    el('password').type=visible?'text':'password';
+    el('show').textContent=visible?'Verbergen':'Anzeigen';
+    el('show').setAttribute('aria-pressed',String(visible));
+    if(visible)maskTimer=setTimeout(()=>reveal(false),30000);
+  }
   function clearFields(){
     el('unlock').reset();el('edit').reset();
-    el('password').type='password';el('show').textContent='Anzeigen';
+    reveal(false);
     el('selected').textContent=el('selected-site').textContent=el('recipient').textContent='';
     el('list').replaceChildren();el('grants').replaceChildren();
     el('error').textContent='';
   }
   function close(result=null){
     const v=view;view=null;
+    v?.confirmation?.abort();
+    dialog.removeAttribute('aria-busy');
     if(dialog.open)dialog.close();
     clearFields();el('search').value='';
     el('origin').textContent=el('purpose').textContent='';
@@ -234,12 +246,10 @@ const passwordVault=(()=>{
     (el('site').readOnly?el('account'):el('site')).focus();
   }
   el('add').onclick=()=>{if(view&&!view.busy&&unlocked())edit()};
-  el('show').onclick=()=>{
-    const hidden=el('password').type==='password';
-    el('password').type=hidden?'text':'password';
-    el('show').textContent=hidden?'Verbergen':'Anzeigen';
-  };
+  el('show').onclick=()=>{if(unlocked())reveal(el('password').type==='password')};
   el('generate').onclick=()=>{
+    if(!unlocked())return;
+    reveal(false);
     const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
     el('password').value=Array.from(crypto.getRandomValues(new Uint8Array(24)),n=>alphabet[n&63]).join('');
   };
@@ -248,7 +258,8 @@ const passwordVault=(()=>{
   }
   function remove(entry){
     run(async v=>{
-      if(!await confirmRemoval('Zugang löschen?',entry.account+' · '+entry.site+'\nAuch die Chatfreigaben für diesen Zugang werden entfernt.','Löschen'))return;
+      v.confirmation=new AbortController();
+      if(!await confirmRemoval('Zugang löschen?',entry.account+' · '+entry.site+'\nAuch die Chatfreigaben für diesen Zugang werden entfernt.','Löschen',v.confirmation.signal))return;
       if(view!==v||!unlocked())return;
       revoke(entry.id);
       await persist(v,session.key,v.row.salt,v.entries.filter(x=>x.id!==entry.id));

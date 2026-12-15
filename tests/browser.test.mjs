@@ -2495,6 +2495,29 @@ test('SSH follow-ups stay within the current chat, question, target and explicit
   assert.deepEqual(attempts,[base+'/api/ssh-resource']);
 });
 
+test('SSH pairing code returns to masked after manual copy and stays out of closed dialogs',async t=>{
+  const {page}=await openChat(t);
+  await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async()=>{throw Error('denied')}}}));
+  let paired=false;
+  await page.route(base+'/api/ssh-resource',async r=>{
+    if(r.request().method()==='POST'){
+      paired=true;
+      return r.fulfill({json:{pairing:'demo',token:'sample-only'}});
+    }
+    return r.fulfill({json:{pairing:paired?'demo':null}});
+  });
+  await page.click('#toolsToggle');await page.click('#ssh-tool');await page.click('#ssh-create');
+  await page.click('#ssh-copy');
+  await page.waitForSelector('#ssh-code[type=text]');
+  await page.focus('#ssh-refresh');
+  assert.equal(await page.getAttribute('#ssh-code','type'),'password');
+  await page.click('#ssh-close');
+  await page.waitForFunction(()=>!document.getElementById('ssh-code').value);
+  await page.click('#toolsToggle');await page.click('#ssh-tool');
+  await page.waitForSelector('#ssh-code[type=password]');
+  assert.equal(await page.inputValue('#ssh-code'),base+'#sample-only');
+});
+
 test('SSH settings and plus share one dialog and the chat switch survives reload',async t=>{
   const fixture=await sshFixture(t,'read');
   const {page}=await openChat(t,true);
@@ -3102,9 +3125,14 @@ test('Session in Chromium migrates settings, refreshes across tabs and logs in w
   assert.equal(await page.evaluate(()=>document.body.scrollWidth<=innerWidth),true);
   assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('nc.cfg'))),{think:'high'});
   await page.fill('#password','wrong');
+  await page.click('#show');
+  assert.equal(await page.getAttribute('#password','type'),'text');
   await page.click('#signin');
   await page.waitForSelector('#notice:not(:empty)');
   assert.equal(await page.inputValue('#password'),'');
+  assert.equal(await page.getAttribute('#password','type'),'password');
+  assert.equal(await page.getAttribute('#show','aria-pressed'),'false');
+  assert.ok(await page.isVisible('#password:focus'));
   await page.fill('#password',env.APP_PASSWORD);
   await page.click('#signin');
   await page.waitForSelector('#cfgb',{state:'attached'});
@@ -4688,6 +4716,29 @@ test('Password vault mobile encrypts all fields, locks, rejects a bad password a
   assert.ok(await page.isHidden('#vault'));
   assert.equal(await page.textContent('#vault-state'),'Gesperrt');
   assert.doesNotMatch(JSON.stringify({snapshot,payloads}),/vault-secret|sample-vault-name|local-only-test-passphrase/);
+});
+
+test('Password vault masks visible fields and clears an open removal prompt on idle lock',async t=>{
+  const {page}=await openChat(t);
+  await page.clock.install();
+  await page.click('#cfgb');await page.click('#tools-tab');await page.click('#vault-open');
+  await createVault(page);await addLogin(page);
+  await page.click('#vault-list button:first-of-type');
+  await page.click('#vault-show');
+  assert.equal(await page.getAttribute('#vault-password','type'),'text');
+  await page.clock.fastForward(31000);
+  assert.equal(await page.getAttribute('#vault-password','type'),'password');
+  assert.equal(await page.getAttribute('#vault-show','aria-pressed'),'false');
+  await page.click('#vault-edit .vault-back');await page.click('#vault-list .vault-danger');
+  await page.waitForSelector('#notice-dialog[open]');
+  assert.match(await page.textContent('#notice-info'),/sample-vault-name/);
+  await page.clock.fastForward(301000);
+  await page.waitForFunction(()=>!document.getElementById('notice-info').textContent);
+  assert.ok(await page.isHidden('#vault'));
+  assert.ok(await page.isHidden('#notice-dialog'));
+  await page.click('#vault-open');await page.fill('#vault-master',vaultMaster);
+  await page.click('#vault-unlock-action');
+  await page.getByText('sample-vault-name',{exact:true}).waitFor();
 });
 
 test('Password vault locks a second tab on change and rejects a stale write even without notifications',async t=>{

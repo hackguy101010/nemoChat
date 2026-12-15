@@ -147,6 +147,8 @@ Bei Rückfragen ist **Abbrechen** vorausgewählt. Die zweite Schaltfläche nennt
 
 ## Anmeldung
 
+Nemo verdeckt eingeblendete Passwörter und SSH-Codes nach 30 Sekunden und beim Wechsel in einen anderen Tab. Nach einem Anmeldefehler ist das Eingabefeld wieder verdeckt. Sperrt sich der Passwortmanager, schließt sich auch eine offene Löschbestätigung.
+
 Seit v22.0 öffnet sich die Anmeldung vor Chat und Aufgaben. Melde dich auf der HTTPS-Adresse deiner Installation mit dem bisherigen App-Passwort an. Alte Tabs einmal neu laden. Die neue Seite entfernt das frühere Passwort aus den lokalen Einstellungen dieses Browsers. Für jedes weitere Gerät die Seite ebenfalls neu öffnen.
 
 Unter **Einstellungen → Verbindung → Passkey hinzufügen** kannst du innerhalb von fünf Minuten nach einer Anmeldung einen Passkey einrichten. Bestätige die Einrichtung auf deinem Gerät. Zum Ausprobieren **Abmelden → Mit Passkey anmelden** wählen. Das App-Passwort bleibt als Ersatz verfügbar. [Sitzungen, Daten und Schlüssel](ROADMAP.md#anmeldung-und-passkeys--v220)

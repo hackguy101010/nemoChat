@@ -1,6 +1,10 @@
 # Offene Praxistests
 
-Stand v29.1 · 15. Dezember 2026
+Stand v29.2 · 15. Dezember 2026
+
+## Prüfungen bestehender Funktionen
+
+- [x] **v29.2 · Sichtbare Zugangsdaten.** Anmeldung mit falschem Passwort, virtuellem Passkey und zweitem Tab, manuelles Kopieren von SSH-Codes und automatische Sperre während einer Löschbestätigung in Chromium geprüft.
 
 ## Passwortmanager
 

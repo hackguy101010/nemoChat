@@ -4,6 +4,10 @@
 
 Stand 15. Dezember 2026 · Diese Übersicht enthält geplante Erweiterungen und bereits umgesetzte Punkte. Reihenfolge und Versionsnummern sind offen. Die [offenen Praxistests](OFFENE_ARBEITEN.md) bleiben separat erfasst.
 
+### Verbesserungen bestehender Funktionen
+
+- [x] **v29.2 · Sichtbare Zugangsdaten.** Nemo verdeckt eingeblendete Passwörter und SSH-Codes nach 30 Sekunden und beim Wechsel in einen anderen Tab. Nach einem Anmeldefehler ist das Eingabefeld wieder verdeckt. Sperrt sich der Passwortmanager, schließt sich auch eine offene Löschbestätigung.
+
 ### Eigenständiger KI-Agent · v29.1
 
 - [x] **Antworten in längeren Projekten · v29.1.** Frühere Beiträge auch ab zehn Nachrichten für Aufträge mit vielen Suchbegriffen lesen. Angefangene Antworten bei gemeldetem Längenlimit bis zu zweimal fortsetzen. Markdown-Codeblöcke bis zum letzten Zeichen erhalten. [Anleitung](README.md#werkzeuge-ausprobieren-und-fehler-einordnen)

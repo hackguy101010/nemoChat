@@ -898,7 +898,7 @@ button.p:hover{filter:brightness(1.09)}
   <div id="list"></div>
   <footer>
     <button id="cfgb" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-settings"/></svg>Einstellungen</button>
-    <span class="ver">v29.1</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
+    <span class="ver">v29.2</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
   </footer>
 </aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
@@ -3262,8 +3262,9 @@ $('#project-reload').onclick=async()=>{
 };
 // Show one notice at a time, including over an open settings or plugin dialog.
 let noticeQueue=Promise.resolve();
-function showNotice(title,info,action='',danger=false){
+function showNotice(title,info,action='',danger=false,signal){
   noticeQueue=noticeQueue.then(()=>new Promise(resolve=>{
+    if(signal?.aborted)return resolve(false);
     const dialog=$('#notice-dialog'),cancel=$('#notice-cancel'),accept=$('#notice-action');
     $('#notice-heading').textContent=title;
     $('#notice-info').textContent=info;
@@ -3274,14 +3275,20 @@ function showNotice(title,info,action='',danger=false){
     accept.autofocus=!action;
     accept.textContent=action||'OK';
     dialog.returnValue='';
-    dialog.addEventListener('close',()=>resolve(dialog.returnValue==='accept'),{once:true});
+    const dismiss=()=>dialog.close('cancel');
+    signal?.addEventListener('abort',dismiss,{once:true});
+    dialog.addEventListener('close',()=>{
+      signal?.removeEventListener('abort',dismiss);
+      $('#notice-heading').textContent=$('#notice-info').textContent='';
+      resolve(!signal?.aborted&&dialog.returnValue==='accept');
+    },{once:true});
     dialog.showModal();
     $('#notice-info').scrollTop=0;
   }));
   return noticeQueue;
 }
-function confirmRemoval(title,info,action){
-  return showNotice(title,info,action,true);
+function confirmRemoval(title,info,action,signal){
+  return showNotice(title,info,action,true,signal);
 }
 
 // Keep constraint validation, but replace browser bubbles with one Nemo notice

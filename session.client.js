@@ -76,23 +76,42 @@ const nemoTheme=(()=>{
       status.textContent='Öffne Nemo über HTTPS, um dich anzumelden.';
       return;
     }
-    const busy=value=>{get('signin').disabled=get('passkey-login').disabled=value};
+    let maskTimer;
+    const reveal=visible=>{
+      clearTimeout(maskTimer);
+      pw.type=visible?'text':'password';
+      show.setAttribute('aria-pressed',String(visible));
+      show.setAttribute('aria-label',visible?'Passwort ausblenden':'Passwort anzeigen');
+      if(visible)maskTimer=setTimeout(()=>reveal(false),30000);
+    };
+    const busy=value=>{
+      get('signin').disabled=get('passkey-login').disabled=show.disabled=pw.readOnly=value;
+      get('login').setAttribute('aria-busy',String(value));
+    };
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)reveal(false)});
+    addEventListener('pagehide',()=>{reveal(false);pw.value=''});
     const proceed=async()=>{
       // Check cookie acceptance before navigating, including in browsers blocking cookies.
       const res=await post('keys');
       if(!res.ok)throw Error('Anmeldung nicht bestätigt. Bitte erlaube Cookies für Nemo.');
       location.reload();
     };
-    const run=async fn=>{
+    const run=async(fn,passkey=false)=>{
+      reveal(false);
+      pw.value='';
       busy(true);status.textContent='';
+      const button=get(passkey?'passkey-login':'signin');
+      const label=button.lastChild;
+      const original=label.textContent;
+      label.textContent=passkey?'Passkey wird geprüft …':'Anmelden …';
       try{await fn();await proceed()}
-      catch(e){status.textContent=message(e);busy(false)}
+      catch(e){
+        label.textContent=original;
+        status.textContent=message(e);busy(false);
+        if(!passkey)pw.focus();
+      }
     };
-    show.onclick=()=>{
-      pw.type=pw.type==='password'?'text':'password';
-      show.setAttribute('aria-pressed',String(pw.type==='text'));
-      show.setAttribute('aria-label',pw.type==='text'?'Passwort ausblenden':'Passwort anzeigen');
-    };
+    show.onclick=()=>reveal(pw.type==='password');
     pw.oninvalid=event=>{
       event.preventDefault();
       status.textContent='Gib dein App-Passwort ein.';
@@ -102,7 +121,6 @@ const nemoTheme=(()=>{
       event.preventDefault();
       if(get('signin').disabled)return;
       const password=pw.value;
-      pw.value='';
       run(()=>auth('login',{password}));
     };
     get('passkey-login').onclick=()=>run(async()=>{
@@ -110,7 +128,7 @@ const nemoTheme=(()=>{
       const optionsJSON=await auth('passkey/options');
       const credential=await SimpleWebAuthnBrowser.startAuthentication({optionsJSON});
       await auth('passkey/login',{credential});
-    });
+    },true);
     if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
     try{
       const res=await refresh();
