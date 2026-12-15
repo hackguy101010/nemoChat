@@ -5,7 +5,9 @@ Stand v24.2 · 15. Dezember 2026
 ## Cloud-Browser
 
 - [x] v24.2 in Chromium mit simulierten Modellentscheidungen geprüft. Einen verschobenen Link nach automatischer Aktualisierung neu gewählt, „Deutschland“ nach mehrmaligem Scrollen erreicht und ein weiter unten liegendes Formular trotz später Adressänderung genau einmal ausgefüllt. Vor der Weitergabe privater Inhalte nach einem Seitenwechsel erneut nach der Freigabe gefragt.
-- [ ] Auf der veröffentlichten Website im Chat „Öffne wikipedia.org und navigiere nur über Links zum Artikel Deutschland. Verwende keine Suche und dokumentiere den Klickpfad.“ testen. Prüfen, ob Nemo bei einer dynamischen Änderung ohne manuelles Aktualisieren weiterarbeitet.
+- [ ] **Wikipedia ohne Suche.** Auf der veröffentlichten Website mit dem gewählten KI-Modell den Auftrag „Öffne wikipedia.org und navigiere nur über Links zum Artikel Deutschland. Verwende keine Suche und dokumentiere den Klickpfad.“ testen. Den angegebenen Weg mit dem Protokoll unter **Schritte** vergleichen.
+- [ ] **Automatische Aktualisierung.** Auf einer Seite testen, auf der sich vor dem Klick ein Link verschiebt. Prüfen, ob Nemo die Ansicht selbst aktualisiert, den richtigen Link neu auswählt und ohne Klick auf „Aktualisieren“ weiterarbeitet.
+- [ ] **Automatisches Scrollen.** Auf dem PC und Smartphone einen Link und ein Formular auswählen, die erst nach mehrmaligem Scrollen sichtbar sind. Prüfen, ob Nemo selbstständig nach unten scrollt, den richtigen Link öffnet und ein Testfeld genau einmal ausfüllt. Das Formular nicht absenden.
 
 - [x] Lokalen Worker mit zwei isolierten Chromium-Kontexten geprüft. Navigation, Eingabefeld, Enter, Scrollen, Ergebnisprüfung, Upload, Abbruch, Übernahme, Schalter im Chat, fremde Anmeldung und Sitzungsende getestet. Cloudflare-Bindung und Modellantworten simuliert.
 - [x] Wikipedia und einen Link auf der veröffentlichten Seite geöffnet laut Rückmeldung zu v24.0.
