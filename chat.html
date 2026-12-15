@@ -831,7 +831,7 @@ button.p:hover{filter:brightness(1.09)}
   <div id="list"></div>
   <footer>
     <button id="cfgb" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-settings"/></svg>Einstellungen</button>
-    <span class="ver">v24.0</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
+    <span class="ver">v24.1</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
   </footer>
 </aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
@@ -1522,9 +1522,10 @@ button.p:hover{filter:brightness(1.09)}
       </label>
       <label class="sheet-option" for="cloud-enabled">
         <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-browser"/></svg>
-        <span>Cloud-Browser vorschlagen<small>Nemo kann bei Links die interaktive Sitzung anbieten. Du bestätigst den Start. Manuell jederzeit über Plus.</small></span>
+        <span>Cloud-Browser verwenden<small>Nemo kann Websites direkt im Chat bedienen. Für Zugangsdaten, private Inhalte und Uploads kannst du Freigaben erteilen.</small></span>
         <input id="cloud-enabled" type="checkbox" class="sheet-switch">
       </label>
+      <details id="cloud-permissions"><summary>Browser-Freigaben verwalten</summary><small>Freigaben und gespeicherte Anmeldedaten gelten auf diesem Gerät. Widerrufen löscht auch die zugehörigen Zugangsdaten.</small><div id="cloud-rules"></div></details>
       <div>
         <label class="sheet-option" for="ssh-enabled">
           <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-plug"/></svg>
@@ -1798,6 +1799,7 @@ function draw(){
   if(preview&&preview.owner!==curId)closePreview(false);
   const c=displayedChat(),e=$('#msgs');
   e.innerHTML=c&&c.msgs.length?c.msgs.map((m,i)=>view(m,i,i===c.msgs.length-1,m===activeReply)).join(''):'<div id="empty"><h3>Womit kann ich helfen?</h3>Den Denkaufwand stellst du neben dem Nachrichtenfeld ein.</div>';
+  cloudWindow.mount();
   speechPlayer.sync();
   e.scrollTop=e.scrollHeight;
   setBtn();showActivity();watchChatJobs();
@@ -1807,6 +1809,7 @@ function tick(){
   const c=displayedChat(),e=$('#msgs'),near=e.scrollHeight-e.scrollTop-e.clientHeight<120,i=c.msgs.length-1;
   const open=new Set([...e.lastElementChild.querySelectorAll('[data-agent-part][open],[data-browser-page][open]')].map(el=>el.dataset.agentPart??el.dataset.browserPage));
   e.lastElementChild.outerHTML=view(c.msgs[i],i,true,true);
+  cloudWindow.mount();
   for(const el of e.lastElementChild.querySelectorAll('[data-agent-part],[data-browser-page]'))if(open.has(el.dataset.agentPart??el.dataset.browserPage))el.open=true;
   if(near)e.scrollTop=e.scrollHeight;
   showActivity();
@@ -2116,6 +2119,7 @@ function modelHistory(messages){
       if(content)result.push({role:m.role,content});
       continue;
     }
+    if(m.cloudUpload){appendModelMessage(result,{role:'user',content:m.content});continue}
     const images=(m.docs||[]).filter(d=>okImg(d.img));
     const missing=(m.docs||[]).filter(d=>d.visionWidth&&!okImg(d.img)).length;
     const text=full(m)+(missing?'\nFür '+missing+' Bildanhänge ist keine Bildvorschau verfügbar. Bitte bei Bedarf um einen erneuten Upload.':'');
@@ -2221,7 +2225,7 @@ function repositoryRequest(text){
 }
 function decisionPrompt(names,sshCatalog){
   const formats=['{"tool":"none"}'];
-  if(names.has('cloud_browser'))formats.push('{"tool":"cloud_browser"} für interaktive Navigation und Formulare auf einer verlinkten Website mit Nutzerfreigabe');
+  if(names.has('cloud_browser'))formats.push('{"tool":"cloud_browser"} für interaktive Navigation, Formulare und gewünschte Uploads auf der genannten Website');
   if(names.has('use_plugin'))formats.push('{"tool":"use_plugin","plugin":"gmail"} für persönliche Daten. Wähle gmail, calendar, drive oder github. Für den letzten Commit und Dateibaum eines direkt verlinkten GitHub-Projekts wähle github_overview.');
   if(names.has('ssh_read'))formats.push(...sshReads.map(action=>JSON.stringify({tool:'ssh_read',action})+' zum Lesen auf dem eigenen Rechner'));
   if(names.has('ssh_program'))formats.push(...sshCatalog.programs.map(p=>JSON.stringify({tool:'ssh_program',action:p.name,input:p.input||''})+' für '+JSON.stringify(p.label)));
@@ -2295,7 +2299,7 @@ function continuationReader(anchor){
 }
 async function stream(c,a,upd,sig,extra=[],final=false,guide=null,continuing=false){
   if(a.gen)return;
-  const hasImg=!!guide?.project?.photos.length||c.msgs.some(m=>m.docs?.some(d=>okImg(d.img)));
+  const hasImg=!!guide?.project?.photos.length||c.msgs.some(m=>!m.cloudUpload&&m.docs?.some(d=>okImg(d.img)));
   const selected=guide?.model??activeModel(),think=continuing?'off':guide?.think??cfg.think;
   const prefix=continuing?split(a).c:'',anchor=continuing?continuationAnchor(prefix):'';
   const mdl=hasImg&&!isCustom(selected)&&selected!==KIMI&&selected!==VLM?(cfg.vlm||VLM):(selected||'');
@@ -2320,7 +2324,7 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null,continuing=fal
   }else if(!repository&&links.length>0&&links.length<=2)browseTools.push(T_BROWSER);
   const tools=automatic&&wantsSsh?[sshTool(guide.sshCatalog)]:guide?.chooseSearch?[T_SEARCH]:automatic?[...(kimi||providerDefaults(mdl)||(think!=='off'&&!hasImg)?TOOLS:[]),...(webAvailable?[T_SEARCH]:[]),...docTools,...browseTools,T_MAP,T_PLACE_PAIR,T_OUTLOOK,T_IMG,...(canDelegate?[T_TEAM]:[])]:[];
   sig.throwIfAborted();
-  if(personal&&cfg.cloudBrowser===true&&links.length&&!guide.message.docs?.length)tools.push(T_CLOUD);
+  if(personal&&cfg.cloudBrowser!==false&&cloudSite(guide.message)&&(!guide.message.docs?.length||cloudUploadIntent(guide.message.content)))tools.push(T_CLOUD);
   if(personal&&cfg.plugins===true)tools.push(pluginTool(repository));
   if(personal&&cfg.sshEnabled!==false&&!guide.message.docs?.length)tools.push(T_SSH_READ);
   const names=new Set(tools.map(t=>t.function.name));
@@ -2723,6 +2727,7 @@ async function generateReply(source,mode,replacement=null,retrying=false){
   if(c.msgs[messageIndex]?.role!=='user')return;
   if(replacement)c.msgs[messageIndex]={...c.msgs[messageIndex],remarks:[...(c.msgs[messageIndex].remarks||[])]};
   const message=c.msgs[messageIndex],start=message.remarks?.length||0;
+  if(message.docs?.length&&directCloudTask(message)&&cloudUploadIntent(message.content))message.cloudUpload=true;
   if(mode==='background')message.backgroundId??=crypto.randomUUID();
   const guide=(mode==='image'||mode==='map'||mode==='background')?null:{message,start,initial:start,sent:start,model:prior?.model||activeModel(),think:cfg.think,waitSettings:{waitSeconds:cfg.waitSeconds,modelWaits:cfg.modelWaits}};
   if(mode==='chat'&&!replacement&&!message.docs?.length)guide.durable=true;
@@ -2989,6 +2994,7 @@ const composerDrafts=new Map();
 function switchChat(id){
   linkedProject=null;
   if(id!==curId){
+    cloudWindow.leave();
     const input=$('#t');
     if(input.value||docs.length||pendingAttachments||selectedTool!=='chat')composerDrafts.set(curId,{text:input.value,docs,mode:selectedTool,portalSearch:$('#price-portal').checked});
     else composerDrafts.delete(curId);
@@ -3184,6 +3190,7 @@ $('#delete-chat').onclick=async()=>{
   if(!chatDialog.open||editingChat!==edit||!chats.includes(c))return;
   if(activeConversation===c)ctl?.abort();
   else if(pendingText(c))void cancelDelivery(pendingText(c).delivery.id);
+  void cloudAccess.dropChat(c.id).catch(()=>{});
   releasePython(c.msgs);composerDrafts.delete(c.id);
   chats=chats.filter(item=>item!==c);addTomb(c.id,c.ts);
   if(curId===c.id){curId=null;docs=[];$('#t').value='';grow();chips()}
@@ -3504,7 +3511,8 @@ settings.addEventListener('input',()=>{settingsDirty=true});
 function openCfg(msg){
   speechPlayer.prepareSettings();
   settingsDirty=false;
-  $('#cloud-enabled').checked=cfg.cloudBrowser===true;
+  $('#cloud-enabled').checked=cfg.cloudBrowser!==false;
+  $('#cloud-permissions').open=false;void cloudAccess.render();
   $('#plugins-enabled').checked=cfg.plugins===true;
   $('#ssh-enabled').checked=cfg.sshEnabled!==false;
   $('#ssh-draft-status').textContent='';
@@ -3947,7 +3955,7 @@ async function sync(manual){
       for(const sent of out){const local=chats.find(c=>c.id===sent.id);if(local)local.sy=Math.max(local.sy||0,sent.ts)}if(tb.length)L.setItem(TK,JSON.stringify(tombs().filter(t=>!tb.some(x=>x.id===t.id))));
       let localFiles;
       for(const rec of j.chats){const l=chats.find(c=>c.id===rec.id);
-        if(rec.del){if(l&&l.ts<=rec.ts){releasePython(l.msgs);composerDrafts.delete(l.id);chats=chats.filter(c=>c!==l);if(curId===l.id){curId=null;docs=[];$('#t').value='';grow();chips()}ch=true}continue}
+        if(rec.del){if(l&&l.ts<=rec.ts){void cloudAccess.dropChat(l.id).catch(()=>{});releasePython(l.msgs);composerDrafts.delete(l.id);chats=chats.filter(c=>c!==l);if(curId===l.id){curId=null;docs=[];$('#t').value='';grow();chips()}ch=true}continue}
         if(l&&l.ts>=rec.ts)continue;let d;try{d=JSON.parse(rec.data)}catch{continue}
         const data={title:d.title,titleMode:d.titleMode,pinned:d.pinned===true,projectId:typeof d.projectId==='string'?d.projectId:null,activity:d.activity??rec.ts,msgs:d.msgs,ts:rec.ts,sy:rec.ts};
         if(!localFiles){
@@ -3988,7 +3996,13 @@ async function turn(c,a,upd,sig,guide,resuming=false){
   if(guide&&!guide.quotedData&&!resuming){
     await prepareSshTurn(c,a,guide,sig,upd,extra);
   }
-  if(guide&&!guide.quotedData&&!resuming&&cfg.tools!==false&&!guide.sshCatalog){
+  if(guide&&!guide.quotedData&&!resuming&&!guide.sshCatalog&&directCloudTask(guide.message)){
+    // Explicit upload requests must work even when the model cannot emit tool calls.
+    const call={id:'call_'+crypto.randomUUID(),type:'function',function:{name:'cloud_browser',arguments:'{}'}};
+    const content=await execTool(call,a,upd,sig,c,guide,extra);
+    extra.push({role:'user',content:'Ergebnis des Cloud-Browsers. Antworte nur anhand der Rückmeldung. Keine weiteren Aktionen oder erfundenen Erfolge.\n'+content});
+  }
+  if(guide&&!guide.privateResult&&!guide.quotedData&&!resuming&&cfg.tools!==false&&!guide.sshCatalog){
     sig.throwIfAborted();
     const parts=explicitChatParts(guide.message,cfg.sys);
     if(parts){
@@ -4138,7 +4152,9 @@ function mapStepHtml(step){
     (buttons?'<small>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a></small>':
       step.err?'<small>'+esc(step.err)+'</small>':step.results?'<small>Keine Treffer</small>':'')+'</section>';
 }
-const stepHtml=(s,live=false)=>{if(s.kind==='browser')return browserStepHtml(s,live);
+const stepHtml=(s,live=false)=>{
+  if(s.kind==='cloud')return live&&s.running?'<div data-cloud-slot></div>':'<div class="tool">Cloud-Browser · '+esc(s.status)+'</div>';
+  if(s.kind==='browser')return browserStepHtml(s,live);
   if(s.kind==='connection')return '<div class="tool">'+esc(s.label)+' · '+esc(s.status)+'</div>';
   if(s.kind==='ssh')return sshJobHtml(s);
   if(s.kind==='outlook')return '<details class="tool"><summary>Wetter &amp; Verkehr · '+esc(s.query)+'</summary><div style="white-space:pre-wrap">'+esc(s.summary||s.err||'Abruf läuft …')+'</div></details>';

@@ -16,13 +16,16 @@ Unter **Eigene API-Modelle …** eine Vorlage für OpenAI, Mistral, Google, Deep
 
 Nemo erwartet eine öffentliche HTTPS-Adresse für OpenAI-kompatible Chat Completions. Ein abschließendes `/v1` ergänzt Nemo um `/chat/completions`. Verwende keine Zugangsdaten in der Adresse. Nemo folgt keinen Weiterleitungen. Der Worker verschlüsselt Schlüssel mit AES-GCM und bindet sie an Eintrag und URL. In D1 liegt der verschlüsselte Wert. Nach Änderungen von `APP_PASSWORD` oder `JWT_SECRET` den Schlüssel pro Eintrag neu eingeben. Die Browserauswahl und Hintergrundaufträge referenzieren die jeweilige Version des Eintrags. Nach Änderungen auf einem anderen Gerät die Seite neu laden und das Modell erneut wählen.
 
-## Cloud-Browser · v24.0
+## Cloud-Browser · v24.1
 
-Öffne **Plus → Cloud-Browser**, wähle **Wikipedia** und gib als Auftrag etwa „Suche nach Dresden und nenne mir den Fluss durch die Stadt“ ein. Mit **Öffnen & starten** beginnt Nemo. Ohne Auftrag öffnest du die Seite zur eigenen Bedienung. Die bisherige **Browser-Recherche** bleibt für einfache Seitenvergleiche verfügbar.
+Schreibe im Chat „Öffne im Cloud-Browser https://de.wikipedia.org/ und suche nach Dresden“ oder „Lade auf Instagram mein Video hoch“. Du kannst eine Datei anhängen oder sie später direkt im Browser auswählen. Während Nemo arbeitet, zeigt der Chat nach jedem Schritt die aktuelle Seitenansicht. Über **Plus → Cloud-Browser** kannst du weiterhin ohne Chat starten.
 
-- **Pause** hält Nemo an. Mit **Live übernehmen** einen privaten Link anfordern und **Live-Ansicht öffnen** wählen. Anmeldungen im Cloudflare-Tab selbst durchführen. Den Link nicht weitergeben. Danach den Live-Tab schließen und in Nemo **Aktualisieren** wählen.
-- **Einstellungen → Tools → Cloud-Browser vorschlagen** erlaubt dem Modell, bei einem Link im Chat die Sitzung anzubieten. Der Schalter ist anfangs aus. Manuell ist der Browser jederzeit über Plus erreichbar.
-- **Beenden** schließt die Sitzung. Die Laufzeit nutzt das Cloudflare-Browserkontingent. [Schritte, Freigaben und Datenübertragung](ROADMAP.md#interaktiver-cloud-browser--v240)
+- **Anmeldung und Upload** haben getrennte Freigaben. Prüfe die Zieladresse. Verwende für Zugangsdaten ausschließlich die Anmeldefelder im Browser. Ein Passwort gehört weder in die Chatnachricht noch in eine URL. Die Sitzung läuft bei Cloudflare. Die Website erhält die freigegebenen Eingaben und Dateien.
+- **Einmal zulassen**, **Für diesen Chat**, **Immer zulassen** oder **Ablehnen** gelten für den angezeigten Zweck und die Website. Gemerkte Anmeldedaten werden auf diesem Gerät verschlüsselt gespeichert. Unter **Einstellungen → Tools → Browser-Freigaben verwalten** kannst du sie widerrufen.
+- **Cloud-Browser verwenden** ist unter **Einstellungen → Tools** standardmäßig aktiv. Eine früher gespeicherte Abschaltung bleibt erhalten. Die manuelle Bedienung über Plus ist unabhängig davon möglich.
+- **Pause**, **Live übernehmen** und **Beenden** geben dir die Kontrolle. Bei Passkeys, zusätzlichen Sicherheitsabfragen oder nicht unterstützten Formularen kann eine Übernahme nötig sein. Halte den privaten Live-Link geheim. Schließe den Live-Tab danach und wähle **Aktualisieren** und **Fortsetzen**.
+
+Pro Auftrag kann Nemo eine Datei bis 64 MiB übertragen. Die Website entscheidet über die Annahme. Der Browser nutzt das Cloudflare-Kontingent. [Ablauf, Datenempfänger und Grenzen](ROADMAP.md#cloud-browser-im-chat--v241)
 
 ## Ausprobieren
 

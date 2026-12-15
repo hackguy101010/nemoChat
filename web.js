@@ -15,6 +15,7 @@ import githubClient from './github.client.js';
 import gmailClient from './gmail.client.js';
 import calendarClient from './calendar.client.js';
 import cloudView from './cloud-view.html';
+import cloudAccess from './cloud-access.client.js';
 import cloudClient from './cloud-browser.client.js';
 import pluginClient from './plugin.client.js';
 import driveClient from './drive.client.js';
@@ -53,7 +54,7 @@ const chatHtml=chatPage
   .replace('/* GMAIL */',()=>gmailClient)
   .replace('/* GOOGLE CALENDAR */',()=>calendarClient)
   .replace('<!-- CLOUD VIEW -->',()=>cloudView)
-  .replace('/* CLOUD BROWSER */',()=>cloudClient)
+  .replace('/* CLOUD BROWSER */',()=>cloudAccess+'\n'+cloudClient)
   .replace('/* PLUGINS */',()=>pluginClient)
   .replace('/* GOOGLE DRIVE */',()=>driveClient)
   .replace('/* PROJECT MEDIA */',()=>projectMedia)

@@ -1,3 +1,4 @@
+import { transfer,maxUpload } from './cloud-transfer.js';
 import program from './cloud-page.browser.js';
 
 const reply=(data,status=200)=>Response.json(data,{status,headers:{'cache-control':'private, no-store','referrer-policy':'no-referrer'}});
@@ -7,33 +8,37 @@ const missing=()=>fail('Sitzung beendet oder abgelaufen. Öffne die Seite erneut
 
 // Also serialized into the Playwright runner. Never grant a scheme, port or
 // network address supplied by the model. The remote browser has no Nemo cookies.
-function publicSite(value,self){
+function publicSite(value){
   if(typeof value!=='string'||value.length>3000)return false;
   try{
     const u=new URL(value),host=u.hostname.toLowerCase();
-    return u.protocol==='https:'&&!u.port&&!u.username&&!u.password&&host!==self&&
+    return u.protocol==='https:'&&!u.port&&!u.username&&!u.password&&
       /^(?:[a-z0-9][a-z0-9-]*\.)+[a-z][a-z0-9-]+$/.test(host)&&
       !/(^|\.)(localhost|internal|local|lan|home|invalid|test|onion|localdomain|arpa|nip\.io|sslip\.io)$/.test(host);
   }catch{return false}
 }
 
-function command(b,self){
+function command(b,binary){
   const small=(s,n)=>typeof s==='string'&&s.length<=n;
   const {type}=b;
-  if(type==='open'||type==='visit')return publicSite(b.url,self)?{type,url:b.url}:null;
+  if(type==='open'||type==='visit')return publicSite(b.url)?{type,url:b.url}:null;
   if(['close','refresh','back','live'].includes(type))return {type};
   if(type==='tap'&&Number.isInteger(b.x)&&b.x>=0&&b.x<1120&&Number.isInteger(b.y)&&b.y>=0&&b.y<700)
     return {type,x:b.x,y:b.y};
   if(type==='scroll'&&[1,-1].includes(b.direction))return {type,direction:b.direction};
   if(type==='key'&&['Enter','Tab','Escape','Backspace','ArrowDown','ArrowUp'].includes(b.key))return {type,key:b.key};
   if(type==='type'&&small(b.text,1500)&&small(b.focus,100)&&b.focus)return {type,text:b.text,focus:b.focus};
+  if(type==='login'&&!binary&&b.approve===true&&Number.isInteger(b.id)&&b.id>=0&&Number.isInteger(b.userId)&&b.userId>=-1&&
+     small(b.password,1024)&&b.password&&small(b.account,320)&&(b.userId<0||b.account)&&small(b.fieldName,250)&&small(b.formPath,3000))
+    return {type,id:b.id,userId:b.userId,password:b.password,account:b.account,fieldName:b.fieldName,formPath:b.formPath};
   if(b.approve!==true||!Number.isInteger(b.id)||b.id<0||!small(b.label,100)||!Number.isInteger(b.scroll))return null;
   const target={type,id:b.id,label:b.label,scroll:b.scroll};
   if(type==='upload'){
     if(!small(b.name,160)||!b.name||/[\\/\x00-\x1f]/.test(b.name)||['.','..'].includes(b.name)||
-       !small(b.data,2796204)||!b.data||!/^[a-zA-Z0-9+/]+={0,2}$/.test(b.data)||b.data.length%4||
        !small(b.mime,100)||!/^[-\w.+]+\/[-\w.+]+$/.test(b.mime))return null;
-    return {...target,name:b.name,data:b.data,mime:b.mime};
+    if(binary&&Number.isSafeInteger(b.size)&&b.size>0&&b.size<=maxUpload&&small(b.fieldName,250)&&small(b.accept,500))
+      return {...target,name:b.name,size:b.size,mime:b.mime,fieldName:b.fieldName,accept:b.accept};
+    return null;
   }
   if(!['click','fill','enter'].includes(type)||!small(b.kind,32)||!small(b.dest,260))return null;
   if(type==='fill'&&(!small(b.text,500)||!b.text))return null;
@@ -42,12 +47,14 @@ function command(b,self){
 
 export async function cloudBrowser(req,{DB:db,BROWSER:browser},sid){
   if(!browser?.script||!browser.closeSession)return fail('Cloudflare Browser Run ist nicht eingerichtet.',503);
-  if(!req.headers.get('content-type')?.startsWith('application/json'))return fail('JSON erwartet.',415);
-  if(Number(req.headers.get('content-length'))>2850000)return fail('Datei zu groß.',413);
+  const binary=req.headers.get('content-type')==='application/octet-stream';
+  if(!binary&&!req.headers.get('content-type')?.startsWith('application/json'))return fail('JSON erwartet.',415);
+  if(Number(req.headers.get('content-length'))>(binary?maxUpload:48000))return fail('Datei zu groß.',413);
   let body;
-  try{body=await req.json()}catch{return fail('Ungültige Anfrage.')}
-  const self=new URL(req.url).hostname;
-  const action=body&&command(body,self);
+  try{body=binary?JSON.parse(decodeURIComponent(req.headers.get('x-nemo-upload'))):await req.json()}
+  catch{return fail('Ungültige Anfrage.')}
+  let action=body&&command(body,binary);
+  if(binary&&(action?.type!=='upload'||!req.body))return fail('Ungültige Datei.');
   if(!action)return fail('Prüfe die Aktion und verwende eine öffentliche HTTPS-Adresse.');
   const start=action.type==='open',handle=start?crypto.randomUUID():body.handle;
   if(!start&&(typeof handle!=='string'||!/^[a-f0-9-]{36}$/.test(handle)))return missing();
@@ -60,7 +67,7 @@ export async function cloudBrowser(req,{DB:db,BROWSER:browser},sid){
   let sessionId,targetId,mobile=body.mobile===true,step=0;
   if(!start){
     if(!Number.isSafeInteger(body.step)||body.step<0)return fail('Schrittnummer fehlt.');
-    if(!['refresh','live'].includes(action.type)&&!publicSite(body.address,self))return fail('Seite erneut prüfen.');
+    if(!['refresh','live'].includes(action.type)&&!publicSite(body.address))return fail('Seite erneut prüfen.');
     // Atomic single-use revision: duplicate taps and a delayed approval cannot
     // execute the same action twice. Never persist URLs, form data or screenshots.
     const row=await db.prepare(`UPDATE auth_browsers SET busy=1,step=step+1
@@ -80,7 +87,13 @@ export async function cloudBrowser(req,{DB:db,BROWSER:browser},sid){
       if(u.origin!=='https://live.browser.run'||u.username||u.password)throw Error();
       data={live:u.href};
     }else{
-      const code='async ctx => ('+program+')(ctx,'+JSON.stringify({...action,self,mobile})+',('+publicSite.toString()+'))';
+      // Never serialize the credential payload or file into script source.
+      if(action.type==='login'||action.type==='upload'){
+        const sent=await transfer(browser,sessionId,targetId,action,req.body,req.signal);
+        if(!sent)return fail('Das Formular hat sich geändert oder wird nicht unterstützt. Die Übertragung wurde gestoppt.',409);
+        action={type:'afterTransfer'};
+      }
+      const code='async ctx => ('+program+')(ctx,'+JSON.stringify({...action,mobile})+',('+publicSite.toString()+'))';
       const opts={library:'playwright',timeout:30000,...(start?{keepAlive:120000,recording:false}:{sessionId,targetId})};
       const response=await browser.script(code,opts);
       if(start){
@@ -94,7 +107,7 @@ export async function cloudBrowser(req,{DB:db,BROWSER:browser},sid){
       if(!result.success||!result.result)throw Error();
       data=result.result;
       if(data.error==='changed'&&!start)data={changed:true};
-      else if(data.error||!publicSite(data.address,self)||typeof data.image!=='string'||!data.image.startsWith('/9j/'))
+      else if(data.error||!publicSite(data.address)||typeof data.image!=='string'||!data.image.startsWith('/9j/'))
         return fail('Diese Seite ist nicht erreichbar oder wird nicht unterstützt.',422);
     }
     if(req.signal.aborted)return fail('Abgebrochen.',499);

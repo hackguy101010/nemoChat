@@ -1,7 +1,7 @@
 // Fixed Playwright program, run by Browser Run. No user-provided JavaScript.
 // Each request attaches to the same target. Nothing is installed in its DOM.
 async function cloudPage({page}, action, allowed) {
-  const valid = value => allowed(value, action.self);
+  const valid = value => allowed(value);
   const width=action.mobile?412:1120, height=action.mobile?580:700;
   page.setDefaultTimeout(4500);
   page.setDefaultNavigationTimeout(14000);
@@ -20,18 +20,29 @@ async function cloudPage({page}, action, allowed) {
           getComputedStyle(e).visibility==='visible'&&getComputedStyle(e).opacity!=='0';
       };
       const elements=[],files=[];
-      let sensitive=false,focus='';
+      let sensitive=false,focus='',login=null,protectedFields=0;
       const nodes=document.querySelectorAll(selector);
       for(let i=0;i<nodes.length;i++){
         const e=nodes[i],tag=e.localName,type=tag==='input'?e.type:tag;
         const label=clean(e.getAttribute('aria-label')||e.labels?.[0]?.innerText||e.placeholder||e.innerText||e.title||e.name||type);
-        if(type==='file'&&!e.disabled&&files.length<8)files.push({id:i,label,accept:clean(e.accept)});
+        if(type==='file'&&!e.disabled&&files.length<8)files.push({id:i,label,fieldName:e.name,accept:e.accept});
         if(!visible(e)||e.disabled)continue;
         if(/^(password|file|hidden)$/.test(type)||/password|one-time-code|cc-|webauthn/.test(e.autocomplete||'')){
-          if(type!=='file')sensitive=true;
+          if(type!=='file'){sensitive=true;protectedFields++}
+          if(type==='password'&&!e.readOnly&&!/new-password|one-time-code|cc-/.test(e.autocomplete)&&
+             (!e.form||e.form.method==='post'&&new URL(e.form.action).origin===location.origin)){
+            const group=e.form||document;
+            const possible=[...nodes].slice(0,i).findLastIndex(n=>n.localName==='input'&&['text','email','tel'].includes(n.type)&&
+              n.form===e.form&&visible(n)&&!n.disabled&&!n.readOnly&&n.autocomplete!=='one-time-code');
+            const button=Array.from(group.querySelectorAll('button,input[type=submit]')).some(el=>
+              visible(el)&&/^(log ?in|sign ?in|anmelden|einloggen|weiter|continue|login)(\s|$)/i.test((el.innerText||el.value||'').trim()));
+            if((button||e.autocomplete==='current-password')&&[...group.querySelectorAll('input[type=password]')].filter(visible).length===1)
+              login={id:i,userId:possible,fieldName:e.name,formPath:e.form?.action.split(/[?#]/)[0]||''};
+          }
           continue;
         }
         const editable=['text','search','url','email','tel','textarea','number'].includes(type)&&!e.readOnly;
+        const privateField=editable&&(['email','tel'].includes(type)||/email|e-mail|user.?name|benutzer|telefon|address|adresse|straße|name|geburt|birth|postal|ortschaft|plz|phone|mobile|bank|iban|private/i.test([label,e.name,e.autocomplete].join(' ')));
         if(e===document.activeElement&&editable)focus=label;
         if(elements.length>=65)continue;
         const r=e.getBoundingClientRect(),x=Math.max(0,Math.min(innerWidth-1,r.x+r.width/2)),y=Math.max(0,Math.min(innerHeight-1,r.y+r.height/2));
@@ -40,7 +51,7 @@ async function cloudPage({page}, action, allowed) {
         const link=e.closest('a[href]');
         if(link){try{const u=new URL(link.href);dest=u.origin+u.pathname}catch{continue}}
         else if(e.form)dest=e.form.action.split(/[?#]/)[0];
-        elements.push({id:i,type,label,editable,dest:dest.slice(0,260)});
+        elements.push({id:i,type,label,editable,privateField,dest:dest.slice(0,260)});
       }
       const lines=[];
       const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
@@ -53,7 +64,7 @@ async function cloudPage({page}, action, allowed) {
           const text=n.textContent.trim().slice(0,2000);lines.push(text);size+=text.length;
         }
       }
-      return {elements,files,focus,sensitive,text:sensitive?'':lines.join('\n'),title:clean(document.title),scroll:Math.round(scrollY)};
+      return {elements,files,focus,sensitive,login:protectedFields===1?login:null,text:sensitive?'':lines.join('\n'),title:clean(document.title),scroll:Math.round(scrollY)};
     },selector);
     const address=()=>page.url().split(/[?#]/)[0];
     const stamp=async()=>{
@@ -61,7 +72,9 @@ async function cloudPage({page}, action, allowed) {
       return Array.from(new Uint8Array(digest)).join('.');
     };
     const type=action.type;
-    if(type==='open'||type==='visit'){
+    if(type==='afterTransfer'){
+      await page.waitForTimeout(1000);
+    }else if(type==='open'||type==='visit'){
       const response=await page.goto(action.url,{waitUntil:'domcontentloaded'});
       if(!response)return {error:'navigation'};
     }else{
@@ -84,19 +97,17 @@ async function cloudPage({page}, action, allowed) {
         if(!s.focus||s.sensitive||s.focus!==action.focus)return {error:'changed'};
         await page.keyboard.insertText(action.text);
       }
-      if(['click','fill','enter','upload'].includes(type)){
-        const s=await snapshot(),file=type==='upload';
-        const found=(file?s.files:s.elements).find(el=>el.id===action.id);
+      if(['click','fill','enter'].includes(type)){
+        const s=await snapshot();
+        const found=s.elements.find(el=>el.id===action.id);
         if(!found||found.label!==action.label||s.sensitive||s.scroll!==action.scroll||
-           (!file&&(found.type!==action.kind||found.dest!==action.dest)))return {error:'changed'};
+           found.type!==action.kind||found.dest!==action.dest)return {error:'changed'};
         // Match the exact light DOM used to build the list, even on pages
         // with shadow roots. A detached target must fail, never retarget.
         const handle=await page.evaluateHandle(({selector,id})=>document.querySelectorAll(selector)[id],{selector,id:found.id});
         const field=handle.asElement();
         if(!field)return {error:'changed'};
-        if(file){
-          await field.setInputFiles({name:action.name,mimeType:action.mime,buffer:Buffer.from(action.data,'base64')});
-        }else if(type==='click'){
+        if(type==='click'){
           const link=await field.evaluate(el=>el.closest('a[href]')?.href||'');
           if(link&&!valid(link))return {error:'navigation'};
           if(link&&await field.evaluate(el=>el.closest('a')?.target==='_blank'))await page.goto(link,{waitUntil:'domcontentloaded'});

@@ -1,13 +1,15 @@
 # Offene Praxistests
 
-Stand v24.0 · 15. Dezember 2026
+Stand v24.1 · 15. Dezember 2026
 
 ## Cloud-Browser
 
 - [x] Lokalen Worker mit zwei isolierten Chromium-Kontexten geprüft. Navigation, Eingabefeld, Enter, Scrollen, Ergebnisprüfung, Upload, Abbruch, Übernahme, Schalter im Chat, fremde Anmeldung und Sitzungsende getestet. Cloudflare-Bindung und Modellantworten simuliert.
-- [ ] Auf der veröffentlichten Website über Plus eine öffentliche Wikipedia-Seite öffnen. KI-Auftrag starten und die vorgeschlagenen Schritte auf dem Smartphone und am PC prüfen.
+- [x] Wikipedia und einen Link auf der veröffentlichten Seite geöffnet laut Rückmeldung zu v24.0.
+- [x] v24.1 im lokalen Worker mit der eigenen öffentlichen Adresse und der echten Nemo-Anmeldeseite geprüft. Im nachgebildeten mobilen Upload-Ablauf mit Testdaten Anmeldung und Video getrennt freigegeben, Fortsetzung, Modellanfragen und Widerruf geprüft. Die Datei war größer als 2 MiB.
+- [ ] Nach dem Deployment mit Cloudflare Browser Run die eigene Adresse im Chat öffnen und einen unkritischen Test-Upload auf einer eigenen Seite prüfen. Keine echten Zugangsdaten im Chat angeben.
 - [ ] Die Live-Ansicht mit dem Cloudflare-Konto öffnen, eine harmlose Suche selbst ausführen, anschließend in Nemo aktualisieren und die Sitzung beenden.
-- [ ] Bei einer eigenen Testseite einen unkritischen Upload und das Verhalten bei abgelaufener Sitzung prüfen.
+- [ ] Sicherheitsabfragen, abgelaufene Sitzungen und tatsächliche Unterstützung externer Plattformen wie Instagram mit einem dafür vorgesehenen Testkonto prüfen.
 
 ## Plugins und SSH
 

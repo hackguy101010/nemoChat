@@ -75,6 +75,38 @@
   #cloud #cb-pause{font-size:12px}
   #cloud #cb-site{font-size:12px}
 }
+#cloud-permissions summary{cursor:pointer;color:var(--accent);font-weight:600}
+#cloud-rules{margin-top:10px;font-size:13px;color:var(--subtle)}
+#cloud-rules>div{display:flex;align-items:center;justify-content:space-between;gap:6px;border-top:1px solid var(--edge);padding-block:8px;overflow-wrap:anywhere}
+#cloud-rules button{color:var(--err);font-size:13px;padding:6px}
+#cb-auth label,#cb-auth input{margin-bottom:7px}
+#cb-approve button{font-size:13px;padding:7px 10px}
+#cb-approve #cb-no{color:var(--err)}
+#cloud.cb-inline[open]{position:relative;inset:auto;display:block;width:100%;max-width:100%;max-height:none;box-shadow:none;background:var(--panel);margin:10px 0;--gutter:13px;text-align:left;color:var(--ink);border:1px solid var(--edge);border-radius:16px}
+#cloud.cb-inline .sheet-layout{max-height:none}
+#cloud.cb-inline .sheet-head{padding-block:10px}
+#cloud.cb-inline .sheet-body{padding-block:10px;overflow:visible}
+#cloud.cb-inline :is(#cb-launch,#cb-info,#cb-delegate>label,#cb-task,#cb-provider,#cb-copy,#cb-view>small){display:none}
+#cloud.cb-inline #cb-layout{grid-template-columns:minmax(0,1fr);gap:10px}
+#cloud.cb-inline #cb-frame{background:var(--bg)}
+#cloud.cb-inline #cb-screen{width:auto;max-width:100%;max-height: min(45dvh,390px)}
+#cloud.cb-inline #cb-panel{gap:9px}
+#cloud.cb-inline #cb-note{font-size:14px;padding:9px 12px}
+#cloud.cb-inline #cb-delegate:not(:has(#cb-run:enabled)){display:none}
+#cloud.cb-inline.cb-working :is(#cb-controls,#cb-upload,#cb-typing){display:none}
+#cloud.cb-inline .sheet-mark{width:32px;height:32px}
+#cloud.cb-inline .sheet-head h3{font-size:16px}
+#cloud.cb-inline #cb-protocol summary{font-size:13px}
+#cloud.cb-inline button{min-height:34px}
+#cloud #cb-source{font-size:13px}
+@media(max-width:520px){
+  #cloud.cb-inline .sheet-mark,#cloud.cb-inline .cb-badge{display:none}
+  #cloud.cb-inline .sheet-head{gap:5px}
+  #cloud.cb-inline #cb-screen{max-height:32dvh}
+  #cloud.cb-inline #cb-approve{padding:9px}
+  #cloud.cb-inline #cb-panel .cb-line{gap:6px}
+  #cloud.cb-inline #cb-approve button{flex:1 1 43%;padding:7px 5px}
+}
 </style>
 <dialog id="cloud" class="nemo-sheet" aria-labelledby="cloud-label">
  <div class="sheet-layout">
@@ -86,7 +118,7 @@
    <button id="cb-end" class="cb-mini cb-push">Schließen</button>
   </header>
   <div class="sheet-body">
-   <div>
+   <div id="cb-launch">
     <label for="cb-url" id="cb-url-label">Webadresse</label>
     <form class="cb-line" id="cb-address">
      <input id="cb-url" required maxlength="3000" placeholder="https://…" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Webadresse">
@@ -120,16 +152,25 @@
      <div id="cb-upload" hidden>
       <label for="cb-file-field">Dateifeld</label><select id="cb-file-field"></select>
       <input id="cb-file" type="file" aria-label="Datei auswählen">
-      <small>Bis 2 MiB. Die Website kann die Datei sofort nach der Freigabe verarbeiten.</small>
+      <small>Bis 64 MiB. Die Website kann die Datei sofort nach der Freigabe verarbeiten.</small>
      </div>
-     <small>Tippe direkt ins Seitenbild. Für Anmeldungen und die Live-Steuerung mit Maus und Tastatur wähle „Live übernehmen“.</small>
+     <small>Tippe direkt ins Seitenbild. Für Sicherheitsabfragen und die Live-Steuerung mit Maus und Tastatur wähle „Live übernehmen“.</small>
     </div>
     <div id="cb-panel">
      <div id="cb-note" role="status"></div>
      <section id="cb-approve" hidden>
       <strong id="cb-ask">Nächster Schritt</strong>
       <div id="cb-confirm"></div>
-      <div class="cb-line"><button class="p" id="cb-yes">Einmal erlauben</button><button id="cb-no">Ablehnen</button></div>
+      <div id="cb-auth" hidden>
+       <label id="cb-account-label" for="cb-account">Nutzername oder E-Mail</label>
+       <input id="cb-account" autocapitalize="off" autocomplete="off" maxlength="320" spellcheck="false">
+       <label for="cb-secret">Passwort</label>
+       <input id="cb-secret" type="password" maxlength="1024" autocomplete="new-password">
+       <small>Das Passwort geht über Cloudflare an diese Website. Bei „Für diesen Chat“ und „Immer“ speichert Nemo es verschlüsselt auf diesem Gerät. Widerruf unter Einstellungen → Tools.</small>
+      </div>
+      <div id="cb-pick" hidden><label for="cb-local">Datei für diese Website auswählen</label><input id="cb-local" type="file"><small>Bis 64 MiB. Die Auswahl gilt nur für diesen Auftrag.</small></div>
+      <small id="cb-scope"></small>
+      <div class="cb-line"><button class="p" id="cb-yes">Einmal zulassen</button><button id="cb-chat">Für diesen Chat</button><button id="cb-always">Immer zulassen</button><button id="cb-no">Ablehnen</button></div>
      </section>
      <section id="cb-review" hidden>
       <label for="cb-output">Ergebnis prüfen</label>
@@ -145,8 +186,8 @@
       </div>
       <small id="cb-provider"></small>
      </div>
-     <details id="cb-protocol" hidden><summary>Bisherige Schritte</summary><ol id="cb-history"></ol></details>
-     <div id="cb-info" class="cb-fine">Die Sitzung läuft bei Cloudflare. Du bestätigst Nemos Klicks, Eingaben und Uploads einzeln.<details class="cb-details"><summary>Datenschutz und Laufzeit</summary><p>Websites erhalten deine Eingaben. Die Sitzung nutzt das Cloudflare-Kontingent und kann nach zwei Minuten ohne Aktivität ablaufen. Beenden schließt auch die Live-Sitzung.</p></details></div>
+     <details id="cb-protocol" hidden><summary>Schritte · <span id="cb-last"></span></summary><ol id="cb-history"></ol></details>
+     <div id="cb-info" class="cb-fine">Nemo navigiert selbstständig bei Cloudflare. Du bestimmst, wo Nemo Zugangsdaten, private Informationen und Dateien verwenden darf.<details class="cb-details"><summary>Datenschutz und Laufzeit</summary><p>Websites erhalten deine Eingaben. Die Sitzung nutzt das Cloudflare-Kontingent und kann nach zwei Minuten ohne Aktivität ablaufen. Beenden schließt auch die Live-Sitzung.</p></details></div>
     </div>
    </div>
   </div>
