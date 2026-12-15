@@ -5058,3 +5058,93 @@ test('Memory distinguishes duplicate filenames, omits upload-only items and neve
   assert.doesNotMatch(await ask('Lies Test.txt.bak.'),/Testinhalt/);
   assert.doesNotMatch(await ask('Lies Privat.txt.'),/Uploadgeheimnis/);
 });
+
+const browserKimi='moonshotai/kimi-k3.1-pro';
+async function kimiBrowser(t,respond){
+  const chat=await autoChat(t,'cloud_browser',{}, {plugins:false,model:browserKimi,think:'full'});
+  const {page}=chat,fixture=await cloudFixture(t);
+  await fixture.bind(page);
+  const decisions=[],actions=[];
+  page.on('request',req=>{
+    if(req.url()===base+'/api/cloud-browser')actions.push(req.postDataJSON().type);
+  });
+  await page.route(base+'/api/chat',async route=>{
+    const body=route.request().postDataJSON();
+    if(!body.messages[0].content.includes('Du steuerst den Cloud-Browser'))return route.fallback();
+    decisions.push(body);
+    const input=JSON.parse(body.messages[1].content);
+    return route.fulfill(respond(input,decisions.length));
+  });
+  await chat.send('Öffne den Link Mittagessen auf '+cloudStart.url);
+  return {...chat,...fixture,decisions,actions};
+}
+
+test('Cloud browser Kimi retries reasoning-only output and acts on one complete decision',async t=>{
+  const {done,decisions,actions,remote}=await kimiBrowser(t,(input,n)=>{
+    if(n===1)return answer({reasoning_content:'Nur intern {"action":"down"}',content:null});
+    if(n===2){
+      const id=input.seite.elements.find(e=>e.label==='Mittagessen').id;
+      const chunks=[{delta:{reasoning_content:'Nur intern'}},{delta:{content:'```json\n{"action":"cl'}},
+        {delta:{content:'ick","id":"'+id+'"}\n```'},finish_reason:'stop'}];
+      return {contentType:'text/event-stream',body:chunks.map(c=>'data: '+JSON.stringify({choices:[c]})+'\n\n').join('')+'data: [DONE]\n\n'};
+    }
+    return answer({content:'{"action":"done","text":"Mittagessen geöffnet"}'});
+  });
+  const result=await done();
+  assert.match(result,/Mittagessen geöffnet/);
+  assert.doesNotMatch(result+JSON.stringify(decisions),/Nur intern/);
+  assert.equal(remote.url(),cloudStart.url+'mittag');
+  assert.deepEqual(actions.filter(a=>a!=='close'),['open','click']);
+  assert.equal(decisions.length,3);
+  assert.equal(decisions[0].messages[1].content,decisions[1].messages[1].content);
+  for(const d of decisions){
+    assert.equal(d.model,browserKimi);
+    assert.equal(d.reasoning_effort,'low');
+    assert.ok(d.max_tokens>=2048);
+    assert.equal(d.chat_template_kwargs,undefined);
+  }
+});
+
+test('Cloud browser Kimi rejects a cut-off stream and unknown IDs without repeating the action',async t=>{
+  const {page,decisions,actions}=await kimiBrowser(t,(input,n)=>{
+    const link=input.seite.elements.find(e=>e.label==='Mittagessen');
+    if(n===1){
+      const delta={content:JSON.stringify({action:'click',id:link.id})};
+      return {contentType:'text/event-stream',body:'data: '+JSON.stringify({choices:[{delta}]})+'\n\n'};
+    }
+    return answer({content:'{"action":"click","id":"999999"}'});
+  });
+  await page.getByText('Kimi hat keinen gültigen Browserschritt geliefert.',{exact:false}).waitFor();
+  assert.equal(decisions.length,2);
+  assert.deepEqual(actions,['open']);
+  assert.ok(await page.isEnabled('#cb-run'));
+  await page.click('#cb-end');
+});
+
+test('Cloud browser Kimi recovers from a temporary provider error without resending the previous click',async t=>{
+  const {page,done,decisions,actions}=await kimiBrowser(t,(input,n)=>{
+    if(n===1)return answer({content:JSON.stringify({action:'click',id:input.seite.elements.find(e=>e.type==='a').id})});
+    if(n===2)return {status:503,headers:{'retry-after':'1'},json:{error:'queue full'}};
+    return answer({content:'{"action":"done","text":"Ziel erreicht"}'});
+  });
+  page.setDefaultTimeout(9500);
+  assert.match(await done(),/Ziel erreicht/);
+  assert.equal(decisions.length,3);
+  assert.equal(decisions[1].messages[1].content,decisions[2].messages[1].content);
+  assert.deepEqual(actions.filter(x=>x!=='close'),['open','click']);
+});
+
+test('Cloud browser Kimi respects pause during a retry and stops on a permanent provider error',async t=>{
+  const {page,actions,decisions}=await kimiBrowser(t,(_,n)=>n===1?
+    {status:503,headers:{'retry-after':'2'},json:{error:'busy'}}:
+    {status:403,json:{error:'private-provider-detail'}});
+  await page.getByText('Nemo fragt Kimi',{exact:false}).waitFor();
+  await page.click('#cb-pause');
+  await page.click('#cb-run');
+  await page.getByText('Der Modelldienst meldet HTTP 403.',{exact:false}).waitFor();
+  await page.waitForTimeout(2100);
+  assert.equal(decisions.length,2);
+  assert.deepEqual(actions,['open']);
+  assert.doesNotMatch(await page.innerText('#cb-note'),/private-provider-detail/);
+  await page.click('#cb-end');
+});

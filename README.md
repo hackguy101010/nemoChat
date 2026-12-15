@@ -26,10 +26,11 @@ Unter **Eigene API-Modelle …** eine Vorlage für OpenAI, Mistral, Google, Deep
 
 Nemo erwartet eine öffentliche HTTPS-Adresse für OpenAI-kompatible Chat Completions. Ein abschließendes `/v1` ergänzt Nemo um `/chat/completions`. Verwende keine Zugangsdaten in der Adresse. Nemo folgt keinen Weiterleitungen. Der Worker verschlüsselt Schlüssel mit AES-GCM und bindet sie an Eintrag und URL. In D1 liegt der verschlüsselte Wert. Nach Änderungen von `APP_PASSWORD` oder `JWT_SECRET` den Schlüssel pro Eintrag neu eingeben. Die Browserauswahl und Hintergrundaufträge referenzieren die jeweilige Version des Eintrags. Nach Änderungen auf einem anderen Gerät die Seite neu laden und das Modell erneut wählen.
 
-## Cloud-Browser · v24.2
+## Cloud-Browser · v25.2
 
 Schreibe im Chat „Öffne im Cloud-Browser https://de.wikipedia.org/ und suche nach Dresden“ oder „Lade auf Instagram mein Video hoch“. Du kannst eine Datei anhängen oder sie später direkt im Browser auswählen. Während Nemo arbeitet, zeigt der Chat nach jedem Schritt die aktuelle Seitenansicht. Über **Plus → Cloud-Browser** kannst du weiterhin ohne Chat starten.
 
+- **Kimi K3.1 Pro.** Fehlt ein vollständiger, gültiger Browserschritt, fragt Nemo Kimi einmal erneut. Bereits ausgeführte Klicks und Eingaben bleiben dabei erhalten. Bei einem dauerhaften Fehler kannst du im selben Tab fortsetzen oder selbst übernehmen.
 - **Automatisch aktualisieren und scrollen.** Ändert sich die Seite vor einem Klick, liest Nemo die Ansicht neu und entscheidet anhand der aktuellen Links und Felder weiter. Liegt das Ziel weiter unten, kann Nemo mehrfach scrollen. Im Protokoll unter **Schritte** siehst du die einzelnen Aktionen.
 - **Anmeldung und Upload** haben getrennte Freigaben. Prüfe die Zieladresse. Verwende für Zugangsdaten ausschließlich die Anmeldefelder im Browser. Ein Passwort gehört weder in die Chatnachricht noch in eine URL. Die Sitzung läuft bei Cloudflare. Die Website erhält die freigegebenen Eingaben und Dateien.
 - **Einmal zulassen**, **Für diesen Chat**, **Immer zulassen** oder **Ablehnen** gelten für den angezeigten Zweck und die Website. Gemerkte Anmeldedaten werden auf diesem Gerät verschlüsselt gespeichert. Unter **Einstellungen → Tools → Browser-Freigaben verwalten** kannst du sie widerrufen.

@@ -367,18 +367,87 @@ const cloudWindow=(()=>{
     'Nach dem Ausfüllen bei Bedarf Enter. Prüfe die Wirkung im nächsten Schritt. Freigaben holt Nemo selbst ein. '+
     'Keine Geheimnisse anfordern oder eingeben. Keine zusätzlichen Aktionen. Bei Sicherheitsabfrage, Zahlung, Löschung oder Versand einer Nachricht handoff. '+
     'Keine erfundenen Erfolge. Schreibe Ergebnisse und Rückfragen auf Deutsch.';
+  // Read only the final answer. Never interpret reasoning or a partial
+  // stream as permission to act, even when it contains valid-looking JSON.
+  async function kimiContent(response){
+    let content='',complete=false;
+    for await(const event of modelEvents(response)){
+      if(event===MODEL_DONE){complete=true;break}
+      if(event.error)throw Error();
+      const choice=event.choices?.[0];
+      if(!choice)continue;
+      const message=choice.delta??choice.message;
+      if(message?.tool_calls?.length)throw Error();
+      if(typeof message?.content==='string')content+=message.content;
+      if(choice.finish_reason){
+        if(choice.finish_reason!=='stop')throw Error();
+        complete=true;break;
+      }
+    }
+    if(!complete)throw Error();
+    return content;
+  }
+  function browserDecision(s,content){
+    const raw=split({content}).c.trim().replace(/^\x60{3}(?:json)?\s*|\s*\x60{3}$/gi,'');
+    const result=JSON.parse(raw);
+    if(!result||typeof result.action!=='string')throw Error();
+    const type=result.action;
+    if(['up','down','wait'].includes(type))return result;
+    if(['done','handoff'].includes(type)&&typeof result.text==='string'&&result.text.trim())return result;
+    if(s.model===KIMI&&typeof result.id==='string'&&/^\d+$/.test(result.id))result.id=Number(result.id);
+    if(!Number.isSafeInteger(result.id))throw Error();
+    if(type==='upload'){
+      if(!s.wantsUpload||s.uploaded||!s.frame.files.some(f=>f.id===result.id))throw Error();
+      return result;
+    }
+    const target=s.frame.elements.find(x=>x.id===result.id);
+    if(!target||!['fill','enter','click'].includes(type)||(type!=='click'&&!target.editable))throw Error();
+    if(type==='fill'&&(typeof result.text!=='string'||!result.text.trim()||result.text.length>500))throw Error();
+    return result;
+  }
   async function decide(s,signal){
     const {address,title,text,scroll,canScrollUp,canScrollDown,elements,files}=s.frame;
     const input={auftrag:task.value.trim(),schritte:s.log,seite:{address,title,text,scroll,canScrollUp,canScrollDown,elements},
       dateifelder:s.wantsUpload&&!s.uploaded?files.map(({id,label,accept})=>({id,label,accept})):[]};
-    const body={model:s.model,messages:[{role:'system',content:system},{role:'user',content:JSON.stringify(input)}],stream:false,temperature:0.1};
-    if(!providerDefaults(s.model)&&s.model!==KIMI)body.chat_template_kwargs={enable_thinking:false};
-    const request=()=>nemoFetch('/api/chat',{method:'POST',headers:json,body:JSON.stringify(body),signal});
-    let res=await request();
-    if(body.chat_template_kwargs&&[400,422].includes(res.status)){delete body.chat_template_kwargs;res=await request()}
-    if(!res.ok)throw Error();
-    const msg=(await res.json()).choices?.[0]?.message;
-    return JSON.parse(split({content:msg?.content||''}).c.trim().replace(/^\x60{3}(?:json)?\s*|\s*\x60{3}$/gi,''));
+    const kimi=s.model===KIMI;
+    const body={model:s.model,messages:[{role:'system',content:system},{role:'user',content:JSON.stringify(input)}],stream:kimi,temperature:0.1};
+    if(kimi){
+      body.reasoning_effort='low';
+      body.max_tokens=4096;
+    }else if(!providerDefaults(s.model))body.chat_template_kwargs={enable_thinking:false};
+    // Retry just the decision, before any browser action. Keep both attempts
+    // inside the idle lifetime of the same Cloudflare tab.
+    for(let attempt=0;attempt<2;attempt++){
+      signal.throwIfAborted();
+      const timeout=AbortSignal.timeout(attempt?40000:60000);
+      const request=()=>nemoFetch('/api/chat',{method:'POST',headers:json,body:JSON.stringify(body),
+        signal:AbortSignal.any([signal,timeout])});
+      let delay=0,problem='';
+      try{
+        let res=await request();
+        if(body.chat_template_kwargs&&[400,422].includes(res.status)){
+          delete body.chat_template_kwargs;res=await request();
+        }
+        if(!res.ok){
+          problem='Der Modelldienst meldet HTTP '+res.status+'.';
+          if([408,429,500,502,503,504].includes(res.status))delay=Math.max(1000,retryAfterMs(res.headers));
+          await res.body?.cancel();
+          throw Error();
+        }
+        const content=kimi?await kimiContent(res):(await res.json()).choices?.[0]?.message?.content;
+        return browserDecision(s,content||'');
+      }catch(error){
+        signal.throwIfAborted();
+        if(!kimi)throw error;
+        if(attempt===1||(problem&&(!delay||delay>5000))){
+          const reason=problem||(timeout.aborted?'Zeitüberschreitung bei Kimi.':'Kimi hat keinen gültigen Browserschritt geliefert.');
+          throw Object.assign(Error(),{browserNotice:reason+' Du kannst fortsetzen oder selbst übernehmen.'});
+        }
+        note('Nemo fragt Kimi für denselben Schritt erneut an …');
+        if(delay)await waitForModelRetry(delay,signal);
+        body.messages[0].content+=' Gib jetzt genau ein vollständiges JSON-Objekt mit action aus. Nutze nur die aktuell angebotenen IDs. Kein Begleittext.';
+      }
+    }
   }
   function startAgent(){
     const s=current;
@@ -418,7 +487,7 @@ const cloudWindow=(()=>{
           s.privateSites.add(origin(s));
         }
         note('Nemo prüft die Seite · Schritt '+(24-s.left)+' von 24');
-        const result=await decide(s,AbortSignal.any([run.signal,AbortSignal.timeout(60000)]));
+        const result=await decide(s,run.signal);
         if(!active())return;
         const {action:type,id,text}=result;
         if(type==='done'&&typeof text==='string'&&text.trim()){
@@ -446,14 +515,11 @@ const cloudWindow=(()=>{
         }
         if(type==='upload'){
           const target=s.frame.files.find(x=>x.id===id);
-          if(!s.wantsUpload||s.uploaded||!target)throw Error();
           const file=s.files.length===1?s.files[0]:null;
           if(!await upload(s,target,file)||!active())return;
           continue;
         }
         const target=s.frame.elements.find(x=>x.id===id);
-        if(!target||!['fill','enter','click'].includes(type)||(type!=='click'&&!target.editable))throw Error();
-        if(type==='fill'&&(typeof text!=='string'||!text.trim()||text.length>500))throw Error();
         if(/\b(kaufen|bezahlen|bestell\w*|k[uü]ndigen|l[oö]schen|delete|pay|checkout|purchase|buy|unsubscribe|geld senden|send message|nachricht senden|passwort anzeigen|show password)\b/i.test(target.label))
           return stop('Diesen verbindlichen Schritt kannst du in der Live-Ansicht selbst ausführen.');
         if(/^(posten|veröffentlichen|publish|teilen|share|post)$/i.test(target.label.trim())&&(!s.wantsUpload||!s.uploaded))
@@ -476,7 +542,7 @@ const cloudWindow=(()=>{
         if(s.log.length>=3&&s.log.slice(-3).every(x=>!x.seitenwechsel&&x.id===id&&x.action===type&&x.feld===action.label))
           return stop('Die Seite reagiert nicht wie erwartet. Du kannst live übernehmen.');
       }
-    }catch{if(active())stop('Kein eindeutiger Schritt vom Modell. Du kannst die Seite selbst bedienen oder fortsetzen.')}
+    }catch(error){if(active())stop(error?.browserNotice||'Kein eindeutiger Schritt vom Modell. Du kannst die Seite selbst bedienen oder fortsetzen.')}
   }
   async function fromChat(c,a,guide,upd,sig){
     if(cfg.cloudBrowser===false||guide?.privateResult||guide?.quotedData||guide?.message?.mode!=='chat'||c.id!==curId)
