@@ -5,7 +5,8 @@ Stand v23.11 · 15. Dezember 2026
 ## Neue Modelle und eigene API-Endpunkte
 
 - [x] Lokale Tests in Chromium und im Cloudflare-Worker mit Testdatenbank und simulierten Anbietern. Modellauswahl, verschlüsselte Speicherung, Bearbeitung, Löschung, gesperrte Weiterleitungen und Hintergrundantworten geprüft.
-- [ ] Auf der veröffentlichten Website die vier neuen NVIDIA-Modelle mit dem vorhandenen Zugang testen. Mit einem eigenen API-Schlüssel eine Textantwort, einen unterstützten Werkzeugaufruf und ggf. einen Bildanhang prüfen. Anbieter können dafür Kosten berechnen.
+- [ ] Auf der veröffentlichten Website die vier neuen NVIDIA-Modelle mit dem vorhandenen Zugang testen.
+- [ ] **Chrom AI Models mit API-Schlüssel** in Chrome auf der veröffentlichten Website testen. Unter „Eigene API-Modelle“ den Endpunkt und einen echten API-Schlüssel hinterlegen, das Modell auswählen und eine Textantwort, einen unterstützten Werkzeugaufruf und ggf. einen Bildanhang prüfen. Anbieter können dafür Kosten berechnen.
 
 ## Quellen für geplante Aufgaben
 
