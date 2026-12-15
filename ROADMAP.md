@@ -6,18 +6,19 @@ Stand 15. Dezember 2026 · Diese Übersicht enthält geplante Erweiterungen und 
 
 ### Persönlicher KI-Assistent im Chat
 
-- [x] **Automatische Auswahl im Chat.** Nemo kann je nach Freigabe allgemeine Tools, Plugins und SSH-Leseabfragen wählen.
-- [ ] **Werkzeuge und Anmeldungen.** Die automatische Auswahl auf weitere Teilaufgaben und Konten ausweiten. Fehlt eine Anmeldung, erklärt Nemo, welches Konto er wofür braucht, und öffnet einen geschützten Anmeldedialog. Zugangsdaten gehören weder in den Chatverlauf noch ins Modellgedächtnis.
-- [ ] **Proaktive Projektarbeit.** In freigegebenen Projekten erkennt er offene Arbeiten, schlägt einen konkreten nächsten Schritt vor und fragt, ob er damit beginnen soll. Ohne Zustimmung bleibt es beim Vorschlag.
-- [x] **Langzeitgedächtnis · v25.0.** Bestätigte Vorlieben, Entscheidungen und Ziele chatübergreifend oder für ein Projekt nutzen, einsehen, korrigieren und löschen. Dateien über einen eigenen Schalter einbeziehen.
-- [x] **Erinnerungsvorschläge · v25.1.** Aus neuen Nachrichten Vorlieben, Arbeitsweisen und Entscheidungen erkennen und nach Bestätigung übernehmen.
-- [ ] **Weiterer Ausbau des Kontexts.** Auch aus früheren Chats relevante Entscheidungen und wiederkehrende Arbeitsweisen erkennen und zur Übernahme vorschlagen.
-- [ ] **Rollen und Rechte.** Nutzer legen je Rolle, Ordner, Konto und Werkzeug fest, ob der Assistent keinen Zugriff hat, lesen oder auch schreiben darf. Dieselben Grenzen gelten für Subagenten und Hintergrundaufträge.
-- [ ] **Freigaben und Übergaben.** Bei Unsicherheit hält der Assistent an und stellt eine konkrete Rückfrage oder übergibt den Schritt an einen Menschen. Vor riskanten oder unwiderruflichen Aktionen zeigt er Ziel, betroffene Daten und Folgen und wartet auf die Zustimmung des Nutzers. Zahlungen, externe E-Mails und unwiderrufliche Änderungen erfordern jedes Mal eine ausdrückliche Bestätigung.
-- [x] **Freigaben im Cloud-Browser.** Ab v24.1 können Nutzer eine Nutzung einmalig, im aktuellen Chat oder dauerhaft für die angezeigte Website erlauben und gemerkte Freigaben widerrufen.
-- [ ] **Weitere Freigaben.** Auf einzelne Ordner, Projekte und weitere Werkzeuge ausweiten. Eine Vorliebe allein erteilt keine Berechtigung.
-- [ ] **Selbstprüfung.** Vor der Übergabe prüft der Assistent Code, Berechnungen und Entwürfe gegen die Vorgaben, korrigiert Fehler und prüft erneut. Er benennt verbleibende Unsicherheiten und nicht durchgeführte Prüfungen.
-- [ ] **Fortschritt und Erinnerungen.** Der Assistent meldet wichtige Zwischenschritte, offene Rückfragen, nahende Fristen und abgeschlossene Aufträge von sich aus.
+Die erste Version des [persönlichen Assistenten](#persönlicher-assistent--v260) ist über **Einstellungen → Assistent** verfügbar.
+
+- [x] **Automatische Auswahl im Chat.** Nemo wählt je nach Auftrag öffentliche Werkzeuge, Browser, verbundene Plugins, SSH-Leseabfragen und Subagenten. Für persönliche Daten öffnet er die vorhandenen Auswahl- und Anmeldedialoge.
+- [x] **Freigaben · v26.0.** Vor dem Zugriff nachfragen, einmal, im laufenden Chat oder dauerhaft für das angezeigte Modell erlauben. Widerruf, lokale Ordnerauswahl, Projektkontext, Beratungsmodus und gesonderte Bestätigung von Browseraktionen.
+- [x] **Proaktive Projektarbeit · v26.0.** Markierte offene Punkte und Fristen in freigegebenen Projekten finden und den nächsten Schritt als Entwurf vorschlagen. Erst das Senden beauftragt Nemo.
+- [x] **Langzeitgedächtnis · v25.0.** Bestätigte Vorlieben, Entscheidungen und Ziele nutzen, einsehen, korrigieren und löschen. Dateisuche separat schalten.
+- [x] **Erinnerungsvorschläge · v25.1 und v26.0.** Neue und nach Freigabe frühere eigene Nachrichten auswerten. Nur nach Bestätigung speichern.
+- [x] **Selbstprüfung · v26.0.** Das Modell vergleicht den Textentwurf mit dem Auftrag. Eine vorgeschlagene Korrektur wird vor der Übernahme erneut geprüft. Bei einem Fehler bleibt der Entwurf erhalten.
+- [x] **Fortschritt und Erinnerungen · v26.0.** Zwischenschritte, Rückfragen, abgeschlossene Aufträge, anstehende Projekttermine und markierte Fristen im geöffneten Chat anzeigen.
+- [ ] **Weitere Werkzeuge und Anmeldungen.** Weitere Konten und mehrstufige Aufträge einbinden. Fehlende Anmeldungen nur über geschützte Dialoge anfordern. Zugangsdaten gehören weder in den Chat noch ins Modellgedächtnis.
+- [ ] **Rollen und Rechte ausbauen.** Benutzerdefinierte Rollen sowie getrennte Lese- und Schreibrechte je Ordner und Konto ergänzen. Für künftige Assistentenaufträge im Hintergrund müssen Berechtigungen auch serverseitig verbindlich sein. Subagenten dürfen keine weitergehenden Rechte bekommen.
+- [ ] **Weitere Freigaben und Übergaben.** Bei neuen schreibenden Diensten vor riskanten oder unwiderruflichen Aktionen Ziel, Daten und Folgen anzeigen. Zahlungen, externe E-Mails und unwiderrufliche Änderungen erfordern jedes Mal eine ausdrückliche Bestätigung. Eine Vorliebe allein erteilt keine Berechtigung.
+- [ ] **Weitere Prüfungen.** Code in einer isolierten Umgebung testen, Berechnungen unabhängig nachrechnen und verbleibende Unsicherheiten sichtbar machen. Proaktive Vorschläge für unstrukturierte Projektverläufe und Benachrichtigungen bei geschlossenem Chat ausbauen.
 
 ### Bedienung
 
@@ -92,7 +93,7 @@ Ab jetzt gibt es für Nutzer genau zwei Versionsbestandteile **X.Y**. Bereits ve
 - **Y** steigt pro veröffentlichtem Update mit Fehlerbehebungen, Verbesserungen oder kleineren Unterfunktionen. Mehrere Testschritte für denselben Ausbau bleiben innerhalb derselben Hauptversion. Auch reine Fehlerkorrekturen erhalten keine dritte Zahl.
 - Änderungen nur an der Roadmap, Dokumentation oder Testliste lassen die App-Version unverändert.
 
-Die SSH-Erweiterung folgte als **v19.7** auf **v19.6**. Die Chatfreigaben kamen mit **v20.0**, die erweiterte Bildanalyse mit **v21.0**. Die neue Anmeldung mit Passkeys ist **v22.0**. Die Umstellung der Routen auf Hono folgte als **v22.1**. Wetter, Verkehr und Vorlesen kamen mit **v23.0**. Die KI-Stimmen folgten mit **v23.1**. **v23.2** zeigt die Verarbeitungsorte und Empfänger an. **v23.3** ergänzt die durchsuchbare Stimmenauswahl. **v23.4** verschiebt sie in die Einstellungen. **v23.5** ergänzt den Tab Tools. **v23.6** wechselt den Bilddienst und verbreitert das Eingabefeld. **v23.7** zentriert die Eingabezeile und fasst die Bedienelemente rechts als Symbole zusammen. **v23.8** lässt normale Textantworten bei geschlossenem Tab weiterlaufen. **v23.9** ergänzt automatische Werkzeugaufrufe, Zwischenstände und Wiederholungen bei überlasteten Modellen. **v23.10** ergänzt die Quellenauswahl je Zeitplan. **v23.11** ergänzt vier NVIDIA-Modelle und eigene Chat-APIs. **v23.12** trennt die automatische Auswahl von Tools, Plugins und SSH. **v24.0** führt den interaktiven Cloud-Browser ein. **v24.1** integriert ihn mit Vorschau und Freigaben in den Chat. **v24.2** aktualisiert veraltete Ansichten automatisch und meldet dem Modell, in welche Richtung es scrollen kann. **v25.0** ergänzt das Langzeitgedächtnis und den Zugriff auf Dateien aus anderen Chats. **v25.1** ergänzt lokale Erinnerungsvorschläge. **v25.2** verbessert die Browsersteuerung mit Kimi K3.1 Pro. **v25.3** behandelt Cloudflare-Browserlimits direkt in Nemo. **v25.4** vereinheitlicht Hinweise und Bestätigungen im Nemo-Design. **v25.5** verschiebt das Wartelimit zu den Modelleinstellungen. **v25.6** ergänzt den Tab Aussehen.
+Die SSH-Erweiterung folgte als **v19.7** auf **v19.6**. Die Chatfreigaben kamen mit **v20.0**, die erweiterte Bildanalyse mit **v21.0**. Die neue Anmeldung mit Passkeys ist **v22.0**. Die Umstellung der Routen auf Hono folgte als **v22.1**. Wetter, Verkehr und Vorlesen kamen mit **v23.0**. Die KI-Stimmen folgten mit **v23.1**. **v23.2** zeigt die Verarbeitungsorte und Empfänger an. **v23.3** ergänzt die durchsuchbare Stimmenauswahl. **v23.4** verschiebt sie in die Einstellungen. **v23.5** ergänzt den Tab Tools. **v23.6** wechselt den Bilddienst und verbreitert das Eingabefeld. **v23.7** zentriert die Eingabezeile und fasst die Bedienelemente rechts als Symbole zusammen. **v23.8** lässt normale Textantworten bei geschlossenem Tab weiterlaufen. **v23.9** ergänzt automatische Werkzeugaufrufe, Zwischenstände und Wiederholungen bei überlasteten Modellen. **v23.10** ergänzt die Quellenauswahl je Zeitplan. **v23.11** ergänzt vier NVIDIA-Modelle und eigene Chat-APIs. **v23.12** trennt die automatische Auswahl von Tools, Plugins und SSH. **v24.0** führt den interaktiven Cloud-Browser ein. **v24.1** integriert ihn mit Vorschau und Freigaben in den Chat. **v24.2** aktualisiert veraltete Ansichten automatisch und meldet dem Modell, in welche Richtung es scrollen kann. **v25.0** ergänzt das Langzeitgedächtnis und den Zugriff auf Dateien aus anderen Chats. **v25.1** ergänzt lokale Erinnerungsvorschläge. **v25.2** verbessert die Browsersteuerung mit Kimi K3.1 Pro. **v25.3** behandelt Cloudflare-Browserlimits direkt in Nemo. **v25.4** vereinheitlicht Hinweise und Bestätigungen im Nemo-Design. **v25.5** verschiebt das Wartelimit zu den Modelleinstellungen. **v25.6** ergänzt den Tab Aussehen. **v26.0** führt den persönlichen Assistenten mit eigenen Berechtigungen ein.
 
 ## Eingabe und Hinweise · v9.6
 
@@ -707,7 +708,8 @@ Diese Übersicht zeigt den Ausbau unter **Einstellungen → Tools**. Die Termine
 - [x] Cloud-Browser mit automatischer Bedienung im Chat, Vorschau und Freigaben je Website · v24.1
 - [x] Gedächtnis zwischen Chats mit einsehbaren, korrigierbaren und löschbaren Einträgen und separater Dateisuche · v25.0
 - [ ] Passwortmanager mit separater Freigabe je Chat
-- [ ] Lokale Ordner mit getrennten Lese- und Schreibrechten
+- [x] Persönlicher Assistent mit expliziter Ordnerauswahl und schreibgeschützter Textvorschau · v26.0
+- [ ] Dauerhaft verbundene lokale Ordner mit getrennten Lese- und Schreibrechten
 - [ ] Terminal-Sandbox auf dem eigenen PC. Für die Umsetzung bleibt die ausdrückliche Genehmigung erforderlich.
 
 ## Benutzerdefinierte Modelle
@@ -751,3 +753,28 @@ Die Suche berücksichtigt verfügbare Chat-Anhänge und erzeugte Dateien, auch a
 Nemo sendet auf Nachfrage bis zu 50 Dateinamen oder bei eindeutig genannten Dateien bis zu drei Textauszüge von je maximal 6.000 Zeichen über Cloudflare an das gewählte Chatmodell. Bei gleichen Namen die gewünschte Datei über die Liste anhängen. Für die Bildanalyse ein Bild erneut anhängen. Bei automatisch abgerufenen Dateidaten werden für diese Antwort keine weiteren Werkzeuge angeboten.
 
 Diese Funktionen erweitern die normale private Chatantwort. Freigegebene Gastchats und geplante Aufgaben erhalten keinen eigenen Zugriff auf das Gedächtnis. Bereits gestartete Aufträge, versandte Inhalte und bisherige Antworten bleiben beim Abschalten oder Löschen unverändert.
+
+
+## Persönlicher Assistent · v26.0
+
+**Einstellungen → Assistent** oder **Plus → Persönlicher Assistent** öffnen. Nach dem Einschalten **Speichern** wählen. Über dem Eingabefeld kannst du den Modus beenden oder seine Freigaben prüfen. Der normale Chat und ausdrücklich über Plus gestartete Werkzeuge behalten ihre eigenen Freigaben. Der Assistent braucht einen offenen Tab.
+
+### Reichweite der Freigaben
+
+**Einmal freigeben** gilt für genau den angezeigten Zugriff. **Für Assistent freigeben** gilt für dasselbe Ziel und Modell im aktuellen Chat und Tab. Wechsel, Neuladen, Beenden, Widerruf oder Änderungen an der Assistentenkonfiguration beenden vorübergehende Freigaben. **Für immer freigeben** gilt für dasselbe Ziel und Modell in diesem Browser. Die Schalter erlauben jeweils alle Ziele einer Gruppe ohne erste Rückfrage. Beim Ausschalten einer Gruppe werden ihre Freigaben für dieses Modell entfernt. Dauerfreigaben und die gesamte Liste lassen sich sofort widerrufen. Bereits gesendete Inhalte und bereits ausgeführte Schritte bleiben davon unberührt.
+
+- **Tool-Aufrufe** umfassen öffentliche Such-, Karten-, Wetter-, Dokumentations- und Bilddienste. Bei manchen neu formulierten Anfragen mit privatem Kontext fragt Nemo vorsichtshalber erneut nach. Der Assistent startet keine Python-Programme oder SSH-Änderungen. Im Chat angezeigten Code vor einer manuellen Ausführung selbst prüfen.
+- **Browserzugriff** umfasst die Browser-Recherche und den Start des Cloud-Browsers. Die Einzelfreigabe für eine Website gilt für deren HTTPS-Ursprung. Weiterleitungen können eine andere Seite laden. Bei einem Wechsel des Ursprungs pausiert die automatische Bedienung. Das Modell darf ohne weitere Bestätigung beobachten und scrollen. Klicks, Eingaben, Anmeldungen, private Inhalte und Dateiübertragungen brauchen im Assistenten eine eigene Entscheidung. Bei verbindlichen Aktionen kann eine manuelle Übernahme erforderlich sein.
+- **Plugins** verwenden die vorhandenen Kontodialoge. Ein verlinktes GitHub-Repository kann nach Freigabe direkt mit Commit und Dateinamen gelesen werden. SSH erfordert zusätzlich die vorhandene Aktivierung und Kopplung. Subagenten können Teilbeiträge schreiben. Für Websuchen gilt die separate Werkzeugfreigabe.
+- **Projektkontext** folgt dem bestehenden Projektumfang. Nach einer länger gültigen Freigabe zeigt Nemo im offenen Projektchat den nächsten aktiven Projektzeitplan innerhalb von 24 Stunden und einen offenen Punkt aus Projektfakten oder den letzten 30 Nachrichten im Chat an. Verwende am Zeilenanfang `TODO:`, `Offen:`, `Nächster Schritt:` oder `- [ ]`. Datumsangaben wie `20.12.2026` markieren eine nahende oder verstrichene Frist. Prüfe den Vorschlag vor dem Senden.
+- **Erinnerungen** und **Dateien anderer Chats** setzen zusätzlich die jeweilige Aktivierung unter Tools voraus. Erinnerungsvorschläge prüfen lokal bis zu 20 frühere Chats desselben Projekts oder ohne Projekt und jeweils die letzten 30 Nachrichten. Eigene Textnachrichten mit passenden Begriffen oder wiederholt genannten Vorlieben können einen Vorschlag erzeugen. Fremde Projektchats, Anhänge und Modellantworten dienen dafür nicht als Quelle. Die bestehende separate Dateisuche kann auch andere Projekte betreffen.
+
+### Lokale Ordner
+
+Die Berechtigung erlaubt die Nutzung der Ordnerauswahl. Auch bei einer Dauerfreigabe wählst du den Ordner nach einem Chatwechsel oder Neuladen erneut aus. „Liste die Dateien in einem anderen Ordner“ öffnet eine neue Auswahl. Die Funktion braucht die Ordnerauswahl des Browsers unter HTTPS. Sie durchsucht keine Unterordner, löst keine vom Modell vorgeschlagenen Pfade auf und schreibt nichts. Wähle nur Ordner mit unkritischen Inhalten aus.
+
+Aus den ersten 300 Einträgen berücksichtigt Nemo bis zu 80 sichtbare Textdateien mit unterstützten Endungen. Bei einem eindeutigen, exakt geschriebenen Dateinamen liest Nemo eine Datei bis 256.000 Byte und zeigt bis zu 8.000 Zeichen an. Andernfalls erscheint eine Namensliste. Erst die gesonderte Vorschau-Bestätigung gibt die Daten an das Modell weiter. Die Antwort kann Inhalte wiedergeben und wird wie ein normaler Chat gespeichert und synchronisiert. Die automatische Erkennung sensibler Dateinamen kann unvollständig sein.
+
+### Prüfung und Grenzen
+
+**Nur beraten** lässt den bisherigen Chat und seine Anhänge als Eingabe zu. Zusätzliche Werkzeuge und neue Datenquellen bleiben im Assistenten gesperrt. Die optionale Zweitprüfung erhält den aktuellen Auftrag und den Textentwurf. Sie verwendet dasselbe Modell, führt keine Programme aus und ist keine unabhängige Faktenprüfung. Bei einem zu langen Entwurf, Fehlern oder widersprüchlichen Ergebnissen bleibt der ursprüngliche Text mit Hinweis stehen. Die Assistentenrechte werden weder geteilt noch an geplante oder laufende Hintergrundaufträge übertragen.

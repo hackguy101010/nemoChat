@@ -64,12 +64,31 @@ const memory=(()=>{
       if(patterns.some(pattern=>pattern.test(line)))return line;
     }
   }
-  function propose(chat,message,reply,items){
+  function propose(chat,message,reply,items,older){
     if(!suggestionsOn()||items.length>=100||message.docs?.length||message.role!=='user'||message.mode!=='chat')return;
-    const text=candidate(message.content);
+    let text=candidate(message.content),source='';
+    if(!text&&older){
+      const peers=chats.filter(c=>c.id!==chat.id&&(c.projectId||null)===(chat.projectId||null))
+        .sort((a,b)=>b.ts-a.ts).slice(0,20);
+      const terms=queryTerms(norm(message.content)),matches=new Map();
+      for(const peer of peers){
+        for(const m of peer.msgs.slice(-30)){
+          if(m.role!=='user'||m.mode!=='chat'||m.docs?.length)continue;
+          const line=candidate(m.content);
+          if(!line||items.some(item=>key(item.text)===key(line)))continue;
+          const id=(chat.projectId||'')+':'+key(line);
+          if(skipped.has(id))continue;
+          const found=matches.get(id)||{line,title:peer.title,count:0};
+          found.count++;matches.set(id,found);
+        }
+      }
+      const best=[...matches.values()].filter(x=>x.count>1||terms.some(t=>norm(x.line).includes(t)))
+        .sort((a,b)=>b.count-a.count)[0];
+      if(best){text=best.line;source=best.title}
+    }
     if(!text||items.some(item=>key(item.text)===key(text)))return;
     const project=chat.projectId||null,id=(project||'')+':'+key(text);
-    if(!skipped.has(id))pending.set(reply,{text,project,id});
+    if(!skipped.has(id))pending.set(reply,{text,project,id,source});
   }
   function proposal(reply){
     const s=pending.get(reply);
@@ -81,7 +100,7 @@ const memory=(()=>{
     const s=proposal(reply);
     if(!s)return '';
     return '<aside class="memory-suggestion" aria-label="Erinnerungsvorschlag">'+
-      '<strong>Soll ich mir das merken?</strong><p>'+esc(s.text)+'</p>'+
+      '<strong>Soll ich mir das merken?</strong>'+(s.source?'<small>Früherer Chat · '+esc(s.source)+'</small>':'')+'<p>'+esc(s.text)+'</p>'+
       '<small>'+(s.project?'Projekt · '+esc(projectById(s.project).name):'Alle privaten Chats')+'</small>'+
       '<div><button type="button" data-a="review-note" aria-haspopup="dialog">Vorschlag prüfen</button>'+
       '<button type="button" data-a="skip-note">Verwerfen</button></div></aside>';
@@ -266,13 +285,13 @@ const memory=(()=>{
     }
     return false;
   }
-  async function recall(chat,message,signal,reply){
+  async function recall(chat,message,signal,reply,access){
     const q=norm(message.content),info=[],result={};
-    if(cfg.memoryEnabled){
+    if(cfg.memoryEnabled&&access.notes){
       try{
         const {items}=await notes(chat.projectId?'?project='+encodeURIComponent(chat.projectId):'','GET',undefined,
           AbortSignal.any([signal,AbortSignal.timeout(6000)]));
-        propose(chat,message,reply,items);
+        propose(chat,message,reply,items,access.older);
         const terms=queryTerms(q);
         const score=row=>terms.reduce((n,term)=>n+Number(norm(row.text).includes(term)),0)+(row.project?0.25:0);
         const selected=items.map(row=>({row,score:score(row)})).sort((a,b)=>b.score-a.score);
@@ -287,7 +306,7 @@ const memory=(()=>{
         if(records.length){result.records=records;info.push(records.length===1?'1 Erinnerung':records.length+' Erinnerungen')}
       }catch{signal.throwIfAborted();info.push('Erinnerungen nicht verfügbar')}
     }
-    if(cfg.fileMemoryEnabled){
+    if(cfg.fileMemoryEnabled&&access.files){
       try{
         const askNames=/(?:welche|liste|zeige|nenne|finde).{0,55}dateien.{0,55}(?:chat|gedächtnis)|dateien aus (?:allen|anderen|früheren) chats/.test(q);
         const entries=await files();

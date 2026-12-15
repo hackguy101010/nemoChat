@@ -24,7 +24,7 @@ const json=(data,status=200)=>Response.json(data,{status,headers:{'cache-control
 api.use('*',async (c,next)=>{
   const req=c.req.raw;
   if((req.headers.has('origin')&&req.headers.get('origin')!==new URL(req.url).origin)||
-      req.headers.get('sec-fetch-site')==='cross-site'){
+      ['cross-site','same-site'].includes(req.headers.get('sec-fetch-site'))){
     return json({error:'Unzulässige Anfrage.'},403);
   }
   const sid=await ownerSessionId(req,c.env);
@@ -79,6 +79,13 @@ api.post('/chat',async c=>{
   let body;
   try { body = await req.json(); } catch { return json({ error: 'Ungültige Anfrage.' }, 400); }
   if(!body||typeof body!=='object'||Array.isArray(body))return json({error:'Ungültige Anfrage.'},400);
+  // Assistant decisions must return to the open owner page for confirmation.
+  // Never enqueue this request or accept replayable server tool metadata.
+  if(req.headers.has('x-nemo-assistant')&&(
+    req.headers.get('x-nemo-assistant')!=='1'||req.headers.get('origin')!==new URL(req.url).origin||
+    req.headers.has('x-nemo-reply')||Object.hasOwn(body,'_nemoTools')||
+    !/^application\/json(?:;|$)/i.test(req.headers.get('content-type')||'')))
+    return json({error:'Assistentenanfragen brauchen den geöffneten Chat.'},403);
   body.model ||= MODEL;
   if (!isCustom(body.model)&&!env.NVIDIA_API_KEY) return json({ error: 'NVIDIA_API_KEY ist in Cloudflare nicht gesetzt.' }, 500);
   const replyId=req.headers.get('x-nemo-reply');

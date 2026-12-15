@@ -78,3 +78,11 @@ Mit `node --test --test-name-pattern='Speech notice' tests/browser.test.mjs` den
 Mit `node --test --test-name-pattern='SSH settings|Nemo dialogs' tests/browser.test.mjs` den Zugriff über beide Menüs, die beiden unabhängigen Schalter, das Neuladen und die Tastaturbedienung prüfen. Der Test verwendet eine lokale SSH-Simulation.
 
 Mit `node --test --test-name-pattern='Task planner|Project planner|Routing runs' tests/browser.test.mjs` werden der Zugriffsschalter im Dialog und auf der eigenen Aufgabenseite, die Migration der bisherigen Tabellen und die gesendeten Modellinhalte in der lokalen Worker-Laufzeit geprüft. Der Test deckt Hauptmodell, Subagenten, Quellenwechsel, Widerruf, nicht verfügbare Projekte und ältere Chatnachrichten ab.
+
+## Persönlicher Assistent · v26.0
+
+Mit `node --test --test-name-pattern='Personal assistant|Routing requires' tests/browser.test.mjs` werden der gebaute Worker und die private Oberfläche in Chromium getestet.
+
+Die Tests prüfen den Freigabedialog mit Escape und Ablehnen, einmalige, chatbezogene und dauerhafte Entscheidungen, Widerruf und Tabwechsel per simuliertem Storage-Ereignis, Beratungsmodus, getrennte Gruppen, unterbundene Hintergrundaufrufe und den geschützten API-Einstieg. Ein zweiter Chromium-Kontext bildet eine externe Website nach. Das Modell darf dort trotz dauerhafter Browserfreigabe keine abgelehnte Eingabe ausführen.
+
+Weitere Fälle prüfen die lokale Dateivorschau mit einem simulierten Ordnerhandle, frühere Erinnerungen ohne Übertragung alter Texte, lokale Projektvorschläge, Fristen, Subagenten, Plugin-Auswahl, SSH, Übernahme einer erneut geprüften Korrektur und den Erhalt eines Entwurfs bei fehlerhafter Prüfung. Die schmale Ansicht verwendet 320 Pixel Breite. Echte Betriebssystemdialoge, Cloudflare-Kontingente, angeschlossene Geräte und reale Modellantworten sind in diesen Tests nicht abgedeckt.

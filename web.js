@@ -1,3 +1,4 @@
+import assistantClient from './assistant.client.js';
 import memoryClient from './memory.client.js';
 import customModels from './custom-models.client.js';
 import sharedTools from './office/shared-tools.client.js';
@@ -59,6 +60,7 @@ const chatHtml=chatPage
   .replace('/* PLUGINS */',()=>pluginClient)
   .replace('/* GOOGLE DRIVE */',()=>driveClient)
   .replace('/* PROJECT MEDIA */',()=>projectMedia)
+  .replace('/* PERSONAL ASSISTANT */',()=>assistantClient)
   .replace('/* MEMORY */',()=>memoryClient)
   .replace('/* CUSTOM MODELS */',()=>customModels)
   .replace('/* CHAT REPLY */',()=>chatReply)
@@ -70,7 +72,7 @@ const chatHtml=chatPage
     const {docPlugins,repositoryName,linkedRepository,validPlacePair,placeDistance,mapLength,pairDistanceLabel,placePairText,comparePlaces,searchChatWeb,requestImage,toolSearch,fetchOutlook,browserLinks,researchPages,browserEvidence,checkedBrowserPage,sharedMinimum,priceSource,browserTime,browserExcerpt,chatParts,runPublicTool}=NemoTools.createChatTools({
       nemoFetch:(...args)=>nemoFetch(...args),ph:(...args)=>ph(...args),loadCap,
       cleanProductText:${cleanProductText.toString()},productProblem:${productProblem.toString()},
-      okImg:url=>okImg(url),enabled:()=>cfg.tools!==false
+      okImg:url=>okImg(url),enabled:()=>cfg.tools!==false||!!activeGuidance?.assistant
     });
   `);
 
@@ -97,7 +99,9 @@ async function privatePage(req,env,content){
   const active=await signedIn(req,env);
   const headers={'content-type':'text/html; charset=utf-8','cache-control':'private, no-store',
     'x-content-type-options':'nosniff','referrer-policy':'no-referrer',
-    'content-security-policy':"frame-ancestors 'self'; base-uri 'none'"};
+    'cross-origin-resource-policy':'same-origin',
+    'permissions-policy':'camera=(), geolocation=(), payment=(), usb=(), serial=(), microphone=(self)',
+    'content-security-policy':(content===chatHtml?"frame-ancestors 'none'":"frame-ancestors 'self'")+"; base-uri 'none'; object-src 'none'"};
   if(!active)headers['content-security-policy']="default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
   return new Response(active?content:loginPage,{headers});
 }

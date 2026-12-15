@@ -88,11 +88,11 @@ const cloudWindow=(()=>{
   el('end').onclick=cancel;
   addEventListener('pagehide',cancel);
 
-  function open({message,signal,model,resolve,files=[],site}={}){
+  function open({message,signal,model,resolve,files=[],site,agent}={}){
     if(current||document.querySelector('dialog[open]')){resolve?.('');return}
     showTools(false);forget();
     const id=model||activeModel()||ULTRA;
-    current={model:id,signal,resolve,owner:curId,step:0,log:[],mobile:matchMedia('(max-width:820px)').matches};
+    current={model:id,signal,resolve,agent,owner:curId,step:0,log:[],mobile:matchMedia('(max-width:820px)').matches};
     signal?.addEventListener('abort',cancel,{once:true});
     const link=site||browserLinks(message||$('#t').value)[0];
     current.files=files;
@@ -240,6 +240,7 @@ const cloudWindow=(()=>{
     let url=bar.value.trim();
     if(!url.includes('://'))url='https://'+url;
     try{if(new URL(url).protocol!=='https:')throw Error()}catch{return note('Gib eine gültige HTTPS-Adresse ein.',true)}
+    if(s.agent&&s.site&&new URL(url).origin!==s.site)return note('Bitte starte für diese Website einen neuen Auftrag.',true);
     const start=!s.frame;
     s.log=[];s.site=new URL(url).origin;s.uploaded=false;
     if(await send({type:start?'open':'visit',url})){
@@ -278,7 +279,7 @@ const cloudWindow=(()=>{
     const purpose=['login','read'].includes(kind)?kind+'|'+s.model:kind;
     // Do not silently use a saved rule on a site reached by an unexpected redirect.
     const expected=site===s.site;
-    let saved=expected?await cloudAccess.lookup(site,purpose,s.owner):null;
+    let saved=expected&&!s.agent?await cloudAccess.lookup(site,purpose,s.owner):null;
     if(current!==s||signal?.aborted||s.frame!==frame||s.loading||s.pending)return null;
     if(login&&(!saved?.secret?.password||login.userId>=0&&!saved.secret.account))saved=null;
     if(saved&&(kind!=='upload'||file)&&(kind!=='login'||saved.secret)){
@@ -299,7 +300,9 @@ const cloudWindow=(()=>{
         el('ask').textContent='Datei auswählen';
         el('confirm').textContent='Deine gespeicherte Freigabe gilt für '+site+'. Die gewählte Datei wird sofort hochgeladen.';
       }
-      el('yes').hidden=el('always').hidden=!!saved;
+      el('yes').hidden=!!saved;
+      el('always').hidden=!!saved||!!s.agent;
+      if(s.agent){el('chat').hidden=true;el('scope').textContent='Nur für diesen Schritt · '+site}
       if(saved)el('chat').hidden=true;
       note();sync();
       el('approve').scrollIntoView({block:'nearest'});
@@ -308,7 +311,7 @@ const cloudWindow=(()=>{
   }
   async function grant(scope){
     const s=current,p=s?.pending;
-    if(!p||p.busy||s.loading||s.owner!==curId||origin(s)!==p.site)return;
+    if(!p||s.agent&&scope!=='once'||p.busy||s.loading||s.owner!==curId||origin(s)!==p.site)return;
     const file=p.file||el('local').files[0];
     if(p.kind==='upload'&&!fileOK(file))return note('Wähle eine Datei mit maximal 64 MiB.',true);
     let secret;
@@ -453,7 +456,7 @@ const cloudWindow=(()=>{
     for(let attempt=0;attempt<2;attempt++){
       signal.throwIfAborted();
       const timeout=AbortSignal.timeout(attempt?40000:60000);
-      const request=()=>nemoFetch('/api/chat',{method:'POST',headers:json,body:JSON.stringify(body),
+      const request=()=>nemoFetch('/api/chat',{method:'POST',headers:s.agent?{...json,'x-nemo-assistant':'1'}:json,body:JSON.stringify(body),
         signal:AbortSignal.any([signal,timeout])});
       let delay=0,problem='';
       try{
@@ -509,6 +512,8 @@ const cloudWindow=(()=>{
     try{
       while(active()){
         if(!s.left--)return stop('24 Schritte erreicht. Du kannst fortsetzen oder selbst übernehmen.');
+        if(s.agent&&origin(s)!==s.site)
+          return stop('Andere Website erreicht. Prüfe das Ziel und übernimm selbst.');
         if(s.frame.login){
           if(!await login(s)||!active())return;
           continue;
@@ -562,6 +567,19 @@ const cloudWindow=(()=>{
             return stop('Das Formular sendet an eine andere Website. Bitte prüfe es in der Live-Ansicht.');
           if(!await requestGrant(s,'fill','Darf ich auf '+origin(s)+' eine private Angabe eintragen?\n„'+text+'“ in „'+target.label+'“')||!active())return;
         }
+        if(s.agent){
+          let dest;
+          try{dest=target.dest?new URL(target.dest,s.frame.address):null}catch{return stop('Unklares Ziel. Bitte selbst übernehmen.')}
+          if(dest&&dest.origin!==s.site)return stop('Andere Website. Bitte selbst übernehmen.');
+          // Require a fresh gesture for every model-directed interaction,
+          // including links with script handlers. Scrolling stays automatic.
+          if(type!=='fill'||!(target.privateField||personal(text)||result.private===true)){
+            const detail=({fill:'Eingabe',enter:'Absenden',click:'Klick'})[type]+' · '+target.label+(type==='fill'?'\n'+text:'');
+            const approved=await assistant.confirmStep(s.agent,s.site,detail+(dest?'\n'+dest.href:''));
+            if(!active())return;
+            if(!approved)return stop('Nicht freigegeben. Bitte selbst übernehmen.');
+          }
+        }
         const action={type,id,label:target.label,kind:target.type,dest:target.dest,scroll:s.frame.scroll,approve:true};
         if(type==='fill')action.text=text;
         const description=({click:'Klick',fill:'Eingabe',enter:'Enter'})[type]+' · '+target.label;
@@ -578,7 +596,7 @@ const cloudWindow=(()=>{
     }catch(error){if(active())stop(error?.browserNotice||'Kein eindeutiger Schritt vom Modell. Du kannst die Seite selbst bedienen oder fortsetzen.')}
   }
   async function fromChat(c,a,guide,upd,sig){
-    if(cfg.cloudBrowser===false||guide?.privateResult||guide?.quotedData||guide?.message?.mode!=='chat'||c.id!==curId)
+    if((!guide?.assistant&&cfg.cloudBrowser===false)||guide?.privateResult||guide?.quotedData||guide?.message?.mode!=='chat'||c.id!==curId)
       return 'Cloud-Browser nicht verfügbar.';
     const site=cloudSite(guide.message);
     if(!site)return 'Bitte gib die Website an.';
@@ -587,7 +605,7 @@ const cloudWindow=(()=>{
     (a.steps??=[]).push(step);ph(a,'Cloud-Browser',new URL(site).hostname);
     sig.throwIfAborted();tick();
     const files=(guide.message.docs||[]).map(d=>d.localFile).filter(f=>f instanceof File);
-    const content=await new Promise(resolve=>open({message:guide.message.content,signal:sig,model:guide.model,resolve,files,site}));
+    const content=await new Promise(resolve=>open({message:guide.message.content,signal:sig,model:guide.model,resolve,files,site,agent:guide.assistant}));
     delete step.running;
     if(content?.limit){
       // Report the actual service notice. A model cannot infer the quota

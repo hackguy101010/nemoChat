@@ -2,6 +2,27 @@
 
 Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) enthält den aktuellen Stand, die Bedienung der einzelnen Funktionen und die nächsten Entwicklungsschritte. Die [Liste der offenen Praxistests](OFFENE_ARBEITEN.md) hält fest, was noch zu testen und weiterzuentwickeln ist.
 
+## Persönlicher Assistent · v26.0
+
+Öffne **Plus → Persönlicher Assistent** oder **Einstellungen → Assistent**, aktiviere den ersten Schalter und wähle **Speichern**. Über dem Eingabefeld erscheint **Assistent · Freigaben**. Lass den Tab während der Bearbeitung offen. Der Modus ist zunächst aus.
+
+Probiere „Zeige mir Dresden auf der Karte“ oder „Öffne im Cloud-Browser https://de.wikipedia.org/“. Fordert Nemo einen Zugriff an, prüfe Ziel, Daten und Modell. **Ablehnen** oder Escape stoppt die angefragte Aktion.
+
+| Deine Wahl | Gültigkeit |
+| --- | --- |
+| Einmal freigeben | Nur für den angezeigten Zugriff. Ein Browserauftrag startet eine Sitzung. |
+| Für Assistent freigeben | Für dieses Ziel und Modell im aktuellen Chat dieses Tabs bis zum Chatwechsel, Beenden oder Neuladen. |
+| Für immer freigeben | Für dieses Ziel und Modell in diesem Browser, auch in weiteren Chats, bis zum Widerruf oder Löschen der Websitedaten. |
+
+Die Schalter unter **Ohne Rückfrage erlauben** gelten jeweils für eine **ganze Gruppe** beim angezeigten Modell. Lass sie zum Ausprobieren aus. Einzelne gespeicherte Ausnahmen siehst du unter **Aktive Freigaben**. Dort kannst du sie sofort widerrufen. **Nur beraten** beschränkt den Assistenten auf den laufenden Chat einschließlich seiner Anhänge. **Beenden** wechselt zurück zum normalen Chat mit deinen bisherigen Einstellungen unter **Tools**. Gespeicherte Dauerfreigaben bleiben erhalten.
+
+- **Lokale Dateien** · Schreibe „Liste die Dateien im lokalen Ordner“ und wähle einen Ordner im Systemdialog. Zum Lesen nenne eine Datei ausdrücklich, etwa „Lies Plan.md aus dem lokalen Ordner“. Prüfe die Vorschau. Erst eine weitere Bestätigung sendet sie über Cloudflare an das Modell. Die Ordnerauswahl endet spätestens beim Neuladen. Falls dein Browser keinen Ordnerdialog unterstützt, hänge einzelne Dateien über Plus an.
+- **Projekte** · Notiere in den Projektfakten eine Zeile wie `TODO: Angebote bis 20.12.2026 vergleichen`. Gib den Projektkontext für den Assistenten oder dauerhaft frei. Mit **Auftrag vorbereiten** übernimmst du den Vorschlag in den Entwurf und entscheidest selbst, ob du ihn sendest.
+- **Gedächtnis** · Aktiviere unter **Tools** das Langzeitgedächtnis und die Vorschläge. Nach der Freigabe berücksichtigt Nemo bei der lokalen Suche nach Vorschlägen auch frühere eigene Nachrichten. Du prüfst jeden Eintrag vor dem Speichern.
+- **Antwort prüfen** · Das Modell prüft Auftrag und Entwurf mit bis zu zwei zusätzlichen Anfragen. Das kann Zeit und API-Guthaben kosten. Die Prüfung führt keinen Code aus.
+
+Manuell gewählte Werkzeuge, die Aufgabenplanung und Gastchats erhalten keine Assistentenfreigaben. Die normale Verarbeitung des aktuellen Chatverlaufs durch das gewählte Modell bleibt bestehen. [Grenzen und Beispiele](ROADMAP.md#persönlicher-assistent--v260) · [Technische Schutzmaßnahmen](BACKEND.md#persönlicher-assistent-ab-v260)
+
 ## Aussehen · v25.6
 
 Unter **Einstellungen → Aussehen** kannst du **Hell**, **Dunkel** oder **System** wählen. Standardmäßig folgt Nemo dem Farbschema deines Geräts. Du siehst die Änderung sofort. **Speichern** merkt sich die Auswahl in diesem Browser, **Abbrechen** stellt die bisherige Ansicht wieder her.

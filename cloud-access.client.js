@@ -84,9 +84,9 @@ function cloudUploadIntent(text){
   return /\b(upload\w*|hochlad\w*|hochlädt|veröffentlich\w*|poste\w*|publish\w*|teilen|share)\b|\blad\w*\b[^\n]{0,300}\bhoch\b/iu.test(text)&&
     !/\b(nicht|kein\w*|niemals|never|don't|do not|ohne|nur erklären)\b/i.test(text);
 }
-function directCloudTask(message){
+function directCloudTask(message,assistant=false){
   const text=message?.content||'';
-  return message?.mode==='chat'&&cfg.cloudBrowser!==false&&cloudSite(message)&&
+  return message?.mode==='chat'&&(assistant||cfg.cloudBrowser!==false)&&cloudSite(message)&&
     !/^(?:wie|warum|kann ich|erkläre|was|how|why)\b/i.test(text.trim())&&
     (/\bcloud[- ]?browser\b/i.test(text)||cloudUploadIntent(text)&&
     /\b(instagram|youtube|tiktok|facebook|video|foto|datei|bild|reel|clip|upload)\b/i.test(text));

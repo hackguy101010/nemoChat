@@ -85,7 +85,7 @@ async function useConnection(name,args,c,a,guide,upd,sig){
   const ssh=name==='ssh_read';
   const options=connectionDecision({...args,tool:name});
   if(!options||guide.message.mode!=='chat'||guide.quotedData||guide.privateResult||guide.sshCatalog||
-    (ssh?cfg.sshEnabled===false:cfg.plugins!==true)||curId!==c.id)return 'Diese Verbindung ist nicht verfügbar.';
+    (ssh?cfg.sshEnabled===false:!guide.assistant&&cfg.plugins!==true)||curId!==c.id)return 'Diese Verbindung ist nicht verfügbar.';
   // Never feed personal output back into additional tool calls, including other
   // calls from the same model response. Keep raw selections out of saved steps.
   guide.privateResult=true;
@@ -98,7 +98,7 @@ async function useConnection(name,args,c,a,guide,upd,sig){
     const data=ssh?await automaticSsh(options.action,a,upd,sig):
       interactive?await requestSelection(options.plugin,options,guide.message,repo,sig,guide.model):await repositoryOverview(repo,sig);
     sig.throwIfAborted();
-    if(!data||curId!==c.id||(ssh?cfg.sshEnabled===false:cfg.plugins!==true)){
+    if(!data||curId!==c.id||(ssh?cfg.sshEnabled===false:!guide.assistant&&cfg.plugins!==true)){
       step.status='Übersprungen';return label+' wurde übersprungen. Es wurden keine Inhalte freigegeben.';
     }
     step.status=interactive?'Auswahl übernommen':'Abfrage beendet';
