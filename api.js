@@ -15,6 +15,7 @@ import { readGitHub } from './github-reader.js';
 import { handleProjects } from './projects.js';
 import { handleProjectFiles } from './project-files.js';
 import { chatShares } from './shares.js';
+import { handleAgent } from './agent.js';
 import { handleTaskPlans } from './task-plans.js';
 
 export const api=new Hono();
@@ -33,6 +34,7 @@ api.use('*',async (c,next)=>{
   await next();
 });
 
+api.on(['GET','POST'],'/agent',c=>handleAgent(c.req.raw,c.env));
 api.on(['GET','PUT','DELETE'],'/memories',c=>handleMemories(c.req.raw,c.env));
 api.on(['GET','PUT','DELETE'],'/models',c=>handleModels(c.req.raw,c.env));
 api.post('/cloud-browser',c=>cloudBrowser(c.req.raw,c.env,c.get('ownerSession')));

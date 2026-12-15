@@ -2,6 +2,34 @@
 
 Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) enthält den aktuellen Stand, die Bedienung der einzelnen Funktionen und die nächsten Entwicklungsschritte. Die [Liste der offenen Praxistests](OFFENE_ARBEITEN.md) hält fest, was noch zu testen und weiterzuentwickeln ist.
 
+## KI-Agent · v27.0
+
+Öffne **KI-Agent** in der Seitenleiste oder [direkt in Nemo](https://nemo-chat.hackguy-101010.workers.dev/#agent). Wähle **Persönlich** oder ein Projekt. Jeder Bereich hat einen eigenen Verlauf, eigene Freigaben und ein eigenes Gedächtnis. Ein Klick auf **Zum Chat** bringt dich zu deinem bisherigen Chatentwurf zurück.
+
+1. Schreibe dein Ziel. Mit **Antwort** erhältst du eine einzelne Antwort. Für größere Aufträge kannst du bis zu **3, 6 oder 12 Schritte** erlauben. Probiere etwa „Erarbeite einen Umzugsplan für Mai. Erstelle eine Checkliste, prüfe die Reihenfolge und fasse offene Entscheidungen zusammen.“
+2. Wähle bei Bedarf **Websuche** und einen Suchbegriff, **Browser** und einen unterstützten Link oder **Ordner** und eine Textdatei. Im Projekt kannst du **Projekt** abwählen, wenn der Agent keine neuen Projektinformationen lesen soll.
+3. Sobald der Server den Auftrag gespeichert hat, kannst du den Tab schließen. Der Agent speichert Zwischenergebnisse im Verlauf und kann früher fertig sein. Unter **Stopp** beendest du die weitere Arbeit. Pro Bereich läuft ein Auftrag gleichzeitig.
+4. Über **Freigaben → Im Hintergrund prüfen** kannst du stündliche, sechsstündliche oder tägliche Prüfungen aktivieren. Voreinstellung ist **Aus**. Mit **Jetzt prüfen** testest du es einmal. Bei einer offenen Aufgabe bietet Nemo einen Entwurf an. Prüfe ihn vor dem Senden. Neue Ergebnisse und wartende Rückfragen erkennst du an **Neu** in der Seitenleiste.
+
+### Was bleibt über lange Zeit erhalten?
+
+Unter **Gedächtnis** legst du feste Vorgaben fest, die nur du änderst. Zusätzlich kann der Agent Ziele, Entscheidungen, Fristen und offene Fragen in einer laufenden Arbeitsnotiz zusammenfassen. Prüfe und korrigiere diese regelmäßig. Über **Verlauf durchsuchen** findest du alte Nachrichten auch dann, wenn sie gerade außerhalb des Modellkontexts liegen.
+
+Der Verlauf liegt in Cloudflare D1 und lässt sich seitenweise nachladen. Das Modell erhält die festen Vorgaben, die letzten zehn Beiträge in Auszügen und bei aktiviertem Gedächtnis die Arbeitsnotiz sowie bis zu vier ältere passende Fundstellen. Die Auswahl kann Lücken haben. Speicher, Modellkontext und Dienstkontingente bleiben begrenzt. Die Option **Arbeitsnotiz und ältere Nachrichten nutzen** kannst du ausschalten. **Freigaben → Bereich zurücksetzen** löscht Verlauf, Gedächtnis, laufende Aufträge und Freigaben dieses Bereichs. Beim Löschen eines Projekts wird sein Agentenbereich ebenfalls entfernt.
+
+### Was darf der KI-Agent?
+
+Alle zusätzlichen Zugriffe stehen zunächst auf **Nachfragen**. Du kannst sie einzeln sperren. Freigaben des KI-Agenten gelten auf deinen angemeldeten Geräten nur im ausgewählten Bereich. Die Rechte normaler Chats, des Assistenten im Chat und der Zeitpläne bleiben getrennt.
+
+| Auswahl | Gültigkeit im KI-Agenten |
+| --- | --- |
+| Einmal freigeben | Für den angezeigten Auftrag einschließlich seiner Schritte. Die Quelle wird einmal abgerufen. Bei lokalen Texten gilt die Wahl für eine Nachricht innerhalb von zehn Minuten. |
+| Für Assistent freigeben | Für diese Funktion bis **Einsatz beenden** oder Widerruf, auch bei geschlossenem Tab. |
+| Für immer freigeben | Für diese Funktion bis zum Widerruf oder Zurücksetzen des Bereichs. |
+| Ablehnen | Der wartende Auftrag endet. Bei einer laufenden Prüfung pausiert auch das Intervall. |
+
+Nemo speichert den Agentenverlauf bei Cloudflare und verarbeitet ihn mit NVIDIA Nemotron. Die Websuche sendet den eingegebenen Suchbegriff an Tavily. Der Browser liest öffentliche Seiten von Wikipedia, MDN, Microsoft Learn, Geizhals oder Idealo. Im Projekt erhält das Modell nach Freigabe Fakten und Textauszüge aus bis zu sechs Dateien. Eine lokale Textdatei wählst du selbst und prüfst bis zu 8.000 Zeichen vor dem Senden. Es gibt keinen unbeaufsichtigten Zugriff auf deinen PC. Gib keine Geheimnisse ein. Bereits übermittelte Daten lassen sich durch Widerruf nicht zurückholen. Antworten und Notizen können Angaben aus Quellen enthalten.
+
 ## Persönlicher Assistent · v26.0
 
 Öffne **Plus → Persönlicher Assistent** oder **Einstellungen → Assistent**, aktiviere den ersten Schalter und wähle **Speichern**. Über dem Eingabefeld erscheint **Assistent · Freigaben**. Lass den Tab während der Bearbeitung offen. Der Modus ist zunächst aus.

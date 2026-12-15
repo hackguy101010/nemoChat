@@ -86,3 +86,12 @@ Mit `node --test --test-name-pattern='Personal assistant|Routing requires' tests
 Die Tests prüfen den Freigabedialog mit Escape und Ablehnen, einmalige, chatbezogene und dauerhafte Entscheidungen, Widerruf und Tabwechsel per simuliertem Storage-Ereignis, Beratungsmodus, getrennte Gruppen, unterbundene Hintergrundaufrufe und den geschützten API-Einstieg. Ein zweiter Chromium-Kontext bildet eine externe Website nach. Das Modell darf dort trotz dauerhafter Browserfreigabe keine abgelehnte Eingabe ausführen.
 
 Weitere Fälle prüfen die lokale Dateivorschau mit einem simulierten Ordnerhandle, frühere Erinnerungen ohne Übertragung alter Texte, lokale Projektvorschläge, Fristen, Subagenten, Plugin-Auswahl, SSH, Übernahme einer erneut geprüften Korrektur und den Erhalt eines Entwurfs bei fehlerhafter Prüfung. Die schmale Ansicht verwendet 320 Pixel Breite. Echte Betriebssystemdialoge, Cloudflare-Kontingente, angeschlossene Geräte und reale Modellantworten sind in diesen Tests nicht abgedeckt.
+
+## Eigener KI-Agent · v27.0
+
+Mit `node --test --test-name-pattern='Agent workspace|Routing runs|Routing requires|Routing keeps' tests/browser.test.mjs` lassen sich die Tests des KI-Agenten, des Zeitgebers und der privaten Routen gezielt ausführen. `npm test` prüft zusätzlich die bisherigen Funktionen.
+
+- Die Chromium-Oberfläche verwendet den gebauten Worker mit echten Test-Sitzungen. Der Test wechselt zwischen einem Chat, dem persönlichen Bereich und einem Projekt, prüft die Entwürfe, Suchfreigabe, Arbeitsnotiz, Verlaufssuche, Vorschau einer lokalen Datei und Vorschlagsübernahme sowie den Freigabedialog bei 320 Pixel Breite.
+- Lokale SQLite-Datenbanken prüfen Projekttrennung, einmalige, einsatzbezogene und dauerhafte Rechte, Ablehnen, Sperren, Projektlöschung, automatische Hintergrundprüfungen, Begrenzung der Schritte und konkurrierende Starts. Eine verzögerte Antwort darf nach Stopp oder Rechteänderung keinen Eintrag und keine Arbeitsnotiz mehr speichern.
+- Ein mehrseitiger Testverlauf belegt das Wiederfinden einer alten Entscheidung, das Abschalten der automatischen Auswahl und die Trennung von festen Vorgaben. Die Antworten der externen Dienste sind simuliert. Die Qualität realer Zusammenfassungen lässt sich damit nicht beurteilen.
+- Der Test mit `workerd` und temporärer D1 führt einen Auftrag über zwei Takte ohne Browser aus und prüft das Zurücksetzen. Die lokale D1-Nachbildung in `auth-helper.mjs` unterstützt auch SELECT-Ergebnisse innerhalb von Batches für die bestehenden Zeitpläne.

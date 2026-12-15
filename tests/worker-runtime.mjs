@@ -100,6 +100,32 @@ export default {
     await request('/api/projects',200,{cookie:access});
     await request('/api/task-plans',200,{cookie:access});
 
+    // A persisted agent can work without a tab and without access to chat history.
+    {
+      const current=async()=>await (await request('/api/agent',200,{cookie:access})).json();
+      const send=async(state,action,params={})=>(await request('/api/agent',200,{cookie:access,
+        headers:{'x-nemo-agent':'1'},body:{id:'personal',rev:state.rev,action,...params}})).json();
+      await send(await current(),'send',{text:'Erstelle einen Plan.',tool:'none',limit:3,project:false});
+      const original=globalThis.fetch;
+      let calls=0;
+      try{
+        env.NVIDIA_API_KEY='runtime-test';
+        globalThis.fetch=async()=>{
+          const done=++calls===2;
+          const result={text:done?'Fertig':'Entwurf',done,next:'Prüfen',notes:'Ziel festhalten'};
+          return Response.json({choices:[{message:{content:JSON.stringify(result)}}]});
+        };
+        const tick=Date.now();
+        await worker.scheduled({scheduledTime:tick},env,ctx);
+        check((await current()).job?.step===1,'Missing agent checkpoint');
+        await worker.scheduled({scheduledTime:tick+60000},env,ctx);
+        const state=await current();
+        check(!state.job&&state.unread&&state.entries.at(-1)?.body==='Fertig'&&calls===2,'Agent did not finish');
+        await send(state,'clear');
+        check(!(await current()).entries.length,'Agent reset failed');
+      }finally{globalThis.fetch=original;delete env.NVIDIA_API_KEY}
+    }
+
     // Exercise a due traffic briefing inside workerd with a fixed, local feed.
     await request('/api/outlook',400,{cookie:access,body:{kind:'traffic',place:'A4',day:7}});
     const scheduledTime=Date.now()-1000;

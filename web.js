@@ -1,3 +1,5 @@
+import agentPage from './agent.html';
+import agentClient from './agent.client.js';
 import assistantClient from './assistant.client.js';
 import memoryClient from './memory.client.js';
 import customModels from './custom-models.client.js';
@@ -40,6 +42,7 @@ import plannerClient from './planner.client.js';
 const FILES = {"/manifest.webmanifest":{"t":"application/manifest+json; charset=utf-8","b":"{\"name\":\"Nemo Chat\",\"short_name\":\"Nemo\",\"start_url\":\"/\",\"display\":\"standalone\",\"background_color\":\"#0E1217\",\"theme_color\":\"#0B6E78\",\"lang\":\"de\",\"icons\":[{\"src\":\"/icon-192.png\",\"sizes\":\"192x192\",\"type\":\"image/png\",\"purpose\":\"any\"},{\"src\":\"/icon-512.png\",\"sizes\":\"512x512\",\"type\":\"image/png\",\"purpose\":\"any maskable\"}]}\n"},"/icon-192.png":{"t":"image/png","x":"iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAIAAADdvvtQAAACcElEQVR42u3dwY0CMRBEUd8nV86bvTcCJGSNYKr6tX4ErndCCNb1+pOOW55AAAkgASSAJIAEkAASQBJAAkgACSAJIAEkgASQBJAAEkACSABJAAkgASSAJIAEkAASQBJAAkgACSAJIAEkgASQAJIAurH95rwMQJ9a+fwA4uaeA4gbkgD6nZuZkhY6GAH0UDoTGC16GALo6XSKGS16GAIohk4fo0UPQ6MB7fADiJ7RhhY9DE0EtOsOIHomGlr0MDQI0B5wAAEEED0MlQHaww4ggACih6ECQHvwAQQQQPQwBBBAEwHR83xDAAFUCoibCEMAAQQQQADRE2oIIIAAAgggekINAQQQQAABBBBAAAFED0MAAQSQAwgggAACCCCAAHIAAQQQQAABBBBAAAEEEEAAAQQQQL7OQQ9AAAEEEEAAAQQQQAAxFKQHIIAAAggggABiaKIegADyI5v0AAQQQAABxBA9AAEEEEMxei5/OEcPQAABxFCmHoAAGgPo8r/xADFUpicPUL2huDnyABUbStwCIIDmAao0FDpEKqAyQ7krBAOqMRQ9QTagAkPp7x8PKJdRx8uXAIozVPPsPYCCDDW9OUDoAEQPQN2AKukAhA5ADwZUTwcgbgB6DKBpbnwSDQ1AtwJCASB0APo6IAIAOgRke4DOARkeIHoA+jogewN0DsjYAB0CMjNA54BsDNAhIOsCRA9AvwBkV4AOAVkUoHNA5gToEJAhAToHZEWA6AFIAEkACSABJIAkgASQABJAEkACSAAJIAkgASSABJAAkgASQAJIAEkACSABJIAkgASQABJAEkACSAAJIAHkFQSQAFJi/+ITwAbd/wgeAAAAAElFTkSuQmCC"},"/icon-512.png":{"t":"image/png","x":"iVBORw0KGgoAAAANSUhEUgAAAgAAAAIACAIAAAB7GkOtAAAJRklEQVR42u3WwW2AMBQFQd/plbO7hyIQyGbnaQqITPI34zgnAEHDEwAIAAACAIAAACAAAAgAAAIAgAAAIAAACAAAAgCAAAAgAAAIAAACAIAAACAAAAgAAAIAgAAAIAAACAAAAgCAAAAIAAACAIAAACAAAAgAAAIAgAAAIAAACAAAAgCAAAAgAAAIAAACAIAAACAAAAgAAAIAgAAAIAAACAAAAgCAAAAIgFcAEAAABAAAAQBAAAAQAAAEAAABAEAAABAAAAQAAAEAQAAAEAAABAAAAQBAAAAQAAAEAAABAEAAABAAAAQAAAEAEAAABAAAAQBAAAAQAAAEAAABAEAAABAAAAQAAAEAQAAAEAAABAAAAQBAAAAQAAAEAAABAEAAABAAAAQAAAEAEACvACAAAAgAAAIAgAAAIAAACAAAAgCAAAAgAAAIAAACAIAAACAA8MD18rwwAgCJcy8JCAC4+HqAAICLrwcIALj7SoAAgKMvBggAuPtKgACA0y8DCAC4+0qAAODumxIgADj9JgMIAE6/yQACgNNvMoAA4PSbDCAAOP0mAwgATr/JAAKA0y8DIAC4/hoAAoDTLwMgADj9MgACgOuvASAAOP0yAAKA668BCAA4/TKAAIDrrwEIAK6/aQACgNNvMoAA4PqbBiAAuP6mAQgArr9pAAKA628agADg9JsMIAC4/qYBCACuv2kAAoDrbxqAAOD6mwYgALj+pgEIAK6/aQACgOtvGoAA4PqbBiAAuP6mAQgArr9pAAKA628agAC4/mYagAAIgJkAIACuv5kGCACuv5kGCACuv5kGCACuv5kGCAACYCYAAoDrbxqAAOD6mwYgALj+pgEIAAJgAoAA4PqbBiAAuP6mAQgAAmACgADg+psGIAC4/qYBCAACYAKAAOD6mwYgALj+pgEIAAJgAoAAuP5mGoAACICZACAArr+ZBiAArr+ZBiAAAmAmAAiA62+mAQiAAJgJgADg+ptpgAAgAGYCIAC4/mYaIAAIgJkACACuv5kGCAACYCYAAoAAmAmAAOD6m2mAACAAJgAIAK6/aQACgACYACAACIAJAAKA628agAAIgJkAIACuv5kGIAACYCYACIAAmAkAAuD6m2kAAiAAZgKAAAiAmQAgAK6/mQYgAAJgJgAIgACYCYAAIABmAiAAuP5mGiAACICZAAgAAmAmAAKAAJgJgADg+ptpgAAgAGYCIAAIgJkACAACYCYAAoDrb6YBAoAAmPmrFwAEwAQAARAAMwFAAATATAAQAAEwEwAEwPU30wAEQADMBAABEAAzAUAABMBMABAAATATAARAAMwEAAEQADMBQAAEwEwAEADX30wDBAABMBMAAUAAzARAABAAMwEQAATATAAEAAEwEwABQADMBEAAEAAzARAABMBMAAQAATATAAFAAMwEQAAQADMXQAAEwEwAEAABMBMABEAAzAQAARAAMwFAAATATAAQAAEwEwAEQADMBAABEAAzAUAABMBMABAAATATAARAAMwEAAHQADPXXwAQADMBEAAEwEwABAABMBMAAUAAzARAABAAMwEQAATATAAEAAEwEwABQAPMXH8BQADMBEAAEAAzARAABMAEwB++ACAAJgAIgACYCQACoAFmrj8CIABmAoAACICZACAAAmAmAAiABpi5/giAAJgJAAIgAGYCgAAIgJkAIAAaYOb6IwACYCYAAuAJBMBMAAQAATATAAFAA8xcfwFAAMwEQAAQADMBEAA0wMz1FwAEwEwABAABMBMAAUADzFx/AUAATAAQADTAXH8EAAEwAUAAEAATAAQADTDXHwFAAEwAEAANMHP9EQABMBMABEAAzAQAAdAAM9cfARAAMwFAADTAzPVHAATATAAQAA0wc/0RAAEwEwABQAPMXH8BQADMBEAA0AAz118A0AAz118AEAAzARAANMDM9RcABMAEAAFAA8z1RwDQAHP9EQAEwAQAAUADzPVHABAAEwAEAA0w1x8BQAPM9UcA0ABz/REABMAEAAFAA8z1RwDQAHP9EQCcJxMABEADzFx/BEADzFx/BEADzFx/BEADzFx/AfAKGmDm+gsAAmAmAAKABpi5/gKABpjrjwCgAeb6IwBogLn+CAAaYK4/AoAGmOuPAKAB5vojAGiAuf4IABpgrj8CgAaY648AoAHm+iMAaIC5/ggAGmCuPwKADJjTjwCgAeb6IwBogLn+CAAaYK4/AoAMmNOPAKAB5vojAGiA6w8CgOvv9IMAIACuPwIAAuD0IwAgAK4/AoAAmNOPACAA5vQjALj+5vojAAiAOf0IAAJgTj8CgACY048AIADm9CMACIA5/QgArr85/QgAAmBOPwKAALj7IAAIgNMPAoAAuPsgAAiAuw8CgOvv6IMAIADuPggAAuDogwAgAC4+CAA/D8CXP7xfDwQAAdj+X29nHQSA4vUHBIAtA+AzgQBQDIBvBAJAMQA+EAgAuQD4NCAAFAPgu4AAkLv+PgoIAMUA+CIgABQD4HOAAJALgA8BAkAxAL4CCAC5AHh/EABcf0AACATAy4MAUAyAZwcBoBgAbw4CQC4AXhsEgGIAPDUIALnr751BACgGwCODAFAMgBcGASAXAG8LAkAxAB4WBIBcADwpCACuPyAABALgMUEAKAbAS4IAUAyAZwQBIBcADwgCQDEAXg8EgNz193QgABQD4N1AACgGwKOBAJALgOcCAaAYAG8FAkAuAF4JBADXHxAAAgHwPiAAFAPgcUAAKAbAy4AAkAuANwEBoBgADwICQO76ew0QAIoB8BQgABQD4B1AAAAQAAAEAAABAEAAABAAAAQAAAEAQAAAEAAABAAAAQBAAAAQAAAEAAABAEAAABAAAAQAAAEAQAAAEAAABABAAAAQAAAEAAABAEAAABAAAAQAAAEAQAAAEAAABAAAAQBAAAAQAAAEAAABAEAAABAAAAQAAAEAQAAAEAAABAAAAQAQAAAEAAABAEAAABAAAAQAAAEAQAAAEAAABAAAAQBAAAAQAAAEAAABAEAAABAAAAQAAAEAQAAAEAAABAAAAQAQAAAEAAABAEAAABAAAAQAAAEAQAAAEAAABAAAAQBAAAAQAAAEAAABAEAAABAAAAQAAAEAQAAAEAAABAAAAQBAAAAEAAABAEAAABAAAAQAAAEAQAAAEAAABACAFd1tv5BGano96wAAAABJRU5ErkJggg=="}};
 FILES['/assets/task-planner.js'] = {t:'text/javascript; charset=utf-8', b:'const plannerMarkup = '+JSON.stringify(plannerMarkup)+';\n'+plannerClient};
 FILES['/assets/task-markdown.js'] = {t:'text/javascript; charset=utf-8', b:markdownBrowser + '\n;\n' + mathPlugin};
+FILES['/assets/nemo-agent.js'] = {t:'text/javascript; charset=utf-8',b:agentClient};
 FILES['/assets/nemo-session.js'] = {t:'text/javascript; charset=utf-8',b:sessionClient};
 FILES['/assets/passkey.js'] = {t:'text/javascript; charset=utf-8',b:passkeyBrowser};
 FILES['/sw.js'] = {t:'text/javascript; charset=utf-8', b:serviceWorker};
@@ -89,7 +92,7 @@ function guestPage() {
 function asset(path){
   const file=FILES[path];
   const body=file.x?Uint8Array.from(atob(file.x),c=>c.charCodeAt(0)):file.b;
-  const revalidate=['/sw.js','/assets/nemo-session.js','/assets/task-planner.js'].includes(path);
+  const revalidate=['/assets/nemo-agent.js','/sw.js','/assets/nemo-session.js','/assets/task-planner.js'].includes(path);
   return new Response(body,{headers:{
     'content-type':file.t,'cache-control':revalidate?'no-cache':'public, max-age=300'
   }});
@@ -102,12 +105,14 @@ async function privatePage(req,env,content){
     'cross-origin-resource-policy':'same-origin',
     'permissions-policy':'camera=(), geolocation=(), payment=(), usb=(), serial=(), microphone=(self)',
     'content-security-policy':(content===chatHtml?"frame-ancestors 'none'":"frame-ancestors 'self'")+"; base-uri 'none'; object-src 'none'"};
+  if(content===agentPage)headers['content-security-policy']="default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'self'; object-src 'none'; base-uri 'none'; form-action 'none'";
   if(!active)headers['content-security-policy']="default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
   return new Response(active?content:loginPage,{headers});
 }
 
 export function registerPages(app){
   app.on('ALL',['/','/index.html'],c=>privatePage(c.req.raw,c.env,chatHtml));
+  app.on('ALL',['/agent','/agent/'],c=>privatePage(c.req.raw,c.env,agentPage));
   app.on('ALL',['/aufgaben','/aufgaben/'],c=>privatePage(c.req.raw,c.env,plannerPage));
   app.on('ALL',['/geteilt','/geteilt/'],guestPage);
   for(const path of Object.keys(FILES))app.get(path,()=>asset(path));

@@ -1,6 +1,16 @@
 # Offene Praxistests
 
-Stand v26.0 · 15. Dezember 2026
+Stand v27.0 · 15. Dezember 2026
+
+## KI-Agent
+
+- [x] Mit lokalem Worker, temporärer D1 und simulierten Diensten den Auftrag ohne geöffneten Tab fortsetzen, Berechtigungen einzeln prüfen, Stopp und Widerruf während einer Antwort testen. Die [Testübersicht](tests/README.md) beschreibt den Umfang.
+- [x] In Chromium zwischen Chat, persönlichem Agenten und Projekt wechseln. Einen älteren Beschluss aus einem mehrseitigen Testverlauf finden. Eine Datei nur in der Vorschau auswählen. Dialogbreite bei 320 Pixeln prüfen.
+- [ ] In der angemeldeten Installation einen dreistufigen Auftrag starten, den Tab schließen und die Zwischenergebnisse später auf einem zweiten Gerät prüfen. Verbrauch und Laufzeiten mit echten NVIDIA-Antworten beobachten.
+- [ ] In einem Testprojekt stündliche Prüfungen einschalten, ein neues offenes Ziel in die Fakten schreiben und den Vorschlag prüfen. Einmalig freigeben, beim nächsten Mal ablehnen. Hintergrundprüfung am Ende deaktivieren.
+- [ ] Arbeitsnotizen nach mehreren Wochen auf ausgelassene und überholte Entscheidungen prüfen. Relevanz der älteren Fundstellen, Suchdauer und D1-Verbrauch bei langen Verläufen messen.
+- [ ] Auf Windows und Android Ordnerauswahl bzw. Dateiauswahl, lange Berechtigungsdialoge, Wechsel zwischen Geräten und Bedienung mit geöffneter Tastatur prüfen.
+- [ ] Vor neuen schreibenden Werkzeugen den Rechteumfang und die Bestätigung jeder folgenreichen Einzelaktion separat prüfen.
 
 ## Persönlicher Assistent
 

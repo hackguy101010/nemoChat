@@ -10,7 +10,7 @@ export function memoryD1(){
         auth:true,
         first:()=>db.prepare(sql).get(...args),
         all:()=>({results:db.prepare(sql).all(...args)}),
-        run:()=>({meta:db.prepare(sql).run(...args)})
+        run:()=>/^\s*SELECT/i.test(sql)?{results:db.prepare(sql).all(...args)}:{meta:db.prepare(sql).run(...args)}
       });
       return {...bind(),bind};
     },

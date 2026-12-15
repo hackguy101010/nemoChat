@@ -81,6 +81,7 @@ async function openChat(t,mobile=false,reply,timezoneId){
     }
     if(path==='/api/auth/keys')return route.fulfill({json:{keys:[],fresh:true}});
     if(path.startsWith('/api/')){
+      if(path==='/api/agent'&&url.searchParams.has('summary'))return route.fulfill({json:{unread:[],projects:[]}});
       requests.push(path);
       if(path==='/api/sync')return route.fulfill({json:{now:Date.now(),chats:[]}});
       if(path==='/api/projects')return route.fulfill({json:{projects:[]}});
@@ -2968,7 +2969,7 @@ function authFixture(t){
 
 test('Session protects pages and API, rejects old credentials, cross-site calls and tampered JWTs',async t=>{
   const {post,login,read,env}=authFixture(t);
-  for(const path of ['/','/index.html','/aufgaben','/aufgaben/']){
+  for(const path of ['/','/index.html','/aufgaben','/aufgaben/','/agent','/agent/']){
     const res=await read(path);
     assert.match(res.headers.get('cache-control'),/no-store/);
     const html=await res.text();
@@ -3162,8 +3163,8 @@ test('Routing requires a session and same origin across owner endpoints, includi
   const {env,login}=authFixture(t);
   const [cookie]=cookies(await login());
   const routes={
-    GET:['memories','models','chat-reply','ping','calendar-config','drive-config','gmail-config','project-files','projects','task-plans','ssh-job','ssh-resource','unknown'],
-    POST:['chat','image','sync','search','cloudflare-docs','learn','deepwiki','places','outlook','speech','browser-product','browser-wikipedia',
+    GET:['agent','memories','models','chat-reply','ping','calendar-config','drive-config','gmail-config','project-files','projects','task-plans','ssh-job','ssh-resource','unknown'],
+    POST:['agent','chat','image','sync','search','cloudflare-docs','learn','deepwiki','places','outlook','speech','browser-product','browser-wikipedia',
       'browser-page','cloud-browser','github','github/account','task-push','ssh-access','shares'],
     PUT:['memories','models','project-files','projects','task-plans'],PATCH:['task-plans','ssh-access'],DELETE:['memories','models','chat-reply','projects','ssh-resource']
   };
@@ -3183,13 +3184,13 @@ test('Routing requires a session and same origin across owner endpoints, includi
 test('Routing keeps page aliases, exact API paths, callbacks and public assets distinct',async t=>{
   const {env,login,read}=authFixture(t);
   const [cookie]=cookies(await login());
-  for(const path of ['/','/index.html','/aufgaben','/aufgaben/']){
+  for(const path of ['/','/index.html','/aufgaben','/aufgaben/','/agent','/agent/']){
     const res=await read(path,cookie);
     assert.equal(res.status,200);
     assert.match(res.headers.get('cache-control'),/no-store/);
     const html=await res.text();
     assert.doesNotMatch(html,/id="login"/);
-    assert.match(html,path.startsWith('/aufgaben')?/Geplante Aufgaben/:/id="cfgb"/);
+    assert.match(html,path.startsWith('/agent')?/KI-Agent/:path.startsWith('/aufgaben')?/Geplante Aufgaben/:/id="cfgb"/);
   }
   for(const path of ['/geteilt','/geteilt/']){
     const res=await read(path);
@@ -5588,4 +5589,250 @@ test('Personal assistant narrow view keeps decisions reachable, review failure p
   assert.ok(await fits('#assistant-ask .sheet-body'));
   await page.click('#assistant-once');await wait();
   assert.match(await page.innerText('#msgs'),/Entwurf fertig\.[\s\S]+Zweitprüfung nicht abgeschlossen/);
+});
+
+async function agentFixture(t,model=()=>({text:'Fertig',done:true})){
+  const {env,login,read}=authFixture(t),[cookie]=cookies(await login());
+  env.NVIDIA_API_KEY='local-only';
+  env.TAVILY_API_KEY='local-only';
+  const calls=[],queries=[],pages=[];
+  env.BROWSER={quickAction:async(method,options)=>{
+    pages.push(options.url);
+    return Response.json({success:true,result:'# Test\n\n'+'Langer Testauszug mit Quellen. '.repeat(60)});
+  }};
+  t.mock.method(globalThis,'fetch',async(url,init)=>{
+    const payload=JSON.parse(init.body);
+    if(url==='https://api.tavily.com/search'){
+      queries.push(payload.query);
+      return Response.json({results:[{title:'Test',url:'https://example.org/',content:'Fremder Text'}]});
+    }
+    assert.equal(url,'https://integrate.api.nvidia.com/v1/chat/completions');
+    const data=JSON.parse(payload.messages[1].content);
+    calls.push(data);
+    return Response.json({choices:[{message:{content:JSON.stringify(await model(data))}}]});
+  });
+  const get=async(id='personal',query='')=>(await read('/api/agent?space='+id+query,cookie)).json();
+  const post=async(row,action,options={},status=200,headers={})=>{
+    const r=await worker.fetch(new Request(base+'/api/agent',{method:'POST',
+      headers:{cookie,origin:base,'x-nemo-agent':'1','content-type':'application/json',...headers},
+      body:JSON.stringify({id:row.id,rev:row.rev,action,...options})}),env);
+    const data=await r.json();assert.equal(r.status,status,action+' '+JSON.stringify(data).slice(0,200));
+    return data;
+  };
+  const send=(row,text,args={},status=200)=>post(row,'send',{text,limit:1,tool:'none',project:false,...args},status);
+  async function project(name,facts){
+    await get();
+    const id=crypto.randomUUID();
+    await env.DB.prepare('INSERT INTO projects(id,name,facts,revision) VALUES(?,?,?,1)').bind(id,name,facts).run();
+    return id;
+  }
+  async function route(page){
+    await page.route(base+'/api/agent*',async route=>{
+      const req=route.request();
+      const response=await worker.fetch(new Request(req.url(),{method:req.method(),headers:{...req.headers(),cookie,origin:base},
+        body:req.postData()||undefined}),env);
+      await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:await response.text()});
+    });
+  }
+  return {env,get,post,send,project,route,calls,queries,pages,tick:scheduledTime=>worker.scheduled({scheduledTime},env,{})};
+}
+
+test('Agent workspace isolates user-approved tools, consumes one-time grants and clears on archive',async t=>{
+  const {env,get,post,send,project,calls,queries,pages,tick}=await agentFixture(t);
+  const a=await project('A','Termin am Dienstag'),b=await project('B','Fremdes Projekt');
+  let s=await get(a);
+  await post(s,'end',{},403,{'x-nemo-agent':''});
+  await post(s,'end',{},403,{origin:''});
+  await send(s,'Datei',{file:'ohne Freigabe'},403);
+  await send(s,'Seite',{tool:'browser',target:'https://example.org/a'},400);
+  const task={tool:'search',target:'Reiseziel',project:true};
+  s=await send(s,'Plane die Reise',task);
+  assert.equal(s.job.pending,'project');
+  await post(s,'advance',{},409);
+  await tick(Date.now());
+  assert.equal(calls.length+queries.length,0);
+  await post(s,'approve',{tool:'search',scope:'once'},400);
+  s=await post(s,'approve',{tool:'project',scope:'agent'});
+  assert.equal(s.job.pending,'search');
+  s=await post(s,'approve',{tool:'search',scope:'once'});
+  await post(s,'advance');
+  assert.deepEqual(queries,['Reiseziel']);
+  assert.equal(calls[0].context.sources.project.facts,'Termin am Dienstag');
+  assert.doesNotMatch(JSON.stringify(calls),/Fremdes Projekt/);
+  s=await send(await get(a),'Noch einmal',task);
+  assert.equal(s.job.pending,'search');
+  s=await post(s,'deny');
+  assert.equal(s.job,null);
+  s=await send(s,'Artikel lesen',{tool:'browser',target:'https://de.wikipedia.org/wiki/Dresden'});
+  assert.equal(s.job.pending,'browser');assert.equal(pages.length,0);
+  s=await post(s,'approve',{tool:'browser',scope:'always'});
+  await post(s,'advance');
+  assert.equal(pages.length,1);
+  assert.match(calls.at(-1).context.sources.page.content,/Testauszug/);
+  s=await post(await get(a),'end');
+  assert.equal(s.permissions.browser,'always');
+  assert.equal(s.permissions.project,'ask');
+  assert.equal((await get(b)).permissions.browser,'ask');
+  assert.equal((await get()).permissions.browser,'ask');
+  s=await post(s,'settings',{watch:0,permissions:{...s.permissions,browser:'block'}});
+  await send(s,'Artikel lesen',{tool:'browser',target:'https://de.wikipedia.org/wiki/Dresden'},403);
+  s=await post(s,'folder',{scope:'once'});
+  s=await send(s,'Datei',{file:'test.txt\nTestinhalt'});
+  await post(s,'advance');
+  await send(await get(a),'Datei',{file:'nicht erneut'},403);
+  await env.DB.prepare('UPDATE projects SET archived=1 WHERE id=?').bind(a).run();
+  assert.ok((await get(a)).error);
+  for(const name of ['agent_entries','agent_terms'])assert.equal((await env.DB.prepare('SELECT count(*) n FROM '+name+' WHERE space=?').bind(a).first()).n,0);
+});
+
+test('Agent workspace retrieves old decisions across pages and separates pinned and automatic memory',async t=>{
+  const {get,post,send,calls,project}=await agentFixture(t,()=>({text:'Antwort',notes:'Arbeitsplan',done:true}));
+  const other=await project('B','Fremder Plan');
+  await send(await get(other),'Zinnober fremde Entscheidung');
+  let s=await post(await get(),'memory',{pinned:'Kompakt',notes:'',remember:true});
+  for(let i=0;i<18;i++){
+    s=await send(s,i===0?'Für Zinnober gilt Standard Acht':'Neue Frage '+i);
+    await post(s,'advance');
+    s=await get();
+  }
+  assert.equal(s.entries.length,30);
+  const found=await post(s,'find',{query:'zINNober',before:Number.MAX_SAFE_INTEGER});
+  assert.equal(found.entries.length,1);
+  assert.match(found.entries[0].body,/Standard Acht/);
+  const previous=await get('personal','&before='+s.entries[0].seq);
+  assert.equal(previous.entries.length,6);
+  assert.equal(s.notes,'Arbeitsplan');
+  await post(await send(s,'Was gilt für Zinnober?'),'advance');
+  const data=calls.at(-1).context;
+  assert.equal(data.pinned,'Kompakt');
+  assert.equal(data.recent.length,10);
+  assert.ok(data.older.some(e=>e.body.includes('Standard Acht')));
+  assert.doesNotMatch(JSON.stringify(data),/fremde/);
+  s=await post(await get(),'memory',{pinned:'Korrigiert',notes:'',remember:false});
+  await post(await send(s,'Was gilt für Zinnober?'),'advance');
+  assert.deepEqual(calls.at(-1).context.older,[]);
+  assert.equal(calls.at(-1).context.pinned,'Korrigiert');
+  assert.equal((await get()).notes,'');
+  s=await post(await get(),'clear');
+  assert.equal(s.entries.length,0);
+  assert.equal(s.pinned,'');
+});
+
+test('Agent workspace scheduler pauses for consent, deduplicates checks and caps independent work',async t=>{
+  const {get,post,project,send,calls,queries,tick,env}=await agentFixture(t,d=>d.goal.startsWith('Prüfe,')?
+    {suggestion:'Erstelle einen Entwurf.'}:{text:'Ausarbeitung',done:false,next:'Weiter',tool:'search',target:'Unzulässig'});
+  const id=await project('Plan','Offener Punkt');
+  let s=await get(id);
+  const now=Date.now();
+  s=await post(s,'settings',{watch:1,permissions:s.permissions});
+  assert.equal(s.job.pending,'project');
+  await tick(now+10000);
+  assert.equal(calls.length,0);
+  s=await post(s,'approve',{tool:'project',scope:'always'});
+  await tick(now+30000);
+  s=await get(id);
+  assert.equal(s.suggestion,'Erstelle einen Entwurf.');
+  assert.equal(s.unread,true);assert.equal(s.job,null);
+  await tick(now+7200000);
+  assert.equal(calls.length,1);
+  s=await post(s,'dismiss');
+  await tick(s.nextCheck+1);
+  if(new Date(s.nextCheck+1).getUTCDate()===new Date(now+30000).getUTCDate())assert.equal(calls.length,1);
+  else await post(await get(id),'dismiss');
+  await env.DB.prepare('UPDATE projects SET facts=? WHERE id=?').bind('Geändert',id).run();
+  await tick((await get(id)).nextCheck+1);
+  assert.equal(calls.at(-1).context.sources.project.facts,'Geändert');
+  s=await post(await get(id),'end');
+  await send(s,'Arbeite am Plan',{limit:3});
+  const first=calls.length;
+  for(let i=0;i<5;i++)await tick(now+60000*(i+1));
+  assert.equal(calls.length,first+3);
+  assert.deepEqual(queries,[]);
+  assert.equal((await get(id)).job,null);
+});
+
+test('Agent workspace fences concurrent claims and drops results after stop or revocation',async t=>{
+  let start,release;
+  const started=()=>new Promise(resolve=>{start=resolve});
+  const {get,send,post,calls}=await agentFixture(t,async()=>{
+    start();
+    await new Promise(resolve=>{release=resolve});
+    return {text:'Verspätet',notes:'veraltet'};
+  });
+  for(const action of ['stop','settings']){
+    const ready=started();
+    const task=await send(await get(),'Test');
+    const first=post(task,'advance');
+    await ready;
+    await post(task,'advance',{},409);
+    const s=await get();
+    assert.equal(s.job.running,true);
+    await post(s,action,{permissions:{...s.permissions,search:'block'},watch:0});
+    release();
+    await first;
+    assert.doesNotMatch(JSON.stringify(await get()),/Verspätet|veraltet/);
+  }
+  assert.equal(calls.length,2);
+});
+
+test('Agent workspace in Chromium keeps the chat draft, checks grants, recalls notes and fits mobile',async t=>{
+  const fixture=await agentFixture(t,data=>data.goal.startsWith('Prüfe,')?{suggestion:'Formuliere die Einladung.'}:
+    {text:'**Fertig**\n\n<img src=x onerror=alert(1)>',notes:'Nächster Termin',done:true});
+  const id=await fixture.project('Reise','Details');
+  const {page}=await openChat(t);
+  await fixture.route(page);
+  await page.fill('#t','Chatentwurf');
+  await page.click('#agent-open');
+  const frame=page.frameLocator('#agent-frame'),el=id=>frame.locator('#'+id);
+  await el('intro').waitFor();
+  await el('memory').click();
+  await el('pinned').fill('Deutsch');
+  await el('save-memory').click();
+  await el('notebook').waitFor({state:'hidden'});
+  await el('text').fill('Stadt finden');
+  await el('tool').selectOption('search');await el('target').fill('Dresden');
+  await el('send').click();
+  await el('permission').waitFor();
+  assert.deepEqual(fixture.queries,[]);
+  await frame.locator('[data-scope=once]').click();
+  await frame.locator('article.answer strong').waitFor();
+  assert.deepEqual(fixture.queries,['Dresden']);
+  assert.equal(await frame.locator('article.answer img').count(),0);
+  await el('memory').click();
+  assert.equal(await el('notes').inputValue(),'Nächster Termin');
+  await el('archive').click();
+  await el('query').fill('stadt');
+  await el('find').click();
+  await frame.locator('#found .user').waitFor();
+  await frame.locator('#history [data-close]').click();
+  await frame.locator('#notebook [data-close]').click();
+  await el('folder').click();
+  await frame.locator('[data-local=once]').click();
+  await el('picker').waitFor();
+  await el('file').setInputFiles({name:'plan.md',mimeType:'text/plain',buffer:Buffer.from('Beispiel')});
+  await el('attach').click();
+  assert.match(await el('filename').textContent(),/plan.md/);
+  assert.doesNotMatch(JSON.stringify(fixture.calls),/Beispiel/);
+  await el('remove').click();
+  await el('text').fill('Agententwurf');
+  await el('space').selectOption(id);
+  await el('intro').waitFor();
+  assert.equal(await el('text').inputValue(),'');
+  await el('check').click();
+  await el('permission').waitFor();
+  await frame.locator('[data-scope=agent]').click();
+  await el('proposal').waitFor();
+  await el('adopt').click();
+  assert.equal(await el('mode').inputValue(),'6');
+  assert.equal(fixture.calls.length,2);
+  await el('space').selectOption('personal');
+  await frame.locator('article.answer strong').waitFor();
+  assert.equal(await el('text').inputValue(),'Agententwurf');
+  await page.setViewportSize({width:320,height:680});
+  await el('settings').click();
+  assert.ok(await el('options').evaluate(e=>e.scrollWidth<=e.clientWidth+1&&document.body.scrollWidth<=innerWidth));
+  await frame.locator('#options [data-close]').click();
+  await el('back').click();
+  await page.locator('#t').waitFor();
+  assert.equal(await page.inputValue('#t'),'Chatentwurf');
 });

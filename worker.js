@@ -8,6 +8,7 @@ import { finishGitHub } from './github-account.js';
 import { chatShares } from './shares.js';
 import { helperSshCommands } from './ssh-commands.js';
 import { receiveSshReport } from './ssh-resource.js';
+import { runAgents } from './agent.js';
 import { runScheduledTasks } from './task-runner.js';
 import { sendTaskNotifications } from './task-push.js';
 
@@ -42,8 +43,12 @@ app.onError((error,c)=>{
 export default {
   fetch:app.fetch,
   async scheduled(controller, env) {
-    await runScheduledTasks(env, controller.scheduledTime);
-    await sendTaskNotifications(env.DB);
-    if(new Date(controller.scheduledTime).getUTCMinutes()===0)await cleanAuth(env);
+    const tick=controller.scheduledTime;
+    const outcomes=await Promise.allSettled([runAgents(env,tick),(async()=>{
+      await runScheduledTasks(env,tick);
+      await sendTaskNotifications(env.DB);
+      if(new Date(tick).getUTCMinutes()===0)await cleanAuth(env);
+    })()]);
+    for(const outcome of outcomes)if(outcome.status==='rejected')throw outcome.reason;
   }
 };

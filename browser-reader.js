@@ -14,7 +14,7 @@ const pagePaths = new Map([
   ['www.idealo.de', /^\/preisvergleich\/OffersOfProduct\/.+/i]
 ]);
 
-function articleUrl(value) {
+export function articleUrl(value) {
   if (typeof value !== 'string' || value.length > 2400) return null;
   try {
     const url = new URL(value);

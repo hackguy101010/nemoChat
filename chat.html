@@ -729,6 +729,12 @@ button.p:hover{filter:brightness(1.09)}
 #model-data summary{cursor:pointer;color:var(--accent);font-size:13px;margin-top:8px}
 #model-data small{overflow-wrap:anywhere}
 #speech-bar [hidden]{display:none}
+#agent-open{display:flex;align-items:center;gap:8px;margin:0 8px 6px;padding:8px;font-size:14px;border:0;text-align:left;background:transparent}
+#agent-open .ui-icon{color:var(--accent)}
+#agent-open:hover,#agent-open[aria-pressed=true]{color:var(--accent);background:var(--wash)}
+#agent-badge{margin-left:auto;background:var(--accent);color:var(--on);border-radius:20px;padding:1px 8px;font-size:12px}
+#agent-frame{flex:1;min-width:0;height:100%;border:0}
+#app.agent-visible main,#agent-frame[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -882,12 +888,13 @@ button.p:hover{filter:brightness(1.09)}
 <div id="app">
 <aside id="side">
   <header><button id="close-sidebar" type="button" aria-label="Chatliste schließen"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-x"/></svg></button><h1>Nemo Chat</h1><button id="nw" class="p"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-plus"/></svg>Neuer Chat</button></header>
+  <button type="button" id="agent-open" aria-pressed="false"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v4m-7 0h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Zm3 5v2m8-2v2m-6 3h4"/></svg>KI-Agent<span id="agent-badge" hidden>Neu</span></button>
   <a class="task-link" href="/aufgaben" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-clock"/></svg>Geplante Aufgaben</a>
   <button type="button" id="new-project"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-folder"/></svg>Neues Projekt</button>
   <div id="list"></div>
   <footer>
     <button id="cfgb" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-settings"/></svg>Einstellungen</button>
-    <span class="ver">v26.0</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
+    <span class="ver">v27.0</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
   </footer>
 </aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
@@ -3165,6 +3172,7 @@ $('#msgs').onclick=async e=>{
 };
 const composerDrafts=new Map();
 function switchChat(id){
+  if(document.querySelector("#app.agent-visible"))showAgent(false);
   linkedProject=null;
   if(id!==curId){
     cloudWindow.leave();
@@ -3445,6 +3453,44 @@ function toggleChatList(){
 }
 function dismissChatDrawer(){sidebar.classList.remove('open');panelLayout()}
 $('#menu').onclick=toggleChatList;
+let agentFrame;
+function showAgent(open){
+  if(open){
+    closePreview(false);
+    if(!agentFrame){
+      agentFrame=document.createElement('iframe');
+      agentFrame.id='agent-frame';agentFrame.title='KI-Agent';agentFrame.src='/agent';
+      $('main').before(agentFrame);
+    }else agentFrame.contentWindow.postMessage('agent-refresh',location.origin);
+  }
+  if(agentFrame)agentFrame.hidden=!open;
+  app.classList.toggle('agent-visible',open);
+  $('#agent-open').setAttribute('aria-pressed',String(open));
+  if(!open&&location.hash==='#agent')history.replaceState(null,'',location.pathname+location.search);
+  dismissChatDrawer();
+  (open?agentFrame:$('#menu')).focus();
+}
+$('#agent-open').onclick=()=>{if(location.hash!=='#agent')location.hash='agent';else showAgent(true)};
+addEventListener('hashchange',()=>showAgent(location.hash==='#agent'));
+async function agentBadge(){
+  if(document.hidden)return;
+  try{
+    const r=await nemoFetch('/api/agent?summary=1');
+    if(r.ok)$('#agent-badge').hidden=!(await r.json()).unread?.length;
+  }catch{}
+}
+addEventListener('message',event=>{
+  if(!agentFrame||event.source!==agentFrame.contentWindow||event.origin!==location.origin)return;
+  if(event.data==='agent-seen')return void agentBadge();
+  if(agentFrame.hidden)return;
+  if(event.data==='agent-back')showAgent(false);
+  if(event.data==='agent-menu')toggleChatList();
+  if(event.data==='agent-touch'&&sidebar.classList.contains('open'))dismissChatDrawer();
+});
+addEventListener('visibilitychange',agentBadge);
+setInterval(agentBadge,60000);
+void agentBadge();
+if(location.hash==='#agent')showAgent(true);
 $('#close-sidebar').onclick=()=>{dismissChatDrawer();$('#menu').focus()};
 $('main').addEventListener('click',e=>{if(sidebar.classList.contains('open')&&!e.target.closest('#menu'))dismissChatDrawer()});
 window.addEventListener('resize',panelLayout);
