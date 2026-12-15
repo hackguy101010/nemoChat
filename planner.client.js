@@ -159,6 +159,7 @@ for(const name of new Set([browserZone,'UTC','Europe/Berlin',...zones])){
 }
 let historyPlan=null, historyVersion=0, olderBefore=null, linkedRun=null, refreshTimer;
 const projectId=linkParams.get('project'),plannerUrl='/aufgaben'+(projectId!==null?'?'+new URLSearchParams({project:projectId}):'');
+let contextProjects=[];
 let startNew=linkParams.get('new')==='1';
 if(projectId!==null){
   $('new-plan').disabled=true;
@@ -169,9 +170,49 @@ const requestedRun=Number(linkParams.get('run'));
 function runTime(at,zone){
   return new Intl.DateTimeFormat('de-DE',{timeZone:zone,dateStyle:'medium',timeStyle:'short'}).format(at);
 }
+const contextSource=plan=>plan.contextSource??plan.projectId??'none';
+function contextLabel(plan){
+  const source=contextSource(plan);
+  if(source==='none')return '';
+  if(source==='all')return ' · Zugriff auf alle Chats';
+  const name=contextProjects.find(p=>p.id===source)?.name;
+  return ' · Quelle '+(name||'nicht mehr verfügbar');
+}
+function updateContext(){
+  const allowed=$('use-context').checked,select=$('context-source');
+  $('context-fields').hidden=!allowed;
+  select.required=allowed;
+  select.disabled=!allowed;
+  const project=contextProjects.find(p=>p.id===select.value);
+  const scope=select.value==='all'
+    ?'Nemo durchsucht alle synchronisierten Chats einschließlich Projektchats nach passenden Textstellen. Projektdateien bleiben außen vor.'
+    :project?'Nemo nutzt die Fakten und Dateiauszüge dieses Projekts. '+(project.shareHistory
+      ?'Auch synchronisierte Projektchats sind freigegeben.'
+      :'Für Chattexte aktiviere im Projekt „Auszüge aus anderen Projektchats mitverwenden“.')
+    :'Wähle ein Projekt oder alle Chats.';
+  $('context-help').textContent=!allowed?'Diese Aufgabe hat keinen Zugriff auf Projekte oder Chats.':
+    scope+(select.value?' Bei jedem KI-Lauf gehen ausgewählte Inhalte über Cloudflare an NVIDIA, auch für aktivierte Subagenten.':'');
+}
+function setContext(source,preferred){
+  const select=$('context-source');
+  select.replaceChildren(new Option('Quelle auswählen …',''));
+  if(contextProjects.length){
+    const projects=document.createElement('optgroup');projects.label='Ein Projekt';
+    for(const p of contextProjects)projects.append(new Option(p.name,p.id));
+    select.append(projects);
+  }
+  select.append(new Option('Alle Chats','all'));
+  $('use-context').checked=source!=='none';
+  select.value=source==='none'?preferred||'':source;
+  if(select.selectedIndex<0)select.value='';
+  updateContext();
+  if(source&&source!=='none'&&!select.value)$('context-help').textContent='Das Projekt ist nicht mehr verfügbar. Wähle eine andere Quelle oder schalte den Zugriff aus.';
+}
+$('use-context').onchange=updateContext;
+$('context-source').onchange=updateContext;
 function planDetails(plan){
   if(plan.background)return 'Einmaliger Hintergrundauftrag';
-  const schedule=scheduleLabel(plan.days,plan.time,plan.zone)+(plan.useAgents?' · Subagenten bei Bedarf':'');
+  const schedule=scheduleLabel(plan.days,plan.time,plan.zone)+(plan.useAgents?' · Subagenten bei Bedarf':'')+contextLabel(plan);
   if(!plan.enabled)return schedule;
   return schedule+(plan.nextAt?' · Nächster Termin '+runTime(plan.nextAt,plan.zone):'');
 }
@@ -332,7 +373,7 @@ function openHistory(plan,run=null){
   $('content').scrollTop=0;linkedRun=run;$('push-panel').hidden=true;
   historyPlan=plan;olderBefore=null;++loadVersion;
   $('overview').hidden=true;$('new-plan').hidden=true;$('history').hidden=false;
-  $('history-task').textContent=plan.task;$('history-schedule').textContent=plan.background?planDetails(plan):scheduleLabel(plan.days,plan.time,plan.zone);
+  $('history-task').textContent=plan.task;$('history-schedule').textContent=planDetails(plan);
   $('remove-background').hidden=!plan.background;
   $('runs').replaceChildren();$('history-empty').hidden=true;$('older').hidden=true;$('history-title').focus();loadRuns();
 }
@@ -378,6 +419,7 @@ function review(values,note=''){
   $('task').value=values.task||'';$('time').value=values.time||'';$('zone').value=values.zone||browserZone;
   for(const box of $('days').querySelectorAll('input'))box.checked=values.days.includes(Number(box.value));
   $('remove').hidden=!draft.revision;$('enabled').checked=values.enabled===true;$('use-agents').checked=values.useAgents===true;
+  setContext(draft.revision?contextSource(draft):'none',draft.projectId);
   preview();status(note);
   if(!values.task||values.time)$('task').focus();else $('time').focus();
 }
@@ -386,8 +428,12 @@ async function refresh(message=''){
   $('refresh').disabled=true;
   if(!draft)status('Zeitpläne werden geladen …');
   try{
-    const {plans,project}=await request('/api/task-plans'+(projectId!==null?'?'+new URLSearchParams({project:projectId}):''));
+    const {plans,project,contextProjects:sources}=await request('/api/task-plans'+(projectId!==null?'?'+new URLSearchParams({project:projectId}):''));
     if(version!==loadVersion)return;
+    contextProjects=sources??(project?[{...project,id:projectId}]:[]);
+    if(draft&&!$('review-form').hidden){
+      setContext($('use-context').checked?$('context-source').value:'none',draft.projectId);
+    }
     if(project){
       $('project-scope').hidden=false;$('project-scope').textContent='Projekt: '+project.name;
       $('new-plan').disabled=false;
@@ -521,18 +567,20 @@ async function saveOrRemove(remove){
     const days=selectedDays(),zone=knownZone($('zone').value);
     if(!days.length){status('Wähle mindestens einen Wochentag.',true);$('days').querySelector('input').focus();return}
     if(!zone){status('Gib eine gültige Zeitzone an, zum Beispiel Europe/Berlin.',true);$('zone').focus();return}
+    data.contextSource=$('use-context').checked?$('context-source').value:'none';
+    if(!data.contextSource){status('Wähle eine Quelle für diese Aufgabe.',true);$('context-source').focus();return}
     Object.assign(data,{projectId:draft.projectId??null,task:$('task').value.trim(),days,time:$('time').value,zone,enabled:$('enabled').checked,useAgents:$('use-agents').checked});
     if(!data.task){status('Gib einen Auftrag ein.',true);$('task').focus();return}
   }
   writing=true;$('close-planner').disabled=true;
-  const inputs=[...$('review-form').querySelectorAll('button,input,textarea')];
+  const inputs=[...$('review-form').querySelectorAll('button,input,textarea,select')];
   for(const input of inputs)input.disabled=true;
   status(remove?'Zeitplan wird gelöscht …':'Zeitplan wird gespeichert …');
   try{
     await request('/api/task-plans',remove?'DELETE':'PUT',data);
     changed?.();closeEditor();await refresh(remove?'Zeitplan gelöscht.':data.enabled?'Zeitplan gespeichert und aktiv.':'Zeitplan gespeichert und inaktiv.');
   }catch(e){status(e.message,true)}
-  finally{writing=false;$('close-planner').disabled=pendingWrites>0;for(const input of inputs)input.disabled=false}
+  finally{writing=false;$('close-planner').disabled=pendingWrites>0;for(const input of inputs)input.disabled=false;if(draft)updateContext()}
 }
 $('review-form').onsubmit=e=>{e.preventDefault();saveOrRemove(false)};
 $('remove').onclick=()=>saveOrRemove(true);

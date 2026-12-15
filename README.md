@@ -17,6 +17,8 @@ Unter **Einstellungen → Verbindung & Limits → Passkey hinzufügen** kannst d
 - Für eigenständige Recherchen mit Zeitplaner-Eintrag gibt es weiterhin **Plus → Im Hintergrund bearbeiten**. Für manuell gewählte Werkzeuge wie **Plus → Bild erzeugen**, Anhänge und Python den Tab geöffnet lassen.
 - Unter **Einstellungen → Tools** lassen sich **Automatische Tool-Aufrufe** und **SSH-Rechner verwenden** getrennt schalten. Mit **Speichern** bestätigen. **SSH-Rechner einrichten** öffnet dieselben Optionen wie **Plus → SSH-Rechner**. Änderungen der Kopplung und Freigaben gelten direkt im SSH-Dialog. [Tools und SSH](ROADMAP.md#tools--v235)
 
+- Öffne **Geplante Aufgaben** und bearbeite eine Aufgabe. Aktiviere unter der Subagenten-Option **Zugriff auf Projekt oder Chats erlauben**. Wähle ein Projekt oder **Alle Chats** und speichere den Zeitplan. Bei neuen Aufgaben ist der Zugriff aus. [Quellen und Datenschutz](ROADMAP.md#projekt--und-chatzugriff-pro-aufgabe--v2310)
+
 - Unter **Plus → Wetter & Verkehr** z. B. **Beides**, `Dresden` und `Leipzig` wählen. **Abrufen** zeigt die Vorhersage und Meldungen zu deutschen Autobahnen. **Briefing planen** öffnet den Zeitplan zur Prüfung.
 - Unter **Einstellungen → Stimmen** auf die aktuelle Stimme tippen, nach Name, Sprache oder Anbieter suchen und eine Hörprobe abspielen. Mit **Übernehmen → Speichern** die Auswahl für Chats und Berichte auf diesem Gerät sichern.
 - Unter einer Antwort oder im Bericht **Vorlesen** wählen. Das Fenster erklärt, wo der Text verarbeitet wird. Wer **Beim nächsten Mal nicht mehr anzeigen** ankreuzt und das Vorlesen bestätigt, kann den Hinweis unter **Einstellungen → Stimmen** wieder einschalten. [Hinweis und Stimmenauswahl](ROADMAP.md#vorlesehinweis--v234)

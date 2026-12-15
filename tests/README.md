@@ -66,3 +66,5 @@ Mit `node --test --test-name-pattern='Speech notice' tests/browser.test.mjs` den
 ## Einstellungen für Tools
 
 Mit `node --test --test-name-pattern='SSH settings|Nemo dialogs' tests/browser.test.mjs` den Zugriff über beide Menüs, die beiden unabhängigen Schalter, das Neuladen und die Tastaturbedienung prüfen. Der Test verwendet eine lokale SSH-Simulation.
+
+Mit `node --test --test-name-pattern='Task planner|Project planner|Routing runs' tests/browser.test.mjs` werden der Zugriffsschalter im Dialog und auf der eigenen Aufgabenseite, die Migration der bisherigen Tabellen und die gesendeten Modellinhalte in der lokalen Worker-Laufzeit geprüft. Der Test deckt Hauptmodell, Subagenten, Quellenwechsel, Widerruf, nicht verfügbare Projekte und ältere Chatnachrichten ab.

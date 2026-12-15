@@ -406,6 +406,66 @@ async function mockPlans(page,plans){
   });
 }
 
+for(const mobile of [false,true]){
+  test('Task planner remembers and revokes task-specific chat context '+(mobile?'on mobile':'on desktop'),async t=>{
+    const {page}=await openChat(t,mobile);
+    if(mobile)await page.setViewportSize({width:320,height:640});
+    const contextProjects=[{id:'one',name:'Reise <Berlin>',shareHistory:true},{id:'two',name:'Langes Projekt '.repeat(5)}];
+    const plans=[];
+    await page.route(base+'/api/task-plans**',r=>{
+      if(r.request().method()==='PUT'){
+        const data=r.request().postDataJSON();
+        plans[0]={...data,revision:data.revision+1};
+      }
+      return r.fulfill({json:{plans,contextProjects}});
+    });
+    if(mobile)await page.goto(base+'/aufgaben');
+    else await page.click('.task-link');
+    await page.locator('#overview #empty').waitFor();
+    await page.click('#new-plan');
+    await page.click('#manual');
+    await page.fill('#task','Welche Termine sind offen?');
+    await page.fill('#time','07:00');
+    await page.fill('#zone','Europe/Berlin');
+    assert.equal(await page.isChecked('#use-context'),false);
+    assert.equal(await page.isVisible('#context-source'),false);
+    await page.check('#use-context');
+    assert.equal(await page.inputValue('#context-source'),'');
+    const save=page.locator('#review-form #save');
+    await save.click();
+    assert.equal(plans.length,0);
+    await page.selectOption('#context-source','two');
+    assert.match(await page.textContent('#context-help'),/aktiviere im Projekt/);
+    await page.selectOption('#context-source','one');
+    await page.check('#use-agents');
+    assert.match(await page.textContent('#context-help'),/Projektchats sind freigegeben/);
+    assert.ok(await page.locator('#review-form').evaluate(el=>el.scrollWidth<=el.clientWidth));
+    await save.click();
+    await page.getByText(/Quelle Reise <Berlin>/).waitFor();
+    assert.equal(plans[0].contextSource,'one');
+    assert.equal(plans[0].projectId,null);
+    await page.click('#plans .plan');
+    assert.equal(await page.inputValue('#context-source'),'one');
+    await page.selectOption('#context-source','all');
+    assert.match(await page.textContent('#context-help'),/alle synchronisierten Chats/);
+    await save.click();
+    await page.getByText(/Zugriff auf alle Chats/).waitFor();
+    assert.equal(plans[0].contextSource,'all');
+    await page.click('#plans .plan');
+    assert.equal(await page.inputValue('#context-source'),'all');
+    await page.uncheck('#use-context');
+    await save.click();
+    await page.waitForSelector('#plans .plan');
+    assert.equal(plans[0].contextSource,'none');
+    assert.equal(plans[0].useAgents,true);
+    assert.doesNotMatch(await page.innerText('#plans'),/Zugriff auf alle Chats|Quelle Reise/);
+    await page.click('#new-plan');
+    await page.click('#manual');
+    assert.equal(await page.isChecked('#use-context'),false);
+    assert.equal(await page.isChecked('#use-agents'),false);
+  });
+}
+
 test('Project planner saves a schedule and opens results over an untouched project draft',async t=>{
   const page=await dialogChat(t,true),plans=[];
   await mockPlans(page,plans);
@@ -417,6 +477,9 @@ test('Project planner saves a schedule and opens results over an untouched proje
   await page.tap('#manual');
   await page.fill('#time','08:00');
   await page.fill('#zone','Europe/Berlin');
+  assert.equal(await page.isChecked('#use-context'),false);
+  await page.check('#use-context');
+  assert.equal(await page.inputValue('#context-source'),'one');
   await page.check('#enabled');
   assert.ok(await page.locator('#planner-dialog #content').evaluate(el=>el.scrollWidth<=el.clientWidth));
   await page.tap('#planner-dialog #save');
@@ -787,6 +850,44 @@ test('Background job details open in the planner without leaving the active chat
   assert.ok(await page.isVisible('.job-status'));
   assert.equal(await page.inputValue('#t'),'Weiterer Auftrag');
   assert.equal(page.url(),base+'/');
+});
+
+test('Task planner upgrades existing schedules without granting additional access',async t=>{
+  const {login,read,env}=authFixture(t);
+  const [cookie]=cookies(await login());
+  const db=env.DB;
+  assert.equal((await read('/api/projects',cookie)).status,200);
+  const project=crypto.randomUUID();
+  db.prepare("INSERT INTO projects(id,name,facts,revision) VALUES(?,'Reise','Details',1)").bind(project).run();
+  db.prepare(`CREATE TABLE task_plans (id TEXT PRIMARY KEY,task TEXT,days_mask INTEGER,local_time TEXT,time_zone TEXT,
+    revision INTEGER,updated_at INTEGER,enabled INTEGER,next_at INTEGER,project_id TEXT,use_agents INTEGER,chat_context TEXT)`).run();
+  db.prepare(`CREATE TABLE task_runs (id INTEGER PRIMARY KEY,plan_id TEXT,revision INTEGER,task TEXT,zone TEXT,
+    scheduled_at INTEGER,state TEXT,available_at INTEGER,attempts INTEGER,token TEXT,result TEXT,sources TEXT,error TEXT,finished_at INTEGER)`).run();
+  const insert=db.prepare("INSERT INTO task_plans VALUES(?, 'Bericht',1,'09:00','UTC',4,0,0,NULL,?,1,NULL)");
+  const general=crypto.randomUUID(),owned=crypto.randomUUID();
+  insert.bind(general,null).run();
+  insert.bind(owned,project).run();
+  const response=await read('/api/task-plans',cookie);
+  assert.equal(response.status,200);
+  const {plans}=await response.json();
+  assert.equal(plans.find(p=>p.id===general).contextSource,'none');
+  const existing=plans.find(p=>p.id===owned);
+  assert.equal(existing.contextSource,project);
+  assert.equal(existing.useAgents,true);
+  assert.equal(existing.revision,4);
+  assert.ok(db.prepare('PRAGMA table_info(task_runs)').all().results.some(c=>c.name==='context_source'));
+  const save=body=>worker.fetch(new Request(base+'/api/task-plans',{method:'PUT',body:JSON.stringify(body),
+    headers:{cookie,origin:base,'content-type':'application/json','x-nemo-auth':'1'}}),env);
+  const updated=await save({...existing,contextSource:'none'});
+  assert.equal(updated.status,200);
+  const {plan}=await updated.json();
+  assert.equal(plan.contextSource,'none');
+  assert.equal(plan.projectId,project);
+  const stale=await save({...existing,contextSource:'all'});
+  assert.equal(stale.status,409);
+  const {contextSource,...oldClient}=plan;
+  const legacySave=await save({...oldClient,task:'Neu'});
+  assert.equal((await legacySave.json()).plan.contextSource,'none');
 });
 
 test('Standalone planner keeps notification links and confirms deletions inside Nemo',async t=>{

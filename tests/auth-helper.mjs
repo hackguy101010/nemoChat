@@ -14,7 +14,7 @@ export function memoryD1(){
       });
       return {...bind(),bind};
     },
-    batch(statements){
+    async batch(statements){
       db.exec('BEGIN');
       try{
         const results=statements.map(stmt=>stmt.run());

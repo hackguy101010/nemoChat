@@ -1,6 +1,12 @@
 # Offene Praxistests
 
-Stand v23.9 · 15. Dezember 2026
+Stand v23.10 · 15. Dezember 2026
+
+## Quellen für geplante Aufgaben
+
+- [x] Projekt, alle Chats und Entzug der Freigabe in Chromium auf Desktop und Mobilgerätegröße geprüft. Bestehende Projektzeitpläne und die Migration beider Tabellen mit einer alten Testdatenbank geprüft.
+- [x] Im lokalen Cloudflare-Worker die übermittelten Modellanfragen samt Subagenten kontrolliert. Ältere Treffer, lange Nachrichten, gelöschte und unvollständige Chats, Projektgrenzen, stille Weitergabe früherer Ergebnisse und Pausieren beim Auflösen der Quelle abgedeckt.
+- [ ] In der eigenen Installation einen regulären Termin mit synchronisierten Beispielchats prüfen. Keine echten privaten Chatdaten für den automatisierten Test verwendet.
 
 ## Werkzeugaufrufe und Modellwarteschlange
 

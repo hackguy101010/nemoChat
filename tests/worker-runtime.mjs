@@ -90,6 +90,81 @@ export default {
       check(/\d{4}-\d\d-\d\d \d\d:\d\d/.test(run.result),'Invalid Berlin time');
     }finally{globalThis.fetch=original}
 
+    // Per-schedule access must stay separate from the plan's owner and
+    // must apply to the actual model payloads, including agent requests.
+    const projectA=crypto.randomUUID(),projectB=crypto.randomUUID();
+    for(const [id,name] of [[projectA,'Alpha'],[projectB,'Beta']]){
+      await request('/api/projects',200,{cookie:access,method:'PUT',body:{
+        id,name,facts:'Fakt'+name,shareHistory:id===projectA,revision:0
+      }});
+    }
+    const chat=(id,projectId,text,ts)=>({id,ts,data:JSON.stringify({title:id,projectId,msgs:[
+      {role:'user',content:text,docs:[{text:'NichtSenden'}]},
+      {role:'assistant',content:'<think>NichtSenden</think>Antwort '+id,reasoning:'NichtSenden'},
+      {role:'assistant',content:'NichtSenden',err:'Fehler'},
+      {role:'assistant',content:'NichtSenden',delivery:{id:'pending'}}
+    ]})});
+    await request('/api/sync',200,{cookie:access,body:{since:0,chats:[
+      chat('Alt',projectA,'Start '.repeat(450)+'Mondbasis AlphaText',1),chat('Beta',projectB,'BetaText',2),
+      chat('Global',null,'GlobalText',3),{...chat('Weg',null,'NichtSenden',4),del:1},
+      ...Array.from({length:15},(_,i)=>chat('Test'+i,null,'Anderes Thema',20+i))
+    ]}});
+    const example={id:crypto.randomUUID(),task:'Stand der Mondbasis',revision:0,days:[1,2],time:'08:15',zone:'Europe/Berlin',enabled:true};
+    const savePlan=async(body,status=200)=>{
+      const response=await request('/api/task-plans',status,{cookie:access,method:'PUT',body});
+      return (await response.json()).plan;
+    };
+    await savePlan({...example,contextSource:true},400);
+    await savePlan({...example,contextSource:crypto.randomUUID()},410);
+    let schedule=await savePlan({...example,contextSource:projectA,useAgents:true});
+    check(schedule.projectId===null&&schedule.contextSource===projectA,'Selection changed owner');
+    const listing=await (await request('/api/task-plans',200,{cookie:access})).json();
+    check(listing.contextProjects.length===2&&!JSON.stringify(listing).includes('FaktAlpha'),'Unexpected project metadata');
+    await savePlan({...example,contextSource:'all'},409);
+    let tick=scheduledTime-60000;
+    async function due(plan,answer){
+      tick+=1000;
+      const inputs=[];
+      await env.DB.prepare('UPDATE task_plans SET next_at=? WHERE id=?').bind(tick,plan.id).run();
+      env.NVIDIA_API_KEY='runtime-test';
+      try{
+        globalThis.fetch=async (url,init)=>{
+          const input=JSON.parse(init.body);
+          inputs.push(JSON.stringify(input.messages));
+          const route=plan.useAgents?{parts:[{title:'Teil A',brief:'Prüfe A'},{title:'Teil B',brief:'Prüfe B'}]}:{query:null};
+          return Response.json({choices:[{message:{content:inputs.length===1?JSON.stringify(route):answer}}]});
+        };
+        await worker.scheduled({scheduledTime:tick},env,ctx);
+        const run=await env.DB.prepare('SELECT state,error FROM task_runs WHERE plan_id=? AND scheduled_at=?').bind(plan.id,tick).first();
+        check(run?.state==='done','Scheduled context failed: '+JSON.stringify(run));
+        check(!inputs.join('').includes('NichtSenden')&&!inputs[0].includes('AlphaText'),'Unintended chat fields');
+        return inputs;
+      }finally{globalThis.fetch=original;delete env.NVIDIA_API_KEY}
+    }
+    let inputs=await due(schedule,'ProjektErgebnis');
+    check(inputs.length===4&&inputs.slice(1).every(x=>x.includes('FaktAlpha')&&x.includes('AlphaText')&&!/GlobalText|BetaText/.test(x)),'Wrong project or agent scope');
+    schedule=await savePlan({...schedule,contextSource:'all',useAgents:false});
+    inputs=await due(schedule,'PrivatesErgebnis');
+    check(inputs.length===2&&['AlphaText','BetaText','GlobalText'].every(k=>inputs[1].includes(k))&&!/FaktAlpha|FaktBeta|ProjektErgebnis/.test(inputs[1]),'All-chat scope');
+    schedule=await savePlan({...schedule,contextSource:projectB});
+    inputs=await due(schedule,'AnderesErgebnis');
+    check(inputs[1].includes('FaktBeta')&&!/FaktAlpha|BetaText|AlphaText|GlobalText|PrivatesErgebnis/.test(inputs[1]),'Project sharing or prior result leak');
+    schedule=await savePlan({...schedule,contextSource:'none'});
+    inputs=await due(schedule,'OhneKontext');
+    check(!/AlphaText|BetaText|GlobalText|FaktAlpha|FaktBeta|AnderesErgebnis/.test(inputs.join('')),'Revocation failed');
+    const old=await savePlan({...example,id:crypto.randomUUID(),projectId:projectA});
+    check(old.contextSource===projectA,'Legacy project plan lost its context');
+    const widened=await savePlan({...old,contextSource:'all'});
+    await due(widened,'PrivateAuswertung');
+    const results=await (await request('/api/task-plans?project='+projectA+'&view=results',200,{cookie:access})).json();
+    check(!results.results.length,'Cross-project result propagated back into owner chats');
+    schedule=await savePlan({...schedule,contextSource:projectB});
+    await request('/api/projects',200,{cookie:access,method:'DELETE',body:{id:projectB,revision:1}});
+    const paused=await env.DB.prepare('SELECT enabled,next_at FROM task_plans WHERE id=?').bind(schedule.id).first();
+    check(!paused.enabled&&paused.next_at===null,'Schedule still enabled after losing its source');
+    await savePlan({...schedule,revision:schedule.revision+1},410);
+    await savePlan({...schedule,revision:schedule.revision+1,contextSource:'none',enabled:false});
+
     // Test multipart synthesis and the binary response in the Worker runtime.
     env.NVIDIA_API_KEY='runtime-test';
     try{

@@ -2,28 +2,37 @@ import { ensureProjects } from './projects.js';
 
 const ready = new WeakMap();
 
+async function ensureColumns(db,table,definitions){
+  const read=async()=>new Set((await db.prepare('PRAGMA table_info('+table+')').all()).results.map(c=>c.name));
+  const existing=await read();
+  for(const [name,type] of definitions){
+    if(existing.has(name))continue;
+    try{await db.prepare('ALTER TABLE '+table+' ADD COLUMN '+name+' '+type).run()}
+    catch(error){if(!(await read()).has(name))throw error}
+  }
+}
+
 async function prepareSchema(db) {
   await ensureProjects(db);
   await db.prepare(`CREATE TABLE IF NOT EXISTS task_plans (
     id TEXT PRIMARY KEY, task TEXT NOT NULL, days_mask INTEGER NOT NULL, local_time TEXT NOT NULL,
     time_zone TEXT NOT NULL, revision INTEGER NOT NULL, updated_at INTEGER NOT NULL,
     enabled INTEGER NOT NULL DEFAULT 0, next_at INTEGER, project_id TEXT REFERENCES projects(id), use_agents INTEGER NOT NULL DEFAULT 0,
-    chat_context TEXT
+    chat_context TEXT, context_source TEXT
   )`).run();
-  const columns = () => db.prepare('PRAGMA table_info(task_plans)').all();
-  const info=await columns();
-  for(const [name,type] of [['next_at','INTEGER'],['project_id','TEXT REFERENCES projects(id)'],['use_agents','INTEGER NOT NULL DEFAULT 0'],['chat_context','TEXT']]){
-    if(info.results.some(column=>column.name===name))continue;
-    try{await db.prepare('ALTER TABLE task_plans ADD COLUMN '+name+' '+type).run()}
-    catch(error){if(!(await columns()).results.some(column=>column.name===name))throw error}
-  }
+  // NULL keeps the previous project-based behaviour for existing rows
+  // and one-off jobs. An explicit 'none' always disables context.
+  await ensureColumns(db,'task_plans',[
+    ['next_at','INTEGER'],['project_id','TEXT REFERENCES projects(id)'],['use_agents','INTEGER NOT NULL DEFAULT 0'],
+    ['chat_context','TEXT'],['context_source','TEXT']
+  ]);
   const ddl = [
     'CREATE INDEX IF NOT EXISTS task_plans_due ON task_plans(next_at) WHERE enabled=1',
     `CREATE TABLE IF NOT EXISTS task_runs (
       id INTEGER PRIMARY KEY AUTOINCREMENT, plan_id TEXT NOT NULL REFERENCES task_plans(id) ON DELETE CASCADE,
       revision INTEGER NOT NULL, task TEXT NOT NULL, zone TEXT NOT NULL, scheduled_at INTEGER NOT NULL,
       state TEXT NOT NULL, available_at INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,
-      token TEXT, result TEXT, sources TEXT, error TEXT, finished_at INTEGER, UNIQUE(plan_id, scheduled_at)
+      token TEXT, result TEXT, sources TEXT, error TEXT, finished_at INTEGER, context_source TEXT, UNIQUE(plan_id, scheduled_at)
     )`,
     `CREATE TABLE IF NOT EXISTS task_run_parts (
       run_id INTEGER NOT NULL REFERENCES task_runs(id) ON DELETE CASCADE, position INTEGER NOT NULL,
@@ -35,6 +44,12 @@ async function prepareSchema(db) {
        UPDATE task_plans SET enabled=0,next_at=NULL,revision=revision+1 WHERE project_id=NEW.id;
        UPDATE task_runs SET state='cancelled',token=NULL,error=NULL,finished_at=unixepoch()*1000
          WHERE plan_id IN (SELECT id FROM task_plans WHERE project_id=NEW.id) AND state IN ('queued','running');
+     END`,
+    `CREATE TRIGGER IF NOT EXISTS stop_context_plans AFTER UPDATE OF archived ON projects WHEN NEW.archived=1 BEGIN
+       UPDATE task_plans SET enabled=0,next_at=NULL,revision=revision+1
+         WHERE context_source=NEW.id AND project_id IS NOT NEW.id;
+       UPDATE task_runs SET state='cancelled',token=NULL,error=NULL,finished_at=unixepoch()*1000
+         WHERE plan_id IN (SELECT id FROM task_plans WHERE context_source=NEW.id) AND state IN ('queued','running');
      END`,
     'CREATE INDEX IF NOT EXISTS task_runs_history ON task_runs(plan_id,id DESC)',
     "CREATE INDEX IF NOT EXISTS task_runs_ready ON task_runs(available_at,id) WHERE state IN ('queued','running')",
@@ -61,6 +76,8 @@ async function prepareSchema(db) {
       END`
   ];
   await db.batch(ddl.map(sql => db.prepare(sql)));
+  // A result must not carry context from an earlier permission into another project.
+  await ensureColumns(db,'task_runs',[['context_source','TEXT']]);
 }
 
 export function ensureTaskStore(db) {

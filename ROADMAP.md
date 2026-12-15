@@ -55,6 +55,7 @@ Stand 14. Dezember 2026 · Diese Übersicht enthält geplante Erweiterungen und 
 - [x] **v23.7** · [Kompakte Eingabezeile](#kompakte-eingabezeile--v237) mit Tacho, Mikrofon und Sendepfeil.
 - [x] **v23.8** · [Textantworten bei geschlossenem Tab](#textantworten-bei-geschlossenem-tab--v238) nach dem normalen Senden auf dem Server weiterverarbeiten und im selben Chat abrufen.
 - [x] **v23.9** · [Werkzeugaufrufe und Teilantworten im Hintergrund](#werkzeugaufrufe-und-teilantworten-im-hintergrund--v239) speichern und bei überlasteten Modellen erneut anfragen.
+- [x] **v23.10** · [Projekt- und Chatzugriff pro Aufgabe](#projekt--und-chatzugriff-pro-aufgabe--v2310) ein- und ausschalten und die Quelle auswählen.
 
 ### Passwortmanager für Assistenten und Agenten
 
@@ -75,7 +76,7 @@ Ab jetzt gibt es für Nutzer genau zwei Versionsbestandteile **X.Y**. Bereits ve
 - **Y** steigt pro veröffentlichtem Update mit Fehlerbehebungen, Verbesserungen oder kleineren Unterfunktionen. Mehrere Testschritte für denselben Ausbau bleiben innerhalb derselben Hauptversion. Auch reine Fehlerkorrekturen erhalten keine dritte Zahl.
 - Änderungen nur an der Roadmap, Dokumentation oder Testliste lassen die App-Version unverändert.
 
-Die SSH-Erweiterung folgte als **v19.7** auf **v19.6**. Die Chatfreigaben kamen mit **v20.0**, die erweiterte Bildanalyse mit **v21.0**. Die neue Anmeldung mit Passkeys ist **v22.0**. Die Umstellung der Routen auf Hono folgte als **v22.1**. Wetter, Verkehr und Vorlesen kamen mit **v23.0**. Die KI-Stimmen folgten mit **v23.1**. **v23.2** zeigt die Verarbeitungsorte und Empfänger an. **v23.3** ergänzt die durchsuchbare Stimmenauswahl. **v23.4** verschiebt sie in die Einstellungen. **v23.5** ergänzt den Tab Tools. **v23.6** wechselt den Bilddienst und verbreitert das Eingabefeld. **v23.7** zentriert die Eingabezeile und fasst die Bedienelemente rechts als Symbole zusammen. **v23.8** lässt normale Textantworten bei geschlossenem Tab weiterlaufen. **v23.9** ergänzt automatische Werkzeugaufrufe, Zwischenstände und Wiederholungen bei überlasteten Modellen.
+Die SSH-Erweiterung folgte als **v19.7** auf **v19.6**. Die Chatfreigaben kamen mit **v20.0**, die erweiterte Bildanalyse mit **v21.0**. Die neue Anmeldung mit Passkeys ist **v22.0**. Die Umstellung der Routen auf Hono folgte als **v22.1**. Wetter, Verkehr und Vorlesen kamen mit **v23.0**. Die KI-Stimmen folgten mit **v23.1**. **v23.2** zeigt die Verarbeitungsorte und Empfänger an. **v23.3** ergänzt die durchsuchbare Stimmenauswahl. **v23.4** verschiebt sie in die Einstellungen. **v23.5** ergänzt den Tab Tools. **v23.6** wechselt den Bilddienst und verbreitert das Eingabefeld. **v23.7** zentriert die Eingabezeile und fasst die Bedienelemente rechts als Symbole zusammen. **v23.8** lässt normale Textantworten bei geschlossenem Tab weiterlaufen. **v23.9** ergänzt automatische Werkzeugaufrufe, Zwischenstände und Wiederholungen bei überlasteten Modellen. **v23.10** ergänzt die Quellenauswahl je Zeitplan.
 
 ## Eingabe und Hinweise · v9.6
 
@@ -123,7 +124,7 @@ Unter dem Chatkopf lassen sich Projektdateien direkt öffnen. Beim Antworten lie
 
 In der Projektübersicht führt „Aufgabe planen“ zum Zeitplaner für dieses Projekt. Nach Auswahl von Wochentagen und Uhrzeit startet „Automatisch ausführen“ die regelmäßige Bearbeitung. Ein Klick auf einen gespeicherten Auftrag in der Projektübersicht öffnet seine Ergebnisse. „Zeitpläne verwalten“ erlaubt Bearbeiten, Pausieren und Löschen.
 
-Jeder Lauf nutzt die aktuellen Projektfakten, Dateinamen und vorhandenen Textauszüge. Bei aktivierter Chatfreigabe kommen kurze Beiträge aus synchronisierten Projektchats hinzu. Das letzte erfolgreiche Ergebnis desselben Auftrags kann in den nächsten Lauf einfließen. Die Projektchats erhalten Auszüge aus den drei jüngsten erfolgreichen Projektläufen. Beim Auflösen eines Projekts werden seine Zeitpläne pausiert. Frühere Ergebnisse bleiben in der allgemeinen Aufgabenübersicht verfügbar.
+Mit dem Projekt als freigegebener Quelle nutzt ein Lauf die aktuellen Projektfakten, Dateinamen und vorhandenen Textauszüge. Bei aktivierter Chatfreigabe kommen kurze Beiträge aus synchronisierten Projektchats hinzu. Das letzte erfolgreiche Ergebnis desselben Auftrags kann in den nächsten Lauf einfließen. Die Projektchats erhalten Auszüge aus den drei jüngsten erfolgreichen Projektläufen. Beim Auflösen eines Projekts werden seine Zeitpläne pausiert. Frühere Ergebnisse bleiben in der allgemeinen Aufgabenübersicht verfügbar.
 
 ## Automatische Werkzeugwahl bei Bildanhängen und ausgeschaltetem Denken · v9.16
 
@@ -617,6 +618,22 @@ Aktiviere **Einstellungen → Tools → Automatische Tool-Aufrufe** und sende ei
 - Für Python im Browser und die Steuerung einer geöffneten Karte muss der Tab offen bleiben. Das gilt auch für gemeinsame Aufrufe mit solchen Werkzeugen, SSH, manuell über **Plus** gestartete Werkzeuge, Anhänge, vorab im Browser aufgeteilte Aufgaben und Modelle ohne native Werkzeugaufrufe. Kontoaktionen und Freigaben werden im Hintergrund nicht ausgeführt.
 - Bei HTTP 503 vor der Ausgabe versucht Nemo dieselbe Modellrunde nach 2, 5 und 10 Sekunden erneut. Längere Wartehinweise des Anbieters haben Vorrang. Das Zeitfenster für den Start der Wiederholungen beträgt 90 Sekunden. Der Chat zeigt den Versuch an. Bei einer endgültigen Absage kannst du **Neu generieren** wählen. Eine leere Fehlermeldung aus v23.8 wird dabei durch einen neuen Auftrag ersetzt.
 - Nemo sichert Zwischenstände im Browser und auf dem Server. Beim Wiederverbinden ergänzt es den vorhandenen Text. Falls nur ein Teil vorliegt, wähle **Antwort fortsetzen** und lass den Tab für die Fortsetzung offen. Bei einem Ausfall können die letzten Zeichen seit dem letzten Speicherstand fehlen.
+
+## Projekt- und Chatzugriff pro Aufgabe · v23.10
+
+Unter **Geplante Aufgaben** einen Zeitplan öffnen oder neu anlegen. Unter **Subagenten bei Bedarf einsetzen** den Schalter **Zugriff auf Projekt oder Chats erlauben** aktivieren. Quelle auswählen und **Zeitplan speichern**. Die Auswahl ist unabhängig von der Subagenten-Option und der Zuordnung zu einem Projekt. Bei neuen Aufgaben ist der Zugriff aus. Bisherige Projektzeitpläne behalten ihren Projektzugriff.
+
+| Einstellung | Woher Nemo den Kontext nimmt |
+| --- | --- |
+| Aus | Die Aufgabe erhält keine Projekt- oder Chatdaten. |
+| Ein Projekt | Gespeicherte Fakten, Dateinamen und Textauszüge des ausgewählten Projekts. Für Chattexte muss im Projekt **Auszüge aus anderen Projektchats mitverwenden** aktiviert sein. |
+| Alle Chats | Nemo durchsucht die synchronisierten Unterhaltungen inklusive Projektchats unabhängig vom projektinternen Schalter. Projektfakten und Projektdateien werden bei dieser Auswahl nicht zusätzlich geladen. |
+
+Ein Beispiel für **Alle Chats** ist „Finde offene Fragen zum Umzug und fasse die nächsten Schritte zusammen“. Bei einem einzelnen Projekt bietet sich „Vergleiche den aktuellen Stand mit dem letzten Bericht und liste offene Punkte auf“ an.
+
+Die Auswahl gilt für jeden künftigen KI-Lauf inklusive aktivierter Subagenten. Nemo wählt anhand von Begriffen aus dem Auftrag und der Aktualität kurze Textstellen aus. Pro Lauf sind bis zu 24.000 Zeichen Nachrichtentext möglich. Die Auswahl kann Lücken haben. Gelöschte oder nur lokal gespeicherte Chats, getrennt gespeicherte Denkprozesse, Werkzeugdaten und Anhänge werden nicht als Chattext geladen. Die ausgewählten Inhalte gehen über Cloudflare an Nemotron 3 Ultra bei NVIDIA. Die Direktbefehle `/wetter`, `/verkehr` und `/fahrt` verwenden kein Chatmodell und benötigen diese Freigabe nicht.
+
+Zum Entziehen den Schalter ausschalten und speichern. Frühere Ergebnisse bleiben im Aufgabenverlauf. Ergebnisse aus **Alle Chats** oder einem fremden Projekt fließen nicht automatisch als Hintergrundmaterial in die Chats des zugeordneten Projekts ein. Wird das Quellprojekt aufgelöst, pausiert die Aufgabe. Bei einer allgemeinen Aufgabe kann anschließend eine neue Quelle gewählt werden.
 
 ## Update zur Roadmap · Weitere Bereiche im Tab Tools
 

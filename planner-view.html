@@ -19,7 +19,7 @@ h2{font-size:16px}
 svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 h1 svg{color:var(--accent);width:38px;height:38px;background:var(--wash);padding:8px;border-radius:12px}
 h2 svg{color:var(--accent)}
-button,input,textarea{font:inherit;color:inherit;min-width:0}
+button,input,textarea,select{font:inherit;color:inherit;min-width:0}
 button{padding:8px 12px;min-height:38px;justify-content:center;cursor:pointer;border:1px solid var(--edge);border-radius:10px;background:var(--panel);font-weight:600}
 button:enabled:hover{color:var(--accent);background:var(--wash)}
 button.primary{background:var(--accent);color:var(--on);border-color:transparent}
@@ -50,7 +50,7 @@ ol{list-style:none;padding:0;margin:0}
 .badge.active{color:var(--accent);background:var(--wash)}
 .badge:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
 label.field,legend{display:block;font-weight:600;margin:14px 0 5px}
-textarea,input:not([type=checkbox]){width:100%;border-radius:10px;border:1px solid var(--edge);padding:10px;background:var(--bg);font-size:16px}
+textarea,select,input:not([type=checkbox]){width:100%;border-radius:10px;border:1px solid var(--edge);padding:10px;background:var(--bg);font-size:16px}
 textarea{resize:vertical;display:block}
 fieldset{padding:0;border:0;margin:14px 0 0;min-width:0}
 legend{margin-top:0}
@@ -64,7 +64,12 @@ legend{margin-top:0}
 .danger{color:var(--error);margin-left:auto}
 .activation{display:flex;align-items:center;gap:8px;margin:15px 0 4px;font-weight:600;cursor:pointer}
 .activation input{accent-color:var(--accent);margin:0;width:17px;height:17px}
-#agents-help{margin:4px 0 12px 25px}
+#agents-help,#context-help{margin:4px 0 12px 25px}
+#context-fields{margin:8px 0 6px 25px}
+#context-fields select{display:block;max-width:100%;text-overflow:ellipsis}
+#context-fields label{margin:0 0 4px;font-size:13px}
+#context-help{line-height:1.45}
+.activation input{flex:none}
 .run summary{cursor:pointer;font-weight:600}
 #history-task{padding:12px 14px;background:var(--wash);border-radius:10px;font-weight:600}
 #remove-background,#older{margin-top:14px}
@@ -145,6 +150,12 @@ dialog::backdrop{background:#07101e80;backdrop-filter:blur(4px)}
 <label class="activation"><input type="checkbox" id="enabled"> Automatisch ausführen</label>
 <label class="activation"><input type="checkbox" id="use-agents" aria-describedby="agents-help"> Subagenten bei Bedarf einsetzen</label>
 <p class="quiet" id="agents-help">Nemo kann zwei oder drei Teilaufträge parallel bearbeiten und im Web recherchieren. KI-Aufträge und ihr Kontext gehen über Cloudflare an Nemotron 3 Ultra in der NVIDIA-Cloud. Die Befehle /wetter, /verkehr und /fahrt rufen die Daten ohne Chatmodell ab.</p>
+<label class="activation"><input type="checkbox" id="use-context" aria-controls="context-fields" aria-describedby="context-help"> Zugriff auf Projekt oder Chats erlauben</label>
+<div id="context-fields" hidden>
+<label for="context-source" class="field">Quelle für diese Aufgabe</label>
+<select id="context-source" aria-describedby="context-help"></select>
+</div>
+<p class="quiet" id="context-help"></p>
 <div id="summary" class="status"></div>
 <div class="actions"><button type="submit" id="save" class="primary">Zeitplan speichern</button><button type="button" data-cancel>Abbrechen</button><button id="remove" type="button" class="danger" hidden>Löschen</button></div>
 </form>
