@@ -725,6 +725,9 @@ button.p:hover{filter:brightness(1.09)}
 #api-models select{width:100%;max-width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--edge);border-radius:10px;font:inherit;min-height:42px;padding:8px}
 #api-fields{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;min-width:0;border:0;margin:0;padding:0}
 #api-target,#api-current,#api-status{overflow-wrap:anywhere}
+#api-url[aria-invalid=true]{border-color:var(--err)}
+#api-url[aria-invalid=true]+#api-target{color:var(--err)}
+#api-models:has(#api-retry:not([hidden])) .sheet-body{display:none}
 #api-status{color:var(--ink);margin:0 auto 0 0}
 #api-status:not(:empty){width:100%}
 #api-remove{margin-right:auto}
@@ -898,7 +901,7 @@ button.p:hover{filter:brightness(1.09)}
   <div id="list"></div>
   <footer>
     <button id="cfgb" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-settings"/></svg>Einstellungen</button>
-    <span class="ver">v29.3</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
+    <span class="ver">v29.4</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
   </footer>
 </aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
@@ -1484,15 +1487,16 @@ button.p:hover{filter:brightness(1.09)}
         <div><label for="api-preset">Vorlage</label><select id="api-preset"><option value="">Eigene Angaben</option></select></div>
         <div><label for="api-name">Anzeigename</label><input id="api-name" maxlength="80" required placeholder="Mein Modell"></div>
         <div><label for="api-model">Modell-ID</label><input id="api-model" maxlength="180" required spellcheck="false" autocapitalize="off" placeholder="Modell-ID beim Anbieter"></div>
-        <div><label for="api-url">API-Endpunkt (HTTPS)</label><input id="api-url" type="url" required pattern="https://.+" maxlength="1024" spellcheck="false" placeholder="https://…/v1/chat/completions">
+        <div><label for="api-url">API-Endpunkt (HTTPS)</label><input id="api-url" type="url" required pattern="https://.+" maxlength="1024" spellcheck="false" autocapitalize="off" aria-describedby="api-target" placeholder="https://…/v1/chat/completions">
           <small id="api-target"></small></div>
-        <div><label for="api-key">API-Schlüssel</label><input id="api-key" type="password" maxlength="4096" autocomplete="new-password" spellcheck="false">
-          <small>Cloudflare speichert den Schlüssel verschlüsselt. Bei einer neuen URL gib ihn erneut ein.</small></div>
+        <div><label for="api-key">API-Schlüssel</label><input id="api-key" type="password" maxlength="4096" autocomplete="new-password" spellcheck="false" aria-describedby="api-key-help">
+          <small id="api-key-help">Prüfe zuerst den Endpunkt. Bei einer neuen URL gib den Schlüssel erneut ein. Cloudflare speichert ihn verschlüsselt.</small></div>
         <small>Nur vertrauenswürdige Dienste eintragen. Der Endpunkt erhält über Cloudflare den Chatverlauf, Anweisungen, Anhänge, Werkzeugergebnisse und Titelanfragen. Beim Anbieter können Kosten entstehen.</small>
       </fieldset>
     </div>
     <div class="sheet-foot">
       <small id="api-status" role="status"></small>
+      <button id="api-retry" type="button" class="p" hidden>Erneut laden</button>
       <button id="api-remove" type="button" hidden>Löschen</button>
       <button id="api-save" type="submit" class="p">Speichern &amp; nutzen</button>
     </div>

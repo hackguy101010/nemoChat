@@ -3995,6 +3995,71 @@ test('Speech Magpie blocked playback reuses audio on user gesture and reads Germ
   await page.click('#speech-stop');
 });
 
+test('Custom model dialog retries in place and ignores late replies while a new form is open',async t=>{
+  const {page}=await openChat(t,true);
+  await page.setViewportSize({width:320,height:560});
+  let count=0;
+  const first=Promise.withResolvers(),pending=Promise.withResolvers();
+  await page.route(base+'/api/models',async route=>{
+    assert.equal(route.request().method(),'GET');
+    count++;
+    if(count===1){pending.resolve();await first.promise;return route.fulfill({status:503,json:{error:'alt'}})}
+    if(count===2)return route.fulfill({status:503,json:{error:'offline'}});
+    return route.fulfill({json:{models:[]}});
+  });
+  const open=async()=>{await page.tap('#chat-model');await page.tap('#choice-menu .choice-api')};
+  await open();await pending.promise;
+  await page.tap('#api-models .sheet-x');await open();
+  await page.waitForSelector('#api-retry');
+  assert.equal(await page.isVisible('#api-save'),false);
+  await page.tap('#api-retry');
+  await page.waitForSelector('#api-save:enabled');
+  await page.selectOption('#api-preset','0');
+  await page.fill('#api-key','test-key');
+  const late=page.waitForResponse(r=>r.url()===base+'/api/models');
+  first.resolve();await (await late).finished();
+  await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+  assert.equal(await page.inputValue('#api-key'),'test-key');
+  assert.equal(await page.textContent('#api-status'),'');
+  for(const endpoint of ['http://api.openai.com','https://api.openai.com/v1?key=test','https://demo@api.openai.com/v1']){
+    await page.fill('#api-url',endpoint);
+    assert.equal(await page.inputValue('#api-key'),'');
+    assert.ok(await page.isDisabled('#api-key'));
+    assert.ok(!await page.locator('#api-url').evaluate(e=>e.validity.valid));
+    assert.doesNotMatch(await page.textContent('#api-target'),/OpenAI-Cloud|key=test/);
+  }
+  await page.fill('#api-url','https://example.org/v1');
+  assert.ok(await page.isEnabled('#api-key'));
+  assert.equal(count,3);
+});
+
+test('Custom model save completes before reopening without overwriting a later model choice',async t=>{
+  const {page}=await openChat(t);
+  const writing=Promise.withResolvers(),resume=Promise.withResolvers();
+  const models=[];
+  await page.route(base+'/api/models',async route=>{
+    if(route.request().method()==='PUT'){
+      writing.resolve();await resume.promise;
+      models.push({ref:'custom:test',name:'Beispiel',model:'test',endpoint:'https://example.org/v1/chat/completions'});
+      return route.fulfill({json:{models,selected:'custom:test'}});
+    }
+    return route.fulfill({json:{models}});
+  });
+  const open=async()=>{await page.click('#chat-model');await page.click('#choice-menu .choice-api')};
+  await open();await page.selectOption('#api-preset','0');
+  await page.fill('#api-key','test-key');await page.click('#api-save');await writing.promise;
+  assert.equal(await page.inputValue('#api-key'),'');
+  await page.click('#api-models .sheet-x');
+  await page.click('#chat-model');
+  await page.locator('#choice-menu button').filter({hasText:'Qwen4 35B'}).first().click();
+  await open();
+  assert.ok(await page.isDisabled('#api-save'));
+  resume.resolve();await page.waitForSelector('#api-save:enabled');
+  assert.match(await page.textContent('#api-list'),/Beispiel/);
+  assert.equal(await page.textContent('#model-value'),'Qwen4 35B');
+  assert.equal(await page.inputValue('#api-key'),'');
+});
+
 test('Custom model management on a phone, chat selection and credentials stay separate',async t=>{
   const sent=[];
   const {page}=await openChat(t,true,(params,route)=>{
