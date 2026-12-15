@@ -171,7 +171,7 @@
     const s=session,grant=s?.grants?.[s.repo?.toLowerCase()];
     editor.hidden=true;operation.replaceChildren();target.value='';
     if(!s?.staged.size)discard();
-    if(!grant||browser.hidden)return;
+    if(s?.task||!grant||browser.hidden)return;
     for(const key of ['edit','create','delete']){
       if(grant[key]&&(key==='create'||s.current))operation.add(new Option(labels[key],key));
     }
@@ -287,6 +287,7 @@
     add.disabled=true;add.textContent='In Chatentwurf übernehmen';
   }
   function close(){
+    session?.task?.finish();
     clearInterval(session?.poll);
     session?.controller.abort();session=null;
     repos.replaceChildren();rights.hidden=access.hidden=true;user.textContent='GitHub-Konto';announce('');
@@ -296,14 +297,17 @@
   }
   $('#gh-close').onclick=close;
   dialog.oncancel=e=>{e.preventDefault();close()};
-  $('#github-tool').onclick=()=>{
+  $('#github-tool').onclick=()=>pluginPickers.github();
+  pluginPickers.github=async task=>{
     showTools(false);
-    session={owner:curId,destination:docs,controller:new AbortController(),chosen:new Map(),staged:new Map(),cache:new Map(),choices:[],grants:{}};
+    session={task,owner:curId,destination:docs,controller:new AbortController(),chosen:new Map(),staged:new Map(),cache:new Map(),choices:[],grants:{}};
+    pluginView(dialog,task,close);
     for(const control of form.elements)control.disabled=false;
     example.disabled=false;
     note('Öffne ein Repository oder probiere es mit dem Quellcode von Nemo Chat aus.');
     dialog.showModal();repo.focus();
-    announce('Prüfe GitHub-Anmeldung …');void accountTask(statusCheck);
+    announce('Prüfe GitHub-Anmeldung …');await accountTask(statusCheck);
+    if(task?.repo&&session?.task===task){repo.value=task.repo;form.requestSubmit()}
   };
 
   function update(){
@@ -315,7 +319,7 @@
       selection.append(remove);
     }
     const count=chosen.size;
-    add.textContent='In Chatentwurf übernehmen'+(count?' ('+count+')':'');
+    add.textContent=(session.task?'Dateien für Antwort freigeben':'In Chatentwurf übernehmen')+(count?' ('+count+')':'');
     add.disabled=loading||!count;
     if(current){
       pick.textContent=chosen.has(current.path)?'Aus Chat-Auswahl entfernen':
@@ -442,6 +446,10 @@
     const s=session;
     if(!s?.chosen.size||s.loading)return;
     if(s.owner!==curId||s.destination!==docs)return note('Der Chat hat gewechselt. Öffne GitHub im gewünschten Chat erneut.',true);
+    if(s.task){
+      s.task.finish([s.repo+'@'+s.commit,...Array.from(s.chosen.values(),file=>file.path+'\n'+file.text)].join('\n\n'));
+      close();return;
+    }
     if(canAddRemark())return note('Bitte warte bis zum Ende der laufenden Antwort.',true);
     if((s.staged.size||s.pending)&&!confirm('Nur die Chat-Auswahl übernehmen und die vorgemerkten Änderungen verwerfen?'))return;
     for(const {path:name,text} of s.chosen.values()){

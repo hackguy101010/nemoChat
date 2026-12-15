@@ -34,6 +34,7 @@
   }
   function finish(){
     const current=session;session=null;
+    current?.task?.finish();
     current?.controller.abort();
     current?.picker?.dispose();
     if(dialog.open)dialog.close();
@@ -46,11 +47,32 @@
   }
   dialog.oncancel=event=>{event.preventDefault();finish()};
   $('#drive-cancel').onclick=finish;
-  local.onclick=()=>{finish();$('#at').click()};
-  $('#drive-tool').onclick=async()=>{
+  async function shareFile(current,file){
+    checkSize(file.size);
+    const kind=previewType(file.name,file.type);
+    if(/^(audio|video|image)\//.test(kind)||officeMimes.has(kind)||BIN.test(file.name))
+      throw Error('Wähle für diese Antwort eine Textdatei oder ein PDF mit Text.');
+    const text=kind==='application/pdf'?await pdfText(await file.arrayBuffer()):await file.text();
+    if(session!==current)return;
+    if(!text?.trim()||text.includes('\0'))throw Error('Kein lesbarer Text gefunden.');
+    if(!confirm('Text aus „'+file.name+'“ für diese Antwort senden? Empfänger ist '+current.task.recipient+'.'))return finish();
+    current.task.finish(file.name+'\n'+text);finish();
+  }
+  local.onclick=()=>{
+    if(!session?.task){finish();$('#at').click();return}
+    const current=session,input=document.createElement('input');
+    input.type='file';input.accept='text/*,.pdf,.md,.csv,.json';
+    input.onchange=()=>{
+      if(session===current&&input.files[0])shareFile(current,input.files[0]).catch(e=>failed(current,e.message));
+    };
+    input.click();
+  };
+  $('#drive-tool').onclick=()=>pluginPickers.drive();
+  pluginPickers.drive=async task=>{
     showTools(false);
     finish();
-    const current=session={owner:curId,destination:docs,controller:new AbortController()};
+    const current=session={task,owner:curId,destination:docs,controller:new AbortController()};
+    pluginView(dialog,task,finish);
     direct.hidden=true;options.hidden=false;pick.disabled=true;local.classList.add('p');
     status.textContent='Verfügbarkeit wird geprüft …';
     dialog.showModal();
@@ -125,6 +147,7 @@
       const file=await fileFromDrive(id,token,current.controller.signal);
       if(session!==current)return;
       if(current.owner!==curId||current.destination!==docs)throw new Error('Der Chat hat gewechselt. Wähle die Datei im gewünschten Chat erneut.');
+      if(current.task)return await shareFile(current,file);
       finish();
       await attachFiles([file]);
       if(docs===current.destination)$('#t').focus();

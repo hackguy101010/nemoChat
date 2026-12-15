@@ -14,6 +14,7 @@ import mathPlugin from './node_modules/markdown-it-texmath/texmath.js';
 import githubClient from './github.client.js';
 import gmailClient from './gmail.client.js';
 import calendarClient from './calendar.client.js';
+import pluginClient from './plugin.client.js';
 import driveClient from './drive.client.js';
 import sshResourceClient from './ssh-resource.client.js';
 import projectMedia from './project-media.client.js';
@@ -49,6 +50,7 @@ const chatHtml=chatPage
   .replace('/* GITHUB */',()=>githubClient)
   .replace('/* GMAIL */',()=>gmailClient)
   .replace('/* GOOGLE CALENDAR */',()=>calendarClient)
+  .replace('/* PLUGINS */',()=>pluginClient)
   .replace('/* GOOGLE DRIVE */',()=>driveClient)
   .replace('/* PROJECT MEDIA */',()=>projectMedia)
   .replace('/* CUSTOM MODELS */',()=>customModels)

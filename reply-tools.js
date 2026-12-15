@@ -163,6 +163,12 @@ export async function* toolStream(first,body,context,env,generate,signal){
       yield packet({nemo:{index:++count,steps:a.steps.slice(start),sources:a.sources.slice(offset),images:a.images.slice(images)}});
     }
     body.messages.push({role:'assistant',content:text,tool_calls:calls,...(body.reasoning_effort&&reasoning?{reasoning_content:reasoning}:{})},...results);
+    // Personal calls are eligible only before any public tool result.
+    // Keep web content from triggering a plugin or an SSH read.
+    if(offered.has('use_plugin')||offered.has('ssh_read')){
+      offered.delete('use_plugin');offered.delete('ssh_read');
+      body.tools=body.tools.filter(t=>offered.has(t.function.name));
+    }
     if(count>=maxCalls||duplicates>=2){
       delete body.tools;delete body.tool_choice;
       body.messages.push({role:'user',content:'Schließe jetzt mit den vorhandenen Ergebnissen ab.'});

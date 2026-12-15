@@ -21,6 +21,7 @@
   function close(){
     if(session?.saving)return draftNote('Bitte warte auf die Bestätigung von Gmail.');
     if(!draft.hidden&&done.hidden&&reply.value.trim()&&!confirm('Ungespeicherten Entwurf verwerfen?'))return;
+    session?.task?.finish();
     const old=session;session=null;resetDraft();
     old?.controller.abort();
     if(old){old.token=null;old.message=null;old.review=null}
@@ -369,6 +370,10 @@
   function copy(reply){
     const mail=session?.message;
     if(!mail)return;
+    if(session.task){
+      session.task.finish([session.demo?'Beispielnachricht':'Gmail',mail.subject,author(mail),mail.text].join('\n'));
+      close();return;
+    }
     if(canAddRemark())return note('Bitte warte bis zum Ende der laufenden Antwort, um die E-Mail als neue Nachricht zu übernehmen.',true);
     if(session.owner!==curId||session.destination!==docs)
       return note('Der Chat hat gewechselt. Öffne Gmail im gewünschten Chat erneut.',true);
@@ -382,9 +387,13 @@
   $('#gmail-add').onclick=()=>copy(false);
   $('#gmail-reply').onclick=()=>copy(true);
 
-  $('#gmail-tool').onclick=async()=>{
+  $('#gmail-tool').onclick=()=>pluginPickers.gmail();
+  pluginPickers.gmail=async task=>{
     showTools(false);
-    const current=session={owner:curId,destination:docs,controller:new AbortController()};
+    const current=session={task,owner:curId,destination:docs,controller:new AbortController()};
+    pluginView(dialog,task,close);
+    query.value=task?.query||'';
+    $('#gmail-add').textContent=task?'Nachricht für Antwort freigeben':'In Chatentwurf übernehmen';
     start.hidden=false;login.hidden=inbox.hidden=detail.hidden=more.hidden=true;
     lock(false);note('Verfügbarkeit wird geprüft …');dialog.showModal();
     try{

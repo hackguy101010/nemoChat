@@ -667,6 +667,8 @@ test('Durable tools finish consecutive model rounds without a viewer and replay 
   await job.alarm();
   assert.deepEqual(searches,['Mond','Sonne']);
   assert.ok(prompts.every(p=>!p._nemoTools));
+  assert.ok(prompts[0].tools.some(t=>t.function.name==='ssh_read'));
+  assert.ok(!prompts[1].tools.some(t=>['ssh_read','use_plugin'].includes(t.function.name)));
   assert.match(prompts[1].messages.at(-1).content,/\[1\] Mond/);
   assert.match(prompts[2].messages.at(-1).content,/\[2\] Sonne/);
   await page.goto(base);
@@ -4096,5 +4098,206 @@ test('Additional NVIDIA models use the selected catalog ID with provider default
     await page.getByText('Antwort '+expected,{exact:true}).waitFor();
     assert.equal(sent.at(-1).model,id);
     assert.ok(!sent.at(-1).chat_template_kwargs);
+  }
+});
+
+async function autoChat(t,name,args,flags={}){
+  const rounds=[];
+  const {page,requests}=await openChat(t,false,(params,route)=>{
+    rounds.push(params);
+    const call={id:'auto1',type:'function',function:{name,arguments:JSON.stringify(args)}};
+    return route.fulfill(answer(rounds.length===1&&name?{tool_calls:[call]}:{content:'Auswertung fertig.'}));
+  });
+  await page.evaluate(flags=>localStorage.setItem('nc.cfg',JSON.stringify({tools:false,sshEnabled:false,plugins:true,...flags})),flags);
+  await page.reload();
+  const send=async text=>{await page.fill('#t',text);await page.click('#sd')};
+  const done=async()=>{
+    await page.getByText('Auswertung fertig.',{exact:true}).waitFor();
+    assert.equal(rounds.length,2);
+    assert.equal(rounds[1].tools,undefined);
+    return JSON.stringify(rounds[1].messages.at(-1));
+  };
+  return {page,requests,rounds,send,done};
+}
+
+test('Plugin routing groups services and persists three independent switches',async t=>{
+  const {page,rounds,send}=await autoChat(t,null,null,{tools:true,plugins:false,sshEnabled:true});
+  await page.click('#toolsToggle');
+  const group=id=>page.locator(id).evaluate(el=>{
+    while(!el.classList.contains('tool-section'))el=el.previousElementSibling;
+    return el.textContent;
+  });
+  for(const id of ['github','gmail','calendar','drive'])assert.equal(await group('#'+id+'-tool'),'Plugins');
+  assert.equal(await group('#ssh-tool'),'Verbindungen');
+  await page.click('#toolsToggle');await page.click('#cfgb');await page.click('#tools-tab');
+  await page.check('#plugins-enabled');await page.uncheck('#tl');await page.uncheck('#ssh-enabled');await page.click('#sv');
+  await page.reload();await send('Erzähle etwas.');
+  await page.getByText('Auswertung fertig.',{exact:true}).waitFor();
+  assert.deepEqual(rounds[0].tools.map(x=>x.function.name),['use_plugin']);
+  await page.click('#cfgb');await page.click('#tools-tab');
+  await page.uncheck('#plugins-enabled');await page.click('#sv');await send('Hallo');
+  await page.getByText('Auswertung fertig.',{exact:true}).nth(1).waitFor();
+  assert.equal(rounds[1].tools,undefined);
+});
+
+test('Plugin routing uses selected email in this response without sharing other messages',async t=>{
+  const {page,send,rounds,done}=await autoChat(t,'use_plugin',{plugin:'gmail',query:'Workshop'});
+  await page.route(base+'/api/gmail-config',r=>r.fulfill({json:{enabled:false}}));
+  await send('Fasse meine Workshop Mail zusammen');
+  await page.click('#gmail-demo');
+  assert.equal(await page.inputValue('#gmail-query'),'Workshop');
+  await page.click('#gmail-list button');
+  assert.equal(rounds.length,1);
+  assert.ok(await page.isHidden('#gmail-compose'));
+  await page.click('#gmail-add');
+  const result=await done();
+  assert.match(result,/Workshop in Dresden/);
+  assert.doesNotMatch(result,/Agenda für Montag/);
+  assert.equal(await page.inputValue('#t'),'');
+  assert.doesNotMatch(await page.evaluate(()=>JSON.stringify(cur().msgs)),/Workshop in Dresden/);
+});
+
+test('Plugin routing handles calendar selection and preserves selected interval',async t=>{
+  const {page,send,done}=await autoChat(t,'use_plugin',{plugin:'calendar',from:'2026-12-17',to:'2026-12-18'});
+  await page.route(base+'/api/calendar-config',r=>r.fulfill({json:{enabled:false}}));
+  await send('Was steht in meinem Kalender?');
+  await page.click('#calendar-demo');
+  assert.equal(await page.inputValue('#calendar-from'),'2026-12-17');
+  await page.locator('#calendar-events label').filter({hasText:'Sport'}).click();
+  assert.match(await page.innerText('#calendar-add'),/freigeben/);
+  await page.click('#calendar-add');
+  const result=await done();
+  assert.match(result,/Sport/);assert.doesNotMatch(result,/Projekttag/);
+});
+
+test('Plugin routing only shares reviewed Drive text',async t=>{
+  const {page,send,done}=await autoChat(t,'use_plugin',{plugin:'drive'});
+  await page.route(base+'/api/drive-config',r=>r.fulfill({json:{enabled:false}}));
+  await send('Lies meine Drive Datei.');
+  const chooser=page.waitForEvent('filechooser');
+  await page.click('#drive-local');
+  page.once('dialog',d=>d.accept());
+  await (await chooser).setFiles({name:'Hinweis.txt',mimeType:'text/plain',buffer:Buffer.from('Auswahl aus Drive')});
+  assert.match(await done(),/Auswahl aus Drive/);
+  assert.equal(await page.locator('#chips [data-doc]').count(),0);
+});
+
+test('Plugin routing cancels without sending plugin content',async t=>{
+  const {page,send,done}=await autoChat(t,'use_plugin',{plugin:'gmail'});
+  await send('Nachrichten zusammenfassen');
+  await page.click('#gmail-demo');await page.click('#gmail-close');
+  const result=await done();
+  assert.match(result,/übersprungen/);assert.doesNotMatch(result,/Workshop in Dresden/);
+  await page.click('#toolsToggle');await page.click('#gmail-tool');
+  assert.ok(await page.isHidden('#gmail-dialog .plugin-hint'));
+});
+
+for(const plugin of ['github_overview','github']){
+  test('Plugin routing reads '+plugin+' from the user link',async t=>{
+    const {page,send,done}=await autoChat(t,'use_plugin',{plugin,repo:'other/wrong'});
+    const actions=[];
+    await page.route(base+'/api/github',r=>{
+      const req=r.request().postDataJSON();actions.push(req.action);
+      assert.equal(req.repo,'org/Demo');
+      return r.fulfill({json:req.action==='open'?{title:'Aktueller Stand',commit:ghCommit,ref:'main',
+        entries:[{name:'README.md',kind:'file',oid:'e'.repeat(40),size:18}]}:{text:'Ausgewählte Datei'}});
+    });
+    await send('Lies https://github.com/org/Demo');
+    if(plugin==='github'){
+      await page.click('#gh-list button');await page.click('#gh-pick');await page.click('#gh-add');
+    }
+    const result=await done();
+    assert.match(result,plugin==='github'?/Ausgewählte Datei/:/Aktueller Stand/);
+    assert.deepEqual(actions,plugin==='github'?['open','file']:['open']);
+  });
+}
+
+test('Plugin routing permits automatic SSH reads without other tools or any admin action',async t=>{
+  const {page,send,done,rounds}=await autoChat(t,'ssh_read',{action:'git_version'},{plugins:false,sshEnabled:true});
+  const jobs=[];
+  await page.route(base+'/api/ssh-resource',r=>r.fulfill({json:{catalog:{session:'session',revision:'rev',
+    programs:[{name:'git_version',level:'read'},{name:'install_package',level:'admin'}]}}}));
+  await page.route(base+'/api/ssh-job**',r=>{
+    if(r.request().method()==='POST'){jobs.push(r.request().postDataJSON());return r.fulfill({json:{}})}
+    return r.fulfill({json:{state:'done',result:{exitCode:0,stdout:'git version 2.44',stderr:''}}});
+  });
+  await send('Welche Git-Version läuft bei mir?');
+  assert.match(await done(),/git version 2.44/);
+  assert.deepEqual(rounds[0].tools.map(x=>x.function.name),['ssh_read']);
+  assert.ok(!rounds[0].tools[0].function.parameters.properties.action.enum.includes('install_package'));
+  assert.deepEqual(jobs,[{action:'git_version',input:'',session:'session',revision:'rev',id:jobs[0].id}]);
+});
+
+test('Plugin routing rejects a forged SSH write without fetching a catalog',async t=>{
+  const {send,requests,done}=await autoChat(t,'ssh_read',{action:'install_package',input:'git'},{plugins:false,sshEnabled:true});
+  await send('Welche Version läuft bei mir?');
+  assert.match(await done(),/nicht verfügbar/);
+  assert.ok(!requests.some(p=>p.startsWith('/api/ssh-')));
+});
+
+test('Plugin routing uses only the status report and never forwards pairing or credentials',async t=>{
+  const {page,send,done}=await autoChat(t,'ssh_read',{action:'status'},{plugins:false,sshEnabled:true});
+  await page.route(base+'/api/ssh-resource',r=>r.fulfill({json:{report:{os:'Linux',arch:'arm64',cpus:4,release:'6.1'},
+    pairing:'private-pairing',access:'private-access',catalog:{session:'secret-session'}}}));
+  await send('Welche Architektur hat mein Gerät?');
+  const result=await done();
+  assert.match(result,/arm64/);assert.doesNotMatch(result,/private-|secret-session/);
+});
+
+test('Plugin routing supports explicit SSH status questions without a command helper',async t=>{
+  const {page,send,done,requests,rounds}=await autoChat(t,'ssh_program',{action:'status'},{plugins:false,sshEnabled:true});
+  await page.route(base+'/api/ssh-resource',r=>r.fulfill({json:{report:{os:'Linux',arch:'arm64',cpus:4,release:'6.1'},
+    pairing:'private-pairing',access:'private-access',catalog:null}}));
+  await send('Welches Betriebssystem läuft auf meinem Rechner?');
+  const result=await done();
+  assert.match(result,/Linux/);assert.doesNotMatch(result,/private-/);
+  assert.deepEqual(rounds[0].tools[0].function.parameters.properties.action.enum,['status']);
+  assert.ok(!requests.some(p=>p.startsWith('/api/ssh-job')));
+});
+
+test('Plugin routing parses fallback decisions and refuses unlisted services',async t=>{
+  const {page}=await openChat(t);
+  const names=await page.evaluate(()=>{
+    const enabled=new Set(['use_plugin','ssh_read']);
+    return [{tool:'use_plugin',plugin:'calendar'},{tool:'use_plugin',plugin:'unknown'},
+      {tool:'ssh_read',action:'timezone'},{tool:'ssh_read',action:'set_hostname'}].map(
+      d=>parseToolDecision(JSON.stringify(d),enabled)?.[0]?.function.name||null);
+  });
+  assert.deepEqual(names,['use_plugin',null,'ssh_read',null]);
+});
+
+test('Plugin routing identifies the custom model recipient before sharing any content',async t=>{
+  const ref='custom:example';
+  const {page,send,done,rounds}=await autoChat(t,'use_plugin',{plugin:'gmail'},{chatProfile:ref});
+  await page.route(base+'/api/models',r=>r.fulfill({json:{models:[
+    {ref,name:'Mein Chatmodell',endpoint:'https://api.mistral.ai/v1/chat/completions'}
+  ]}}));
+  await page.route(base+'/api/gmail-config',r=>r.fulfill({json:{enabled:false}}));
+  await page.reload();
+  await page.waitForSelector('#chat-model[title*="api.mistral.ai"]');
+  await send('Fasse meine Mail zusammen.');
+  const hint=await page.innerText('#gmail-dialog .plugin-hint');
+  assert.match(hint,/api.mistral.ai.*Cloudflare/);
+  assert.doesNotMatch(hint,/NVIDIA/);
+  await page.keyboard.press('Escape');
+  assert.match(await done(),/übersprungen/);
+  assert.ok(rounds.every(r=>r.model===ref));
+});
+
+test('Plugin routing leaves personal calls from the background worker for the live chat',async()=>{
+  for(const name of ['ssh_read','use_plugin']){
+    const job=await replyFixture({});
+    const call={id:'personal',type:'function',function:{name,arguments:name==='ssh_read'?'{"action":"status"}':'{"plugin":"calendar"}'}};
+    await postReply(job,{_nemoTools:{version:1},tools:[{type:'function',function:{name}}],messages:[],stream:true});
+    let requests=0;
+    job.generate=async()=>{
+      requests++;
+      return Response.json({choices:[{message:{tool_calls:[call]},finish_reason:'tool_calls'}]});
+    };
+    await job.alarm();
+    const res=await savedReply(job);
+    assert.equal(res.headers.get('x-nemo-tools'),'1');
+    assert.match(await res.text(),new RegExp(name));
+    assert.equal(requests,1);
   }
 });

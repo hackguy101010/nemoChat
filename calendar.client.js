@@ -23,6 +23,7 @@
     from.disabled=to.disabled=load.disabled=demo.disabled=value;
   }
   function close(){
+    session?.task?.finish();
     session?.controller.abort();
     session=null;
     clear();message('');
@@ -87,13 +88,17 @@
   list.onchange=()=>{
     const n=list.querySelectorAll(':checked').length;
     add.disabled=!n;
-    add.textContent=n?'In Chatentwurf übernehmen ('+n+')':'In Chatentwurf übernehmen';
+    add.textContent=(session?.task?'Termine für Antwort freigeben':'In Chatentwurf übernehmen')+(n?' ('+n+')':'');
   };
   add.onclick=()=>{
     if(!session||session.owner!==curId||session.destination!==docs)
       return message('Der Chat hat gewechselt. Öffne den Kalender im gewünschten Chat erneut.',true);
     const lines=Array.from(list.querySelectorAll(':checked'),box=>box.value);
     if(!lines.length)return;
+    if(session.task){
+      session.task.finish(session.source+' ('+zone+')\n'+lines.join('\n'));
+      close();return;
+    }
     const input=$('#t');
     input.value+=(input.value?'\n\n':'')+session.source+' ('+zone+')\n'+lines.join('\n');
     close();grow();setBtn();input.focus();input.setSelectionRange(input.value.length,input.value.length);
@@ -168,12 +173,20 @@
     }catch{failed('Anmeldung konnte nicht gestartet werden. Bitte öffne den Kalender erneut.')}
   };
 
-  $('#calendar-tool').onclick=async()=>{
+  $('#calendar-tool').onclick=()=>pluginPickers.calendar();
+  pluginPickers.calendar=async task=>{
     showTools(false);
-    const current=session={owner:curId,destination:docs,controller:new AbortController()};
+    const current=session={task,owner:curId,destination:docs,controller:new AbortController()};
+    pluginView(dialog,task,close);
     const now=new Date();
     from.value=localDate(now);
     now.setDate(now.getDate()+6);to.value=localDate(now);
+    add.textContent=task?'Termine für Antwort freigeben':'In Chatentwurf übernehmen';
+    if(task&&/^\d{4}-\d{2}-\d{2}$/.test(task.from)){
+      const defaults=[from.value,to.value];
+      from.value=task.from;to.value=task.to||task.from;
+      try{range()}catch{[from.value,to.value]=defaults}
+    }
     $('#calendar-zone').textContent=zone+' · maximal 31 Tage';
     clear();lock(false);load.hidden=true;
     message('Kalenderzugriff wird geprüft …');dialog.showModal();

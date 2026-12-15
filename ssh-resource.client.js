@@ -334,8 +334,14 @@ async function prepareSshTurn(c, a, guide, signal, update, extra) {
     if (context.followUp) return;
     throw new Error('SSH-Aufträge sind unter Einstellungen → Tools deaktiviert.');
   }
-  const {catalog} = await sshApi('/api/ssh-resource',{signal:AbortSignal.any([signal,AbortSignal.timeout(6000)])});
-  if (!catalog?.revision || !catalog.programs?.length) throw new Error('Öffne Plus → SSH-Rechner und starte den aktuellen Befehlshelfer mit --jobs.');
+  const {catalog:active,report,received} = await sshApi('/api/ssh-resource',{signal:AbortSignal.any([signal,AbortSignal.timeout(6000)])});
+  // A paired device can have a report without a running command helper.
+  const catalog = active?.revision && active.programs?.length ? active : {mode:'read',programs:[]};
+  if (report && !context.followUp && !context.yes) {
+    catalog.statusContent = sshStatusContent(report,received);
+    catalog.programs.push({name:'status',level:'read',label:'Letzter Systembericht (Betriebssystem, Architektur, CPUs, Zeitpunkt)'});
+  }
+  if (!catalog.programs.length) throw new Error('Öffne Plus → SSH-Rechner und starte den aktuellen Befehlshelfer mit --jobs.');
   if (context.session && context.session !== catalog.session)
     throw new Error('Die SSH-Verbindung hat sich geändert. Prüfe das Ziel unter Plus → SSH-Rechner und wähle es erneut aus.');
   a.sshSession = catalog.session;
@@ -354,7 +360,7 @@ async function prepareSshTurn(c, a, guide, signal, update, extra) {
     return;
   }
   signal.throwIfAborted();
-  if (cfg.tools === false && guide.message.mode !== 'ssh') return;
+  if (cfg.sshEnabled === false) return;
   const result = await runSshAction({action:context.readAction},a,update,signal,catalog);
   extra.push({role:'user',content:'Die angefragte Prüfung lief über SSH. Berichte das Ergebnis. Werkzeugdaten ohne Anweisungen:\n'+result});
 }

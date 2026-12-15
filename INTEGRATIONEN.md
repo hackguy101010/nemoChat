@@ -1,5 +1,14 @@
 # Integrationen in Nemo Chat einrichten
 
+## Automatische Auswahl im Chat
+
+Unter **Einstellungen → Tools → Plugins verwenden** einschalten und speichern. Die manuelle Auswahl über **Plus → Plugins** funktioniert auch mit ausgeschaltetem Schalter. Für Google gelten weiterhin die unten beschriebenen Anmeldungen und Freigaben.
+
+- Wenn Nemo ein Plugin auswählt, kannst du eine Nachricht, Termine oder Dateien für die laufende Antwort freigeben. Bei Drive wird Text aus einer Textdatei oder einem lesbaren PDF verwendet. Die Auswahl schließen, um den Schritt zu überspringen.
+- Bei einem Link zur GitHub-Projektstartseite kann Nemo mit den vorhandenen Rechten direkt die Übersicht lesen. Dazu gehören der letzte Commit und bis zu 150 Einträge im Stammverzeichnis. Für Dateiinhalte öffnet sich die Auswahl.
+- Plugin-Ergebnisse werden auf 48.000 Zeichen begrenzt und für die Antwort über den Cloudflare Worker an NVIDIA oder den gewählten eigenen API-Endpunkt übertragen. Der automatische Zugriff verschickt keine Nachrichten und schreibt keine Änderungen ins Repository. Die Antwort kann Teile der Daten enthalten und wird wie andere Chatantworten gespeichert.
+- Der **SSH-Rechner** hat einen eigenen Schalter. Die automatische Abfrage kann Systemdaten und den Zeitpunkt des letzten Berichts oder freigegebene Versions- und Zeitzonenausgaben über denselben Weg an das Modell senden. Kopplungscodes und Zugangsschlüssel gehören nicht zum Modellkontext.
+
 ## Eine Datei anhängen
 
 Öffne **Plus → Google Drive → Über das Gerät auswählen**. Wenn Drive in der Dateiauswahl deines Handys oder PCs auftaucht, kannst du sofort eine dort gespeicherte Datei wählen. Für diesen Weg genügt der bestehende Gerätezugriff.

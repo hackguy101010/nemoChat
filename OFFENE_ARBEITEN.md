@@ -1,6 +1,12 @@
 # Offene Praxistests
 
-Stand v23.11 · 15. Dezember 2026
+Stand v23.12 · 15. Dezember 2026
+
+## Plugins und SSH
+
+- [x] In Chromium mit simulierten Diensten die getrennten Schalter, die Auswahl für GitHub, Gmail, Kalender und Drive, Abbruch sowie begrenzte SSH-Leseabfragen geprüft. Plus-Menü, Tools und Gmail auch bei 370 Pixel Breite angesehen.
+- [ ] Mit echten Konten und dem produktiven Modell prüfen, ob Nemo bei passenden Fragen das erwartete Plugin öffnet und nach der Freigabe korrekt antwortet.
+- [ ] Mit einem gekoppelten Rechner den Zeitstempel des letzten Systemberichts und eine Versionsabfrage am laufenden Helfer vergleichen.
 
 ## Neue Modelle und eigene API-Endpunkte
 

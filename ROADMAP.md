@@ -6,7 +6,8 @@ Stand 15. Dezember 2026 · Diese Übersicht enthält geplante Erweiterungen und 
 
 ### Persönlicher KI-Assistent im Chat
 
-- [ ] **Werkzeuge und Anmeldungen.** Der Assistent wählt passende Werkzeuge, Plugins und Teilaufgaben selbst. Fehlt eine Anmeldung, erklärt er, welches Konto er wofür braucht, und öffnet einen geschützten Anmeldedialog. Zugangsdaten gehören weder in den Chatverlauf noch ins Modellgedächtnis.
+- [x] **Automatische Auswahl im Chat.** Nemo kann je nach Freigabe allgemeine Tools, Plugins und SSH-Leseabfragen wählen.
+- [ ] **Werkzeuge und Anmeldungen.** Die automatische Auswahl auf weitere Teilaufgaben und Konten ausweiten. Fehlt eine Anmeldung, erklärt Nemo, welches Konto er wofür braucht, und öffnet einen geschützten Anmeldedialog. Zugangsdaten gehören weder in den Chatverlauf noch ins Modellgedächtnis.
 - [ ] **Proaktive Projektarbeit.** In freigegebenen Projekten erkennt er offene Arbeiten, schlägt einen konkreten nächsten Schritt vor und fragt, ob er damit beginnen soll. Ohne Zustimmung bleibt es beim Vorschlag.
 - [ ] **Kontext und Langzeitgedächtnis.** Er berücksichtigt relevante frühere Entscheidungen, Dateien, Ziele und Arbeitsweisen über mehrere Chats hinweg. Persönliche Vorlieben und projektbezogene Fakten bleiben unterscheidbar. Nutzer können gespeicherte Einträge ansehen, korrigieren und löschen.
 - [ ] **Rollen und Rechte.** Nutzer legen je Rolle, Ordner, Konto und Werkzeug fest, ob der Assistent keinen Zugriff hat, lesen oder auch schreiben darf. Dieselben Grenzen gelten für Subagenten und Hintergrundaufträge.
@@ -56,6 +57,8 @@ Stand 15. Dezember 2026 · Diese Übersicht enthält geplante Erweiterungen und 
 - [x] **v23.8** · [Textantworten bei geschlossenem Tab](#textantworten-bei-geschlossenem-tab--v238) nach dem normalen Senden auf dem Server weiterverarbeiten und im selben Chat abrufen.
 - [x] **v23.9** · [Werkzeugaufrufe und Teilantworten im Hintergrund](#werkzeugaufrufe-und-teilantworten-im-hintergrund--v239) speichern und bei überlasteten Modellen erneut anfragen.
 - [x] **v23.10** · [Projekt- und Chatzugriff pro Aufgabe](#projekt--und-chatzugriff-pro-aufgabe--v2310) ein- und ausschalten und die Quelle auswählen.
+- [x] **v23.11** · Vier weitere NVIDIA-Modelle und eigene Chat-APIs.
+- [x] **v23.12** · [Plugins und SSH](#plugins-und-ssh--v2312) getrennt schalten und im Chat automatisch auswählen lassen.
 
 ### Passwortmanager für Assistenten und Agenten
 
@@ -76,7 +79,7 @@ Ab jetzt gibt es für Nutzer genau zwei Versionsbestandteile **X.Y**. Bereits ve
 - **Y** steigt pro veröffentlichtem Update mit Fehlerbehebungen, Verbesserungen oder kleineren Unterfunktionen. Mehrere Testschritte für denselben Ausbau bleiben innerhalb derselben Hauptversion. Auch reine Fehlerkorrekturen erhalten keine dritte Zahl.
 - Änderungen nur an der Roadmap, Dokumentation oder Testliste lassen die App-Version unverändert.
 
-Die SSH-Erweiterung folgte als **v19.7** auf **v19.6**. Die Chatfreigaben kamen mit **v20.0**, die erweiterte Bildanalyse mit **v21.0**. Die neue Anmeldung mit Passkeys ist **v22.0**. Die Umstellung der Routen auf Hono folgte als **v22.1**. Wetter, Verkehr und Vorlesen kamen mit **v23.0**. Die KI-Stimmen folgten mit **v23.1**. **v23.2** zeigt die Verarbeitungsorte und Empfänger an. **v23.3** ergänzt die durchsuchbare Stimmenauswahl. **v23.4** verschiebt sie in die Einstellungen. **v23.5** ergänzt den Tab Tools. **v23.6** wechselt den Bilddienst und verbreitert das Eingabefeld. **v23.7** zentriert die Eingabezeile und fasst die Bedienelemente rechts als Symbole zusammen. **v23.8** lässt normale Textantworten bei geschlossenem Tab weiterlaufen. **v23.9** ergänzt automatische Werkzeugaufrufe, Zwischenstände und Wiederholungen bei überlasteten Modellen. **v23.10** ergänzt die Quellenauswahl je Zeitplan. **v23.11** ergänzt vier NVIDIA-Modelle und eigene Chat-APIs.
+Die SSH-Erweiterung folgte als **v19.7** auf **v19.6**. Die Chatfreigaben kamen mit **v20.0**, die erweiterte Bildanalyse mit **v21.0**. Die neue Anmeldung mit Passkeys ist **v22.0**. Die Umstellung der Routen auf Hono folgte als **v22.1**. Wetter, Verkehr und Vorlesen kamen mit **v23.0**. Die KI-Stimmen folgten mit **v23.1**. **v23.2** zeigt die Verarbeitungsorte und Empfänger an. **v23.3** ergänzt die durchsuchbare Stimmenauswahl. **v23.4** verschiebt sie in die Einstellungen. **v23.5** ergänzt den Tab Tools. **v23.6** wechselt den Bilddienst und verbreitert das Eingabefeld. **v23.7** zentriert die Eingabezeile und fasst die Bedienelemente rechts als Symbole zusammen. **v23.8** lässt normale Textantworten bei geschlossenem Tab weiterlaufen. **v23.9** ergänzt automatische Werkzeugaufrufe, Zwischenstände und Wiederholungen bei überlasteten Modellen. **v23.10** ergänzt die Quellenauswahl je Zeitplan. **v23.11** ergänzt vier NVIDIA-Modelle und eigene Chat-APIs. **v23.12** trennt die automatische Auswahl von Tools, Plugins und SSH.
 
 ## Eingabe und Hinweise · v9.6
 
@@ -635,6 +638,16 @@ Ein Beispiel für **Alle Chats** ist „Finde offene Fragen zum Umzug und fasse 
 Die Auswahl gilt für jeden künftigen KI-Lauf inklusive aktivierter Subagenten. Nemo wählt anhand von Begriffen aus dem Auftrag und der Aktualität kurze Textstellen aus. Pro Lauf sind bis zu 24.000 Zeichen Nachrichtentext möglich. Die Auswahl kann Lücken haben. Gelöschte oder nur lokal gespeicherte Chats, getrennt gespeicherte Denkprozesse, Werkzeugdaten und Anhänge werden nicht als Chattext geladen. Die ausgewählten Inhalte gehen über Cloudflare an Nemotron 3 Ultra bei NVIDIA. Die Direktbefehle `/wetter`, `/verkehr` und `/fahrt` verwenden kein Chatmodell und benötigen diese Freigabe nicht.
 
 Zum Entziehen den Schalter ausschalten und speichern. Frühere Ergebnisse bleiben im Aufgabenverlauf. Ergebnisse aus **Alle Chats** oder einem fremden Projekt fließen nicht automatisch als Hintergrundmaterial in die Chats des zugeordneten Projekts ein. Wird das Quellprojekt aufgelöst, pausiert die Aufgabe. Bei einer allgemeinen Aufgabe kann anschließend eine neue Quelle gewählt werden.
+
+## Plugins und SSH · v23.12
+
+Unter **Einstellungen → Tools** entscheiden drei unabhängige Schalter, was Nemo im normalen Chat selbst auswählen darf. Mit **Speichern** werden sie für diesen Browser übernommen.
+
+- **Automatische Tool-Aufrufe** steuert z. B. Websuche, Wetter und Python.
+- **Plugins verwenden** ist anfangs ausgeschaltet. Nach dem Einschalten kann Nemo GitHub, Gmail, Google Kalender oder Google Drive auswählen. Bei einem direkten Link zur Startseite eines GitHub-Repositories kann Nemo mit vorhandenen Rechten den letzten Commit und die Einträge im Stammverzeichnis abrufen. Für Dateiinhalte, E-Mails und Termine öffnet sich die passende Auswahl. Erst nach Freigabe setzt Nemo die Antwort mit diesen Inhalten fort. Schließen überspringt das Plugin. Manuell bleiben alle vier Dienste unter **Plus → Plugins** erreichbar.
+- **SSH-Rechner verwenden** erlaubt Nemo, bei passenden Fragen den letzten Systembericht abzurufen. Für die Zeitzone oder die Version von Git, Python, Node.js, Pandoc oder FFmpeg braucht der Helfer eine aktive Lesefreigabe. Beispiel „Welche Git-Version läuft bei mir?“ Für weitergehende Aufträge gelten die bisherigen SSH-Rechte und Bestätigungen. Die Verwaltung bleibt unter **Plus → Verbindungen → SSH-Rechner**.
+
+Für die persönliche Auswahl und SSH muss der Chat geöffnet bleiben. Beim späteren Abrufen einer gespeicherten Antwort startet Nemo keine persönliche Abfrage. Nach einer automatischen Plugin-Auswahl oder einer automatischen SSH-Leseabfrage schließt Nemo die Antwort ohne weitere Werkzeugaufrufe ab. [Einrichtung und Datenübertragung](INTEGRATIONEN.md#automatische-auswahl-im-chat)
 
 ## Update zur Roadmap · Weitere Bereiche im Tab Tools
 
