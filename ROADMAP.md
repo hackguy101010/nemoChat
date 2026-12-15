@@ -2,7 +2,7 @@
 
 ## Geplante Erweiterungen
 
-Stand 14. Dezember 2026 · Diese Übersicht enthält geplante Erweiterungen und bereits umgesetzte Punkte. Reihenfolge und Versionsnummern sind offen. Die [offenen Praxistests](OFFENE_ARBEITEN.md) bleiben separat erfasst.
+Stand 15. Dezember 2026 · Diese Übersicht enthält geplante Erweiterungen und bereits umgesetzte Punkte. Reihenfolge und Versionsnummern sind offen. Die [offenen Praxistests](OFFENE_ARBEITEN.md) bleiben separat erfasst.
 
 ### Persönlicher KI-Assistent im Chat
 
@@ -76,7 +76,7 @@ Ab jetzt gibt es für Nutzer genau zwei Versionsbestandteile **X.Y**. Bereits ve
 - **Y** steigt pro veröffentlichtem Update mit Fehlerbehebungen, Verbesserungen oder kleineren Unterfunktionen. Mehrere Testschritte für denselben Ausbau bleiben innerhalb derselben Hauptversion. Auch reine Fehlerkorrekturen erhalten keine dritte Zahl.
 - Änderungen nur an der Roadmap, Dokumentation oder Testliste lassen die App-Version unverändert.
 
-Die SSH-Erweiterung folgte als **v19.7** auf **v19.6**. Die Chatfreigaben kamen mit **v20.0**, die erweiterte Bildanalyse mit **v21.0**. Die neue Anmeldung mit Passkeys ist **v22.0**. Die Umstellung der Routen auf Hono folgte als **v22.1**. Wetter, Verkehr und Vorlesen kamen mit **v23.0**. Die KI-Stimmen folgten mit **v23.1**. **v23.2** zeigt die Verarbeitungsorte und Empfänger an. **v23.3** ergänzt die durchsuchbare Stimmenauswahl. **v23.4** verschiebt sie in die Einstellungen. **v23.5** ergänzt den Tab Tools. **v23.6** wechselt den Bilddienst und verbreitert das Eingabefeld. **v23.7** zentriert die Eingabezeile und fasst die Bedienelemente rechts als Symbole zusammen. **v23.8** lässt normale Textantworten bei geschlossenem Tab weiterlaufen. **v23.9** ergänzt automatische Werkzeugaufrufe, Zwischenstände und Wiederholungen bei überlasteten Modellen. **v23.10** ergänzt die Quellenauswahl je Zeitplan.
+Die SSH-Erweiterung folgte als **v19.7** auf **v19.6**. Die Chatfreigaben kamen mit **v20.0**, die erweiterte Bildanalyse mit **v21.0**. Die neue Anmeldung mit Passkeys ist **v22.0**. Die Umstellung der Routen auf Hono folgte als **v22.1**. Wetter, Verkehr und Vorlesen kamen mit **v23.0**. Die KI-Stimmen folgten mit **v23.1**. **v23.2** zeigt die Verarbeitungsorte und Empfänger an. **v23.3** ergänzt die durchsuchbare Stimmenauswahl. **v23.4** verschiebt sie in die Einstellungen. **v23.5** ergänzt den Tab Tools. **v23.6** wechselt den Bilddienst und verbreitert das Eingabefeld. **v23.7** zentriert die Eingabezeile und fasst die Bedienelemente rechts als Symbole zusammen. **v23.8** lässt normale Textantworten bei geschlossenem Tab weiterlaufen. **v23.9** ergänzt automatische Werkzeugaufrufe, Zwischenstände und Wiederholungen bei überlasteten Modellen. **v23.10** ergänzt die Quellenauswahl je Zeitplan. **v23.11** ergänzt vier NVIDIA-Modelle und eigene Chat-APIs.
 
 ## Eingabe und Hinweise · v9.6
 
@@ -114,7 +114,7 @@ Excel-Arbeitsblätter wechseln, Word-Dokumente lesen und PowerPoint-Folien durch
 
 ## Modellauswahl im Chat · v9.14
 
-Oben im Chat lässt sich zwischen Nemotron 3 Ultra, Nemotron 3.5 Super VL, Kimi K3.1 Pro und einer eigenen NVIDIA-Modell-ID wechseln. Die Auswahl wird auf diesem Gerät gespeichert und gilt ab der nächsten Antwort. Mit Kimi laufen Text- und Bildfragen über `moonshotai/kimi-k3.1-pro`. Für Kimi stehen die Denkstufen Niedrig, Mittel und Hoch zur Verfügung.
+Oben im Chat lässt sich zwischen Nemotron 3 Ultra, Nemotron 3.5 Super VL, Kimi K3.1 Pro, Mistral Large 4, Qwen4 35B, MiniMax M3.1 Flash, GLM-5.3 Flash, einer eigenen NVIDIA-Modell-ID und gespeicherten API-Modellen wechseln. Die Auswahl wird auf diesem Gerät gespeichert und gilt ab der nächsten Antwort. Mit Kimi laufen Text- und Bildfragen über `moonshotai/kimi-k3.1-pro`. Für Kimi stehen die Denkstufen Niedrig, Mittel und Hoch zur Verfügung.
 
 ## PDFs im Projektchat · v9.14.2
 
@@ -338,7 +338,7 @@ In **Einstellungen → Modell & Antworten** stehen Modell-ID, Temperatur, eigene
 
 ## Modellauswahl und Aufgaben im Chat · v19.4
 
-Das Menü oben im Chat zeigt das aktive Modell mit einem Häkchen und nennt den Anbieter. **Eigene Modell-ID** führt direkt zur Eingabe in den Einstellungen. Der Denkaufwand lässt sich neben dem Eingabefeld wählen. Beide Menüs unterstützen Pfeiltasten, Eingabe und Escape. Das Plus-Menü gruppiert die Einträge unter **Werkzeuge**, **Recherche** und **Verbindungen**.
+Das Menü oben im Chat zeigt das aktive Modell mit einem Häkchen und nennt den Anbieter. **Eigene Modell-ID** führt direkt zur Eingabe in den Einstellungen. Bei den drei bisherigen Modellen lässt sich der Denkaufwand neben dem Eingabefeld wählen. Bei den neuen Modellen entscheidet der Anbieter. Beide Menüs unterstützen Pfeiltasten, Eingabe und Escape. Das Plus-Menü gruppiert die Einträge unter **Werkzeuge**, **Recherche** und **Verbindungen**.
 
 **Geplante Aufgaben** öffnet sich über dem aktuellen Chat. Auch aus einem Projekt und über **Details öffnen** bei Hintergrundaufträgen erreichst du diesen Dialog. Nachrichtenentwürfe und Eingaben im Projekt bleiben erhalten. Bei ungespeicherten Änderungen am Zeitplan fragt Nemo vor dem Verwerfen nach. Benachrichtigungen können über die bisherige Adresse `/aufgaben` weiterhin direkt zum Ergebnis führen.
 
@@ -557,9 +557,10 @@ Im Modellmenü und unter **Einstellungen → Modell & Antworten → Welche Daten
 
 | Funktion | Empfänger und Daten |
 | --- | --- |
-| Nemotron 3 Ultra, Nemotron 3.5 Super VL, Kimi K3.1 Pro und eigene Modell-IDs | NVIDIA erhält die Modellanfrage mit Nachrichten und Anweisungen sowie je nach Auftrag Bildern, Dateiauszügen, Projektdaten und Werkzeugergebnissen. Moonshot AI entwickelt Kimi. Nemo nutzt dafür die NVIDIA-API. |
-| Bildanalyse und Bilderzeugung | Der Browser erstellt den Bildausschnitt lokal. Die Bildvorschau geht beim Senden an das Bildmodell bei NVIDIA. Seit v23.6 erhält Cloudflare Workers AI für FLUX.1 Schnell die Bildbeschreibung, ggf. mit Projektfakten. Bei automatischer Werkzeugwahl formuliert das Chatmodell bei NVIDIA die Bildbeschreibung. |
-| Aufgaben und gemeinsame Chats | Die KI erfasst Zeitpläne mit dem gewählten Chatmodell. KI-Aufträge zur Laufzeit und KI-Antworten in geteilten Chats nutzen Nemotron 3 Ultra bei NVIDIA. Bei geteilten Chats erhält das Modell nur den gemeinsamen Textkontext. |
+| Integrierte Modelle und eigene NVIDIA-Modell-IDs | NVIDIA erhält die Modellanfrage mit Nachrichten und Anweisungen sowie je nach Auftrag Bildern, Dateiauszügen, Projektdaten und Werkzeugergebnissen. Moonshot AI entwickelt Kimi. Nemo nutzt dafür die NVIDIA-API. |
+| Eigene API-Modelle | Der angezeigte Endpunkt erhält Nachrichten, Kontext, automatische Titelanfragen und gegebenenfalls Bilder, Dateiauszüge und Werkzeugergebnisse über Cloudflare. Bei Vermittlern wie OpenRouter kann ein weiterer Anbieter die Anfrage verarbeiten. |
+| Bildanalyse und Bilderzeugung | Der Browser erstellt den Bildausschnitt lokal. Die Bildvorschau geht beim Senden an den ausgewählten eigenen Endpunkt oder bei integrierten Modellen an das Bildmodell bei NVIDIA. Seit v23.6 erhält Cloudflare Workers AI für FLUX.1 Schnell die Bildbeschreibung, ggf. mit Projektfakten. Bei automatischer Werkzeugwahl formuliert das gewählte Chatmodell die Bildbeschreibung. |
+| Aufgaben und gemeinsame Chats | Die KI erfasst Zeitpläne mit dem gewählten NVIDIA-Modell. KI-Aufträge zur Laufzeit und KI-Antworten in geteilten Chats nutzen Nemotron 3 Ultra bei NVIDIA. Bei geteilten Chats erhält das Modell nur den gemeinsamen Textkontext. |
 | Wetter und Verkehr | **Plus → Wetter & Verkehr → Wer erhält welche Daten?** nennt je nach Eingabe Photon, Open-Meteo, OSRM, Overpass oder die Autobahn GmbH. Die [direkten Abfragen und Briefing-Befehle](#wetter-verkehr-und-vorlesen--v230) laufen ohne Chatmodell. Bei Fragen im Chat gehen die Frage und abgerufene Werkzeugergebnisse an NVIDIA. |
 
 Die Anzeige benötigt keine zusätzlichen Berechtigungen oder Cloudflare-Einstellungen.
@@ -647,10 +648,14 @@ Für spätere Versionen sind unter **Einstellungen → Tools** folgende Bereiche
 
 ## Benutzerdefinierte Modelle
 
-### Erstes Update · Eigener API-Endpunkt und API-Schlüssel
+### Eigener API-Endpunkt und API-Schlüssel · v23.11
 
-- [ ] Benutzerdefinierte Modelle als eigene Einträge anlegen, bearbeiten und im Chat auswählen. Für jeden Eintrag einen Anzeigenamen, die Modell-ID, die URL des API-Endpunkts und den API-Schlüssel hinterlegen. In dieser ersten Ausbaustufe ist ausschließlich die API-Anbindung mit eigener URL und Schlüssel vorgesehen.
-- [ ] Den Schlüssel geschützt speichern und nur an den zugehörigen Endpunkt senden. In der Modellauswahl anzeigen, wo das Modell läuft und welcher Dienst die Chatdaten erhält. Unbekannte Angaben klar kennzeichnen.
+- [x] Benutzerdefinierte Modelle als eigene Einträge anlegen, bearbeiten und im Chat auswählen. Für jeden Eintrag einen Anzeigenamen, die Modell-ID, die URL des API-Endpunkts und den API-Schlüssel hinterlegen. In dieser ersten Ausbaustufe ist ausschließlich die API-Anbindung mit eigener URL und Schlüssel vorgesehen.
+- [x] Den Schlüssel geschützt speichern und nur an den zugehörigen Endpunkt senden. In der Modellauswahl anzeigen, wo das Modell läuft und welcher Dienst die Chatdaten erhält. Unbekannte Angaben klar kennzeichnen.
+
+Wähle oben im Chat **Eigene API-Modelle …** oder unter **Einstellungen → Modell & Antworten** den Punkt **Eigene API-Modelle verwalten**. Wähle eine Vorlage oder trage die Daten selbst ein. **Speichern & nutzen** aktiviert das Modell sofort auf diesem Gerät. Im selben Dialog lassen sich gespeicherte Modelle bearbeiten oder löschen. Das Löschen des aktiven Eintrags wechselt auf diesem Gerät zum letzten NVIDIA-Modell zurück.
+
+Nemo unterstützt öffentliche HTTPS-Endpunkte für OpenAI-kompatible Chat Completions mit Bearer-Schlüssel. Bild- und Werkzeugunterstützung hängen vom Modell ab. Bei einem eigenen Endpunkt bleiben auch Bildfragen bei diesem Dienst. Für Zeitpläne, gemeinsame Chats und KI-Vorschläge in Gmail und GitHub bleiben die bisherigen NVIDIA-Wege bestehen.
 
 ### Späteres Update · Kontoanmeldung und lokale Erkennung
 

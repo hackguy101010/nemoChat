@@ -662,6 +662,13 @@ button.p:hover{filter:brightness(1.09)}
   #voice-filters{margin-left:0;align-self:center}
 }
 #speech-location{flex:1 0 100%;min-width:0;font-size:13px;color:var(--subtle);overflow-wrap:anywhere;line-height:1.35}
+#api-models select{width:100%;max-width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--edge);border-radius:10px;font:inherit;min-height:42px;padding:8px}
+#api-fields{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;min-width:0;border:0;margin:0;padding:0}
+#api-target,#api-current,#api-status{overflow-wrap:anywhere}
+#api-status{color:var(--ink);margin:0 auto 0 0}
+#api-status:not(:empty){width:100%}
+#api-remove{margin-right:auto}
+#th[hidden]{display:none}
 #model-data summary{cursor:pointer;color:var(--accent);font-size:13px;margin-top:8px}
 #model-data small{overflow-wrap:anywhere}
 #speech-bar [hidden]{display:none}
@@ -821,7 +828,7 @@ button.p:hover{filter:brightness(1.09)}
   <div id="list"></div>
   <footer>
     <button id="cfgb" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-settings"/></svg>Einstellungen</button>
-    <span class="ver">v23.10</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
+    <span class="ver">v23.11</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
   </footer>
 </aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
@@ -1139,7 +1146,7 @@ button.p:hover{filter:brightness(1.09)}
       <div>
         <fieldset id="vision-tasks" aria-label="Schwerpunkt"></fieldset>
         <small id="vision-hint"></small>
-        <small>Der Zuschnitt erfolgt lokal. Beim Senden geht die Bildvorschau über Cloudflare an das Modell in der NVIDIA-Cloud.</small>
+        <small>Der Zuschnitt erfolgt lokal. Beim Senden geht die Bildvorschau über Cloudflare an das ausgewählte API-Modell oder bei integrierten Modellen an NVIDIA.</small>
       </div>
       <div id="vision-area"><canvas id="vision-canvas" tabindex="0" aria-label="Bildbereich markieren" aria-describedby="vision-help"></canvas></div>
       <div class="vision-line">
@@ -1385,6 +1392,32 @@ button.p:hover{filter:brightness(1.09)}
     </footer>
   </form>
 </dialog>
+<dialog id="api-models" class="nemo-sheet" aria-labelledby="api-heading">
+  <form class="sheet-layout" id="api-form" autocomplete="off">
+    <div class="sheet-head">
+      <h3 id="api-heading">Eigene API-Modelle</h3>
+      <button class="sheet-x" type="button" aria-label="Schließen"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-x"/></svg></button>
+    </div>
+    <div class="sheet-body">
+      <div><label for="api-list">Modell verwalten</label><select id="api-list"></select></div>
+      <fieldset id="api-fields">
+        <div><label for="api-preset">Vorlage</label><select id="api-preset"><option value="">Eigene Angaben</option></select></div>
+        <div><label for="api-name">Anzeigename</label><input id="api-name" maxlength="80" required placeholder="Mein Modell"></div>
+        <div><label for="api-model">Modell-ID</label><input id="api-model" maxlength="180" required spellcheck="false" autocapitalize="off" placeholder="Modell-ID beim Anbieter"></div>
+        <div><label for="api-url">API-Endpunkt (HTTPS)</label><input id="api-url" type="url" required pattern="https://.+" maxlength="1024" spellcheck="false" placeholder="https://…/v1/chat/completions">
+          <small id="api-target"></small></div>
+        <div><label for="api-key">API-Schlüssel</label><input id="api-key" type="password" maxlength="4096" autocomplete="new-password" spellcheck="false">
+          <small>Cloudflare speichert den Schlüssel verschlüsselt. Bei einer neuen URL gib ihn erneut ein.</small></div>
+        <small>Nur vertrauenswürdige Dienste eintragen. Der Endpunkt erhält über Cloudflare den Chatverlauf, Anweisungen, Anhänge, Werkzeugergebnisse und Titelanfragen. Beim Anbieter können Kosten entstehen.</small>
+      </fieldset>
+    </div>
+    <div class="sheet-foot">
+      <small id="api-status" role="status"></small>
+      <button id="api-remove" type="button" hidden>Löschen</button>
+      <button id="api-save" type="submit" class="p">Speichern &amp; nutzen</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="dg" class="nemo-sheet" aria-labelledby="settings-heading">
   <div class="sheet-layout">
     <header class="sheet-head">
@@ -1399,14 +1432,18 @@ button.p:hover{filter:brightness(1.09)}
     </div>
     <section class="sheet-body" id="model-pane" role="tabpanel" aria-labelledby="model-tab">
       <div>
-        <label for="md">Modell-ID</label>
+        <button type="button" id="api-manage">Eigene API-Modelle verwalten</button>
+        <small id="api-current"></small>
+      </div>
+      <div>
+        <label for="md">NVIDIA-Modell-ID</label>
         <input id="md" placeholder="nvidia/nemotron-3-ultra-550b-a55b" autocomplete="off" spellcheck="false" aria-describedby="model-hint">
-        <small id="model-hint">Leer lassen für Nemotron 3 Ultra. Auch eigene Modell-IDs laufen in der NVIDIA-Cloud über Cloudflare.</small>
+        <small id="model-hint">Leer lassen für Nemotron 3 Ultra. Diese ID läuft in der NVIDIA-Cloud über Cloudflare. Wenn du sie änderst, wechselst du zu NVIDIA.</small>
         <details id="model-data">
           <summary>Welche Daten gehen an welche Cloud?</summary>
           <small><b>Textantworten im Hintergrund</b> · Cloudflare speichert die Modellanfrage bis zur Verarbeitung und die Antwort für den erneuten Abruf bis zu sieben Tage. Dein normaler Chatverlauf bleibt davon unabhängig gespeichert.</small>
-          <small><b>Chat und Bildanalyse</b> · Der Cloudflare Worker leitet deine Nachricht samt Verlauf, Anweisungen und ggf. Bildern, Dateiauszügen und Werkzeugergebnissen an NVIDIA weiter. Das gilt auch für Kimi von Moonshot AI.</small>
-          <small><b>Bilderzeugung</b> · FLUX.1 Schnell läuft bei Cloudflare Workers AI. Der Dienst erhält die Bildbeschreibung, ggf. mit Projektfakten. Bei automatischer Bilderzeugung formuliert das Chatmodell bei NVIDIA die Beschreibung.</small>
+          <small><b>Chat und Bildanalyse</b> · Der Cloudflare Worker leitet deine Nachricht samt Verlauf, Anweisungen und ggf. Bildern, Dateiauszügen und Werkzeugergebnissen an den gewählten API-Endpunkt oder bei den integrierten Modellen an NVIDIA weiter. Auch automatische Titel nutzen das Chatmodell. Zeitpläne und KI-Vorschläge für GitHub und Gmail bleiben bei NVIDIA.</small>
+          <small><b>Bilderzeugung</b> · FLUX.1 Schnell läuft bei Cloudflare Workers AI. Der Dienst erhält die Bildbeschreibung, ggf. mit Projektfakten. Bei automatischer Bilderzeugung formuliert das gewählte Chatmodell die Beschreibung.</small>
           <small><b>Vorlesen</b> · Magpie erhält den Vorlesetext über Cloudflare in der NVIDIA-Cloud. Bei Browserstimmen zeigt Nemo die Angaben deines Geräts. „Lokal“ bezieht sich nur auf das Vorlesen.</small>
           <small><b>Weitere Dienste</b> · Nemo synchronisiert Chats über Cloudflare D1. Werkzeuge können weitere Dienste nutzen, z. B. Tavily für Websuchen.</small>
         </details>
@@ -1506,7 +1543,16 @@ const $=s=>document.querySelector(s),L=localStorage;
 const ld=(k,d)=>{try{return JSON.parse(L.getItem(k))??d}catch{return d}};
 let chats=ld('nc.chats',[]),cfg={think:'medium',temp:1,sys:'',model:'',...ld('nc.cfg',{})},curId=null,busy=false,ctl=null,docs=[],selectedTool='chat';
 const ULTRA='nvidia/nemotron-3-ultra-550b-a55b',VLM='nvidia/nemotron-3.5-super-vl-120b-a12b',KIMI='moonshotai/kimi-k3.1-pro';
-const modelNames=new Map([[ULTRA,'Nemotron 3 Ultra'],[VLM,'Nemotron 3.5 Super VL'],[KIMI,'Kimi K3.1 Pro']]);
+const extraNvidia=new Map([
+  ['mistralai/mistral-large-4-1t-a52b','Mistral Large 4'],
+  ['qwen/qwen4-35b-a3b','Qwen4 35B'],
+  ['minimaxai/minimax-m3.1-flash','MiniMax M3.1 Flash'],
+  ['z-ai/glm-5.3-flash','GLM-5.3 Flash']
+]);
+const modelNames=new Map([[ULTRA,'Nemotron 3 Ultra'],[VLM,'Nemotron 3.5 Super VL'],[KIMI,'Kimi K3.1 Pro'],...extraNvidia]);
+const isCustom=id=>typeof id==='string'&&id.startsWith('custom:');
+const providerDefaults=id=>isCustom(id)||extraNvidia.has(id);
+const activeModel=()=>cfg.chatProfile||cfg.model||'';
 function validWait(value){return Number.isInteger(value)&&value>=1&&value<=3600}
 if(!cfg.modelWaits&&validWait(cfg.kimiWait)&&cfg.kimiWait!==15)cfg.modelWaits={[KIMI]:cfg.kimiWait};
 delete cfg.kimiWait;
@@ -1885,7 +1931,7 @@ function provisionalTitle(text,attachments=[]){
   const short=topic.length<=64?topic:topic.slice(0,64).replace(/\s+\S*$/,'').trimEnd()+'…';
   return short.charAt(0).toLocaleUpperCase('de')+short.slice(1);
 }
-async function topicTitle(c){
+async function topicTitle(c,model=activeModel()){
   let firstTopic=null,lastTopic=null;
   for(let i=0;i<c.msgs.length;i++){
     const message=c.msgs[i];
@@ -1904,8 +1950,8 @@ async function topicTitle(c){
   ];
   const timeout=new AbortController(),timer=setTimeout(()=>timeout.abort(),30000);
   try{
-    const body={model:cfg.model||undefined,messages,stream:false,temperature:0.2,
-      ...(cfg.model===KIMI?{max_tokens:768,reasoning_effort:'low'}:{max_tokens:160,chat_template_kwargs:{enable_thinking:false}})};
+    const body={model:model||undefined,messages,stream:false,temperature:0.2,
+      ...(providerDefaults(model)?{}:model===KIMI?{max_tokens:768,reasoning_effort:'low'}:{max_tokens:160,chat_template_kwargs:{enable_thinking:false}})};
     const request=()=>nemoFetch('/api/chat',{method:'POST',signal:timeout.signal,headers:{'content-type':'application/json'},body:JSON.stringify(body)});
     let r=await request();
     if(body.chat_template_kwargs&&[400,422].includes(r.status)){delete body.chat_template_kwargs;r=await request()}
@@ -1918,11 +1964,11 @@ async function topicTitle(c){
   }finally{clearTimeout(timer)}
 }
 const pendingTitles=new Set();
-async function nameNewChat(c){
+async function nameNewChat(c,model){
   if(c.titleMode!=='pending'||pendingTitles.has(c.id))return;
   const first=c.msgs[0];pendingTitles.add(c.id);
   try{
-    const title=await topicTitle(c);
+    const title=await topicTitle(c,model);
     if(!chats.includes(c)||c.titleMode!=='pending'||c.msgs[0]!==first)return;
     c.title=title;c.titleMode='auto';touchChat(c);save();side();
   }catch{/* Keep the provisional title until a later successful turn. */}
@@ -2224,9 +2270,9 @@ function continuationReader(anchor){
 async function stream(c,a,upd,sig,extra=[],final=false,guide=null,continuing=false){
   if(a.gen)return;
   const hasImg=!!guide?.project?.photos.length||c.msgs.some(m=>m.docs?.some(d=>okImg(d.img)));
-  const selected=guide?.model??cfg.model,think=continuing?'off':guide?.think??cfg.think;
+  const selected=guide?.model??activeModel(),think=continuing?'off':guide?.think??cfg.think;
   const prefix=continuing?split(a).c:'',anchor=continuing?continuationAnchor(prefix):'';
-  const mdl=hasImg&&selected!==KIMI&&selected!==VLM?(cfg.vlm||VLM):(selected||'');
+  const mdl=hasImg&&!isCustom(selected)&&selected!==KIMI&&selected!==VLM?(cfg.vlm||VLM):(selected||'');
   const kimi=mdl===KIMI,k={enable_thinking:think!=='off'};
   if(think==='medium'&&!hasImg)k.medium_effort=true;
   const subtask=guide?.subtask,canDelegate=!subtask&&!a.steps?.some(s=>s.kind==='team');
@@ -2244,7 +2290,7 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null,continuing=fal
     browseTools.push(T_WIKIPEDIA);
     browseTools.push(T_PRICES);
   }else if(!repository&&links.length>0&&links.length<=2)browseTools.push(T_BROWSER);
-  const tools=automatic&&wantsSsh?[sshTool(guide.sshCatalog)]:guide?.chooseSearch?[T_SEARCH]:automatic?[...(kimi||(think!=='off'&&!hasImg)?TOOLS:[]),...(webAvailable?[T_SEARCH]:[]),...docTools,...browseTools,T_MAP,T_PLACE_PAIR,T_OUTLOOK,T_IMG,...(canDelegate?[T_TEAM]:[])]:[];
+  const tools=automatic&&wantsSsh?[sshTool(guide.sshCatalog)]:guide?.chooseSearch?[T_SEARCH]:automatic?[...(kimi||providerDefaults(mdl)||(think!=='off'&&!hasImg)?TOOLS:[]),...(webAvailable?[T_SEARCH]:[]),...docTools,...browseTools,T_MAP,T_PLACE_PAIR,T_OUTLOOK,T_IMG,...(canDelegate?[T_TEAM]:[])]:[];
   sig.throwIfAborted();
   const names=new Set(tools.map(t=>t.function.name));
   const compat=guide?(guide.compatibility??={}):{};
@@ -2288,7 +2334,7 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null,continuing=fal
         params.temperature=Math.min(1,params.temperature);
         if(recovery)params.messages[0].content+='\nLiefere jetzt direkt die Antwort oder den erforderlichen Werkzeugaufruf. Berücksichtige bereits vorliegende Werkzeugergebnisse.';
         params.reasoning_effort=recovery||mode==='decide'||think==='off'?'low':think==='full'?'high':'medium';
-      }else{
+      }else if(!providerDefaults(mdl)){
         params.top_p=.95;
         if(kw)params.chat_template_kwargs=mode==='decide'?{enable_thinking:false}:
           mode==='native'&&think!=='off'&&!hasImg?{...k,force_nonempty_content:true}:k;
@@ -2333,7 +2379,7 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null,continuing=fal
       }
     };
     const invalid=r=>[400,422].includes(r.status);
-    let kw=!kimi&&!compat.noTemplate;
+    let kw=!providerDefaults(mdl)&&!kimi&&!compat.noTemplate;
     const request=type=>{
       if(type==='decide'){ph(a,'Wählt ein Werkzeug …');upd()}
       return post(kw,type);
@@ -2646,7 +2692,7 @@ async function generateReply(source,mode,replacement=null,retrying=false){
   if(replacement)c.msgs[messageIndex]={...c.msgs[messageIndex],remarks:[...(c.msgs[messageIndex].remarks||[])]};
   const message=c.msgs[messageIndex],start=message.remarks?.length||0;
   if(mode==='background')message.backgroundId??=crypto.randomUUID();
-  const guide=(mode==='image'||mode==='map'||mode==='background')?null:{message,start,initial:start,sent:start,model:prior?.model||cfg.model||'',think:cfg.think,waitSettings:{waitSeconds:cfg.waitSeconds,modelWaits:cfg.modelWaits}};
+  const guide=(mode==='image'||mode==='map'||mode==='background')?null:{message,start,initial:start,sent:start,model:prior?.model||activeModel(),think:cfg.think,waitSettings:{waitSeconds:cfg.waitSeconds,modelWaits:cfg.modelWaits}};
   if(mode==='chat'&&!replacement&&!message.docs?.length)guide.durable=true;
   if(replay){guide.replay=true;guide.model=prior.delivery.model}
   if(mode==='chat'&&preview?.owner===c.id&&cfg.tools!==false)guide.mapControl=preview.mapControl;
@@ -2749,7 +2795,7 @@ async function generateReply(source,mode,replacement=null,retrying=false){
   }
   if(!replacement||!error||keptAttempt)touchChat(source,!replay);
   activeReply=null;activeConversation=null;activeGuidance=null;busy=false;ctl=null;setBtn();save();side();draw();
-  if(!error&&chats.includes(source))void nameNewChat(source);
+  if(!error&&chats.includes(source))void nameNewChat(source,guide?.model);
   return {error,keptAttempt};
 }
 function grow(){const t=$('#t');t.style.height='auto';t.style.height=Math.min(t.scrollHeight+2,200)+'px'}
@@ -3193,6 +3239,7 @@ for(const id of ['left','right']){
 panelLayout();
 
 // Both pickers share focus handling and an overlay outside the resizable chat column.
+/* CUSTOM MODELS */
 const pickMenu=$('#choice-menu'),modelButton=$('#chat-model'),effortButton=$('#th');
 let choiceOwner=null;
 function modelOptions(){
@@ -3209,10 +3256,14 @@ function gaugeLevel(id){
   return id==='off'&&cfg.model===KIMI?'low':id;
 }
 function refreshModelPicker(){
-  const selected=cfg.model||ULTRA,label=modelNames.get(selected)||selected;
+  const selected=activeModel()||ULTRA,external=isCustom(selected);
+  const label=modelNames.get(selected)||(external?'API-Modell prüfen':selected);
+  const target=external?apiModels.detail(selected):'NVIDIA-Cloud über Cloudflare';
+  $('#api-current').textContent='Aktiv · '+label+' · '+target;
+  effortButton.hidden=providerDefaults(selected);
   $('#model-value').textContent=label;
-  modelButton.setAttribute('aria-label','Chatmodell, '+label+', NVIDIA-Cloud über Cloudflare');
-  modelButton.title=selected+' · NVIDIA-Cloud über Cloudflare'+([VLM,KIMI].includes(selected)?'':' · Bei Bildanhängen: '+(cfg.vlm||VLM));
+  modelButton.setAttribute('aria-label','Chatmodell, '+label+', '+target);
+  modelButton.title=external?label+' · '+target:selected+' · '+target+([VLM,KIMI].includes(selected)?'':' · Bei Bildanhängen: '+(cfg.vlm||VLM));
   const options=effortOptions(),level=options.has(cfg.think)?cfg.think:'medium';
   const effort=options.get(level);
   effortGauge.dataset.level=gaugeLevel(level);
@@ -3220,9 +3271,11 @@ function refreshModelPicker(){
   effortButton.setAttribute('aria-label','Denkaufwand, '+effort);
 }
 function selectChatModel(id){
-  if(cfg.model&&![ULTRA,VLM,KIMI].includes(cfg.model))cfg.customModel=cfg.model;
+  if(isCustom(id)){cfg.chatProfile=id;refreshModelPicker();save();return}
+  delete cfg.chatProfile;
+  if(cfg.model&&!modelNames.has(cfg.model))cfg.customModel=cfg.model;
   cfg.model=id;
-  if(id&&![ULTRA,VLM,KIMI].includes(id))cfg.customModel=id;
+  if(id&&!modelNames.has(id))cfg.customModel=id;
   refreshModelPicker();save();
 }
 function closeChoices(focus=false){
@@ -3247,7 +3300,7 @@ function openChoices(owner){
   closeChoices();
   choiceOwner=owner;
   const isModel=owner===modelButton,options=isModel?modelOptions():effortOptions();
-  const current=isModel?(cfg.model===ULTRA?'':cfg.model):cfg.think;
+  const current=isModel?(activeModel()===ULTRA?'':activeModel()):cfg.think;
   const title=isModel?'Chatmodell':'Denkaufwand';
   pickMenu.setAttribute('aria-label',title);
   pickMenu.classList.toggle('compact',!isModel);
@@ -3270,21 +3323,23 @@ function openChoices(owner){
     }
     button.append(text);
     if(edit){
-      button.className='choice-edit';
+      button.className=edit==='api'?'choice-api':'choice-edit';
       button.insertAdjacentHTML('afterbegin','<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-plus"/></svg>');
     }
     button.onclick=()=>{
       closeChoices(true);
-      if(edit){openCfg();$('#md').focus();$('#md').select()}
+      if(edit==='api')void apiModels.open();
+      else if(edit){openCfg();$('#md').focus();$('#md').select()}
       else if(isModel)selectChatModel(id);
       else{cfg.think=id;refreshModelPicker();save()}
     };
     pickMenu.append(button);
   }
   for(const [id,label] of options){
-    const detail=isModel?(id===KIMI?'Von Moonshot AI · ':'')+'NVIDIA-Cloud über Cloudflare':'';
+    const detail=isModel&&isCustom(id)?apiModels.detail(id):isModel?(id===KIMI?'Von Moonshot AI · ':'')+'NVIDIA-Cloud über Cloudflare':'';
     addChoice(label,id,detail);
   }
+  if(isModel)addChoice('Eigene API-Modelle …',null,'','api');
   if(isModel)addChoice('Eigene Modell-ID …',null,'NVIDIA-Cloud über Cloudflare',true);
   owner.setAttribute('aria-expanded','true');pickMenu.hidden=false;positionChoices();
   (pickMenu.querySelector('[aria-checked=true]')||pickMenu.querySelector('button')).focus();
@@ -3311,6 +3366,7 @@ window.addEventListener('resize',positionChoices);
 window.visualViewport?.addEventListener('resize',positionChoices);
 new ResizeObserver(positionChoices).observe($('#app main'));
 refreshModelPicker();
+void apiModels.load();
 
 // Keep the chat and any open project intact while the planner is visible.
 const plannerDialog=$('#planner-dialog');
@@ -3379,8 +3435,12 @@ for(const tab of tabs){
   };
 }
 for(const x of document.querySelectorAll('.sheet-x'))x.onclick=()=>x.closest('dialog').close();
+function settingsModel(){
+  const value=$('#md').value.trim();
+  return value===cfg.model?activeModel():value;
+}
 function showModelWait(){
-  const id=$('#md').value.trim()||ULTRA;
+  const id=settingsModel()||ULTRA;
   const value=cfg.modelWaits?.[id];
   $('#model-wait-label').textContent=modelNames.get(id)||id;
   $('#model-wait').value=validWait(value)?value:'';
@@ -3426,7 +3486,7 @@ function openCfg(msg){
 }
 $('#cfgb').onclick=()=>openCfg();$('#cx').onclick=()=>settings.close();
 $('#sv').onclick=()=>{
-  const wait=$('#chat-wait'),override=$('#model-wait'),id=$('#md').value.trim()||ULTRA;
+  const wait=$('#chat-wait'),override=$('#model-wait'),id=settingsModel()||ULTRA;
   const invalid=[wait,override].find(field=>!field.validity.valid);
   if(invalid){
     settingsTab($('#connection-tab'));
@@ -3439,7 +3499,7 @@ $('#sv').onclick=()=>{
   cfg={...cfg,modelWaits,waitSeconds:wait.valueAsNumber,temp:+$('#tp').value,sys:$('#sy').value,tools:$('#tl').checked,sshEnabled:$('#ssh-enabled').checked};
   if(!cfg.sshEnabled&&selectedTool==='ssh')selectTool('chat');
   speechPlayer.saveSettings();
-  selectChatModel($('#md').value.trim());watchChatJobs(true);setTimeout(loadCap,100);settings.close();
+  selectChatModel(settingsModel());watchChatJobs(true);setTimeout(loadCap,100);settings.close();
 };
 $('#ts').onclick=async()=>{
   const request=pingController=new AbortController();

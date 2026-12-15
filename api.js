@@ -7,7 +7,8 @@ import { chatSshCommands } from './ssh-commands.js';
 import { manageSshResource } from './ssh-resource.js';
 import { handleTaskPush } from './task-push.js';
 import { toolRoutes } from './tool-routes.js';
-import { MODEL, postChat } from './providers.js';
+import { MODEL } from './providers.js';
+import { handleModels, isCustom, sendChat } from './custom-models.js';
 import { readGitHub } from './github-reader.js';
 import { handleProjects } from './projects.js';
 import { handleProjectFiles } from './project-files.js';
@@ -28,6 +29,7 @@ api.use('*',async (c,next)=>{
   await next();
 });
 
+api.on(['GET','PUT','DELETE'],'/models',c=>handleModels(c.req.raw,c.env));
 api.post('/speech',c=>synthesizeSpeech(c.req.raw,c.env));
 api.route('/',toolRoutes);
 api.all('/shares',c=>chatShares(c.req.raw,c.env,true));
@@ -68,18 +70,18 @@ api.delete('/chat-reply',c=>forwardReply(c.env,c.req.query('id'),'DELETE'));
 
 api.post('/chat',async c=>{
   const req=c.req.raw,env=c.env;
-  if (!env.NVIDIA_API_KEY) return json({ error: 'NVIDIA_API_KEY ist in Cloudflare nicht gesetzt.' }, 500);
   let body;
   try { body = await req.json(); } catch { return json({ error: 'Ungültige Anfrage.' }, 400); }
   if(!body||typeof body!=='object'||Array.isArray(body))return json({error:'Ungültige Anfrage.'},400);
   body.model ||= MODEL;
+  if (!isCustom(body.model)&&!env.NVIDIA_API_KEY) return json({ error: 'NVIDIA_API_KEY ist in Cloudflare nicht gesetzt.' }, 500);
   const replyId=req.headers.get('x-nemo-reply');
   if(replyId&&env.CHAT_REPLIES&&body.stream===true)
     return forwardReply(env,replyId,'POST',JSON.stringify(body));
   delete body._nemoTools;
   let up;
   try {
-    up = await postChat(env, body, req.signal);
+    up = await sendChat(env, body, req.signal);
   } catch (e) { return json({ error: 'NVIDIA nicht erreichbar: ' + e.message }, 502); }
   const headers = new Headers({ 'content-type': up.headers.get('content-type') || 'application/json', 'cache-control': 'no-store' });
   const retryAfter = up.headers.get('retry-after');

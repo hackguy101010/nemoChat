@@ -45,6 +45,15 @@ async function installation(db){
   return seed;
 }
 
+// Separate key and purpose from session signing, shared across Worker hostnames.
+export async function modelEncryptionKey(env){
+  const seed=await installation(env.DB);
+  const master=await crypto.subtle.importKey('raw',base64url.decode(seed),'HKDF',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',
+    salt:await hash(JSON.stringify([env.APP_PASSWORD,env.JWT_SECRET||''])),
+    info:enc.encode('nemo/custom-models/v1')},master,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+
 async function context(env,origin){
   const db=env.DB,seed=await installation(db);
   const master=await crypto.subtle.importKey('raw',base64url.decode(seed),'HKDF',false,['deriveBits']);

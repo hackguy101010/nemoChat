@@ -8,6 +8,14 @@ Seit v22.0 öffnet sich die Anmeldung vor Chat und Aufgaben. Melde dich auf der 
 
 Unter **Einstellungen → Verbindung & Limits → Passkey hinzufügen** kannst du innerhalb von fünf Minuten nach einer Anmeldung einen Passkey einrichten. Bestätige die Einrichtung auf deinem Gerät. Zum Ausprobieren **Abmelden → Mit Passkey anmelden** wählen. Das App-Passwort bleibt als Ersatz verfügbar. [Sitzungen, Daten und Schlüssel](ROADMAP.md#anmeldung-und-passkeys--v220)
 
+## Weitere Chatmodelle
+
+Im Modellmenü oben im Chat gibt es seit v23.11 auch **Mistral Large 4**, **Qwen4 35B**, **MiniMax M3.1 Flash** und **GLM-5.3 Flash** über den bestehenden NVIDIA-Zugang. Die Auswahl gilt für die nächste Nachricht auf diesem Gerät. Bei Bildanhängen verwenden diese vier Einträge das NVIDIA-Bildmodell.
+
+Unter **Eigene API-Modelle …** eine Vorlage für OpenAI, Mistral, Google, DeepSeek oder OpenRouter wählen oder einen eigenen kompatiblen Dienst eintragen. Prüfe Modell-ID und Empfänger. Gib den API-Schlüssel nur im Schlüsselfeld ein und wähle **Speichern & nutzen**. Bei OpenRouter die gewünschte Modell-ID ergänzen. Der Anbieter kann Anfragen berechnen. Zum Ausprobieren empfiehlt sich ein neuer Chat ohne vertraulichen Verlauf.
+
+Nemo erwartet eine öffentliche HTTPS-Adresse für OpenAI-kompatible Chat Completions. Ein abschließendes `/v1` ergänzt Nemo um `/chat/completions`. Verwende keine Zugangsdaten in der Adresse. Nemo folgt keinen Weiterleitungen. Der Worker verschlüsselt Schlüssel mit AES-GCM und bindet sie an Eintrag und URL. In D1 liegt der verschlüsselte Wert. Nach Änderungen von `APP_PASSWORD` oder `JWT_SECRET` den Schlüssel pro Eintrag neu eingeben. Die Browserauswahl und Hintergrundaufträge referenzieren die jeweilige Version des Eintrags. Nach Änderungen auf einem anderen Gerät die Seite neu laden und das Modell erneut wählen.
+
 ## Ausprobieren
 
 - Über **Plus → Bild erzeugen** ein Motiv beschreiben und senden. FLUX.1 Schnell läuft bei Cloudflare Workers AI. Bei aktivierten automatischen Tool-Aufrufen kann Nemo das Werkzeug auch selbst wählen.
@@ -22,7 +30,7 @@ Unter **Einstellungen → Verbindung & Limits → Passkey hinzufügen** kannst d
 - Unter **Plus → Wetter & Verkehr** z. B. **Beides**, `Dresden` und `Leipzig` wählen. **Abrufen** zeigt die Vorhersage und Meldungen zu deutschen Autobahnen. **Briefing planen** öffnet den Zeitplan zur Prüfung.
 - Unter **Einstellungen → Stimmen** auf die aktuelle Stimme tippen, nach Name, Sprache oder Anbieter suchen und eine Hörprobe abspielen. Mit **Übernehmen → Speichern** die Auswahl für Chats und Berichte auf diesem Gerät sichern.
 - Unter einer Antwort oder im Bericht **Vorlesen** wählen. Das Fenster erklärt, wo der Text verarbeitet wird. Wer **Beim nächsten Mal nicht mehr anzeigen** ankreuzt und das Vorlesen bestätigt, kann den Hinweis unter **Einstellungen → Stimmen** wieder einschalten. [Hinweis und Stimmenauswahl](ROADMAP.md#vorlesehinweis--v234)
-- Die Modellauswahl zeigt bei jeder Modell-ID den Cloud-Anbieter. Unter **Einstellungen → Modell & Antworten → Welche Daten gehen an welche Cloud?** stehen die Details. Für einen direkten Wetter- oder Verkehrsabruf gibt es unter **Wer erhält welche Daten?** eine eigene Liste der Dienste.
+- Die Modellauswahl zeigt den Empfänger und markiert unbekannte Anbieter. Unter **Einstellungen → Modell & Antworten → Welche Daten gehen an welche Cloud?** stehen die Details. Für einen direkten Wetter- oder Verkehrsabruf gibt es unter **Wer erhält welche Daten?** eine eigene Liste der Dienste.
 
 - Für KI-Änderungen in einem Testrepository die [persönliche GitHub-Anmeldung einrichten](INTEGRATIONEN.md#bei-github-anmelden). Über **Plus → GitHub** das Repository auswählen, Rechte speichern und bis zu sechs Dateien mit **Für Commit vormerken** zu einem gemeinsamen Auftrag hinzufügen. Prüfe alle Vorschläge vor der Bestätigung.
 

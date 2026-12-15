@@ -65,6 +65,25 @@ export default {
     const [access,refresh]=cookies.map(c=>c.split(';')[0]);
     const ping=await request('/api/ping',200,{cookie:access});
     check((await ping.json()).sync,'D1 unavailable');
+    {
+      const key=crypto.randomUUID(),endpoint='https://cloud.example/v1/chat/completions';
+      const profile={name:'Testanbieter',model:'test-1',endpoint,key};
+      const response=await request('/api/models',200,{cookie:access,method:'PUT',body:profile});
+      const {selected,models}=await response.json();
+      check(models.length===1&&models[0].ref===selected&&!JSON.stringify(models).includes(key),'Profile metadata');
+      const original=globalThis.fetch;
+      let sent=false;
+      try{
+        globalThis.fetch=async(url,init)=>{
+          sent=url===endpoint&&init.headers.authorization==='Bearer '+key&&JSON.parse(init.body).model===profile.model;
+          return Response.json({choices:[{message:{content:'ok'}}]});
+        };
+        await request('/api/chat',200,{cookie:access,body:{model:selected,messages:[],stream:false}});
+        check(sent,'D1 model key or endpoint mismatch');
+      }finally{globalThis.fetch=original}
+      await request('/api/models',200,{cookie:access,method:'DELETE',body:{ref:selected}});
+      await request('/api/chat',409,{cookie:access,body:{model:selected,messages:[]}});
+    }
     const saved=await request('/api/sync',200,{cookie:access,body:{
       since:0,chats:[{id:'sample',ts:Date.now(),data:'sample chat'}]
     }});

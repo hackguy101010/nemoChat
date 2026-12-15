@@ -342,7 +342,7 @@ test('Model picker and effort menu fit a phone, persist choices and support the 
   assert.equal(await gauge.getAttribute('data-level'),'off');
   await page.tap('#chat-model');
   const details=await page.locator('#choice-menu button small').allTextContents();
-  assert.equal(details.length,4);
+  assert.equal(details.length,8);
   assert.ok(details.every(detail=>detail.includes('NVIDIA-Cloud über Cloudflare')));
   assert.match(details[2],/Moonshot AI/);
   await page.locator('#choice-menu button').filter({hasText:'Kimi K3.1 Pro'}).tap();
@@ -3149,10 +3149,10 @@ test('Routing requires a session and same origin across owner endpoints, includi
   const {env,login}=authFixture(t);
   const [cookie]=cookies(await login());
   const routes={
-    GET:['chat-reply','ping','calendar-config','drive-config','gmail-config','project-files','projects','task-plans','ssh-job','ssh-resource','unknown'],
+    GET:['models','chat-reply','ping','calendar-config','drive-config','gmail-config','project-files','projects','task-plans','ssh-job','ssh-resource','unknown'],
     POST:['chat','image','sync','search','cloudflare-docs','learn','deepwiki','places','outlook','speech','browser-product','browser-wikipedia',
       'browser-page','github','github/account','task-push','ssh-access','shares'],
-    PUT:['project-files','projects','task-plans'],PATCH:['task-plans','ssh-access'],DELETE:['chat-reply','projects','ssh-resource']
+    PUT:['models','project-files','projects','task-plans'],PATCH:['task-plans','ssh-access'],DELETE:['models','chat-reply','projects','ssh-resource']
   };
   for(const [method,paths] of Object.entries(routes)){
     for(const path of paths){
@@ -3950,4 +3950,151 @@ test('Speech Magpie blocked playback reuses audio on user gesture and reads Germ
   assert.match(calls[0].text,/Dresden nach Leipzig, 14\.12\.2026/);
   assert.match(calls[0].text,/15 Kilometer pro Stunde, 9 Grad Celsius und 20 Prozent/);
   await page.click('#speech-stop');
+});
+
+test('Custom model management on a phone, chat selection and credentials stay separate',async t=>{
+  const sent=[];
+  const {page}=await openChat(t,true,(params,route)=>{
+    sent.push(params);
+    return route.fulfill(answer({content:'Mein Modell antwortet.'}));
+  });
+  const {login,env}=authFixture(t);
+  const [cookie]=cookies(await login());
+  const secret='fake-key-123';
+  await page.route(base+'/api/models',async route=>{
+    const req=route.request();
+    const res=await worker.fetch(new Request(base+'/api/models',{method:req.method(),headers:{
+      cookie,origin:base,'content-type':'application/json'},body:req.postData()||undefined}),env);
+    return route.fulfill({status:res.status,headers:Object.fromEntries(res.headers),body:await res.text()});
+  });
+  await page.setViewportSize({width:320,height:560});
+  const manage=async()=>{
+    await page.tap('#chat-model');
+    await page.tap('#choice-menu .choice-api');
+    await page.waitForSelector('#api-save:enabled');
+  };
+  await manage();
+  await page.selectOption('#api-preset','0');
+  assert.equal(await page.inputValue('#api-model'),'gpt-4.1-mini');
+  assert.match(await page.textContent('#api-target'),/OpenAI-Cloud/);
+  assert.ok(await page.locator('#api-models').evaluate(d=>d.scrollWidth<=d.clientWidth+1&&d.getBoundingClientRect().right<=innerWidth));
+  await page.fill('#api-key',secret);
+  await page.tap('#api-save');
+  await page.waitForSelector('#api-models:not([open])',{state:'attached'});
+  assert.equal(await page.inputValue('#api-key'),'');
+  assert.equal(await page.textContent('#model-value'),'GPT-4.1 mini');
+  assert.equal(await page.isVisible('#th'),false);
+  await page.reload();
+  await page.waitForSelector('#chat-model[title*="api.openai.com"]');
+  await page.tap('#menu');
+  await page.tap('#cfgb');
+  await page.tap('#sv');
+  await page.fill('#t','Wie geht es dir?');
+  await page.tap('#sd');
+  await page.getByText('Mein Modell antwortet.',{exact:true}).waitFor();
+  assert.match(sent[0].model,/^custom:/);
+  assert.ok(!JSON.stringify(sent).includes(secret));
+  assert.ok(!await page.evaluate(s=>JSON.stringify(localStorage).includes(s),secret));
+  await manage();
+  assert.equal(await page.inputValue('#api-key'),'');
+  await page.fill('#api-name','Eigenes GPT');
+  await page.tap('#api-save');
+  await page.waitForSelector('#api-models:not([open])',{state:'attached'});
+  await page.tap('#chat-model');
+  assert.match(await page.textContent('#choice-menu [aria-checked=true]'),/Eigenes GPT.*api.openai.com/);
+  await page.locator('#choice-menu button').first().tap();
+  assert.equal(await page.isVisible('#th'),true);
+  await page.tap('#chat-model');
+  await page.locator('#choice-menu button').filter({hasText:'Eigenes GPT'}).tap();
+  await manage();
+  await page.fill('#api-url','https://example.org/v1');
+  assert.match(await page.textContent('#api-target'),/unbekannt/);
+  assert.ok(await page.locator('#api-key').evaluate(k=>k.required));
+  await page.tap('#api-remove');
+  await page.tap('#remove-confirm');
+  await page.waitForSelector('#api-models:not([open])',{state:'attached'});
+  assert.equal(await page.textContent('#model-value'),'Nemotron 3 Ultra');
+});
+
+test('Custom model encryption, stale requests, background streaming and endpoint isolation',async t=>{
+  const {login,read,env}=authFixture(t);
+  const [cookie]=cookies(await login());
+  const call=(body,path='models',method='PUT')=>worker.fetch(new Request(base+'/api/'+path,{method,headers:{
+    cookie,origin:base,'content-type':'application/json'},body:JSON.stringify(body)}),env);
+  const send=model=>call({model,messages:[{role:'user',content:'Hallo'}],stream:false,chat_template_kwargs:{},_nemoTools:{},max_tokens:16000},'chat','POST');
+  const key='private-test-777',profile={name:'Erstes Modell',model:'custom-chat',key,endpoint:'https://cloud.example/v1'};
+  for(const endpoint of ['http://cloud.example','https://localhost','https://127.0.0.1','https://[::1]',
+    'https://key@cloud.example/v1','https://cloud.example/v1?k=x','https://cloud.example/v1#x']){
+    assert.equal((await call({...profile,endpoint})).status,400,endpoint);
+  }
+  const {selected:ref,models}=await (await call(profile)).json();
+  assert.equal(models[0].endpoint,profile.endpoint+'/chat/completions');
+  assert.deepEqual(Object.keys(models[0]).sort(),['endpoint','model','name','ref']);
+  assert.ok(!(await (await read('/api/models',cookie)).text()).includes(key));
+  const row=await env.DB.prepare('SELECT * FROM chat_models').first();
+  assert.ok(row.credential&&!JSON.stringify(row).includes(key));
+  const sent=[];
+  let status=200;
+  t.mock.method(globalThis,'fetch',async(url,init)=>{
+    sent.push({url,init});
+    if(status!==200)return new Response(key,{status,headers:{location:'https://wrong.example/'}});
+    if(JSON.parse(init.body).stream)return new Response(moonAnswer.body,{headers:{'content-type':moonAnswer.contentType}});
+    return Response.json({choices:[{message:{content:'ok'}}]});
+  });
+  const changed={...models[0],endpoint:'https://other.example/v1'};
+  assert.equal((await call(changed)).status,400);
+  const {selected}=await (await call({...models[0],name:'Neu'})).json();
+  assert.equal((await send(ref)).status,409);
+  assert.equal((await call({...profile,ref})).status,409);
+  assert.equal(sent.length,0);
+  assert.equal((await send(selected)).status,200);
+  const {url,init}=sent[0];
+  assert.equal(url,models[0].endpoint);
+  assert.equal(init.redirect,'manual');
+  assert.equal(init.headers.authorization,'Bearer '+key);
+  assert.deepEqual(Object.keys(JSON.parse(init.body)).sort(),['messages','model','stream']);
+  assert.equal(JSON.parse(init.body).model,profile.model);
+  const job=await replyFixture(env);
+  await postReply(job,{model:selected,stream:true,messages:[{role:'user',content:'Mond'}]});
+  assert.ok(!JSON.stringify(job.storage.job).includes(key));
+  await job.alarm();
+  assert.match(await (await savedReply(job)).text(),/Mond/);
+  assert.equal(sent[1].init.headers.authorization,'Bearer '+key);
+  for(status of [307,401,403,422]){
+    const r=await send(selected);
+    assert.equal(r.status,status===422?422:502);
+    assert.ok(!(await r.text()).includes(key));
+  }
+  assert.equal(sent.length,6);
+  await env.DB.prepare('UPDATE chat_models SET endpoint=?').bind('https://wrong.example/api').run();
+  assert.equal((await send(selected)).status,502);
+  assert.equal(sent.length,6);
+  assert.equal((await call({ref:selected},'models','DELETE')).status,200);
+  assert.equal((await send(selected)).status,409);
+  assert.equal(sent.length,6);
+});
+
+test('Additional NVIDIA models use the selected catalog ID with provider defaults',async t=>{
+  const sent=[];
+  const {page}=await openChat(t,false,(params,route)=>{
+    sent.push(params);
+    return route.fulfill(answer({content:'Antwort '+sent.length}));
+  });
+  for(const [label,id] of [
+    ['Mistral Large 4','mistralai/mistral-large-4-1t-a52b'],
+    ['Qwen4 35B','qwen/qwen4-35b-a3b'],
+    ['MiniMax M3.1 Flash','minimaxai/minimax-m3.1-flash'],
+    ['GLM-5.3 Flash','z-ai/glm-5.3-flash']
+  ]){
+    await page.click('#chat-model');
+    await page.locator('#choice-menu button').filter({hasText:label}).click();
+    assert.match(await page.getAttribute('#chat-model','title'),/NVIDIA-Cloud/);
+    assert.equal(await page.isVisible('#th'),false);
+    const expected=sent.length+1;
+    await page.fill('#t','Sag hallo');
+    await page.click('#sd');
+    await page.getByText('Antwort '+expected,{exact:true}).waitFor();
+    assert.equal(sent.at(-1).model,id);
+    assert.ok(!sent.at(-1).chat_template_kwargs);
+  }
 });

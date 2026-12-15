@@ -1,5 +1,5 @@
 import {toolStream} from './reply-tools.js';
-import {postChat} from './providers.js';
+import {sendChat} from './custom-models.js';
 
 // One object per authenticated text completion. Only the alarm owns the
 // upstream request. A viewer can disappear without cancelling that request.
@@ -100,7 +100,7 @@ export class ChatReply {
   }
 
   generate(body,signal){
-    return postChat(this.env,body,signal);
+    return sendChat(this.env,body,signal);
   }
 
   // During a tool chain only retry the rejected model round. Re-running

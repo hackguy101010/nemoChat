@@ -1,3 +1,4 @@
+import customModels from './custom-models.client.js';
 import sharedTools from './office/shared-tools.client.js';
 import chatReply from './chat-reply.client.js';
 import { germanVoices, speechLimit } from './speech.js';
@@ -50,6 +51,7 @@ const chatHtml=chatPage
   .replace('/* GOOGLE CALENDAR */',()=>calendarClient)
   .replace('/* GOOGLE DRIVE */',()=>driveClient)
   .replace('/* PROJECT MEDIA */',()=>projectMedia)
+  .replace('/* CUSTOM MODELS */',()=>customModels)
   .replace('/* CHAT REPLY */',()=>chatReply)
   .replace('/* CHAT AGENTS */',()=>chatAgents)
   .replace('/* SSH RESOURCE */',()=>sshResourceClient)
