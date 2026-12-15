@@ -252,7 +252,8 @@
     const p=s.pending;
     if(!p)return;
     const entries=(p.files||[p]).map(f=>labels[f.operation]+' · '+f.path).join('\n');
-    if(!confirm('Einen Commit auf GitHub speichern?\n'+p.repo+' · '+p.branch+'\n\n'+entries+'\n\nDieser Commit kann eine Veröffentlichung auslösen.'))return;
+    if(!await showNotice('Commit auf GitHub speichern?',p.repo+' · '+p.branch+'\n\n'+entries+'\n\nDieser Commit kann eine Veröffentlichung auslösen.','Commit speichern'))return;
+    if(session!==s||s.pending!==p)return;
     error.textContent='Speichere Commit …';
     const {oid}=await read(s,'commit',{...p,confirmed:true});
     const result=$('#gh-result');
@@ -414,12 +415,14 @@
       note(text.length>CAP?'Für den Chat werden nur die ersten '+CAP.toLocaleString('de-DE')+' Zeichen übernommen.':'Textvorschau · '+text.length.toLocaleString('de-DE')+' Zeichen');
     });
   }
-  form.onsubmit=e=>{
+  form.onsubmit=async e=>{
     e.preventDefault();
+    const s=session;
     const name=repositoryName(repo.value),ref=branch.value.trim();
     if(!name)return note('Gib Besitzer/Repository oder den vollständigen GitHub-Link zur Projektstartseite ein.',true);
     if(session.login&&!session.grants[name.toLowerCase()]?.read)return note('Wähle das Repository oben aus und speichere zuerst die Leserechte.',true);
-    if((session.chosen.size||session.staged.size||session.pending)&&!confirm('Beim Öffnen eines neuen Stands werden Auswahl und Änderungsvorschlag verworfen. Fortfahren?'))return;
+    if((session.chosen.size||session.staged.size||session.pending)&&!await confirmRemoval('Neuen Stand öffnen?','Die aktuelle Auswahl und der Änderungsvorschlag werden verworfen.','Verwerfen und öffnen'))return;
+    if(session!==s)return;
     void run('Lade Ausgangscommit und Dateibaum …',async s=>{
       const root=await read(s,'open',{repo:name,branch:ref});
       clearTree();s.chosen.clear();
@@ -442,7 +445,7 @@
     else chosen.set(current.path,current);
     update();folderStatus();
   };
-  add.onclick=()=>{
+  add.onclick=async()=>{
     const s=session;
     if(!s?.chosen.size||s.loading)return;
     if(s.owner!==curId||s.destination!==docs)return note('Der Chat hat gewechselt. Öffne GitHub im gewünschten Chat erneut.',true);
@@ -451,7 +454,8 @@
       close();return;
     }
     if(canAddRemark())return note('Bitte warte bis zum Ende der laufenden Antwort.',true);
-    if((s.staged.size||s.pending)&&!confirm('Nur die Chat-Auswahl übernehmen und die vorgemerkten Änderungen verwerfen?'))return;
+    if((s.staged.size||s.pending)&&!await confirmRemoval('Änderungen verwerfen?','Nur die Chat-Auswahl wird übernommen. Die vorgemerkten Änderungen gehen verloren.','Verwerfen und übernehmen'))return;
+    if(session!==s||s.owner!==curId||s.destination!==docs)return;
     for(const {path:name,text} of s.chosen.values()){
       const source=s.repo+'@'+s.commit+'/'+name;
       if(docs.some(d=>d.github===source))continue;

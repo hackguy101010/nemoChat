@@ -582,6 +582,14 @@ async function saveOrRemove(remove){
   }catch(e){status(e.message,true)}
   finally{writing=false;$('close-planner').disabled=pendingWrites>0;for(const input of inputs)input.disabled=false;if(draft)updateContext()}
 }
+$('review-form').addEventListener('invalid',event=>{
+  event.preventDefault();
+  const field=event.target;
+  if(field===field.form.querySelector(':invalid')){
+    status(field.validationMessage,true);
+    field.focus();
+  }
+},true);
 $('review-form').onsubmit=e=>{e.preventDefault();saveOrRemove(false)};
 $('remove').onclick=()=>saveOrRemove(true);
 refresh();

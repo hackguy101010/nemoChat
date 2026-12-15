@@ -72,6 +72,11 @@
       show.setAttribute('aria-pressed',String(pw.type==='text'));
       show.setAttribute('aria-label',pw.type==='text'?'Passwort ausblenden':'Passwort anzeigen');
     };
+    pw.oninvalid=event=>{
+      event.preventDefault();
+      status.textContent='Gib dein App-Passwort ein.';
+      pw.focus();
+    };
     get('login').onsubmit=event=>{
       event.preventDefault();
       if(get('signin').disabled)return;
@@ -114,7 +119,7 @@
           label.textContent=key.name+' · '+new Date(key.created*1000).toLocaleDateString('de-DE');
           remove.type='button';remove.textContent='Entfernen';remove.disabled=!fresh;
           remove.onclick=async()=>{
-            if(!confirm('Passkey „'+key.name+'“ entfernen und die damit angemeldeten Sitzungen beenden?'))return;
+            if(!await confirmRemoval('Passkey entfernen?','Passkey „'+key.name+'“ entfernen und die damit angemeldeten Sitzungen beenden?','Entfernen')||!remove.isConnected)return;
             try{
               const result=await manage('keys/remove',{id:key.id});
               if(result.loggedOut)return await logout();

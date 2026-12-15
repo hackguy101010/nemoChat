@@ -1,6 +1,11 @@
 # Offene Praxistests
 
-Stand v25.3 · 15. Dezember 2026
+Stand v25.4 · 15. Dezember 2026
+
+## Hinweise und Bestätigungen
+
+- [x] **v25.4** in Chromium mit lokalem Worker geprüft. Beim simulierten Cloudflare-Limit bleibt die bisherige Antwort nach „Neu generieren“ erhalten. Escape schließt die Rückfrage im Gmail-Beispiel und lässt den Entwurf geöffnet. Bei 320 Pixel Breite kann man lange Hinweise scrollen und die Schaltfläche erreichen.
+- [ ] Auf einem echten Smartphone das Verwerfen eines Entwurfs bei geöffneter Tastatur abbrechen. Prüfen, ob der Text und der Fokus im ursprünglichen Dialog erhalten bleiben.
 
 ## Langzeitgedächtnis und Dateien
 

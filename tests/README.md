@@ -24,6 +24,8 @@ Die Routingtests laufen mit `node --test --test-name-pattern=Routing tests/brows
 
 Mit `node --test --test-name-pattern=Session tests/browser.test.mjs` laufen die Anmeldungstests. Sie verwenden eine lokale SQLite-Datenbank, den gebauten Worker und einen virtuellen WebAuthn-Authenticator in Chromium. Sie prüfen unter anderem die Migration des alten Passwortfeldes, den Ablauf der Cookies, Rotation und Wiederverwendung des Refresh-Tokens, zwei parallele Tabs, Passkey-Registrierung, Anmeldung, Entfernen und Abmelden. Die Funktionstests verwenden ein vom Worker signiertes Sitzungscookie.
 
+Mit `node --test --test-name-pattern='Nemo dialogs' tests/browser.test.mjs` lassen sich auch die Nemo-Hinweise ab v25.4 prüfen. Die Tests simulieren eine beim Neugenerieren abgewiesene Cloud-Browser-Anfrage, brechen das Verwerfen eines Gmail-Entwurfs ab und prüfen den Fokus bei ungültigen Eingaben. Lange Meldungen müssen auf einem schmalen Bildschirm lesbar bleiben und als Klartext erscheinen.
+
 Die Dialogtests prüfen Chatnamen, KI-Titelvorschläge, Projektwechsel, Anpinnen, Löschbestätigungen, beide Einstellungsbereiche und die erste Anmeldung. Sie prüfen auch die Bedienung mit Tastatur und Touch sowie die Darstellung bei 320 Pixel Breite. Einzeln starten mit `node --test --test-name-pattern="Nemo dialogs" tests/browser.test.mjs`.
 
 Die Tests für die Modellauswahl und die Aufgabenansicht laufen mit `node --test --test-name-pattern="Model picker|planner" tests/browser.test.mjs`. Geprüft werden Touch- und Tastaturbedienung, gespeicherte Modelle und Denkstufen, lange Modell-IDs, Chat- und Projektentwürfe, eine simulierte Zeitplanänderung, Hintergrundaufträge, Markdown-Ergebnisse und Direktlinks aus Benachrichtigungen. Die Tests verwenden lokale Beispieldaten.

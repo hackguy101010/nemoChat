@@ -139,15 +139,15 @@ test('Nemo dialogs keep chat edits, project selection and deletion inside the ap
   await page.click('.chat-options');
   await page.click('#chat-project');
   await page.click('#delete-chat');
-  await page.waitForSelector('#remove-dialog');
-  assert.match(await page.textContent('#remove-info'),/Städtetrip/);
-  assert.equal(await page.locator('#remove-dialog :focus').textContent(),'Abbrechen');
+  await page.waitForSelector('#notice-dialog');
+  assert.match(await page.textContent('#notice-info'),/Städtetrip/);
+  assert.equal(await page.locator('#notice-dialog :focus').textContent(),'Abbrechen');
   await page.keyboard.press('Escape');
   await page.click('#cancel-chat');
   await page.waitForSelector('.chat-options:focus');
   await page.click('.chat-options');
   await page.click('#delete-chat');
-  await page.click('#remove-confirm');
+  await page.click('#notice-action');
   await page.waitForSelector('#chat-settings',{state:'hidden'});
   assert.equal(await page.locator('.chat-options').count(),0);
   assert.equal(await page.locator('.project-open').count(),1);
@@ -214,8 +214,8 @@ test('Nemo dialogs fit narrow screens, cancel destructive actions and guide firs
   assert.ok(await page.isVisible('#list>.ci'));
   await page.tap('.project-open');
   await page.tap('#project-remove');
-  await checkWidth('#remove-dialog');
-  await page.tap('#remove-dialog [value=cancel]');
+  await checkWidth('#notice-dialog');
+  await page.tap('#notice-dialog [value=cancel]');
   await page.tap('#project-cancel');
   await page.tap('#cfgb');
   await checkWidth('#dg');
@@ -294,6 +294,9 @@ test('Single place on a phone, touch selection and return to chat',async t=>{
 test('Missing place and incomplete input preserve usable search results',async t=>{
   const {page,queries}=await openChat(t);
   await search(page,'Ort A → ');
+  assert.match(await page.innerText('#notice-dialog[open] #notice-info'),/Ort A → Ort B/);
+  await page.click('#notice-action');
+  assert.equal(await page.isVisible('#t:focus'),true);
   assert.deepEqual(queries,[]);
   await page.fill('#t',places[0].title+' -> Kein Treffer');
   await page.click('#sd');
@@ -2013,9 +2016,12 @@ test('GitHub mobile login, grant, cached read, review, cancel and confirm one ch
   assert.match(await page.textContent('#gh-diff .minus'),/-alt/);
   assert.equal(writes.length,0);
   assert.ok(await page.locator('#github-dialog').evaluate(d=>d.scrollWidth<=d.clientWidth+1));
-  page.once('dialog',d=>d.dismiss());await page.tap('#gh-save');
+  await page.tap('#gh-save');
+  await page.waitForSelector('#notice-dialog[open]');
+  assert.equal(await page.locator('#notice-dialog :focus').textContent(),'Abbrechen');
+  await page.tap('#notice-cancel');
   assert.equal(writes.length,0);
-  page.once('dialog',d=>d.accept());await page.tap('#gh-save');
+  await page.tap('#gh-save');await page.tap('#notice-action');
   await page.locator('#gh-result').waitFor();
   assert.equal(writes.length,1);
   assert.equal(await page.getAttribute('#gh-result','href'),'https://github.com/org/Demo/commit/'+ghFolder);
@@ -2118,9 +2124,9 @@ test('GitHub mobile batch retains choices across folders, invalidates a preview 
   await qty(3);assert.equal(await page.isVisible('#gh-review'),false);
   assert.equal(writes.length,0);
   await page.tap('#gh-propose');await page.locator('#gh-review').waitFor();
-  let confirmText='';
-  page.once('dialog',d=>{confirmText=d.message();return d.accept()});
-  await page.tap('#gh-save');await page.locator('#gh-result').waitFor();
+  await page.tap('#gh-save');
+  const confirmText=await page.innerText('#notice-dialog[open] #notice-info');
+  await page.tap('#notice-action');await page.locator('#gh-result').waitFor();
   assert.match(confirmText,/README\.md/);assert.match(confirmText,/src\/new\.js/);
   assert.doesNotMatch(confirmText,/old\.js/);
   assert.equal(writes.length,1);
@@ -2738,7 +2744,7 @@ test('Chat sharing on mobile previews the selection and connects owner, reader a
   await page.getByText('Gastbeitrag <img src=x>',{exact:true}).waitFor();
   await page.tap('#shared-close');
   await page.locator('#share-links>div').filter({hasText:'Mitarbeiten'}).locator('button').tap();
-  await page.tap('#remove-confirm');
+  await page.tap('#notice-action');
   await page.waitForFunction(()=>document.querySelectorAll('#share-links>div').length===1);
   await editor.click('#shared-reload');
   await editor.getByText('Zugriff beendet',{exact:true}).waitFor();
@@ -3122,8 +3128,8 @@ test('Session in Chromium migrates settings, refreshes across tabs and logs in w
   await page.click('#menu');
   await page.click('#cfgb');
   await page.click('#connection-tab');
-  page.once('dialog',dialog=>dialog.accept());
   await page.click('#key-list button');
+  await page.click('#notice-dialog[data-danger] #notice-action');
   await page.waitForSelector('#signin:enabled');
   assert.equal(env.DB.prepare('SELECT count(*) n FROM auth_keys').first().n,0);
   assert.equal(env.DB.prepare('SELECT count(*) n FROM auth_sessions').first().n,0);
@@ -4013,7 +4019,7 @@ test('Custom model management on a phone, chat selection and credentials stay se
   assert.match(await page.textContent('#api-target'),/unbekannt/);
   assert.ok(await page.locator('#api-key').evaluate(k=>k.required));
   await page.tap('#api-remove');
-  await page.tap('#remove-confirm');
+  await page.tap('#notice-action');
   await page.waitForSelector('#api-models:not([open])',{state:'attached'});
   assert.equal(await page.textContent('#model-value'),'Nemotron 3 Ultra');
 });
@@ -4176,8 +4182,9 @@ test('Plugin routing only shares reviewed Drive text',async t=>{
   await send('Lies meine Drive Datei.');
   const chooser=page.waitForEvent('filechooser');
   await page.click('#drive-local');
-  page.once('dialog',d=>d.accept());
   await (await chooser).setFiles({name:'Hinweis.txt',mimeType:'text/plain',buffer:Buffer.from('Auswahl aus Drive')});
+  assert.match(await page.innerText('#notice-dialog[open] #notice-info'),/Hinweis.txt/);
+  await page.click('#notice-action');
   assert.match(await done(),/Auswahl aus Drive/);
   assert.equal(await page.locator('#chips [data-doc]').count(),0);
 });
@@ -4904,7 +4911,7 @@ test('Memory opt-in, explicit saves, cancellation, recall in a new chat, edits a
   assert.doesNotMatch(await ask('Was weißt du?'),/Ozeanblau|Langzeitgedächtnis/);
   assert.equal(calls.length,count);
   await settings(true,false);await open();
-  await page.locator('#memory-list .remove').click();await page.click('#remove-confirm');
+  await page.locator('#memory-list .remove').click();await page.click('#notice-action');
   await page.getByText('Erinnerung gelöscht.',{exact:true}).waitFor();
   await page.click('#memory-done');assert.doesNotMatch(await ask('Farbe?'),/Ozeanblau/);
 });
@@ -5019,7 +5026,7 @@ test('Memory files work independently across chats, reload, preview, source dele
   await settings(false,false);
   assert.doesNotMatch(await ask('Lies Notizen.txt.'),/Mondstein/);
   await settings(false,true);
-  await open();await page.getByText('Kopie löschen',{exact:true}).click();await page.click('#remove-confirm');
+  await open();await page.getByText('Kopie löschen',{exact:true}).click();await page.click('#notice-action');
   await page.getByText('Lokale Kopie gelöscht.',{exact:true}).waitFor();
   await page.click('#memory-done');
   assert.doesNotMatch(await ask('Lies Notizen.txt.'),/Mondstein/);
@@ -5232,4 +5239,75 @@ test('Cloud browser limit can be cancelled and never replays input after a sessi
   await page.click('#cb-screen');
   await page.getByText('ob der letzte Schritt bereits ausgeführt wurde.',{exact:false}).waitFor();
   assert.equal(calls,2);assert.deepEqual(closes,['CF-session']);
+});
+
+test('Nemo dialogs keep the previous answer on a Cloud browser limit during regeneration',async t=>{
+  let turns=0;
+  const {page}=await openChat(t,false,(_,route)=>{
+    const call={id:'open1',type:'function',function:{name:'cloud_browser',arguments:'{}'}};
+    return route.fulfill(answer(++turns===1?{content:'Bisherige Antwort.'}:{tool_calls:[call]}));
+  });
+  const {bind,env}=await cloudFixture(t);await bind(page);
+  env.BROWSER.script=async()=>new Response('Browser time limit exceeded for today',{status:429});
+  await page.emulateMedia({colorScheme:'dark'});
+  await page.fill('#t','Öffne Wikipedia.org und navigiere nur über Links nach Deutschland.');
+  await page.click('#sd');
+  await page.getByText('Bisherige Antwort.',{exact:true}).waitFor();
+  await page.click('[data-a="rg"]');
+  await page.waitForSelector('#notice-dialog.nemo-sheet[open]');
+  assert.match(await page.innerText('#notice-dialog[open] #notice-info'),/Browserzeit für heute aufgebraucht[\s\S]*Ortszeit[\s\S]*Die bisherige Antwort bleibt erhalten/);
+  assert.equal(await page.locator('#notice-dialog :focus').textContent(),'OK');
+  assert.equal(await page.isVisible('#notice-cancel'),false);
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('#notice-dialog',{state:'hidden'});
+  assert.match(await page.innerText('#msgs'),/Bisherige Antwort\./);
+});
+
+test('Nemo dialogs restore focus over Gmail and never discard a draft on Escape',async t=>{
+  const {page}=await gmailChat(t,{demo:true});
+  await openReply(page);
+  await page.fill('#gmail-text','Noch in Arbeit');
+  await page.click('#gmail-discard');
+  await page.waitForSelector('#notice-dialog[data-danger][open]');
+  assert.equal(await page.locator('#notice-dialog :focus').textContent(),'Abbrechen');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#notice-dialog',{state:'hidden'});
+  assert.equal(await page.inputValue('#gmail-text'),'Noch in Arbeit');
+  assert.equal(await page.isVisible('#gmail-discard:focus'),true);
+  await page.click('#gmail-close');
+  await page.click('#notice-action');
+  await page.waitForSelector('#gmail-dialog',{state:'hidden'});
+  assert.equal(await page.inputValue('#gmail-text'),'');
+});
+
+test('Nemo dialogs wrap long plain text on mobile and serialize consecutive notices',async t=>{
+  const {page}=await openChat(t,true);
+  await page.emulateMedia({colorScheme:'light'});
+  await page.setViewportSize({width:320,height:480});
+  const text='<b>Datei</b> '+'a'.repeat(2000);
+  await page.evaluate(text=>{
+    showNotice('Datei anhängen',text);
+    showNotice('Weiterer Hinweis','Zweite Meldung');
+  },text);
+  await page.waitForSelector('#notice-dialog[open]');
+  assert.equal(await page.textContent('#notice-info'),text);
+  assert.equal(await page.locator('#notice-info b').count(),0);
+  assert.ok(await page.locator('#notice-info').evaluate(el=>el.scrollHeight>el.clientHeight&&el.scrollWidth<=el.clientWidth+1));
+  assert.ok(await page.locator('#notice-action').evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight));
+  await page.tap('#notice-action');
+  await page.getByText('Zweite Meldung',{exact:true}).waitFor();
+  await page.tap('#notice-action');
+  await page.waitForSelector('#notice-dialog',{state:'hidden'});
+});
+
+test('Nemo dialogs replace validation bubbles and return focus to the invalid field',async t=>{
+  const {page}=await openChat(t);
+  await page.click('#new-project');
+  await page.fill('#project-name','  ');
+  await page.click('#project-form [type=submit]');
+  await page.waitForSelector('#notice-dialog[open]');
+  assert.equal(await page.textContent('#notice-info'),'Gib einen Projektnamen ein.');
+  await page.click('#notice-action');
+  assert.equal(await page.isVisible('#project-name:focus'),true);
+  assert.equal(await page.isVisible('#project-dialog'),true);
 });

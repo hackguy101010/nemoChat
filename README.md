@@ -2,6 +2,12 @@
 
 Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) enthält den aktuellen Stand, die Bedienung der einzelnen Funktionen und die nächsten Entwicklungsschritte. Die [Liste der offenen Praxistests](OFFENE_ARBEITEN.md) hält fest, was noch zu testen und weiterzuentwickeln ist.
 
+## Hinweise und Bestätigungen · v25.4
+
+Nemo zeigt Hinweise wie das Cloudflare-Browserlimit im gleichen Design wie die Einstellungen an. Mit **OK** oder **Escape** schließt du die Meldung. Scheitert **Neu generieren**, bleibt die bisherige Antwort erhalten.
+
+Bei Rückfragen ist **Abbrechen** vorausgewählt. Die zweite Schaltfläche nennt die Aktion, etwa **Text senden** oder **Commit speichern**. Löschaktionen sind rot markiert. Berechtigungen für Mikrofon und Passkeys sowie die Dateiauswahl zeigt weiterhin dein Gerät an.
+
 ## Anmeldung
 
 Seit v22.0 öffnet sich die Anmeldung vor Chat und Aufgaben. Melde dich auf der HTTPS-Adresse deiner Installation mit dem bisherigen App-Passwort an. Alte Tabs einmal neu laden. Die neue Seite entfernt das frühere Passwort aus den lokalen Einstellungen dieses Browsers. Für jedes weitere Gerät die Seite ebenfalls neu öffnen.

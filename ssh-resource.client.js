@@ -165,7 +165,9 @@
   };
   async function changeCommands(method) {
     if (pending || !state?.pairing) return;
-    if (method === 'DELETE' && !confirm('Befehlszugang widerrufen und seine gespeicherten Aufträge löschen?')) return;
+    const current = state;
+    if (method === 'DELETE' && !await confirmRemoval('Befehlszugang widerrufen?', 'Die gespeicherten Aufträge für diesen Zugang werden gelöscht.', 'Widerrufen')) return;
+    if (pending || current !== state) return;
     pending = true;
     display('Befehlszugang wird aktualisiert …');
     try {
@@ -219,10 +221,10 @@
   dialog.addEventListener('close', () => { codeInput.type = 'password'; codeInput.value = ''; $('#ssh-job-code').type = 'password'; $('#ssh-job-code').value = ''; });
   $('#ssh-refresh').onclick = () => request('GET');
   $('#ssh-create').onclick = () => request('POST');
-  $('#ssh-revoke').onclick = () => {
-    if (state?.pairing && confirm('Kopplung aufheben und den letzten Systembericht aus Nemo löschen?')) {
-      void request('DELETE', state.pairing);
-    }
+  $('#ssh-revoke').onclick = async () => {
+    const pairing = state?.pairing;
+    if (!pairing || !await confirmRemoval('Kopplung aufheben?', 'Der letzte Systembericht dieses Rechners wird aus Nemo gelöscht.', 'Kopplung aufheben')) return;
+    if (state?.pairing === pairing && !pending) void request('DELETE', pairing);
   };
   $('#ssh-copy').onclick = async () => {
     try {

@@ -472,10 +472,10 @@ button.p:hover{filter:brightness(1.09)}
 #title-feedback:not(:empty),#wait-error:not(:empty){display:block;font-size:13px;margin-top:7px;color:var(--subtle)}
 #title-feedback[data-error],#wait-error:not(:empty){color:var(--err)}
 #delete-chat{color:var(--err);margin-right:auto;margin-left:-6px;min-height:40px}
-#remove-dialog .sheet-mark,#delete-chat:hover{background:color-mix(in srgb,var(--err) 10%,var(--panel));color:var(--err)}
-#remove-info{white-space:pre-line;overflow-wrap:anywhere;line-height:1.6;font-size:15px}
-#remove-confirm{background:#bb312b;color:white;border-color:transparent}
-#remove-confirm:hover{background:#a0241f}
+#notice-dialog[data-danger] .sheet-mark,#delete-chat:hover{background:color-mix(in srgb,var(--err) 10%,var(--panel));color:var(--err)}
+#notice-info{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;font-size:15px}
+#notice-dialog[data-danger] #notice-action{background:#bb312b;color:white;border-color:transparent}
+#notice-dialog[data-danger] #notice-action:hover{background:#a0241f}
 #chat-project{display:flex;justify-content:flex-start;font-weight:400}
 #chat-project .ui-icon{color:var(--subtle)}
 #chat-project-name{margin-right:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -711,6 +711,7 @@ button.p:hover{filter:brightness(1.09)}
     <path id="ui-pin" d="m15 3 6 6m-5-5-7 6-4 .5L4 12l8 8 1.5-1 .5-4 6-7M8 16l-5 5"/>
     <path id="ui-folder" d="M3 7a2 2 0 0 1 2-2h4l2.5 2.5H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
     <path id="ui-down" d="m6 9 6 6 6-6"/>
+    <g id="ui-info"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></g>
     <path id="ui-trash" d="M3 6h18M9 6V3h6v3m-10 0 1 13a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-13m-9 4v7m4-7v7"/>
     <path id="ui-stars" d="m10 4 2.1 6.4L18 13l-5.9 2.2L10 22l-2.3-6.8L2 13l5.7-2.6zM19 2v6m-3-3h6"/>
     <g id="ui-sliders"><path d="M4 7h3m5 0h8M4 17h8m5 0h3"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></g>
@@ -854,7 +855,7 @@ button.p:hover{filter:brightness(1.09)}
   <div id="list"></div>
   <footer>
     <button id="cfgb" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-settings"/></svg>Einstellungen</button>
-    <span class="ver">v25.3</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
+    <span class="ver">v25.4</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
   </footer>
 </aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
@@ -1616,13 +1617,13 @@ button.p:hover{filter:brightness(1.09)}
     </footer>
   </div>
 </dialog>
-<dialog id="remove-dialog" class="nemo-sheet" aria-labelledby="remove-heading" aria-describedby="remove-info">
+<dialog id="notice-dialog" class="nemo-sheet" aria-labelledby="notice-heading" aria-describedby="notice-info">
   <form method="dialog" class="sheet-layout">
-    <header class="sheet-head"><span class="sheet-mark"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-trash"/></svg></span><h3 id="remove-heading"></h3></header>
-    <div class="sheet-body" id="remove-info"></div>
+    <header class="sheet-head"><span class="sheet-mark"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use id="notice-icon" href="#ui-info"/></svg></span><h3 id="notice-heading"></h3></header>
+    <div class="sheet-body" id="notice-info"></div>
     <footer class="sheet-foot">
-      <button autofocus value="cancel">Abbrechen</button>
-      <button id="remove-confirm" value="remove"></button>
+      <button id="notice-cancel" value="cancel">Abbrechen</button>
+      <button id="notice-action" class="p" value="accept"></button>
     </footer>
   </form>
 </dialog>
@@ -1734,7 +1735,7 @@ async function changeChatJob(message,button){
   }
   if(displayedChat()?.msgs.some(m=>m.backgroundJob===id)){
     watchChatJobs(true);
-    if(error)alert(error);
+    if(error)showNotice('Hintergrundauftrag',error);
   }
 }
 function jobHeader(message,run){
@@ -2980,7 +2981,7 @@ $('#edit-form').onsubmit=async e=>{
   const result=await generateReply(c,mode,prefix);
   if(result?.error){
     editDrafts.set(message,{text,error:result.error+' Der bisherige Verlauf bleibt erhalten.'});
-    if(cur()===c&&c.msgs[index]!==message)alert(result.error);
+    if(cur()===c&&c.msgs[index]!==message)showNotice('Nachricht bearbeiten',result.error);
   }else editDrafts.delete(message);
   if(cur()===c)draw();
 };
@@ -3044,7 +3045,7 @@ $('#msgs').onclick=async e=>{
   if(b.dataset.a==='cancel-reply'&&m.delivery){
     const id=m.delivery.id;
     b.disabled=true;
-    if(!await cancelDelivery(id)){b.disabled=false;alert('Der Server hat den Stopp nicht bestätigt.');return}
+    if(!await cancelDelivery(id)){b.disabled=false;showNotice('Antwort stoppen','Der Server hat den Stopp nicht bestätigt.');return}
     if(m.delivery?.id===id){
       delete m.delivery;m.err='Generierung gestoppt.';touchChat(c);save();draw();
     }
@@ -3065,7 +3066,7 @@ $('#msgs').onclick=async e=>{
       return generateReply(c,mode);
     }
     const result=await generateReply(c,mode,c.msgs.slice(0,i),true);
-    if(result?.error&&!result.keptAttempt&&cur()===c)alert(result.error+' Die bisherige Antwort bleibt erhalten.');
+    if(result?.error&&!result.keptAttempt&&cur()===c)showNotice('Antwort neu generieren',result.error+'\n\nDie bisherige Antwort bleibt erhalten.');
   }
 };
 const composerDrafts=new Map();
@@ -3138,19 +3139,42 @@ $('#project-reload').onclick=async()=>{
     else projectError(error);
   }finally{setProjectBusy(false)}
 };
-// Share the confirmation sheet without discarding changes in the underlying dialog.
-function confirmRemoval(title,info,action){
-  const dialog=$('#remove-dialog');
-  if(dialog.open)return Promise.resolve(false);
-  $('#remove-heading').textContent=title;
-  $('#remove-info').textContent=info;
-  $('#remove-confirm').textContent=action;
-  dialog.returnValue='';
-  return new Promise(resolve=>{
-    dialog.addEventListener('close',()=>resolve(dialog.returnValue==='remove'),{once:true});
+// Show one notice at a time, including over an open settings or plugin dialog.
+let noticeQueue=Promise.resolve();
+function showNotice(title,info,action='',danger=false){
+  noticeQueue=noticeQueue.then(()=>new Promise(resolve=>{
+    const dialog=$('#notice-dialog'),cancel=$('#notice-cancel'),accept=$('#notice-action');
+    $('#notice-heading').textContent=title;
+    $('#notice-info').textContent=info;
+    dialog.toggleAttribute('data-danger',danger);
+    $('#notice-icon').setAttribute('href',danger?'#ui-trash':'#ui-info');
+    cancel.hidden=!action;
+    cancel.autofocus=!!action;
+    accept.autofocus=!action;
+    accept.textContent=action||'OK';
+    dialog.returnValue='';
+    dialog.addEventListener('close',()=>resolve(dialog.returnValue==='accept'),{once:true});
     dialog.showModal();
-  });
+    $('#notice-info').scrollTop=0;
+  }));
+  return noticeQueue;
 }
+function confirmRemoval(title,info,action){
+  return showNotice(title,info,action,true);
+}
+
+// Keep constraint validation, but replace browser bubbles with one Nemo notice
+// for the first invalid field. The dialog returns focus there on dismissal.
+let invalidField=null;
+document.addEventListener('invalid',event=>{
+  const field=event.target;
+  if(!field.validationMessage||event.defaultPrevented)return;
+  event.preventDefault();
+  if(invalidField)return;
+  invalidField=field;
+  field.focus();
+  showNotice('Eingabe prüfen',field.validationMessage).finally(()=>{invalidField=null});
+},true);
 
 $('#project-remove').onclick=async()=>{
   if(writingProject||!projectEdit?.revision)return;
@@ -3772,12 +3796,12 @@ async function attachFiles(files,fromClipboard=false){
             value='[Binärdatei, '+Math.ceil(f.size/1024)+' KB: nur für Python-Code lesbar]';
           }else{
             value=(await f.text()).trim();
-            if(!value){alert(name+': Kein Text gefunden.');continue;}
+            if(!value){await showNotice('Datei anhängen',name+': Kein Text gefunden.');continue;}
           }
           destination.push({name,type:kind,text:value.slice(0,CAP),cut:value.length>CAP,fileId:crypto.randomUUID(),localFile:f});
         }
         chips();
-      }catch(error){alert(f.name+': '+error.message)}
+      }catch(error){await showNotice('Datei anhängen',f.name+': '+error.message)}
     }
   }finally{pendingAttachments--;setBtn()}
 }
@@ -3814,13 +3838,13 @@ document.addEventListener('keydown',e=>{
 });
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null;
 $('#mic').onclick=()=>{
-  if(!SR){alert('Spracheingabe braucht Chrome oder Edge (mit Internet).');return}
+  if(!SR){showNotice('Spracheingabe','Die Spracheingabe braucht Chrome oder Edge (mit Internet).');return}
   if(rec){rec.stop();return}
   speechPlayer.stop();
   const base=$('#t').value?$('#t').value.replace(/\s*$/,' '):'',m=$('#mic');
   rec=new SR();rec.lang='de-DE';rec.interimResults=true;rec.continuous=!/Android/i.test(navigator.userAgent);
   rec.onresult=e=>{let t='';for(const r of e.results)t+=r[0].transcript;$('#t').value=base+t;grow();setBtn()};
-  rec.onerror=e=>{if(!['no-speech','aborted'].includes(e.error))alert('Spracheingabe: '+(e.error==='not-allowed'?'Mikrofon nicht erlaubt.':e.error))};
+  rec.onerror=e=>{if(!['no-speech','aborted'].includes(e.error))showNotice('Spracheingabe',e.error==='not-allowed'?'Zugriff auf das Mikrofon nicht erlaubt.':e.error)};
   rec.onend=()=>{rec=null;m.setAttribute('aria-pressed','false')};
   m.setAttribute('aria-pressed','true');rec.start()};
 /* SPEECH */
@@ -3903,7 +3927,7 @@ function showPreview(file,trigger){
         const distances=points.map(p=>p.title+': '+pairDistanceLabel({metres:placeDistance(p,{lat,lon})}));
         text='Kartenpunkt: '+lat.toFixed(5)+', '+lon.toFixed(5)+'\n'+distances.join('\n');
       }else return;
-      if(busy){alert('Warte mit der Übernahme, bis die laufende Antwort fertig ist.');return}
+      if(busy){showNotice('Kartendaten übernehmen','Warte mit der Übernahme, bis die laufende Antwort fertig ist.');return}
       const input=$('#t');
       closePreview(false);
       selectTool('chat');
@@ -4060,7 +4084,7 @@ async function sync(manual){
       if(!j.more&&out.length<10&&tb.length<50)break}
     L.setItem('nc.sync',since);skipS=true;save();skipS=false;if(ch){side();if(!busy)draw()}
     ss('✓ '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}))
-  }catch(e){if(/D1/.test(e.message))syncOff=true;ss('⚠',e.message);if(manual)alert('Sync: '+e.message)}
+  }catch(e){if(/D1/.test(e.message))syncOff=true;ss('⚠',e.message);if(manual)showNotice('Synchronisierung fehlgeschlagen',e.message)}
   syncing=false}
 $('#ss').onclick=()=>sync(true);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});

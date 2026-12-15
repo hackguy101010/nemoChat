@@ -55,7 +55,9 @@
     const text=kind==='application/pdf'?await pdfText(await file.arrayBuffer()):await file.text();
     if(session!==current)return;
     if(!text?.trim()||text.includes('\0'))throw Error('Kein lesbarer Text gefunden.');
-    if(!confirm('Text aus „'+file.name+'“ für diese Antwort senden? Empfänger ist '+current.task.recipient+'.'))return finish();
+    const approved=await showNotice('Dateitext senden?','Text aus „'+file.name+'“ für diese Antwort an '+current.task.recipient+' senden?','Text senden');
+    if(session!==current)return;
+    if(!approved)return finish();
     current.task.finish(file.name+'\n'+text);finish();
   }
   local.onclick=()=>{

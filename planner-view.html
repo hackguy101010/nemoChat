@@ -85,9 +85,16 @@ legend{margin-top:0}
 .sources{list-style:decimal;padding-left:28px}.sources li{border:0}.sources a{color:var(--accent)}#history-title{margin:0}
 .answer h1,.answer h2{display:block}
 .agent-part{margin:.5rem 0;padding:.5rem .75rem;border-left:2px solid var(--line);overflow-wrap:anywhere}
-dialog{background:var(--panel);color:var(--ink);border:1px solid var(--edge);padding:20px;width:min(410px,92vw);box-shadow:0 14px 52px #0005;border-radius:18px}
-dialog::backdrop{background:#07101e80;backdrop-filter:blur(4px)}
-#accept{background:#bb312b;color:white;border:0}
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--edge);padding:0;width:min(464px,94vw);box-shadow:0 26px 88px #0308164d,0 6px 24px #03081620;border-radius:20px}
+dialog::backdrop{background:rgba(7,15,28,.48);backdrop-filter:blur(4px)}
+@media(prefers-color-scheme:dark){dialog::backdrop{background:#02060b9c}}
+#question form{display:flex;flex-direction:column;max-height:calc(100dvh - 40px)}
+#question h2{flex:none;padding:16px var(--pad);gap:12px;border-bottom:1px solid var(--line);font-size:19px;letter-spacing:-.02em}
+#question svg{width:38px;height:38px;padding:8px;border-radius:12px;background:color-mix(in srgb,var(--error) 10%,var(--panel));color:var(--error)}
+#question-text{margin:0;padding:20px var(--pad);overflow:auto;font-size:15px;line-height:1.6}
+#question .actions{flex:none;margin:0;padding:14px var(--pad);justify-content:flex-end;background:color-mix(in srgb,var(--bg) 68%,var(--panel))}
+#question button{min-height:40px}
+#accept{margin-left:0;background:#bb312b;color:white;border:0}
 @media(max-width:550px){
   main{--pad:15px}
   .embedded #content{padding-block:14px}
@@ -164,7 +171,7 @@ dialog::backdrop{background:#07101e80;backdrop-filter:blur(4px)}
 </div>
 <dialog id="question" aria-labelledby="question-title" aria-describedby="question-text">
   <form method="dialog">
-    <h2 id="question-title"></h2>
+    <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15M10 10v7m4-7v7"/></svg><span id="question-title"></span></h2>
     <p id="question-text"></p>
     <div class="actions"><button value="cancel" autofocus>Abbrechen</button><button id="accept" class="danger" value="accept"></button></div>
   </form>

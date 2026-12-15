@@ -83,6 +83,11 @@ function mountShared(call,close) {
     finally {reading=false}
   }
   reload.onclick=()=>read(true);
+  input.addEventListener('invalid',event=>{
+    event.preventDefault();
+    note('Gib eine Nachricht ein.',true);
+    input.focus();
+  },{signal});
   input.onkeydown=e=>{
     if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!matchMedia('(pointer:coarse)').matches){e.preventDefault();form.requestSubmit()}
   };

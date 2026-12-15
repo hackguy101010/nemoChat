@@ -281,7 +281,7 @@ function galleryRow(entry,project){
   if(entry.remote){
     const remove=document.createElement('button');remove.type='button';remove.textContent='Entfernen';remove.setAttribute('aria-label',entry.name+' aus den Projektdateien entfernen');row.append(remove);
     remove.onclick=async()=>{
-      if(!confirm('„'+entry.name+'“ aus den gemeinsamen Projektdateien entfernen?'))return;
+      if(!await confirmRemoval('Projektdatei entfernen?','„'+entry.name+'“ aus den gemeinsamen Projektdateien entfernen?','Entfernen')||!current())return;
       remove.disabled=true;
       try{await projectFileRequest(project,{id:entry.remote,method:'DELETE'});refreshChatFileStrip(project);if(current())loadProjectLibrary(project)}
       catch(error){if(current())$('#library-status').textContent=error.message;remove.disabled=false}

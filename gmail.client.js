@@ -18,9 +18,14 @@
   function lock(value){
     for(const el of dialog.querySelectorAll('input,textarea,button:not(#gmail-close)'))el.disabled=value;
   }
-  function close(){
+  function discardDraft(){
+    return confirmRemoval('Entwurf verwerfen?','Deine ungespeicherte Antwort geht verloren.','Verwerfen');
+  }
+  async function close(){
+    const current=session;
     if(session?.saving)return draftNote('Bitte warte auf die Bestätigung von Gmail.');
-    if(!draft.hidden&&done.hidden&&reply.value.trim()&&!confirm('Ungespeicherten Entwurf verwerfen?'))return;
+    if(!draft.hidden&&done.hidden&&reply.value.trim()&&!await discardDraft())return;
+    if(session!==current)return;
     session?.task?.finish();
     const old=session;session=null;resetDraft();
     old?.controller.abort();
@@ -230,8 +235,10 @@
     dialog.scrollTop=0;
     (to.value?reply:to).focus();
   };
-  done.onclick=$('#gmail-discard').onclick=()=>{
-    if(done.hidden&&reply.value.trim()&&!confirm('Ungespeicherten Entwurf verwerfen?'))return;
+  done.onclick=$('#gmail-discard').onclick=async()=>{
+    const current=session;
+    if(done.hidden&&reply.value.trim()&&!await discardDraft())return;
+    if(session!==current)return;
     session.review=null;resetDraft();detail.hidden=false;
     note(session.demo?'Beispielnachricht':'Textvorschau ohne Bilder und Anhänge');
     $('#gmail-compose').focus();
@@ -270,8 +277,10 @@
     return emailAddress;
   }
   $('#gmail-check').onclick=async()=>{
-    if(!to.reportValidity())return;
-    if(!validAddress(to.value))return draftNote('Bitte gib eine einzelne gültige E-Mail-Adresse ein.',true);
+    if(!to.validity.valid||!validAddress(to.value)){
+      to.focus();
+      return draftNote('Bitte gib eine einzelne gültige E-Mail-Adresse ein.',true);
+    }
     if(!reply.value.trim()){reply.focus();return draftNote('Bitte gib einen Antworttext ein.',true)}
     const current=session;
     lock(true);draftNote('Postfach wird geprüft …');
