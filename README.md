@@ -168,6 +168,10 @@ Unter **Einstellungen → Tools** lassen sich zwei Funktionen getrennt einschalt
 
 Erinnerungen liegen in Cloudflare D1. Das ausgewählte Modell erhält bei aktivierter Funktion gespeicherte Notizen und angeforderte Dateiinformationen über Cloudflare. Originaldateien und lokale Kopien stehen nur im jeweiligen Browser zur Verfügung. Beim Ausschalten bleiben die Daten erhalten. Bereits versandte Nachrichten und Antworten bleiben beim Löschen einer Erinnerung unverändert. [Details und Grenzen](ROADMAP.md#langzeitgedächtnis-und-dateien--v250)
 
+## Synchronisierung
+
+Das Symbol neben der Versionsnummer zeigt den letzten Abgleich. Bei einer Warnung kannst du darauf tippen, um den Abgleich zu wiederholen und Details zu sehen. Bei großen Chats entfernt Nemo zunächst eingebettete Bilder aus der Übertragung. Übersteigt der Verlauf danach noch 1.900.000 UTF-8-Bytes, bleibt diese Änderung lokal. Andere Chats werden weiter abgeglichen.
+
 ## Chats teilen
 
 Öffne in der Chatliste **⋯ → Chat teilen**. Prüfe Titel, Texte und Anhänge, bevor du den Link erstellst. Jeder mit dem Link kann den gemeinsamen Verlauf lesen. Mit **Mitarbeiten** können Gäste auch schreiben und Nemo fragen.

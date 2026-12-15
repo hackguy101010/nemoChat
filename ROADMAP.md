@@ -6,6 +6,8 @@ Stand 15. Dezember 2026 · Diese Übersicht enthält geplante Erweiterungen und 
 
 ### Verbesserungen bestehender Funktionen
 
+- [x] **v29.7 · Vollständiger Chatabgleich.** Bei gleichen Zeitstempeln berücksichtigt der Abgleich die Chatkennung. Zu große Texte bleiben lokal und blockieren den Abgleich anderer Chats nicht. Der Worker lehnt unvollständige Chatdaten vor dem Schreiben ab.
+
 - [x] **v29.6 · Einstellungen bei wenig Platz und Wartelimits pro Modell.** In niedrigen Fenstern lassen sich die Tabs seitlich bewegen. In mehrzeiligen Ansichten funktionieren auch die Pfeiltasten nach oben und unten. Änderungen an mehreren Wartelimits bleiben bis zum Speichern oder Abbrechen erhalten.
 
 - [x] **v29.5 · Berechtigungen und Aktualisierung geteilter Chats.** Beim Kopieren zeigt Nemo die Rolle, Kurzkennung und Laufzeit des erstellten Links. Neue Einstellungen gelten für den nächsten Link. Nach dem Senden lädt der gemeinsame Chat die Beiträge sofort, auch wenn eine ältere Abfrage noch läuft.

@@ -92,10 +92,20 @@ export default {
       check((await result.json()).items[0].text==='Kurze Antworten','Memory not stored');
       await request('/api/memories',200,{cookie:access,method:'DELETE',body:{id,revision:1}});
     }
+    const snapshot=JSON.stringify({title:'Beispiel',msgs:[{role:'user',content:'sample chat'}]});
     const saved=await request('/api/sync',200,{cookie:access,body:{
-      since:0,chats:[{id:'sample',ts:Date.now(),data:'sample chat'}]
+      since:0,chats:[{id:'sample',ts:1,data:snapshot}]
     }});
-    check((await saved.json()).chats[0]?.data==='sample chat','D1 synchronization failed');
+    const firstPage=await saved.json();
+    check(firstPage.chats[0]?.data===snapshot,'D1 synchronization failed');
+    await request('/api/sync',400,{cookie:access,body:{chats:[{id:'sample',ts:2,data:'sample chat'}]}});
+    const batchPage=await (await request('/api/sync',200,{cookie:access,body:{
+      since:firstPage.now,chats:Array.from({length:34},(_,i)=>({id:'removed-'+i,ts:1,del:1}))
+    }})).json();
+    const rest=await (await request('/api/sync',200,{cookie:access,body:{
+      since:batchPage.cursor,after:batchPage.after
+    }})).json();
+    check(batchPage.more&&batchPage.chats.length===30&&rest.chats.length===4,'D1 sync pagination failed');
     await request('/api/auth/register/options',200,{cookie:access,body:{}});
     await request('/api/projects',200,{cookie:access});
     await request('/api/task-plans',200,{cookie:access});

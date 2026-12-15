@@ -394,6 +394,7 @@ main{container-type:inline-size}
 #nw,#cfgb{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:600;white-space:nowrap;padding:9px 10px;border-radius:10px}
 #cfgb{margin-right:auto;background:var(--bg)}
 #ss{margin:0;border:0;padding:4px 0}
+#ss[data-error]{color:var(--err);font-size:17px}
 #side .ver{margin-left:0;white-space:nowrap}
 #ss:empty{display:none}
 #list{border-top:1px solid var(--line);padding-block:6px}
@@ -910,7 +911,7 @@ button.p:hover{filter:brightness(1.09)}
   <div id="list"></div>
   <footer>
     <button id="cfgb" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-settings"/></svg>Einstellungen</button>
-    <span class="ver">v29.6</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
+    <span class="ver">v29.7</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
   </footer>
 </aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
@@ -4328,26 +4329,48 @@ document.addEventListener('keydown',e=>{
 const TK='nc.tomb',tombs=()=>ld(TK,[]),addTomb=(id,previous)=>L.setItem(TK,JSON.stringify([...tombs(),{id,ts:Math.max(Date.now(),previous+1)}]));
 let syncing=false,stimer=0,skipS=false,syncOff=false;
 function syncSoon(){if(skipS||syncOff)return;clearTimeout(stimer);stimer=setTimeout(()=>sync(),4000)}
-const ss=(t,e)=>{const x=$('#ss');x.textContent=t;x.title=e||'Jetzt synchronisieren'};
+const ss=(t,e)=>{
+  const x=$('#ss');
+  x.textContent=t;x.title=e||'Jetzt synchronisieren';
+  x.setAttribute('aria-label',e?e+' · Erneut synchronisieren':'Jetzt synchronisieren');
+  x.toggleAttribute('data-error',t==='⚠');
+};
+const syncEncoder=new TextEncoder();
 const pack=c=>{
   const data={title:c.title,titleMode:c.titleMode,pinned:!!c.pinned,projectId:c.projectId||null,activity:c.activity??c.ts,msgs:c.msgs};
   const json=JSON.stringify(data,(k,v)=>k==='localFile'?undefined:v);
-  return json.length<=1.8e6?json:JSON.stringify(data,(k,v)=>k==='localFile'?undefined:typeof v==='string'&&v.startsWith('data:image/')?'':v);
+  if(syncEncoder.encode(json).length<=1800000)return json;
+  const reduced=JSON.stringify(data,(k,v)=>k==='localFile'?undefined:typeof v==='string'&&v.startsWith('data:image/')?'':v);
+  return syncEncoder.encode(reduced).length<=1900000?reduced:null;
 };
 async function sync(manual){
   if(syncing||busy||(syncOff&&!manual))return;syncing=true;syncOff=false;ss('⟳');let ch=false;
   void refreshProjects().catch(()=>{});
   try{
-    let since=+L.getItem('nc.sync')||0;
+    const position=ld('nc.sync',0),oversized=new Set();
+    let since=Number(position?.since??position)||0,after=position?.after||'',incomplete=false,damaged=false;
     for(let g=0;g<20;g++){
-      const out=chats.filter(c=>c.ts>(c.sy||0)).slice(0,10).map(c=>({id:c.id,ts:c.ts,data:pack(c)})),tb=tombs().slice(0,50);
-      const r=await nemoFetch('/api/sync',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({since,chats:out.concat(tb.map(t=>({id:t.id,ts:t.ts,del:1})))})});
+      const out=[],tb=tombs().slice(0,50);
+      for(const c of chats){
+        if(c.ts<=(c.sy||0)||oversized.has(c.id))continue;
+        const data=pack(c);
+        if(data===null){oversized.add(c.id);continue}
+        out.push({id:c.id,ts:c.ts,data});
+        if(out.length===10)break;
+      }
+      const r=await nemoFetch('/api/sync',{method:'POST',headers:{'content-type':'application/json'},signal:AbortSignal.timeout(45000),
+        body:JSON.stringify({since,after,chats:out.concat(tb.map(t=>({id:t.id,ts:t.ts,del:1})))})});
       const j=await r.json();if(!r.ok){const e=new Error(j.error||r.status);e.status=r.status;throw e}
-      for(const sent of out){const local=chats.find(c=>c.id===sent.id);if(local)local.sy=Math.max(local.sy||0,sent.ts)}if(tb.length)L.setItem(TK,JSON.stringify(tombs().filter(t=>!tb.some(x=>x.id===t.id))));
+      if(busy){syncSoon();return}
+      for(const sent of out){const local=chats.find(c=>c.id===sent.id);if(local)local.sy=Math.max(local.sy||0,sent.ts)}
+      if(tb.length)L.setItem(TK,JSON.stringify(tombs().filter(t=>!tb.some(x=>x.id===t.id&&x.ts===t.ts))));
+      const removed=new Map(tombs().map(t=>[t.id,t.ts]));
       let localFiles;
       for(const rec of j.chats){const l=chats.find(c=>c.id===rec.id);
         if(rec.del){if(l&&l.ts<=rec.ts){void cloudAccess.dropChat(l.id).catch(()=>{});releasePython(l.msgs);composerDrafts.delete(l.id);chats=chats.filter(c=>c!==l);if(curId===l.id){curId=null;docs=[];$('#t').value='';grow();chips()}ch=true}continue}
-        if(l&&l.ts>=rec.ts)continue;let d;try{d=JSON.parse(rec.data)}catch{continue}
+        if(l&&l.ts>=rec.ts||removed.get(rec.id)>=rec.ts)continue;
+        let d;try{d=JSON.parse(rec.data)}catch{}
+        if(!Array.isArray(d?.msgs)||d.msgs.some(m=>!m||typeof m!=='object'||Array.isArray(m))){damaged=true;continue}
         const data={title:d.title,titleMode:d.titleMode,pinned:d.pinned===true,projectId:typeof d.projectId==='string'?d.projectId:null,activity:d.activity??rec.ts,msgs:d.msgs,ts:rec.ts,sy:rec.ts};
         if(!localFiles){
           localFiles=new Map();
@@ -4357,12 +4380,19 @@ async function sync(manual){
         for(const m of data.msgs)for(const f of [...(m.docs||[]),...(m.outputs||[])])
           if(localFiles.has(f.fileId))f.localFile=localFiles.get(f.fileId);
         if(l){releasePython(l.msgs);Object.assign(l,data)}else chats.push({id:rec.id,...data});ch=true}
-      since=j.more?j.cursor:j.now;
-      if(!j.more&&out.length<10&&tb.length<50)break}
-    L.setItem('nc.sync',since);skipS=true;save();skipS=false;if(ch){side();if(!busy)draw()}
+      since=j.more?j.cursor:j.now;after=j.more?j.after||'':'';
+      incomplete=j.more||out.length===10||tb.length===50;
+      if(!incomplete)break}
+    L.setItem('nc.sync',JSON.stringify(after?{since,after}:since));skipS=true;save();skipS=false;if(ch){side();if(!busy)draw()}
+    if(incomplete)syncSoon();
+    if(oversized.size||damaged){
+      const warning=[oversized.size?(oversized.size===1?'Ein Chat ist':oversized.size+' Chats sind')+' zu groß für die Synchronisierung.':'',
+        damaged?'Unvollständige Chatdaten wurden übersprungen.':''].filter(Boolean).join(' ');
+      ss('⚠',warning);if(manual)showNotice('Synchronisierung unvollständig',warning);return;
+    }
     ss('✓ '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}))
   }catch(e){if(/D1/.test(e.message))syncOff=true;ss('⚠',e.message);if(manual)showNotice('Synchronisierung fehlgeschlagen',e.message)}
-  syncing=false}
+  finally{syncing=false}}
 $('#ss').onclick=()=>sync(true);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
 setInterval(()=>{if(!document.hidden)sync()},90000);setTimeout(sync,800);

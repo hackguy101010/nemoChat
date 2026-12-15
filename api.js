@@ -110,13 +110,38 @@ api.post('/sync',async c=>{
   let b;
   try { b = await req.json(); } catch { return json({ error: 'Ungültige Anfrage.' }, 400); }
   if(!b||typeof b!=='object'||Array.isArray(b))return json({error:'Ungültige Anfrage.'},400);
-  const since = +b.since || 0, now = Date.now();
+  const since=Number(b.since??0),after=b.after??'',now=Date.now();
+  const rows=b.chats??[];
+  if(!Number.isSafeInteger(since)||since<0||typeof after!=='string'||after.length>40||
+     !Array.isArray(rows)||rows.length>60)return json({error:'Ungültige Synchronisierungsanfrage.'},400);
+  const encoder=new TextEncoder();
+  for(const row of rows){
+    if(!row||typeof row.id!=='string'||!row.id||row.id.length>40||!Number.isSafeInteger(row.ts)||row.ts<0)
+      return json({error:'Ungültige Chatkennung oder Änderungszeit.'},400);
+    if(row.del===1||row.del===true)continue;
+    if(row.del||typeof row.data!=='string')return json({error:'Ungültige Chatdaten.'},400);
+    if(encoder.encode(row.data).length>1900000)return json({error:'Der Chat ist zu groß für die Synchronisierung.'},413);
+    let data;
+    try{data=JSON.parse(row.data)}catch{}
+    if(!Array.isArray(data?.msgs)||data.msgs.some(m=>!m||typeof m!=='object'||Array.isArray(m)))
+      return json({error:'Die Chatdaten sind unvollständig.'},400);
+  }
   try {
     await env.DB.prepare('CREATE TABLE IF NOT EXISTS chats (id TEXT PRIMARY KEY, ts INTEGER, upd INTEGER, del INTEGER DEFAULT 0, data TEXT)').run();
     await env.DB.prepare('CREATE INDEX IF NOT EXISTS chats_upd ON chats (upd)').run();
-    const rows = (Array.isArray(b.chats) ? b.chats : []).slice(0, 60);
-    if (rows.length) await env.DB.batch(rows.map(c => env.DB.prepare('INSERT INTO chats (id, ts, upd, del, data) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT(id) DO UPDATE SET ts = excluded.ts, upd = excluded.upd, del = excluded.del, data = excluded.data WHERE excluded.ts >= chats.ts').bind(String(c.id).slice(0, 40), Math.floor(+c.ts || 0), now, c.del ? 1 : 0, c.del ? '' : String(c.data || '').slice(0, 1900000))));
-    const { results } = await env.DB.prepare('SELECT id, ts, upd, del, data FROM chats WHERE upd > ?1 ORDER BY upd LIMIT 30').bind(since).all();
-    return json({ now, more: results.length === 30, cursor: results.length ? results[results.length - 1].upd : since, chats: results });
+    // Allocate the next position in the write itself, even when two workers
+    // share a millisecond. Equal revisions cannot undo a deletion.
+    if(rows.length)await env.DB.batch(rows.map(row=>env.DB.prepare(`
+      INSERT INTO chats (id,ts,upd,del,data)
+      VALUES (?,?,MAX(?,(SELECT COALESCE(MAX(upd),0)+1 FROM chats)),?,?)
+      ON CONFLICT(id) DO UPDATE SET ts=excluded.ts,upd=excluded.upd,del=excluded.del,data=excluded.data
+      WHERE excluded.ts>chats.ts OR (excluded.ts=chats.ts AND excluded.del>chats.del)`)
+      .bind(row.id,row.ts,now,row.del?1:0,row.del?'':row.data)));
+    // Older batches share upd. Continue by id within that group, then by upd.
+    const query='SELECT id,ts,upd,del,data FROM chats WHERE '+
+      (after?'(upd,id)>(?,?)':'upd>?')+' ORDER BY upd,id LIMIT 30';
+    const {results}=await env.DB.prepare(query).bind(...(after?[since,after]:[since])).all();
+    const last=results.at(-1),cursor=last?.upd??since,more=results.length===30;
+    return json({now:cursor,more,cursor,after:more?last.id:'',chats:results});
   } catch { return json({error:'Synchronisierung derzeit nicht möglich.'},500); }
 });

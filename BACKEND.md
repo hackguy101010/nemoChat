@@ -158,3 +158,9 @@ Der Stichwortindex erfasst bis zu 120 unterschiedliche Begriffe pro Gesprächsbe
 `/api/task-push` unterscheidet den Kanal `agent` von der Aufgabenplanung. Beide verwenden dasselbe Browserabonnement und denselben VAPID-Schlüssel. Die Tabellen `agent_devices` und `agent_deliveries` verwalten Anmeldung und Zustellung getrennt. Beim Abschalten eines Kanals bleibt das Abonnement für den anderen erhalten.
 
 Pro Gerät und Bereich gibt es höchstens einen ausstehenden Hinweis. Beim Lesen, Zurücksetzen oder Entfernen des Bereichs entfällt die ausstehende Zustellung. Nach mindestens zehn Sekunden kann der nächste Takt bis zu vier Hinweise reservieren. Sie verfallen nach 24 Stunden. Der verschlüsselte Inhalt besteht aus Bereichskennung und Hinweisart. `sw.client.js` öffnet `/#agent/<Bereich>`. Der Verlauf erfordert weiterhin die Nemo-Anmeldung. Bereits an den Push-Dienst übermittelte Hinweise lassen sich nicht zurückziehen.
+
+## Chatabgleich ab v29.7
+
+`POST /api/sync` verarbeitet bis zu 60 Einträge und liefert je Seite höchstens 30 zurück. Für die nächste Seite sendet der Client `cursor` als `since` und die letzte Kennung als `after`. Bei alten Daten mit identischem `upd` bestimmt die Kennung die Reihenfolge. Neue Änderungen erhalten innerhalb des Schreibvorgangs eine aufsteigende Position. Das Feld `now` enthält den zuletzt gelesenen Stand. Bei gleichem Änderungszeitpunkt hat die Löschung Vorrang.
+
+`data` enthält außer bei Löschungen ein JSON-Objekt als Zeichenkette mit einer Liste `msgs`. Der Worker prüft die Struktur und die Größe in UTF-8-Bytes vor dem Schreiben der Gruppe. Die bestehende Tabellenstruktur bleibt erhalten.

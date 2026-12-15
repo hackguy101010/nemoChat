@@ -1,8 +1,10 @@
 # Offene Praxistests
 
-Stand v29.6 · 15. Dezember 2026
+Stand v29.7 · 15. Dezember 2026
 
 ## Prüfungen bestehender Funktionen
+
+- [x] **v29.7 · Vollständiger Chatabgleich.** 125 Einträge mit gleichen Zeitstempeln und 50 Löschungen, gleichzeitige Änderungen und UTF-8-Grenze lokal geprüft. In workerd mit temporärer D1 zusätzlich 34 Löschungen über zwei Seiten abgeglichen.
 
 - [x] **v29.6 · Einstellungen bei wenig Platz und Wartelimits pro Modell.** Tastatur und sichtbare Felder bei 320 × 280 und 640 × 320 Pixeln geprüft. Modellspezifische Zeiten für Kimi und Nemotron gewechselt, entfernt, verworfen und gespeichert.
 

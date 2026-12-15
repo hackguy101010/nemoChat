@@ -2671,6 +2671,68 @@ function sharingFixture(t) {
   return {db,env,owner,guest,create,route,handle,send};
 }
 
+test('Chat sync paginates equal legacy timestamps and all 60 new rows, including removals',async t=>{
+  const {db,send}=sharingFixture(t);
+  const sync=(body,status)=>send('/api/sync',null,body,status);
+  await sync({since:0});
+  const payload=JSON.stringify({title:'Test',msgs:[{role:'user',content:'Hallo'}]});
+  const insert=db.prepare('INSERT INTO chats (id,ts,upd,del,data) VALUES (?,1,100,0,?)');
+  for(let i=64;i>=0;i--)insert.run('old-'+i,payload);
+  const batch=Array.from({length:60},(_,i)=>({id:'new-'+i,ts:123,...(i<50?{del:1}:{data:payload})}));
+  const all=[];
+  let since=0,after='';
+  for(let i=0;i<6;i++){
+    const data=await sync({since,after,chats:i===0?batch:[]});
+    all.push(...data.chats);
+    since=data.cursor;after=data.after;
+    if(!data.more)break;
+  }
+  assert.equal(all.length,125);
+  assert.equal(new Set(all.map(c=>c.id)).size,125);
+  assert.equal(all.filter(c=>c.del===1).length,50);
+  assert.equal(new Set(all.slice(65).map(c=>c.upd)).size,60);
+  const replay=await sync({since,chats:[{id:'new-0',ts:123,data:payload}]});
+  assert.equal(replay.chats.length,0);
+  assert.equal(db.prepare("SELECT del FROM chats WHERE id='new-0'").get().del,1);
+  const update=await sync({since,chats:[{id:'old-0',ts:124,data:payload}]});
+  assert.equal(update.chats[0].id,'old-0');
+  assert.ok(update.now>since);
+});
+
+test('Chat sync rejects oversized UTF-8 data and broken snapshots without modifying any row',async t=>{
+  const {db,send}=sharingFixture(t);
+  const one={id:'a',ts:2,data:JSON.stringify({title:'Sicher',msgs:[]})};
+  await send('/api/sync',null,{chats:[one]});
+  const tooLarge=JSON.stringify({msgs:[{role:'user',content:'ä'.repeat(960000)}]});
+  for(const [data,status] of [[tooLarge,413],['{"msgs":[',400],['{"msgs":[null]}',400]]){
+    await send('/api/sync',null,{chats:[{id:'b',ts:1,del:1},{...one,ts:3,data}]},status);
+  }
+  assert.deepEqual(db.prepare('SELECT data FROM chats').all().map(row=>row.data),[one.data]);
+});
+
+test('Chat sync in Chromium continues at the last id and keeps oversized local messages out of requests',async t=>{
+  const {page}=await openChat(t);
+  await page.evaluate(()=>localStorage.setItem('nc.chats',JSON.stringify([
+    {id:'big',ts:4,title:'Lokal',msgs:[{role:'user',content:'ä'.repeat(960000)}]},
+    {id:'ok',ts:5,title:'Klein',msgs:[{role:'user',content:'Hallo'}]}
+  ])));
+  const requests=[];
+  await page.route(base+'/api/sync',r=>{
+    const body=r.request().postDataJSON();requests.push(body);
+    if(!body.after)return r.fulfill({json:{chats:[],more:true,cursor:80,after:'abc'}});
+    return r.fulfill({json:{now:81,more:false,chats:[{id:'z',ts:8,data:JSON.stringify({title:'Weitere Seite',msgs:[]})}]}});
+  });
+  await page.reload();
+  await page.waitForSelector('#ss[data-error]');
+  assert.equal(requests[0].chats.length,1);
+  assert.equal(requests[0].chats[0].id,'ok');
+  assert.equal(requests[1].since,80);assert.equal(requests[1].after,'abc');
+  assert.equal(requests[1].chats.length,0);
+  assert.match(await page.getAttribute('#ss','aria-label'),/zu groß/);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('nc.sync')),'81');
+  await page.getByText('Weitere Seite',{exact:true}).waitFor();
+});
+
 test('Chat sharing isolates visitors, files, password, model permissions and revocation by link',async t=>{
   const {db,owner,guest,create,send,handle}=sharingFixture(t);
   const a=await create('alpha'),b=await create('beta','edit');
