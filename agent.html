@@ -94,6 +94,9 @@ article img{max-width:100%;height:auto;border-radius:12px}
 .right-row select[data-mode=block]{color:var(--danger)}
 #options #end{margin-top:4px}
 #options #apply{min-width:120px}
+dialog .error:empty{display:none}
+dialog .error{font-size:14px;max-height:22dvh;overflow:auto}
+#options-error{flex-basis:100%}
 @media(max-width:500px){
   #options>.between,#options>.actions,#options-body{padding:10px 12px}
   #options-scope{max-width:42vw}
@@ -237,6 +240,7 @@ dialog .actions{justify-content:flex-end}
   <div class="between"><h2 id="routine-title">Ziele & Routinen</h2><button data-close>Schließen</button></div>
   <div class="between"><small id="routine-space"></small><button class="primary" id="new-goal">Neues Ziel</button></div>
   <p id="no-goals">Woran soll ich auch bei geschlossenem Tab weiterarbeiten?</p>
+  <div id="routine-error" class="error" role="alert"></div>
   <div id="goal-list"></div>
   <div class="row"><button id="accounts-open">Apps für den Hintergrund</button><button id="move-open">Termin verschieben …</button></div>
   <div class="goalbox">
@@ -305,7 +309,7 @@ dialog .actions{justify-content:flex-end}
   <small>Beendet den laufenden Auftrag, pausiert Ziele und beendet Hintergrundprüfungen. Dauerfreigaben bleiben erhalten.</small>
   <button class="danger" id="clear">Bereich zurücksetzen …</button>
   </div>
-  <div class="actions"><button data-close>Abbrechen</button><button class="primary" id="apply">Speichern</button></div>
+  <div class="actions"><div id="options-error" class="error" role="alert"></div><button data-close>Abbrechen</button><button class="primary" id="apply">Speichern</button></div>
 </dialog>
 <dialog id="notebook" aria-labelledby="mem-title">
   <div class="between"><h2 id="mem-title">Gedächtnis</h2><button data-close>Schließen</button></div>
@@ -315,6 +319,7 @@ dialog .actions{justify-content:flex-end}
   <label><input id="remember" type="checkbox"> Arbeitsnotiz und ältere Nachrichten nutzen</label>
   <label>Automatische Arbeitsnotiz<textarea rows="8" id="notes" maxlength="6000" placeholder="Ziele, Entscheidungen und offene Aufgaben"></textarea></label>
   <small>Die KI kann sich irren. Korrigiere ihre Notiz hier. Sie kann diese nach Antworten aktualisieren. Die letzten zehn Beiträge bleiben auch bei ausgeschaltetem Gedächtnis im Kontext. Zum Löschen des gesamten Verlaufs wähle „Bereich zurücksetzen“ unter Freigaben.</small>
+  <div id="notebook-error" class="error" role="alert"></div>
   <div class="actions"><button id="save-memory" class="primary">Speichern</button></div>
 </dialog>
 <dialog id="history" aria-labelledby="history-title">
@@ -335,6 +340,7 @@ dialog .actions{justify-content:flex-end}
 </dialog>
 <dialog id="confirm" aria-labelledby="confirm-title">
   <h2 id="confirm-title">„<bdi id="confirm-scope"></bdi>“ zurücksetzen?</h2>
+  <div id="confirm-error" class="error" role="alert"></div>
   <p>Das löscht Verlauf, Gedächtnis, Freigaben und Aufträge dieses Agenten unwiderruflich. Projektdateien und normale Chats bleiben erhalten.</p>
   <div class="actions"><button data-close>Abbrechen</button><button class="danger" id="erase">Endgültig löschen</button></div>
 </dialog>

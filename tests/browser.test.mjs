@@ -6487,6 +6487,77 @@ test('Agent binds a decision to the displayed grant when another tab moves to th
   assert.equal(await page.inputValue('#text'),'Noch nicht senden');
 });
 
+test('Agent keeps permission edits, notes and edited goals after transport errors without replaying submissions',async t=>{
+  const f=await agentFixture(t);
+  const {page}=await openChat(t,true);await f.route(page);
+  const seen=new Set();
+  await page.route(base+'/api/agent*',route=>{
+    const req=route.request(),action=req.method()==='POST'&&req.postDataJSON().action;
+    if(['memory','settings','goalCreate','send'].includes(action)&&!seen.has(action)){
+      seen.add(action);
+      return route.fulfill({status:503,body:'private network data'});
+    }
+    return route.fallback();
+  });
+  await page.goto(base+'/agent');
+  await page.waitForSelector('#intro');
+  await page.click('#memory');
+  await page.fill('#pinned','Festes Ziel');
+  await page.fill('#notes','Erste Notiz');
+  await page.click('#save-memory');
+  await page.locator('#notebook .error').filter({hasText:'503'}).waitFor();
+  assert.equal(await page.inputValue('#notes'),'Erste Notiz');
+  assert.equal((await f.get()).notes,'');
+  await page.click('#save-memory');
+  await page.waitForSelector('#notebook',{state:'hidden'});
+  assert.equal((await f.get()).notes,'Erste Notiz');
+  await page.click('#settings');
+  await page.selectOption('#right-calendar','block');
+  await page.click('#apply');
+  await page.locator('#options .error').filter({hasText:'503'}).waitFor();
+  assert.equal(await page.inputValue('#right-calendar'),'block');
+  assert.equal((await f.get()).permissions.calendar,'ask');
+  await page.click('#apply');
+  await page.waitForSelector('#options',{state:'hidden'});
+  assert.equal((await f.get()).permissions.calendar,'block');
+  await page.fill('#text','Anderer Entwurf');
+  await page.click('#as-goal');
+  await page.fill('#goal-text','Prüfe meinen Zeitplan');
+  await page.uncheck('#immediate');
+  await page.click('#save-goal');
+  await page.locator('#editor-error').filter({hasText:'503'}).waitFor();
+  assert.equal(await page.inputValue('#goal-text'),'Prüfe meinen Zeitplan');
+  assert.equal((await f.get()).goals.length,0);
+  await page.fill('#goal-text','Nur einmal senden');
+  await page.click('#send-once');
+  await page.locator('#editor-error').filter({hasText:'503'}).waitFor();
+  assert.equal(await page.inputValue('#goal-text'),'Nur einmal senden');
+  assert.equal(await page.inputValue('#text'),'Anderer Entwurf');
+  assert.equal((await f.get()).entries.length,0);
+  assert.doesNotMatch(await page.innerText('body'),/private network data/);
+  await page.click('#send-once');
+  await page.locator('#timeline article.user').waitFor();
+  assert.equal(await page.inputValue('#text'),'Anderer Entwurf');
+  assert.equal((await f.get()).entries.filter(e=>e.kind==='user').length,1);
+});
+
+test('Agent never overwrites a newer note after a conflict and leaves the unsaved draft available',async t=>{
+  const f=await agentFixture(t);
+  const {page}=await openChat(t);await f.route(page);
+  await page.goto(base+'/agent');
+  await page.click('#memory');
+  await page.fill('#notes','Mein lokaler Entwurf');
+  await f.post(await f.get(),'memory',{notes:'Vom anderen Tab',pinned:'',remember:true});
+  await page.click('#save-memory');
+  await page.locator('#notebook .error').filter({hasText:'erneut'}).waitFor();
+  assert.equal(await page.inputValue('#notes'),'Mein lokaler Entwurf');
+  assert.equal((await f.get()).notes,'Vom anderen Tab');
+  await page.locator('#notebook [data-close]').click();
+  await page.click('#memory');
+  assert.equal(await page.inputValue('#notes'),'Vom anderen Tab');
+  assert.equal(await page.textContent('#notebook .error'),'');
+});
+
 test('Agent groups each permission once with a single scroll area and keeps controls visible on small screens',async t=>{
   const f=await agentFixture(t);
   const id=await f.project('Test <Projekt> & Gerät','');

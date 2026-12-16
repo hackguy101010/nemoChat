@@ -115,6 +115,7 @@
     $('goals').disabled=busy;
     $('space').disabled=writing||!!activeInput;
     $('save-memory').disabled=busy||!!state?.job;
+    $('save-goal').disabled=$('send-once').disabled=busy||!!state?.job;
     $('send').disabled=busy||!!state?.job||!$('text').value.trim();
     const retry=$('retry-chat');
     if(retry)retry.disabled=busy||!!state?.job||state?.permissions.projectChats==='block';
@@ -332,6 +333,12 @@
   }
   async function mutate(action,extra={},rev=state?.rev){
     if(writing||!state)return false;
+    const form=action==='send'&&$('editor').open?'editor':{
+      memory:'notebook',settings:'options',end:'options',goalCreate:'editor',goalChange:'routine',
+      clear:'confirm',connect:'apps',disconnect:'apps'
+    }[action];
+    const feedback=form&&$(form).querySelector('.error');
+    if(feedback)feedback.textContent='';
     writing=true;generation++;enable();report();
     let data;
     try{
@@ -344,9 +351,13 @@
       data=await request('',{action,id:space,rev,...extra});
       render(data,true);
     }catch(e){
-      if(action==='goalCreate'&&e.status===400){$('editor-error').textContent=e.message;return false}
-      report(e);
-      document.querySelectorAll('dialog[open]').forEach(d=>d.close());
+      if(feedback&&$(form).open){
+        // Keep local edits, but never silently rebase a stale submission onto
+        // a newer revision (including a lost response after a successful save).
+        feedback.textContent=e.status===409?
+          'Der Stand hat sich geändert. Kopiere bei Bedarf deinen Entwurf und öffne den Dialog erneut.':e.message;
+        feedback.scrollIntoView({block:'nearest'});
+      }else report(e);
     }finally{writing=false;enable()}
     if(data){void kick(data);post('seen')}
     else void refresh();
@@ -413,6 +424,7 @@
   for(const btn of document.querySelectorAll('[data-close]'))btn.onclick=()=>btn.closest('dialog').close();
   $('settings').onclick=()=>{
     dialogRev=state.rev;
+    $('options-error').textContent='';
     $('interval').value=String(state.watch);
     $('last-check').textContent=state.lastCheck?'Zuletzt geprüft · '+stamp(state.lastCheck):'Noch keine Prüfung abgeschlossen.';
     $('apply').textContent=state.job?'Auftrag stoppen und speichern':'Speichern';
@@ -456,6 +468,7 @@
   };
   $('end').onclick=async()=>{if(await mutate('end',{},dialogRev)){$('options').close()}};
   $('clear').onclick=()=>{
+    $('confirm-error').textContent='';
     $('confirm-scope').textContent=$('options-scope').textContent;
     $('options').close();$('confirm').showModal();
   };
@@ -466,6 +479,7 @@
   };
   $('memory').onclick=()=>{
     dialogRev=state.rev;
+    $('notebook-error').textContent='';
     $('pinned').value=state.pinned;$('notes').value=state.notes;$('remember').checked=state.remember;
     $('save-memory').textContent=state.job?'Bearbeiten nach Abschluss':'Speichern';
     $('notebook').showModal();

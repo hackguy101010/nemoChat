@@ -1,6 +1,10 @@
 # Offene Praxistests
 
-Stand v30.15 · 17. Dezember 2026
+Stand v30.16 · 17. Dezember 2026
+
+## Ungespeicherte Eingaben im Agenten · v30.16
+
+- [x] Verbindungsfehler beim Speichern von Freigaben, Arbeitsnotizen und Zielen sowie beim einmaligen Senden eines geänderten Entwurfs simuliert. Ein zweiter Tab behielt seine neuere Notiz.
 
 ## Bestätigungen in mehreren Tabs · v30.15
 

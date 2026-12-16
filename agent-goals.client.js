@@ -65,6 +65,7 @@
   }
   $('goals').onclick=()=>{
     if(!state)return;
+    $('routine-error').textContent='';
     listGoals();$('routine').showModal();void inspectPush();
   };
   $('review-goals').onclick=()=>$('goals').click();
@@ -132,9 +133,9 @@
   $('send-once').onclick=async()=>{
     const text=$('goal-text').value.trim();
     if(!text)return;
-    $('editor').close();$('routine').close();
-    if(await mutate('send',{text,tool:'auto'},dialogRev)&&$('text').value.trim()===text){
-      $('text').value='';$('text').oninput();
+    if(await mutate('send',{text,tool:'auto'},dialogRev)){
+      if($('text').value.trim()===text){$('text').value='';$('text').oninput()}
+      $('editor').close();$('routine').close();
     }
   };
   $('save-goal').onclick=async()=>{
