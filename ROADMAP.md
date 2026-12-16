@@ -6,6 +6,8 @@ Stand 15. Dezember 2026 · Diese Übersicht enthält geplante Erweiterungen und 
 
 ### Verbesserungen bestehender Funktionen
 
+- [x] **v29.9 · Einstellungen in mehreren Tabs.** Offene Tabs im selben Browserprofil übernehmen gespeicherte Änderungen an den Schaltern für Tools, Plugins, SSH, Cloud-Browser und Gedächtnis. Die Modellauswahl im bereits geöffneten Chat bleibt erhalten. Das Speichern einer Nachricht überschreibt keine Einstellungen aus einem anderen Tab.
+
 - [x] **v29.8 · Lokale Wiederherstellung und Schreibfehler.** Bei einem Schreibfehler versucht Nemo, eine Textkopie im Browser abzulegen. Beim Neustart nutzt Nemo die neuere Fassung und berücksichtigt ausstehende Löschungen. Dateien werden anhand ihrer Kennung zugeordnet. Der nächste Abgleich setzt am letzten lokal gespeicherten Stand an.
 
 - [x] **v29.7 · Vollständiger Chatabgleich.** Bei gleichen Zeitstempeln berücksichtigt der Abgleich die Chatkennung. Zu große Texte bleiben lokal und blockieren den Abgleich anderer Chats nicht. Der Worker lehnt unvollständige Chatdaten vor dem Schreiben ab.

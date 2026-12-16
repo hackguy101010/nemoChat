@@ -911,7 +911,7 @@ button.p:hover{filter:brightness(1.09)}
   <div id="list"></div>
   <footer>
     <button id="cfgb" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-settings"/></svg>Einstellungen</button>
-    <span class="ver">v29.8</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
+    <span class="ver">v29.9</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
   </footer>
 </aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
@@ -1767,6 +1767,7 @@ const modelNames=new Map([[ULTRA,'Nemotron 3 Ultra'],[VLM,'Nemotron 3.5 Super VL
 const isCustom=id=>typeof id==='string'&&id.startsWith('custom:');
 const providerDefaults=id=>isCustom(id)||extraNvidia.has(id);
 const activeModel=()=>cfg.chatProfile||cfg.model||'';
+let previousConfig=JSON.parse(JSON.stringify(cfg));
 function validWait(value){return Number.isInteger(value)&&value>=1&&value<=3600}
 if(!cfg.modelWaits&&validWait(cfg.kimiWait)&&cfg.kimiWait!==15)cfg.modelWaits={[KIMI]:cfg.kimiWait};
 delete cfg.kimiWait;
@@ -1855,8 +1856,34 @@ chatsReady.then(db=>{
   if(db&&(backup!==null||chats.length!==saved.size))void persist();
   side();if(!busy)draw();
 });
-const save=()=>{try{L.setItem('nc.cfg',JSON.stringify(cfg))}catch{}
-  void storeChats();syncSoon()};
+const save=()=>{void storeChats();syncSoon()};
+// A chat write must never put an older tab's permissions or model back into
+// localStorage. Merge only the preferences deliberately changed in this tab.
+function savePreferences(explicitModel=false){
+  try{
+    const stored={...ld('nc.cfg',{})},current=JSON.parse(JSON.stringify(cfg));
+    const modelFields=['model','chatProfile','customModel'];
+    const defaults={theme:'system',waitSeconds:10};
+    const writeModel=explicitModel||modelFields.some(k=>current[k]!==previousConfig[k]);
+    for(const key of new Set([...Object.keys(previousConfig),...Object.keys(current)])){
+      if(key==='modelWaits'||key==='pw'||modelFields.includes(key)||current[key]===previousConfig[key])continue;
+      if(Object.hasOwn(defaults,key)&&previousConfig[key]===undefined&&current[key]===defaults[key]&&Object.hasOwn(stored,key))continue;
+      if(Object.hasOwn(current,key))stored[key]=current[key];else delete stored[key];
+    }
+    if(writeModel)for(const key of modelFields){
+      if(Object.hasOwn(current,key))stored[key]=current[key];else delete stored[key];
+    }
+    const before=previousConfig.modelWaits||{},after=current.modelWaits||{};
+    const waits=new Map(Object.entries(stored.modelWaits||{}));
+    for(const key of new Set([...Object.keys(before),...Object.keys(after)])){
+      if(before[key]===after[key])continue;
+      if(validWait(after[key]))waits.set(key,after[key]);else waits.delete(key);
+    }
+    if(current.modelWaits||stored.modelWaits)stored.modelWaits=Object.fromEntries(waits);
+    delete stored.pw;
+    L.setItem('nc.cfg',JSON.stringify(stored));previousConfig=current;
+  }catch{void showNotice('Einstellungen nicht gespeichert','Die Änderungen gelten nur in diesem Tab. Prüfe den lokalen Speicher deines Browsers.')}
+}
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 
 function tex(x,d){return typeof katex!=='undefined'?katex.renderToString(x.trim(),{displayMode:!!d,throwOnError:false,output:'html'}):esc(d?'\\['+x+'\\]':'\\('+x+'\\)')}
@@ -3713,13 +3740,15 @@ function refreshModelPicker(){
   effortButton.title='Denkaufwand · '+effort;
   effortButton.setAttribute('aria-label','Denkaufwand, '+effort);
 }
-function selectChatModel(id){
-  if(isCustom(id)){cfg.chatProfile=id;refreshModelPicker();save();return}
-  delete cfg.chatProfile;
-  if(cfg.model&&!modelNames.has(cfg.model))cfg.customModel=cfg.model;
-  cfg.model=id;
-  if(id&&!modelNames.has(id))cfg.customModel=id;
-  refreshModelPicker();save();
+function selectChatModel(id,explicit=true){
+  if(isCustom(id))cfg.chatProfile=id;
+  else{
+    delete cfg.chatProfile;
+    if(cfg.model&&!modelNames.has(cfg.model))cfg.customModel=cfg.model;
+    cfg.model=id;
+    if(id&&!modelNames.has(id))cfg.customModel=id;
+  }
+  refreshModelPicker();savePreferences(explicit);
 }
 function closeChoices(focus=false){
   if(!choiceOwner)return;
@@ -3774,7 +3803,7 @@ function openChoices(owner){
       if(edit==='api')void apiModels.open();
       else if(edit){openCfg();$('#md').focus();$('#md').select()}
       else if(isModel)selectChatModel(id);
-      else{cfg.think=id;refreshModelPicker();save()}
+      else{cfg.think=id;refreshModelPicker();savePreferences()}
     };
     pickMenu.append(button);
   }
@@ -3947,21 +3976,38 @@ function syncSuggestionSwitch(){
   $('#memory-auto-history').disabled=!$('#memory-enabled').checked||!$('#memory-suggestions').checked;
 }
 $('#memory-enabled').onchange=$('#memory-suggestions').onchange=syncSuggestionSwitch;
+const toolPreferences=[
+  ['tools','tl',true],['plugins','plugins-enabled',false],['cloudBrowser','cloud-enabled',true],['sshEnabled','ssh-enabled',true],
+  ['memoryEnabled','memory-enabled',false],['memorySuggestions','memory-suggestions',true],
+  ['memoryAutoHistory','memory-auto-history',false],['fileMemoryEnabled','file-memory-enabled',false]
+];
+function refreshToolPreferences(){
+  const stored=ld('nc.cfg',{});
+  let changed=false;
+  for(const [key,id,fallback] of toolPreferences){
+    const value=stored[key]??fallback;
+    if(typeof value!=='boolean'||value===(cfg[key]??fallback))continue;
+    changed=true;
+    previousConfig[key]=cfg[key]=value;
+    if(settings.open)document.getElementById(id).checked=value;
+  }
+  if(!changed)return;
+  if(settings.open)syncSuggestionSwitch();
+  if(cfg.sshEnabled===false&&selectedTool==='ssh')selectTool('chat');
+  memory.syncControls();
+}
+addEventListener('storage',e=>{if(e.key==='nc.cfg'||!e.key)refreshToolPreferences()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshToolPreferences()});
 function openCfg(msg){
   waitDrafts.clear();
   assistant.settings();
   speechPlayer.prepareSettings();
   settingsDirty=false;
   (themes.find(option=>option.value===cfg.theme)||themes.find(option=>option.value==='system')).checked=true;
-  $('#memory-auto-history').checked=cfg.memoryAutoHistory===true;
-  $('#memory-suggestions').checked=cfg.memorySuggestions!==false;
-  $('#memory-enabled').checked=cfg.memoryEnabled===true;
-  $('#file-memory-enabled').checked=cfg.fileMemoryEnabled===true;
+  refreshToolPreferences();
+  for(const [key,id,fallback] of toolPreferences)document.getElementById(id).checked=cfg[key]??fallback;
   syncSuggestionSwitch();
-  $('#cloud-enabled').checked=cfg.cloudBrowser!==false;
   $('#cloud-permissions').open=false;void cloudAccess.render();
-  $('#plugins-enabled').checked=cfg.plugins===true;
-  $('#ssh-enabled').checked=cfg.sshEnabled!==false;
   $('#ssh-draft-status').textContent='';
   $('#chat-wait').value=defaultWait(cfg);$('#md').value=cfg.model;
   showModelWait();resetWaitError();resetConnection();
@@ -3975,6 +4021,7 @@ function openCfg(msg){
 }
 $('#cfgb').onclick=()=>openCfg();$('#cx').onclick=()=>settings.close();
 $('#sv').onclick=()=>{
+  refreshToolPreferences();
   const wait=$('#chat-wait'),override=$('#model-wait'),id=settingsModel()||ULTRA;
   const invalid=[wait,override].find(field=>!field.validity.valid);
   if(invalid){
@@ -3994,7 +4041,7 @@ $('#sv').onclick=()=>{
   if(!cfg.sshEnabled&&selectedTool==='ssh')selectTool('chat');
   memory.syncControls();if(!busy)draw();
   speechPlayer.saveSettings();
-  selectChatModel(settingsModel());watchChatJobs(true);setTimeout(loadCap,100);settings.close();
+  selectChatModel(settingsModel(),false);watchChatJobs(true);setTimeout(loadCap,100);settings.close();
 };
 $('#ts').onclick=async()=>{
   const request=pingController=new AbortController();

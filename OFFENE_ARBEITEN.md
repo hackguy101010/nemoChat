@@ -1,8 +1,10 @@
 # Offene Praxistests
 
-Stand v29.8 · 16. Dezember 2026
+Stand v29.9 · 16. Dezember 2026
 
 ## Prüfungen bestehender Funktionen
+
+- [x] **v29.9 · Einstellungen in mehreren Tabs.** Zwei Chromium-Tabs mit gemeinsamem Speicher geprüft. Deaktivierte Tools blieben beim Senden aus. Modellwahl, Systemanweisung, Aussehen und Wartelimits blieben nach Änderungen im älteren Tab gespeichert.
 
 - [x] **v29.8 · Lokale Wiederherstellung und Schreibfehler.** Neuere und ältere Textkopien, Dateizuordnung und wiederholtes Speichern nach abgebrochener IndexedDB-Transaktion in Chromium geprüft. Die Abgleichposition und Löschbestätigungen wurden erst nach dem erfolgreichen Versuch aktualisiert.
 

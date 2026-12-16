@@ -7323,3 +7323,65 @@ test('Agent isolates a missing search service from other successful tools and av
   assert.equal(f.queries.length,0);
   assert.doesNotMatch(answer.body,/local-only|TAVILY_API_KEY/);
 });
+
+test('Tab settings keep remote tool revocations during a chat, a model change and a pending edit',async t=>{
+  const context=await browser.newContext({serviceWorkers:'block'});
+  const rounds=[];
+  const {page:a}=await openChat(t,false,null,undefined,context);
+  await a.click('#cfgb');await a.click('#tools-tab');
+  await a.check('#plugins-enabled');await a.check('#memory-enabled');
+  await a.click('#sv');
+  const {page:b}=await openChat(t,false,(params,route)=>{
+    rounds.push(params);return route.fulfill(answer({content:'Erledigt.'}));
+  },undefined,context);
+  t.after(()=>context.close());
+  await b.fill('#t','Dies ist ein Entwurf.');
+  await b.click('#cfgb');await b.fill('#sy','Kurz antworten.');await b.click('#tools-tab');
+  assert.equal(await b.isChecked('#plugins-enabled'),true);
+  await a.click('#cfgb');await a.click('#tools-tab');
+  for(const field of ['#tl','#plugins-enabled','#memory-enabled','#ssh-enabled','#cloud-enabled'])await a.uncheck(field);
+  await a.click('#sv');
+  await b.waitForFunction(()=>!document.querySelector('#plugins-enabled').checked);
+  for(const field of ['#tl','#plugins-enabled','#memory-enabled','#ssh-enabled','#cloud-enabled'])
+    assert.equal(await b.isChecked(field),false);
+  await b.click('#sv');
+  assert.equal(await b.inputValue('#t'),'Dies ist ein Entwurf.');
+  await b.click('#chat-model');
+  await b.locator('#choice-menu button').filter({hasText:'Qwen4 35B'}).first().click();
+  await b.click('#sd');
+  await b.getByText('Erledigt.',{exact:true}).waitFor();
+  assert.equal(rounds[0].tools,undefined);
+  const read=()=>a.evaluate(()=>JSON.parse(localStorage.getItem('nc.cfg')));
+  for(const key of ['tools','plugins','sshEnabled','cloudBrowser','memoryEnabled'])
+    assert.equal((await read())[key],false);
+  assert.equal((await read()).sys,'Kurz antworten.');
+  assert.equal((await read()).model,'qwen/qwen4-35b-a3b');
+  assert.equal(await a.textContent('#model-value'),'Nemotron 3 Ultra');
+  await a.click('#th');
+  await a.getByRole('menuitemradio',{name:'Aus',exact:true}).click();
+  assert.equal((await read()).model,'qwen/qwen4-35b-a3b');
+  assert.equal((await read()).sys,'Kurz antworten.');
+  assert.equal((await read()).think,'off');
+});
+
+test('Tab settings preserve model and prompt when an older tab saves a chat',async t=>{
+  const context=await browser.newContext({serviceWorkers:'block'});
+  const {page:a}=await openChat(t,false,null,undefined,context);
+  const {page:b}=await openChat(t,false,(p,r)=>r.fulfill(answer({content:'Erledigt.'})),undefined,context);
+  t.after(()=>context.close());
+  await a.click('#cfgb');await a.fill('#sy','Nur Stichpunkte.');
+  await a.fill('#model-wait','99');await a.fill('#chat-wait','75');
+  await a.click('#appearance-tab');await a.check('input[name=theme][value=dark]');await a.click('#sv');
+  await a.click('#chat-model');
+  await a.locator('#choice-menu button').filter({hasText:'Kimi K3.1 Pro'}).first().click();
+  await b.fill('#t','Hallo');await b.click('#sd');
+  await b.getByText('Erledigt.',{exact:true}).waitFor();
+  await b.click('#cfgb');await b.click('#tools-tab');await b.check('#plugins-enabled');await b.click('#sv');
+  const saved=await b.evaluate(()=>JSON.parse(localStorage.getItem('nc.cfg')));
+  assert.equal(saved.model,'moonshotai/kimi-k3.1-pro');
+  assert.equal(saved.sys,'Nur Stichpunkte.');
+  assert.equal(saved.theme,'dark');
+  assert.equal(saved.waitSeconds,75);
+  assert.equal(saved.plugins,true);
+  assert.equal(saved.modelWaits['nvidia/nemotron-3-ultra-550b-a55b'],99);
+});
