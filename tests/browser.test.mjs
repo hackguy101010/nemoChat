@@ -7385,3 +7385,86 @@ test('Tab settings preserve model and prompt when an older tab saves a chat',asy
   assert.equal(saved.plugins,true);
   assert.equal(saved.modelWaits['nvidia/nemotron-3-ultra-550b-a55b'],99);
 });
+
+test('Session abort during renewal ends only the cancelled request and never sends it again',async t=>{
+  const {page}=await openChat(t);
+  const started=Promise.withResolvers(),release=Promise.withResolvers();
+  let renewals=0,ready=false;
+  const attempts={cancel:0,keep:0};
+  await page.route(base+'/api/auth/refresh',async r=>{
+    renewals++;started.resolve();await release.promise;ready=true;
+    return r.fulfill({json:{ok:true}});
+  });
+  await page.route(base+'/api/ping?*',r=>{
+    const action=new URL(r.request().url()).searchParams.get('op');
+    attempts[action]++;
+    return ready?r.fulfill({json:{ok:true}}):r.fulfill({status:401,headers:{'x-nemo-session':'expired'},json:{}});
+  });
+  await page.evaluate(()=>{
+    const controller=window.waitController=new AbortController();
+    window.waitingRequest=window.nemoFetch('/api/ping?op=cancel',{signal:controller.signal})
+      .then(()=> 'unexpected',e=>e.name);
+  });
+  await started.promise;
+  const second=page.waitForResponse(r=>r.url().endsWith('?op=keep'));
+  await page.evaluate(()=>{
+    window.otherRequest=window.nemoFetch('/api/ping?op=keep').then(r=>r.status);
+  });
+  await second;
+  await page.evaluate(()=>window.waitController.abort());
+  const result=await page.evaluate(()=>Promise.race([window.waitingRequest,new Promise(r=>setTimeout(()=>r('waiting'),350))]));
+  release.resolve();
+  assert.equal(result,'AbortError');
+  assert.equal(await page.evaluate(()=>window.otherRequest),200);
+  assert.equal(renewals,1);
+  assert.equal(attempts.cancel,1);
+});
+
+test('Session shares a failed refresh without consuming another caller’s response body',async t=>{
+  const {page}=await openChat(t);
+  let renewals=0;
+  await page.route(base+'/api/ping',r=>r.fulfill({status:401,headers:{'x-nemo-session':'expired'},json:{}}));
+  await page.route(base+'/api/auth/refresh',async r=>{
+    renewals++;await new Promise(resolve=>setTimeout(resolve,150));
+    return r.fulfill({status:503,json:{error:'Dienst pausiert'}});
+  });
+  const result=await page.evaluate(()=>Promise.all([1,2,3].map(async()=>{
+    const r=await window.nemoFetch('/api/ping');
+    try{return (await r.json()).error}catch{return 'unlesbar'}
+  })));
+  assert.deepEqual(result,Array(3).fill('Dienst pausiert'));
+  assert.equal(renewals,1);
+});
+
+test('Session reports unreachable services in German and preserves the transport error type',async t=>{
+  const {page}=await openChat(t);
+  await page.route(base+'/api/ping',r=>r.abort('failed'));
+  const check=()=>page.evaluate(async()=>{
+    try{await window.nemoFetch('/api/ping')}catch(e){return [e instanceof TypeError,e.message]}
+  });
+  const [type,online]=await check();
+  assert.equal(type,true);
+  assert.match(online,/nicht erreichbar/);
+  await page.context().setOffline(true);
+  assert.match((await check())[1],/offline/);
+});
+
+test('Session service errors keep HTML out of notices and leave an unconfirmed sync pending',async t=>{
+  const {page}=await openChat(t);
+  const html={status:503,contentType:'text/html',body:'<html>Interne Fehlerseite</html>'};
+  let attempt=0;
+  await page.route(base+'/api/ping',r=>r.fulfill(html));
+  await page.route(base+'/api/sync',r=>r.fulfill(++attempt===1?html:{json:{ok:true}}));
+  await page.evaluate(()=>localStorage.setItem('nc.sync','42'));
+  await page.waitForSelector('#ss[data-error]');
+  assert.match(await page.getAttribute('#ss','title'),/HTTP 503/);
+  await page.click('#ss');
+  await page.waitForSelector('#notice-dialog[open]');
+  assert.match(await page.textContent('#notice-info'),/nicht bestätigt/);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('nc.sync')),'42');
+  await page.click('#notice-action');
+  await page.click('#cfgb');await page.click('#connection-tab');await page.click('#ts');
+  await page.waitForSelector('#st[data-state=error]');
+  assert.match(await page.textContent('#st'),/HTTP 503/);
+  assert.doesNotMatch(await page.textContent('#st'),/Fehlerseite|Unexpected token|SyntaxError/);
+});

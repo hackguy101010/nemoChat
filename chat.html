@@ -911,7 +911,7 @@ button.p:hover{filter:brightness(1.09)}
   <div id="list"></div>
   <footer>
     <button id="cfgb" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-settings"/></svg>Einstellungen</button>
-    <span class="ver">v29.9</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
+    <span class="ver">v29.10</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
   </footer>
 </aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
@@ -3952,6 +3952,18 @@ let pingController;
 function connectionStatus(text='',state=''){
   $('#st').textContent=text;$('#st').dataset.state=state;
 }
+async function serviceReply(response){
+  let data;
+  try{data=await response.json()}catch(error){
+    if(error.name!=='SyntaxError')throw error;
+  }
+  if(!response.ok){
+    const reason=typeof data?.error==='string'&&data.error||'Nemo ist gerade nicht verfügbar (HTTP '+response.status+').';
+    throw Object.assign(Error(reason),{status:response.status});
+  }
+  if(!data||typeof data!=='object'||Array.isArray(data))throw Error('Nemo hat eine ungültige Antwort gesendet. Bitte erneut versuchen.');
+  return data;
+}
 function resetConnection(){
   pingController?.abort();pingController=null;$('#ts').disabled=false;connectionStatus();
 }
@@ -4049,10 +4061,9 @@ $('#ts').onclick=async()=>{
   try{
     const r=await nemoFetch('/api/ping',{
       signal:AbortSignal.any([request.signal,AbortSignal.timeout(15000)])});
-    const j=await r.json();
+    const j=await serviceReply(r);
     if(pingController!==request)return;
-    if(!r.ok)connectionStatus(j.error||'Fehler '+r.status,'error');
-    else if(j.nvidiaKey)connectionStatus('Verbindung erfolgreich. '+(j.sync?'Sync aktiv.':'Sync noch nicht eingerichtet.'),'ok');
+    if(j.nvidiaKey)connectionStatus('Verbindung erfolgreich. '+(j.sync?'Sync aktiv.':'Sync noch nicht eingerichtet.'),'ok');
     else connectionStatus('Angemeldet. NVIDIA_API_KEY fehlt in Cloudflare.','error');
   }catch(e){
     if(pingController===request)connectionStatus(e.name==='TimeoutError'?'Zeitlimit für den Verbindungstest erreicht.':'Verbindung fehlgeschlagen. '+e.message,'error');
@@ -4470,7 +4481,9 @@ async function sync(manual){
       }
       const r=await nemoFetch('/api/sync',{method:'POST',headers:{'content-type':'application/json'},signal:AbortSignal.timeout(45000),
         body:JSON.stringify({since,after,chats:out.concat(tb.map(t=>({id:t.id,ts:t.ts,del:1})))})});
-      const j=await r.json();if(!r.ok){const e=new Error(j.error||r.status);e.status=r.status;throw e}
+      const j=await serviceReply(r);
+      if(!Array.isArray(j.chats)||!Number.isSafeInteger(j.more?j.cursor:j.now))
+        throw Error('Der Server hat den Chatabgleich nicht bestätigt. Bitte erneut versuchen.');
       if(busy){syncSoon();return}
       for(const sent of out){const local=chats.find(c=>c.id===sent.id);if(local)local.sy=Math.max(local.sy||0,sent.ts)}
       for(const t of tb)acknowledged.set(t.id,t.ts);
@@ -4505,7 +4518,11 @@ async function sync(manual){
       ss('⚠',warning);if(manual)showNotice('Synchronisierung unvollständig',warning);return;
     }
     ss('✓ '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}))
-  }catch(e){if(/D1/.test(e.message))syncOff=true;ss('⚠',e.message);if(manual)showNotice('Synchronisierung fehlgeschlagen',e.message)}
+  }catch(e){
+    if(/D1/.test(e.message))syncOff=true;
+    const message=e.name==='TimeoutError'?'Der Server hat den Chatabgleich nicht rechtzeitig bestätigt. Bitte erneut versuchen.':e.message;
+    ss('⚠',message);if(manual)showNotice('Synchronisierung fehlgeschlagen',message);
+  }
   finally{syncing=false}}
 $('#ss').onclick=()=>sync(true);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});

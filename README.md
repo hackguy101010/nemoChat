@@ -150,6 +150,8 @@ Bei Rückfragen ist **Abbrechen** vorausgewählt. Die zweite Schaltfläche nennt
 
 ## Anmeldung
 
+Während die Sitzung erneuert wird, kannst du einzelne Anfragen abbrechen. Andere Anfragen laufen weiter. Bei Verbindungsproblemen unterscheiden die Hinweise zwischen einem Offline-Gerät, einem unerreichbaren Dienst und einer fehlenden Bestätigung des Abgleichs.
+
 Nemo verdeckt eingeblendete Passwörter und SSH-Codes nach 30 Sekunden und beim Wechsel in einen anderen Tab. Nach einem Anmeldefehler ist das Eingabefeld wieder verdeckt. Sperrt sich der Passwortmanager, schließt sich auch eine offene Löschbestätigung.
 
 Seit v22.0 öffnet sich die Anmeldung vor Chat und Aufgaben. Melde dich auf der HTTPS-Adresse deiner Installation mit dem bisherigen App-Passwort an. Alte Tabs einmal neu laden. Die neue Seite entfernt das frühere Passwort aus den lokalen Einstellungen dieses Browsers. Für jedes weitere Gerät die Seite ebenfalls neu öffnen.

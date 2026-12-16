@@ -1,8 +1,10 @@
 # Offene Praxistests
 
-Stand v29.9 · 16. Dezember 2026
+Stand v29.10 · 16. Dezember 2026
 
 ## Prüfungen bestehender Funktionen
+
+- [x] **v29.10 · Anmeldung und Verbindungsfehler.** Parallele Anfragen bei abgelaufener Sitzung, Abbruch, fehlgeschlagene Erneuerung, Offline-Modus, HTML-Fehlerseiten und fehlende Bestätigung des Abgleichs in Chromium geprüft.
 
 - [x] **v29.9 · Einstellungen in mehreren Tabs.** Zwei Chromium-Tabs mit gemeinsamem Speicher geprüft. Deaktivierte Tools blieben beim Senden aus. Modellwahl, Systemanweisung, Aussehen und Wartelimits blieben nach Änderungen im älteren Tab gespeichert.
 

@@ -42,20 +42,41 @@ const nemoTheme=(()=>{
   function refresh(){
     return refreshing??=lock(()=>post('refresh')).finally(()=>{refreshing=null});
   }
+  async function waitForRefresh(signal){
+    if(!signal)return refresh();
+    signal.throwIfAborted();
+    // The renewal is shared. A cancelled caller must leave immediately
+    // without cancelling the other requests waiting for the same cookie.
+    let cancel;
+    const aborted=new Promise((_,reject)=>{
+      cancel=()=>reject(signal.reason);
+      signal.addEventListener('abort',cancel,{once:true});
+    });
+    try{return await Promise.race([refresh(),aborted])}
+    finally{signal.removeEventListener('abort',cancel)}
+  }
 
   // Only retry a request rejected by our own middleware, before it reached a handler.
-  async function withSession(send){
+  async function withSession(send,signal){
+    signal?.throwIfAborted();
     const res=await send();
     if(res.status!==401||res.headers.get('x-nemo-session')!=='expired')return res;
-    const renewed=await refresh();
+    const renewed=await waitForRefresh(signal);
+    signal?.throwIfAborted();
     if(renewed.ok)return send();
     if(renewed.status===401)location.reload();
-    return renewed;
+    return renewed.clone();
   }
   window.nemoFetch=(path,init)=>{
     const url=new URL(path,location.href);
     if(url.origin!==location.origin||!url.pathname.startsWith('/api/'))throw Error('Ungültiger API-Pfad.');
-    return withSession(()=>fetch(url,{...init,credentials:'same-origin',redirect:'error'}));
+    return withSession(()=>fetch(url,{...init,credentials:'same-origin',redirect:'error'}),init?.signal).catch(error=>{
+      if(!(error instanceof TypeError)||init?.signal?.aborted)throw error;
+      // Transport failures remain TypeErrors so saved replies can reconnect.
+      throw new TypeError(navigator.onLine===false?
+        'Du bist offline. Prüfe deine Internetverbindung.':
+        'Nemo ist gerade nicht erreichbar. Prüfe deine Verbindung.',{cause:error});
+    });
   };
   async function auth(action,body,secure=false){
     const send=()=>post(action,body);
