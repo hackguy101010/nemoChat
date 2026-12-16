@@ -170,6 +170,8 @@ Erinnerungen liegen in Cloudflare D1. Das ausgewählte Modell erhält bei aktivi
 
 ## Synchronisierung
 
+Bei einem Schreibfehler versucht Nemo, eine Textkopie im Browser abzulegen. Beim Neustart nutzt Nemo die neuere Fassung und berücksichtigt ausstehende Löschungen. Dateien werden anhand ihrer Kennung zugeordnet. Der nächste Abgleich setzt am letzten lokal gespeicherten Stand an.
+
 Das Symbol neben der Versionsnummer zeigt den letzten Abgleich. Bei einer Warnung kannst du darauf tippen, um den Abgleich zu wiederholen und Details zu sehen. Bei großen Chats entfernt Nemo zunächst eingebettete Bilder aus der Übertragung. Übersteigt der Verlauf danach noch 1.900.000 UTF-8-Bytes, bleibt diese Änderung lokal. Andere Chats werden weiter abgeglichen.
 
 ## Chats teilen

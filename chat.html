@@ -911,7 +911,7 @@ button.p:hover{filter:brightness(1.09)}
   <div id="list"></div>
   <footer>
     <button id="cfgb" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-settings"/></svg>Einstellungen</button>
-    <span class="ver">v29.7</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
+    <span class="ver">v29.8</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
   </footer>
 </aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
@@ -1754,6 +1754,8 @@ button.p:hover{filter:brightness(1.09)}
 const $=s=>document.querySelector(s),L=localStorage;
 const ld=(k,d)=>{try{return JSON.parse(L.getItem(k))??d}catch{return d}};
 let chats=ld('nc.chats',[]),cfg={think:'medium',temp:1,sys:'',model:'',...ld('nc.cfg',{})},curId=null,busy=false,ctl=null,docs=[],selectedTool='chat';
+if(!Array.isArray(chats))chats=[];
+chats=chats.filter(c=>c?.id&&Array.isArray(c.msgs));
 const ULTRA='nvidia/nemotron-3-ultra-550b-a55b',VLM='nvidia/nemotron-3.5-super-vl-120b-a12b',KIMI='moonshotai/kimi-k3.1-pro';
 const extraNvidia=new Map([
   ['mistralai/mistral-large-4-1t-a52b','Mistral Large 4'],
@@ -1777,25 +1779,84 @@ let activeReply=null,activeConversation=null,activeGuidance=null;
 const displayedChat=()=>activeConversation?.id===curId?activeConversation:cur();
 const cur=()=>chats.find(c=>c.id===curId);
 const IDB=new Promise(res=>{try{const r=indexedDB.open('nc',1);r.onupgradeneeded=()=>r.result.createObjectStore('chats',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch{res(null)}});
-const saved=new Map(),fp=c=>[c.ts,c.sy||0,c.title,c.titleMode,!!c.pinned,c.projectId||'',c.msgs.length,c.msgs.at(-1)?.delivery?.id||'',(c.msgs.length?(()=>{const m=c.msgs[c.msgs.length-1];return(m.content||'').length+(m.reasoning||'').length+(m.steps||[]).length+(m.images||[]).length+(m.docs||[]).length+(m.err||'').length})():0)].join(':');
-async function persist(){
-  const db=await IDB;if(!db)return false;
-  try{const tx=db.transaction('chats','readwrite'),st=tx.objectStore('chats');
-    for(const c of chats){const f=fp(c);if(saved.get(c.id)!==f){st.put(c);saved.set(c.id,f)}}
-    for(const id of [...saved.keys()])if(!chats.some(c=>c.id===id)){st.delete(id);saved.delete(id)}
-    return await new Promise(r=>{tx.oncomplete=()=>r(true);tx.onerror=tx.onabort=()=>{saved.clear();r(false)}})}
-  catch{saved.clear();return false}}
-IDB.then(async db=>{
-  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
-  if(!db)return;
-  const rows=await new Promise(r=>{const q=db.transaction('chats').objectStore('chats').getAll();q.onsuccess=()=>r(q.result);q.onerror=()=>r([])});
-  rows.forEach(c=>saved.set(c.id,fp(c)));
-  const have=new Set(rows.map(c=>c.id)),legacy=chats.filter(c=>!have.has(c.id));
-  chats=rows.concat(legacy);
-  if(legacy.length&&await persist())L.removeItem('nc.chats');
-  side();if(!busy)draw()});
+let saved=new Map(),storageQueue=Promise.resolve(),backup=null;
+try{backup=L.getItem('nc.chats')}catch{}
+function fp(c){
+  const m=c.msgs.at(-1),d=m?.delivery;
+  return JSON.stringify([c.ts,c.sy,c.title,c.titleMode,!!c.pinned,c.projectId,c.msgs.length,
+    d?.id,d?.confirmed,d?.applied,m?.content?.length,m?.reasoning?.length,m?.steps?.length,m?.images?.length,m?.docs?.length,m?.err]);
+}
+const chatsReady=IDB.then(async db=>{
+  if(navigator.storage?.persist)navigator.storage.persist().catch(()=>{});
+  if(!db)return null;
+  const rows=await new Promise((resolve,reject)=>{
+    const q=db.transaction('chats').objectStore('chats').getAll();
+    q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);
+  });
+  const merged=new Map();
+  for(const c of rows){
+    if(!c?.id||!Array.isArray(c.msgs))continue;
+    saved.set(c.id,fp(c));merged.set(c.id,c);
+  }
+  for(const c of chats){
+    const prior=merged.get(c.id);
+    if(prior&&prior.ts>=c.ts)continue;
+    if(prior){
+      // A fallback copy omits blobs. Only restore files with matching ids.
+      const local=new Map();
+      for(const m of prior.msgs)for(const f of [...(m.docs||[]),...(m.outputs||[])])
+        if(f.fileId&&f.localFile)local.set(f.fileId,f.localFile);
+      for(const m of c.msgs)for(const f of [...(m.docs||[]),...(m.outputs||[])])
+        if(local.has(f.fileId)&&!f.localFile)f.localFile=local.get(f.fileId);
+    }
+    merged.set(c.id,c);
+  }
+  for(const t of tombs())if(merged.get(t.id)?.ts<=t.ts)merged.delete(t.id);
+  chats=[...merged.values()];
+  return db;
+}).catch(()=>null);
+async function writeChats(){
+  const db=await chatsReady;if(!db)return false;
+  const tx=db.transaction('chats','readwrite'),store=tx.objectStore('chats');
+  const done=new Promise(resolve=>{
+    tx.oncomplete=()=>resolve(true);tx.onabort=()=>resolve(false);
+  });
+  const next=new Map();
+  try{
+    for(const c of chats){
+      const key=fp(c);
+      if(saved.get(c.id)!==key)store.put(c);
+      next.set(c.id,key);
+    }
+    for(const id of saved.keys())if(!next.has(id))store.delete(id);
+  }catch{tx.abort();return false}
+  if(!await done)return false;
+  saved=next;
+  if(backup!==null){
+    try{if(L.getItem('nc.chats')===backup)L.removeItem('nc.chats')}catch{}
+    backup=null;
+  }
+  return true;
+}
+function persist(){
+  // Only a completed transaction can confirm a durable reply or a deletion.
+  storageQueue=storageQueue.then(writeChats).catch(()=>false);
+  return storageQueue;
+}
+async function storeChats(){
+  if(await persist())return true;
+  try{
+    const data=JSON.stringify(chats,(k,v)=>k==='img'||k==='images'||k==='localFile'?undefined:v);
+    L.setItem('nc.chats',data);backup=data;
+  }catch{}
+  return false;
+}
+chatsReady.then(db=>{
+  if(db&&(backup!==null||chats.length!==saved.size))void persist();
+  side();if(!busy)draw();
+});
 const save=()=>{try{L.setItem('nc.cfg',JSON.stringify(cfg))}catch{}
-  persist().then(ok=>{if(!ok){try{L.setItem('nc.chats',JSON.stringify(chats,(k,v)=>k==='img'||k==='images'||k==='localFile'?undefined:v))}catch{}}});syncSoon()};
+  void storeChats();syncSoon()};
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 
 function tex(x,d){return typeof katex!=='undefined'?katex.renderToString(x.trim(),{displayMode:!!d,throwOnError:false,output:'html'}):esc(d?'\\['+x+'\\]':'\\('+x+'\\)')}
@@ -4327,8 +4388,8 @@ document.addEventListener('keydown',e=>{
 });
 
 const TK='nc.tomb',tombs=()=>ld(TK,[]),addTomb=(id,previous)=>L.setItem(TK,JSON.stringify([...tombs(),{id,ts:Math.max(Date.now(),previous+1)}]));
-let syncing=false,stimer=0,skipS=false,syncOff=false;
-function syncSoon(){if(skipS||syncOff)return;clearTimeout(stimer);stimer=setTimeout(()=>sync(),4000)}
+let syncing=false,stimer=0,syncOff=false;
+function syncSoon(){if(syncOff)return;clearTimeout(stimer);stimer=setTimeout(()=>sync(),4000)}
 const ss=(t,e)=>{
   const x=$('#ss');
   x.textContent=t;x.title=e||'Jetzt synchronisieren';
@@ -4347,10 +4408,12 @@ async function sync(manual){
   if(syncing||busy||(syncOff&&!manual))return;syncing=true;syncOff=false;ss('⟳');let ch=false;
   void refreshProjects().catch(()=>{});
   try{
-    const position=ld('nc.sync',0),oversized=new Set();
+    await chatsReady;
+    if(busy){syncSoon();return}
+    const position=ld('nc.sync',0),oversized=new Set(),acknowledged=new Map();
     let since=Number(position?.since??position)||0,after=position?.after||'',incomplete=false,damaged=false;
     for(let g=0;g<20;g++){
-      const out=[],tb=tombs().slice(0,50);
+      const out=[],tb=tombs().filter(t=>acknowledged.get(t.id)!==t.ts).slice(0,50);
       for(const c of chats){
         if(c.ts<=(c.sy||0)||oversized.has(c.id))continue;
         const data=pack(c);
@@ -4363,7 +4426,7 @@ async function sync(manual){
       const j=await r.json();if(!r.ok){const e=new Error(j.error||r.status);e.status=r.status;throw e}
       if(busy){syncSoon();return}
       for(const sent of out){const local=chats.find(c=>c.id===sent.id);if(local)local.sy=Math.max(local.sy||0,sent.ts)}
-      if(tb.length)L.setItem(TK,JSON.stringify(tombs().filter(t=>!tb.some(x=>x.id===t.id&&x.ts===t.ts))));
+      for(const t of tb)acknowledged.set(t.id,t.ts);
       const removed=new Map(tombs().map(t=>[t.id,t.ts]));
       let localFiles;
       for(const rec of j.chats){const l=chats.find(c=>c.id===rec.id);
@@ -4383,7 +4446,11 @@ async function sync(manual){
       since=j.more?j.cursor:j.now;after=j.more?j.after||'':'';
       incomplete=j.more||out.length===10||tb.length===50;
       if(!incomplete)break}
-    L.setItem('nc.sync',JSON.stringify(after?{since,after}:since));skipS=true;save();skipS=false;if(ch){side();if(!busy)draw()}
+    if(ch){side();if(!busy)draw()}
+    // Commit the resume point and remove acknowledged deletions only after the local write.
+    if(!await storeChats())throw Error('Der lokale Chatspeicher ist nicht verfügbar. Prüfe den freien Speicher und die Website-Einstellungen.');
+    if(acknowledged.size)L.setItem(TK,JSON.stringify(tombs().filter(t=>acknowledged.get(t.id)!==t.ts)));
+    L.setItem('nc.sync',JSON.stringify(after?{since,after}:since));
     if(incomplete)syncSoon();
     if(oversized.size||damaged){
       const warning=[oversized.size?(oversized.size===1?'Ein Chat ist':oversized.size+' Chats sind')+' zu groß für die Synchronisierung.':'',

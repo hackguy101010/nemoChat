@@ -2671,6 +2671,72 @@ function sharingFixture(t) {
   return {db,env,owner,guest,create,route,handle,send};
 }
 
+test('Chat storage recovers the newer backup and only restores matching files from IndexedDB',async t=>{
+  const {page}=await openChat(t);
+  await page.evaluate(async()=>{
+    const db=await new Promise(resolve=>{const r=indexedDB.open('nc');r.onsuccess=()=>resolve(r.result)});
+    const tx=db.transaction('chats','readwrite'),store=tx.objectStore('chats');
+    const chat=(id,ts,docs=[])=>({id,title:id+' '+ts,ts,msgs:[{role:'user',content:'Hallo',docs}]});
+    store.put(chat('a',1,[{name:'a.txt',fileId:'A',localFile:new Blob(['original'])},
+      {name:'b.txt',fileId:'B',localFile:new Blob(['other'])}]));
+    store.put(chat('b',4));store.put(chat('removed',2));
+    await new Promise(resolve=>tx.oncomplete=resolve);db.close();
+    localStorage.setItem('nc.tomb',JSON.stringify([{id:'removed',ts:3}]));
+    localStorage.setItem('nc.chats',JSON.stringify([chat('a',3,[{name:'a.txt',fileId:'A'},{name:'b.txt',fileId:'C'}]),
+      chat('b',2),chat('removed',1),chat('c',1)]));
+  });
+  await page.reload();
+  await page.waitForFunction(()=>localStorage.getItem('nc.chats')===null);
+  const rows=await page.evaluate(async()=>{
+    const db=await new Promise(resolve=>{const r=indexedDB.open('nc');r.onsuccess=()=>resolve(r.result)});
+    const rows=await new Promise(resolve=>{
+      const q=db.transaction('chats').objectStore('chats').getAll();q.onsuccess=()=>resolve(q.result);
+    });
+    db.close();
+    return Promise.all(rows.map(async c=>[c.title,await c.msgs[0].docs[0]?.localFile?.text()||'',!!c.msgs[0].docs[1]?.localFile]));
+  });
+  assert.deepEqual(rows,[['a 3','original',false],['b 4','',false],['c 1','',false]]);
+  await page.evaluate(()=>localStorage.setItem('nc.chats',JSON.stringify([{id:'b',ts:2,title:'Veraltet',msgs:[]}])));
+  await page.reload();
+  await page.waitForFunction(()=>localStorage.getItem('nc.chats')===null);
+  assert.equal(await page.getByText('Veraltet',{exact:true}).count(),0);
+});
+
+test('Chat storage retains its cursor and pending deletions on abort, then retries the same local update',async t=>{
+  const {page}=await openChat(t);
+  await page.evaluate(()=>{
+    localStorage.setItem('nc.sync','8');
+    localStorage.setItem('nc.tomb',JSON.stringify([{id:'old',ts:3}]));
+  });
+  await page.addInitScript(()=>{
+    window.abortWrites=true;
+    const original=IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put=function(...args){
+      const result=original.apply(this,args);
+      if(window.abortWrites&&this.name==='chats'&&args[0].id==='fresh')this.transaction.abort();
+      return result;
+    };
+  });
+  const requests=[];
+  await page.route(base+'/api/sync',r=>{
+    requests.push(r.request().postDataJSON());
+    return r.fulfill({json:{now:10,chats:[{id:'fresh',ts:9,data:JSON.stringify({title:'Frisch',msgs:[]})}]}});
+  });
+  await page.reload();
+  await page.waitForSelector('#ss[data-error]');
+  assert.match(await page.getAttribute('#ss','title'),/Chatspeicher/);
+  assert.deepEqual(await page.evaluate(()=>[localStorage.getItem('nc.sync'),JSON.parse(localStorage.getItem('nc.tomb')).length,
+    JSON.parse(localStorage.getItem('nc.chats'))[0].id]),['8',1,'fresh']);
+  await page.evaluate(()=>window.abortWrites=false);
+  await page.click('#ss');
+  await page.waitForFunction(()=>localStorage.getItem('nc.sync')==='10');
+  assert.equal(requests.at(-1).since,8);
+  assert.deepEqual(requests.at(-1).chats,[{id:'old',ts:3,del:1}]);
+  assert.deepEqual(await page.evaluate(()=>[localStorage.getItem('nc.chats'),localStorage.getItem('nc.tomb')]),[null,'[]']);
+  await page.reload();
+  await page.getByText('Frisch',{exact:true}).waitFor();
+});
+
 test('Chat sync paginates equal legacy timestamps and all 60 new rows, including removals',async t=>{
   const {db,send}=sharingFixture(t);
   const sync=(body,status)=>send('/api/sync',null,body,status);

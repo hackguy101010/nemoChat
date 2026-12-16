@@ -1,8 +1,10 @@
 # Offene Praxistests
 
-Stand v29.7 · 15. Dezember 2026
+Stand v29.8 · 16. Dezember 2026
 
 ## Prüfungen bestehender Funktionen
+
+- [x] **v29.8 · Lokale Wiederherstellung und Schreibfehler.** Neuere und ältere Textkopien, Dateizuordnung und wiederholtes Speichern nach abgebrochener IndexedDB-Transaktion in Chromium geprüft. Die Abgleichposition und Löschbestätigungen wurden erst nach dem erfolgreichen Versuch aktualisiert.
 
 - [x] **v29.7 · Vollständiger Chatabgleich.** 125 Einträge mit gleichen Zeitstempeln und 50 Löschungen, gleichzeitige Änderungen und UTF-8-Grenze lokal geprüft. In workerd mit temporärer D1 zusätzlich 34 Löschungen über zwei Seiten abgeglichen.
 

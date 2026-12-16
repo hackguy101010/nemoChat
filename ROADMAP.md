@@ -6,6 +6,8 @@ Stand 15. Dezember 2026 · Diese Übersicht enthält geplante Erweiterungen und 
 
 ### Verbesserungen bestehender Funktionen
 
+- [x] **v29.8 · Lokale Wiederherstellung und Schreibfehler.** Bei einem Schreibfehler versucht Nemo, eine Textkopie im Browser abzulegen. Beim Neustart nutzt Nemo die neuere Fassung und berücksichtigt ausstehende Löschungen. Dateien werden anhand ihrer Kennung zugeordnet. Der nächste Abgleich setzt am letzten lokal gespeicherten Stand an.
+
 - [x] **v29.7 · Vollständiger Chatabgleich.** Bei gleichen Zeitstempeln berücksichtigt der Abgleich die Chatkennung. Zu große Texte bleiben lokal und blockieren den Abgleich anderer Chats nicht. Der Worker lehnt unvollständige Chatdaten vor dem Schreiben ab.
 
 - [x] **v29.6 · Einstellungen bei wenig Platz und Wartelimits pro Modell.** In niedrigen Fenstern lassen sich die Tabs seitlich bewegen. In mehrzeiligen Ansichten funktionieren auch die Pfeiltasten nach oben und unten. Änderungen an mehreren Wartelimits bleiben bis zum Speichern oder Abbrechen erhalten.
