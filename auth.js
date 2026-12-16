@@ -25,6 +25,17 @@ export function unauthorized(){
   return response;
 }
 const installed=new WeakMap();
+const accessColumn="model_access TEXT NOT NULL DEFAULT 'shared' CHECK(model_access IN ('shared','own'))";
+
+// v30.0 gave every existing member and outstanding invite shared access.
+// Only the owner can explicitly grant it to a new invitation.
+async function ensureColumn(db,table,column){
+  const name=column.split(' ')[0];
+  const present=async()=> (await db.prepare('PRAGMA table_info('+table+')').all()).results.some(c=>c.name===name);
+  if(await present())return;
+  try{await db.prepare('ALTER TABLE '+table+' ADD COLUMN '+column).run()}
+  catch(error){if(!await present())throw error}
+}
 
 // Only installation randomness is persisted. The actual HS256 key also depends on Worker secrets.
 async function installation(db){
@@ -33,8 +44,8 @@ async function installation(db){
     await db.batch([
       'CREATE TABLE IF NOT EXISTS auth_install (id INTEGER PRIMARY KEY, seed TEXT NOT NULL)',
       "CREATE TABLE IF NOT EXISTS auth_sessions (id TEXT PRIMARY KEY, token TEXT UNIQUE, created INTEGER, expires INTEGER, credential TEXT, principal TEXT NOT NULL DEFAULT 'owner')",
-      'CREATE TABLE IF NOT EXISTS auth_members (id TEXT PRIMARY KEY, username TEXT UNIQUE NOT NULL COLLATE NOCASE, handle TEXT UNIQUE NOT NULL, salt TEXT NOT NULL, verifier TEXT NOT NULL, created INTEGER NOT NULL)',
-      'CREATE TABLE IF NOT EXISTS auth_invites (id TEXT PRIMARY KEY, digest TEXT UNIQUE NOT NULL, expires INTEGER NOT NULL)',
+      'CREATE TABLE IF NOT EXISTS auth_members (id TEXT PRIMARY KEY, username TEXT UNIQUE NOT NULL COLLATE NOCASE, handle TEXT UNIQUE NOT NULL, salt TEXT NOT NULL, verifier TEXT NOT NULL, created INTEGER NOT NULL,'+accessColumn+')',
+      'CREATE TABLE IF NOT EXISTS auth_invites (id TEXT PRIMARY KEY, digest TEXT UNIQUE NOT NULL, expires INTEGER NOT NULL,'+accessColumn+')',
       'CREATE TABLE IF NOT EXISTS auth_password_locks (principal TEXT PRIMARY KEY)',
       'CREATE TABLE IF NOT EXISTS auth_browsers (handle TEXT PRIMARY KEY, sid TEXT, session TEXT, target TEXT, mobile INTEGER, step INTEGER, busy INTEGER, expires INTEGER)',
       'CREATE TABLE IF NOT EXISTS auth_spent (token TEXT PRIMARY KEY, sid TEXT, expires INTEGER)',
@@ -42,11 +53,11 @@ async function installation(db){
       'CREATE TABLE IF NOT EXISTS auth_keys (id TEXT PRIMARY KEY, owner TEXT, public_key TEXT, counter INTEGER, created INTEGER, name TEXT)',
       'CREATE TABLE IF NOT EXISTS auth_attempts (bucket TEXT PRIMARY KEY, tries INTEGER, expires INTEGER)'
     ].map(sql=>db.prepare(sql)));
-    const hasPrincipal=async()=> (await db.prepare('PRAGMA table_info(auth_sessions)').all()).results.some(c=>c.name==='principal');
-    if(!await hasPrincipal()){
-      try{await db.prepare("ALTER TABLE auth_sessions ADD COLUMN principal TEXT NOT NULL DEFAULT 'owner'").run()}
-      catch(error){if(!await hasPrincipal())throw error}
-    }
+    await Promise.all([
+      ensureColumn(db,'auth_sessions',"principal TEXT NOT NULL DEFAULT 'owner'"),
+      ensureColumn(db,'auth_members',accessColumn),
+      ensureColumn(db,'auth_invites',accessColumn)
+    ]);
     await db.prepare('INSERT OR IGNORE INTO auth_install (id,seed) VALUES(1,?)').bind(random()).run();
     seed=(await db.prepare('SELECT seed FROM auth_install WHERE id=1').first()).seed;
     installed.set(db,seed);
@@ -104,8 +115,9 @@ export async function accountSession(req,env){
   const session=await verified(req,await context(env,new URL(req.url).origin));
   if(!session)return null;
   if(session.principal==='owner')return {id:session.id,account:'owner',username:'Nemo'};
-  const user=await env.DB.prepare('SELECT username FROM auth_members WHERE id=?').bind(session.principal).first();
-  return user&&{id:session.id,account:session.principal,username:user.username};
+  const user=await env.DB.prepare('SELECT username,model_access FROM auth_members WHERE id=?').bind(session.principal).first();
+  return user&&{id:session.id,account:session.principal,username:user.username,
+    modelAccess:user.model_access==='shared'?'shared':'own'};
 }
 
 async function issue(ctx,sid,token,expires,principal=ctx.principal){
@@ -280,8 +292,8 @@ async function join(req,ctx,body){
   // Keep the link usable on a name collision. Validate it again inside the
   // transaction so two registrations cannot both consume the same invite.
   const [inserted]=await db.batch([
-    db.prepare(`INSERT OR IGNORE INTO auth_members(id,username,handle,salt,verifier,created)
-      SELECT ?,?,?,?,?,? FROM auth_invites WHERE digest=? AND expires>?`).bind(id,username,handle,salt,verifier,now(),code,now()),
+    db.prepare(`INSERT OR IGNORE INTO auth_members(id,username,handle,salt,verifier,created,model_access)
+      SELECT ?,?,?,?,?,?,model_access FROM auth_invites WHERE digest=? AND expires>?`).bind(id,username,handle,salt,verifier,now(),code,now()),
     db.prepare('DELETE FROM auth_invites WHERE digest=? AND EXISTS(SELECT 1 FROM auth_members WHERE id=?)').bind(code,id)
   ]);
   if(!inserted.meta.changes)return await valid()?fail('Dieser Benutzername ist bereits vergeben.',409):invalid();
@@ -291,7 +303,7 @@ async function manageInvites(ctx,action,body,session){
   if(ctx.principal!=='owner')return fail('Nur der Eigentümer darf Einladungen verwalten.',403);
   const db=ctx.db;
   if(action==='invites'){
-    const {results}=await db.prepare('SELECT id,expires FROM auth_invites WHERE expires>? ORDER BY expires DESC').bind(now()).all();
+    const {results}=await db.prepare('SELECT id,expires,model_access AS modelAccess FROM auth_invites WHERE expires>? ORDER BY expires DESC').bind(now()).all();
     return reply({invites:results});
   }
   if(now()-session.created>300)return fail('Bitte melde dich erneut an, um Einladungen zu erstellen oder zu widerrufen.',403);
@@ -300,11 +312,13 @@ async function manageInvites(ctx,action,body,session){
     return reply({ok:true});
   }
   if(action!=='invites/create')return fail('Ungültige Einladung.');
+  const {modelAccess}=body;
+  if(!['own','shared'].includes(modelAccess))return fail('Wähle den Modellzugang. Lade bei Bedarf die Seite neu.');
   const token=random(),id=crypto.randomUUID(),expires=now()+86400;
-  const result=await db.prepare(`INSERT INTO auth_invites(id,digest,expires)
-    SELECT ?,?,? WHERE (SELECT COUNT(*) FROM auth_invites WHERE expires>?)<30`).bind(id,await digest(token),expires,now()).run();
+  const result=await db.prepare(`INSERT INTO auth_invites(id,digest,expires,model_access)
+    SELECT ?,?,?,? WHERE (SELECT COUNT(*) FROM auth_invites WHERE expires>?)<30`).bind(id,await digest(token),expires,modelAccess,now()).run();
   if(!result.meta.changes)return fail('Es sind bereits 30 Einladungen offen. Widerrufe zuerst einen Link.',409);
-  return reply({token,id,expires},201);
+  return reply({token,id,expires,modelAccess},201);
 }
 
 export async function authApi(req,env,action){

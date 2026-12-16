@@ -63,14 +63,69 @@ export default {
     const cookies=login.headers.getSetCookie();
     check(cookies.length===3,'Expected separate access, refresh and challenge cookies');
     const [access,refresh]=cookies.map(c=>c.split(';')[0]);
-    const invitation=await (await request('/api/auth/invites/create',201,{cookie:access,body:{}})).json();
-    const signup={username:'testkonto',password:'Langes Testpasswort im lokalen Test',invite:invitation.token};
+    const invitation=await (await request('/api/auth/invites/create',201,{cookie:access,body:{modelAccess:'own'}})).json();
+    const signup={username:'testkonto',password:'Langes Testpasswort im lokalen Test',invite:invitation.token,modelAccess:'shared'};
     const joined=await request('/api/auth/join',200,{body:signup});
     const member=(await joined.json()).account;
     check(member&&member!=='owner','Missing member account');
     await request('/api/auth/join',410,{body:signup});
     await request('/api/auth/login',200,{body:{username:signup.username,password:signup.password}});
     const guest={cookie:joined.headers.getSetCookie()[0].split(';')[0],headers:{'x-nemo-account':member}};
+    {
+      const create=async (username,modelAccess)=>{
+        const link=await (await request('/api/auth/invites/create',201,{cookie:access,body:{modelAccess}})).json();
+        const r=await request('/api/auth/join',200,{body:{...signup,username,invite:link.token,modelAccess:'own'}});
+        return {cookie:r.headers.getSetCookie()[0].split(';')[0],headers:{'x-nemo-account':(await r.json()).account}};
+      };
+      const shared=await create('geteilt','shared'),other=await create('anderes-konto','own');
+      const key=crypto.randomUUID(),nextKey=crypto.randomUUID(),original=globalThis.fetch;
+      env.NVIDIA_API_KEY=crypto.randomUUID();
+      const model={model:'moonshotai/kimi-k3.1-pro',messages:[],modelAccess:'shared'};
+      const voice={text:'Probe',voice:'Pascal'};
+      const calls=[];
+      try{
+        globalThis.fetch=async (url,init)=>{
+          check(init.redirect==='error','Never forward a NVIDIA credential on redirects');
+          calls.push(init.headers.authorization);
+          if(url.endsWith('/audio/synthesize'))return new Response('RIFF1234WAVE'+'0'.repeat(48));
+          return Response.json({choices:[{message:{content:'ok'}}]});
+        };
+        check(!(await (await request('/api/ping',200,guest)).json()).nvidiaKey,'Inherited owner access');
+        await request('/api/nvidia-key',403,{cookie:access});
+        await request('/api/nvidia-key',403,{...shared,method:'PUT',body:{key,revision:null}});
+        await request('/api/chat',422,{...guest,body:model});
+        await request('/api/speech',422,{...guest,body:voice});
+        await request('/api/image',403,{...guest,body:{prompt:'test'}});
+        check(!calls.length,'Unexpected provider request');
+        await request('/api/chat',200,{...shared,body:model});
+        await request('/api/speech',200,{...shared,body:voice});
+        const write=async (key,revision)=> (await request('/api/nvidia-key',200,{...guest,method:'PUT',body:{key,revision}})).json();
+        await request('/api/nvidia-key',400,{...guest,method:'PUT',body:{key:'space in key',revision:null}});
+        const first=await write(key,null);
+        const saved=await (await request('/api/nvidia-key',200,guest)).json();
+        check(first.revision&&Object.keys(saved).length===1&&saved.revision===first.revision,'Key must be write-only');
+        const table='member_'+member.replaceAll('-','')+'_nvidia_access';
+        const encrypted=await env.DB.prepare('SELECT credential FROM '+table).first();
+        check(encrypted.credential&&!encrypted.credential.includes(key),'Plaintext provider key in D1');
+        check((await (await request('/api/ping',200,guest)).json()).nvidiaKey,'Missing personal key');
+        await request('/api/chat',422,{...other,body:model});
+        await request('/api/chat',200,{...guest,body:model});
+        await request('/api/speech',200,{...guest,body:voice});
+        const next=await write(nextKey,first.revision);
+        await request('/api/nvidia-key',409,{...guest,method:'DELETE',body:{revision:first.revision}});
+        await request('/api/chat',200,{...guest,body:model});
+        await request('/api/chat',200,{cookie:access,body:model});
+        const central=env.NVIDIA_API_KEY;
+        check(JSON.stringify(calls)===JSON.stringify([central,central,key,key,nextKey,central].map(k=>'Bearer '+k)),'NVIDIA key scope mismatch');
+        globalThis.fetch=async()=>new Response('key='+nextKey,{status:401});
+        const denied=await request('/api/chat',422,{...guest,body:model});
+        check(!(await denied.text()).includes(nextKey),'Provider diagnostics leaked');
+        await env.DB.prepare("UPDATE "+table+" SET credential='broken'").run();
+        await request('/api/chat',502,{...guest,body:model});
+        await request('/api/nvidia-key',200,{...guest,method:'DELETE',body:{revision:next.revision}});
+        await request('/api/chat',422,{...guest,body:model});
+      }finally{globalThis.fetch=original;delete env.NVIDIA_API_KEY}
+    }
     await request('/api/agent',403,guest);
     await request('/api/ping',409,{cookie:guest.cookie});
     const privateChat=JSON.stringify({title:'Nur für das zweite Konto',msgs:[]});

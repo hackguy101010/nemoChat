@@ -611,6 +611,19 @@ button.p:hover{filter:brightness(1.09)}
 #invite-list>div{display:flex;align-items:center;justify-content:space-between;gap:8px;overflow-wrap:anywhere;padding-block:9px;border-top:1px solid var(--line)}
 #invite-list button{color:var(--err);flex:none;font-size:13px;padding:6px}
 #invite-copy,#invite-list button{min-height:44px}
+#invite-access{display:grid;gap:8px;min-width:0;margin:4px 0 0;padding:0;border:0}
+#invite-access legend{padding:0 0 7px;font-size:14px;font-weight:600}
+#invite-access input{flex:none;margin:0;width:17px;height:17px;accent-color:var(--accent)}
+#invite-access span,#invite-list span{min-width:0;overflow-wrap:anywhere}
+#invite-access:disabled{opacity:.7}
+#invite-list small{margin-top:3px}
+#nvidia-start:not([hidden]){display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:5px 12px;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--wash);font-size:13px}
+#nvidia-start button{font-weight:600;padding:7px 10px;color:var(--accent);border-color:var(--line);background:var(--panel)}
+#nvidia-manage{margin-top:10px}
+#nvidia-dialog{width:min(460px,94vw)}
+#nvidia-status{overflow-wrap:anywhere}
+#nvidia-remove,#nvidia-status[data-error]{color:var(--err)}
+html[data-model-access=own] :is(#im,#image-data){display:none!important}
 html[data-member] :is(#agent-open,.task-link,#project-tasks,#share-chat,#background-tool,#cloud-tool,#cloud-permissions,#github-tool,#gmail-tool,#drive-tool,#calendar-tool,#ssh-tool,#assistant-tool,#assistant-tab,#assistant-bar,#assistant-pane,#tools-pane label[for=plugins-enabled],#tools-pane label[for=cloud-enabled],#tools-pane>div:has(#ssh-settings),#toolsPanel .tool-section:has(+ #github-tool),#toolsPanel .tool-section:has(+ #ssh-tool)){display:none!important}
 #st:empty{display:none}
 #st:not(:empty){font-size:13px;margin-top:10px;color:var(--subtle);overflow-wrap:anywhere}
@@ -948,7 +961,7 @@ html[data-member] :is(#agent-open,.task-link,#project-tasks,#share-chat,#backgro
   <div id="list"></div>
   <footer>
     <button id="cfgb" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-settings"/></svg>Einstellungen</button>
-    <span class="ver">v30.5</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
+    <span class="ver">v30.6</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
   </footer>
 </aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
@@ -956,6 +969,11 @@ html[data-member] :is(#agent-open,.task-link,#project-tasks,#share-chat,#backgro
 <div id="top"><button id="menu" type="button" aria-label="Chatliste" aria-controls="side"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-bars"/></svg></button><h2 id="ttl">Neuer Chat</h2><button id="current-project" type="button" title="Projektübersicht öffnen" hidden></button>
 <button id="chat-files" type="button" aria-label="Chatdateien" title="Chatdateien" aria-haspopup="dialog" aria-controls="chat-library" hidden><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-folder"/></svg></button>
 <button id="chat-model" type="button" class="choice-trigger" aria-haspopup="menu" aria-controls="choice-menu" aria-expanded="false"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-model"/></svg><span id="model-value"></span><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-down"/></svg></button>
+</div>
+<div id="nvidia-start" hidden>
+  <span>Für dieses Modell fehlt dein NVIDIA-Schlüssel.</span>
+  <button type="button" id="nvidia-start-key" aria-haspopup="dialog">Schlüssel hinzufügen</button>
+  <button type="button" id="nvidia-start-custom" aria-haspopup="dialog">Eigenes API-Modell</button>
 </div>
 <section id="chat-project-files" aria-label="Projektdateien" hidden>
   <span>Projektdateien</span><div id="chat-project-list"></div><small id="chat-project-status" role="status"></small>
@@ -1547,6 +1565,26 @@ html[data-member] :is(#agent-open,.task-link,#project-tasks,#share-chat,#backgro
     </footer>
   </form>
 </dialog>
+<dialog id="nvidia-dialog" class="nemo-sheet" aria-labelledby="nvidia-heading">
+  <form class="sheet-layout" id="nvidia-form" autocomplete="off">
+    <div class="sheet-head">
+      <h3 id="nvidia-heading">NVIDIA-Zugang</h3>
+      <button class="sheet-x" type="button" aria-label="Schließen"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-x"/></svg></button>
+    </div>
+    <div class="sheet-body">
+      <div>
+        <label for="nvidia-key">Dein NVIDIA-API-Schlüssel</label>
+        <input id="nvidia-key" type="password" maxlength="4096" autocomplete="new-password" spellcheck="false" autocapitalize="off" aria-describedby="nvidia-help nvidia-status" disabled>
+        <small id="nvidia-help">Gilt für alle integrierten NVIDIA-Modelle und KI-Stimmen dieses Kontos. Nemo speichert den Schlüssel verschlüsselt in Cloudflare D1 und sendet ihn nur an NVIDIA.</small>
+      </div>
+      <small id="nvidia-status" role="status"></small>
+    </div>
+    <div class="sheet-foot">
+      <button id="nvidia-remove" type="button" hidden>Entfernen</button>
+      <button id="nvidia-save" class="p" type="submit" disabled>Speichern</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="api-models" class="nemo-sheet" aria-labelledby="api-heading">
   <form class="sheet-layout" id="api-form" autocomplete="off">
     <div class="sheet-head">
@@ -1622,6 +1660,11 @@ html[data-member] :is(#agent-open,.task-link,#project-tasks,#share-chat,#backgro
       <button role="tab" id="tools-tab" aria-controls="tools-pane" aria-selected="false" tabindex="-1">Tools</button>
     </div>
     <section class="sheet-body" id="model-pane" role="tabpanel" aria-labelledby="model-tab">
+      <div class="wait-box" id="member-models" hidden>
+        <h4 id="member-access"></h4>
+        <small id="member-access-note"></small>
+        <button type="button" id="nvidia-manage" aria-haspopup="dialog" hidden>NVIDIA-Schlüssel verwalten</button>
+      </div>
       <div>
         <button type="button" id="api-manage">Eigene API-Modelle verwalten</button>
         <small id="api-current"></small>
@@ -1634,7 +1677,7 @@ html[data-member] :is(#agent-open,.task-link,#project-tasks,#share-chat,#backgro
           <summary>Welche Daten gehen an welche Cloud?</summary>
           <small><b>Textantworten im Hintergrund</b> · Cloudflare speichert die Modellanfrage bis zur Verarbeitung und die Antwort für den erneuten Abruf bis zu sieben Tage. Dein normaler Chatverlauf bleibt davon unabhängig gespeichert.</small>
           <small><b>Chat und Bildanalyse</b> · Der Cloudflare Worker leitet deine Nachricht samt Verlauf, Anweisungen und ggf. Bildern, Dateiauszügen und Werkzeugergebnissen an den gewählten API-Endpunkt oder bei den integrierten Modellen an NVIDIA weiter. Auch automatische Titel nutzen das Chatmodell. Zeitpläne und KI-Vorschläge für GitHub und Gmail bleiben bei NVIDIA.</small>
-          <small><b>Bilderzeugung</b> · FLUX.1 Schnell läuft bei Cloudflare Workers AI. Der Dienst erhält die Bildbeschreibung, ggf. mit Projektfakten. Bei automatischer Bilderzeugung formuliert das gewählte Chatmodell die Beschreibung.</small>
+          <small id="image-data"><b>Bilderzeugung</b> · FLUX.1 Schnell läuft bei Cloudflare Workers AI. Der Dienst erhält die Bildbeschreibung, ggf. mit Projektfakten. Bei automatischer Bilderzeugung formuliert das gewählte Chatmodell die Beschreibung.</small>
           <small><b>Vorlesen</b> · Magpie erhält den Vorlesetext über Cloudflare in der NVIDIA-Cloud. Bei Browserstimmen zeigt Nemo die Angaben deines Geräts. „Lokal“ bezieht sich nur auf das Vorlesen.</small>
           <small><b>Gedächtnis</b> · Bestätigte Notizen liegen in Cloudflare D1. Bei aktivierten Schaltern erhält das gewählte Chatmodell Erinnerungen und angefragte Dateiinhalte. Lokale Dateikopien bleiben auf diesem Gerät.</small>
           <small><b>Weitere Dienste</b> · Nemo synchronisiert Chats über Cloudflare D1. Werkzeuge können weitere Dienste nutzen, z. B. Tavily für Websuchen.</small>
@@ -1690,7 +1733,18 @@ html[data-member] :is(#agent-open,.task-link,#project-tasks,#share-chat,#backgro
       <section id="account-invites" class="wait-box" hidden>
         <h4>Einladungen</h4>
         <small>Jeder Link erlaubt die Erstellung eines Kontos. Er gilt einmal für 24 Stunden. Teile ihn nur mit der vorgesehenen Person.</small>
-        <small>Neue Konten haben eigene Chats, Projekte und Modelle. Sie können das zentrale KI-Kontingent nutzen. Deine persönlichen Verbindungen bleiben privat.</small>
+        <fieldset id="invite-access">
+          <legend>Modellzugang für das neue Konto</legend>
+          <label class="sheet-option">
+            <input id="invite-own" type="radio" name="model-access" value="own" checked>
+            <span>Eigene API-Schlüssel<small>Die Person hinterlegt einen eigenen NVIDIA-Schlüssel oder nutzt andere API-Modelle. Dein KI-Kontingent bleibt gesperrt.</small></span>
+          </label>
+          <label class="sheet-option">
+            <input id="invite-shared" type="radio" name="model-access" value="shared">
+            <span>Meinen NVIDIA-Zugang mitnutzen<small>Modelle und KI-Stimmen nutzen dein Kontingent. Dein Schlüssel bleibt verborgen. Cloudflare-Bilder sind ebenfalls freigegeben.</small></span>
+          </label>
+        </fieldset>
+        <small>Die Auswahl gilt für dieses Konto. Chats und persönliche Verbindungen bleiben getrennt. Recherchetools nutzen in beiden Fällen die Dienste der Installation.</small>
         <button type="button" class="p" id="invite-new">Einladungslink erstellen</button>
         <div id="invite-result" hidden>
           <label for="invite-link" id="invite-info">Einladungslink</label>
@@ -2693,7 +2747,7 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null,continuing=fal
     browseTools.push(T_WIKIPEDIA);
     browseTools.push(T_PRICES);
   }else if(!repository&&links.length>0&&links.length<=2)browseTools.push(T_BROWSER);
-  const tools=automatic&&wantsSsh?[sshTool(guide.sshCatalog)]:guide?.chooseSearch?[T_SEARCH]:automatic?[...(kimi||providerDefaults(mdl)||(think!=='off'&&!hasImg)?TOOLS:[]),...(webAvailable?[T_SEARCH]:[]),...docTools,...browseTools,T_MAP,T_PLACE_PAIR,T_OUTLOOK,T_IMG,...(canDelegate?[T_TEAM]:[])]:[];
+  const tools=automatic&&wantsSsh?[sshTool(guide.sshCatalog)]:guide?.chooseSearch?[T_SEARCH]:automatic?[...(kimi||providerDefaults(mdl)||(think!=='off'&&!hasImg)?TOOLS:[]),...(webAvailable?[T_SEARCH]:[]),...docTools,...browseTools,T_MAP,T_PLACE_PAIR,T_OUTLOOK,...(nemoOwnNvidia?[]:[T_IMG]),...(canDelegate?[T_TEAM]:[])]:[];
   sig.throwIfAborted();
   if(personal&&(guide.assistant||cfg.cloudBrowser!==false)&&cloudSite(guide.message)&&(!guide.message.docs?.length||cloudUploadIntent(guide.message.content)))tools.push(T_CLOUD);
   if(personal&&(guide.assistant||cfg.plugins===true))tools.push(pluginTool(repository));
@@ -3836,6 +3890,7 @@ function gaugeLevel(id){
 }
 function refreshModelPicker(){
   const selected=activeModel()||ULTRA,external=isCustom(selected);
+  nvidiaAccess.render();
   const label=modelNames.get(selected)||(external?'API-Modell prüfen':selected);
   const target=external?apiModels.detail(selected):'NVIDIA-Cloud über Cloudflare';
   $('#api-current').textContent='Aktiv · '+label+' · '+target;
@@ -4173,7 +4228,8 @@ $('#ts').onclick=async()=>{
       signal:AbortSignal.any([request.signal,AbortSignal.timeout(15000)])});
     const j=await serviceReply(r);
     if(pingController!==request)return;
-    if(j.nvidiaKey)connectionStatus('Verbindung erfolgreich. '+(j.sync?'Sync aktiv.':'Sync noch nicht eingerichtet.'),'ok');
+    if(nemoOwnNvidia)connectionStatus(j.nvidiaKey?'Verbunden. Dein NVIDIA-Schlüssel ist hinterlegt.':'Verbunden. Hinterlege deinen NVIDIA-Schlüssel unter Modell & Antworten oder nutze ein eigenes API-Modell.','ok');
+    else if(j.nvidiaKey)connectionStatus('Verbindung erfolgreich. '+(j.sync?'Sync aktiv.':'Sync noch nicht eingerichtet.'),'ok');
     else connectionStatus('Angemeldet. NVIDIA_API_KEY fehlt in Cloudflare.','error');
   }catch(e){
     if(pingController===request)connectionStatus(e.name==='TimeoutError'?'Zeitlimit für den Verbindungstest erreicht.':'Verbindung fehlgeschlagen. '+e.message,'error');

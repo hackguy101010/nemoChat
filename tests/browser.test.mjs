@@ -7476,6 +7476,25 @@ test('Session service errors keep HTML out of notices and leave an unconfirmed s
   assert.doesNotMatch(await page.textContent('#st'),/Fehlerseite|Unexpected token|SyntaxError/);
 });
 
+test('Session preserves v30.0 members and unredeemed invitations during the model access migration',async t=>{
+  const {env,login,post,read}=authFixture(t);
+  env.NVIDIA_API_KEY='owner-test-only';
+  env.DB.prepare('CREATE TABLE auth_members (id TEXT PRIMARY KEY, username TEXT UNIQUE NOT NULL COLLATE NOCASE, handle TEXT UNIQUE NOT NULL, salt TEXT NOT NULL, verifier TEXT NOT NULL, created INTEGER NOT NULL)').run();
+  env.DB.prepare('CREATE TABLE auth_invites (id TEXT PRIMARY KEY, digest TEXT UNIQUE NOT NULL, expires INTEGER NOT NULL)').run();
+  const token=Buffer.alloc(32,12).toString('base64url');
+  env.DB.prepare('INSERT INTO auth_invites VALUES(?,?,?)').bind(crypto.randomUUID(),createHash('sha256').update(token).digest('base64url'),Math.floor(Date.now()/1000)+3600).run();
+  env.DB.prepare("INSERT INTO auth_members VALUES(?,'Alt','handle','salt','verifier',1)").bind(crypto.randomUUID()).run();
+  const [owner]=cookies(await login());
+  const list=await (await post('invites',{},owner)).json();
+  assert.equal(list.invites[0].modelAccess,'shared');
+  assert.equal(env.DB.prepare('SELECT model_access FROM auth_members').first().model_access,'shared');
+  const joined=await post('join',{username:'Eingeladen',password:'Testkonto im lokalen Test',invite:token,modelAccess:'own'});
+  const {account}=await joined.json();
+  const [cookie]=cookies(joined);
+  assert.equal((await (await read('/api/ping',cookie,{'x-nemo-account':account})).json()).nvidiaKey,true);
+  assert.match(await (await read('/',cookie)).text(),/data-model-access="shared"/);
+});
+
 test('Session migrates existing owner sessions and enforces single-use invitations across accounts',async t=>{
   const {env,post,read,login}=authFixture(t);
   env.DB.prepare('CREATE TABLE auth_sessions (id TEXT PRIMARY KEY, token TEXT UNIQUE, created INTEGER, expires INTEGER, credential TEXT)').run();
@@ -7483,11 +7502,12 @@ test('Session migrates existing owner sessions and enforces single-use invitatio
   const [owner]=cookies(await login());
   assert.equal(env.DB.prepare("SELECT principal FROM auth_sessions WHERE id='legacy'").first().principal,'owner');
   const invite=async()=>{
-    const res=await post('invites/create',{},owner);
+    const res=await post('invites/create',{modelAccess:'own'},owner);
     assert.equal(res.status,201);
     return res.json();
   };
   const password='Ein Passwort nur im Test',user={username:'Anton',password};
+  for(const modelAccess of [undefined,true,'admin'])assert.equal((await post('invites/create',{modelAccess},owner)).status,400);
   assert.equal((await post('join',user)).status,410);
   assert.equal((await post('invites/create',{})).status,401);
   assert.equal((await post('password/options',{disabled:true},owner)).status,400);
@@ -7599,15 +7619,21 @@ test('Session switches to passkey only, protects the last key and creates an iso
   await settings();
   await toggle(false);
   assert.equal((await login()).status,200);
+  assert.ok(await page.isChecked('#invite-own'));
+  await page.check('#invite-shared');
   await page.click('#invite-new');
   await page.waitForSelector('#invite-link');
+  assert.match(await page.textContent('#invite-info'),/Geteilter Zugang/);
+  await page.locator('#invite-list').getByText(/Geteilter Zugang/).first().waitFor();
   const link=await page.inputValue('#invite-link');
   assert.match(link,/\/einladung#[-\w]{43}$/);
   await page.click('#invite-list button');
   await page.click('#notice-action');
   await page.waitForSelector('#invite-link',{state:'hidden'});
+  await page.check('#invite-own');
   await page.click('#invite-new');
   await page.waitForSelector('#invite-link');
+  assert.match(await page.textContent('#invite-info'),/Eigene Schlüssel/);
   const url=await page.inputValue('#invite-link');
   assert.notEqual(url,link);
   await logout();
@@ -7626,6 +7652,16 @@ test('Session switches to passkey only, protects the last key and creates an iso
   await page.fill('#username','Leonie');
   await page.fill('#password',password);
   await page.click('#signin');
+  await page.waitForSelector('#nvidia-start-key');
+  await page.click('#nvidia-start-key');
+  await page.waitForSelector('#nvidia-key:enabled');
+  const personalKey='member-test-'+crypto.randomUUID();
+  await page.fill('#nvidia-key',personalKey);
+  await page.click('#nvidia-save');
+  await page.waitForSelector('#nvidia-dialog',{state:'hidden'});
+  assert.equal(await page.inputValue('#nvidia-key'),'');
+  assert.equal(await page.isVisible('#nvidia-start'),false);
+  assert.equal(await page.evaluate(token=>JSON.stringify(localStorage).includes(token),personalKey),false);
   await settings();
   assert.equal(await page.textContent('#account-label'),'Leonie');
   assert.equal(await page.isVisible('#account-invites'),false);
@@ -7653,6 +7689,18 @@ test('Session switches to passkey only, protects the last key and creates an iso
   await page.click('#signin');
   await settings();
   assert.equal(await page.textContent('#account-label'),'Leonie');
+  await page.click('#model-tab');
+  await page.click('#nvidia-manage');
+  await page.waitForSelector('#nvidia-remove:enabled');
+  assert.equal(await page.inputValue('#nvidia-key'),'');
+  await page.click('#nvidia-remove');
+  await page.click('#notice-action');
+  await page.waitForSelector('#nvidia-dialog',{state:'hidden'});
+  await page.click('#cx');
+  await page.click('#close-sidebar');
+  await page.waitForSelector('#nvidia-start-custom');
+  await page.click('#nvidia-start-custom');
+  await page.waitForSelector('#api-save:enabled');
   assert.deepEqual(errors,[]);
   assert.deepEqual(denied,[]);
 });

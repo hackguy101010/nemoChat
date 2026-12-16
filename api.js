@@ -10,7 +10,7 @@ import { handleTaskPush } from './task-push.js';
 import { toolRoutes } from './tool-routes.js';
 import { MODEL } from './providers.js';
 import { handleMemories } from './memories.js';
-import { handleModels, isCustom, sendChat } from './custom-models.js';
+import { handleModels, handleNvidiaKey, nvidiaConfigured, nvidiaEnvironment, isCustom, sendChat } from './custom-models.js';
 import { readGitHub } from './github-reader.js';
 import { handleProjects } from './projects.js';
 import { handleProjectFiles } from './project-files.js';
@@ -22,15 +22,15 @@ export const api=new Hono();
 const json=(data,status=200)=>Response.json(data,{status,headers:{'cache-control':'no-store'}});
 
 // New endpoints are owner-only unless explicitly reviewed for member use.
-const memberPaths=new Set(['ping','sync','chat','models','projects','project-files','memories','speech',
+const memberPaths=new Set(['ping','sync','chat','models','nvidia-key','projects','project-files','memories','speech',
   'search','places','outlook','learn','deepwiki','cloudflare-docs','image','browser-product','browser-wikipedia','browser-page']
   .map(path=>'/api/'+path));
-function memberEnvironment(env,account){
+function memberEnvironment(env,{account,modelAccess}){
   // The account comes from the signed session. Use one private set of tables
   // per invited account. All user inputs remain bound SQL parameters.
   if(!/^[a-f0-9-]{36}$/.test(account))throw Error('Ungültiges Konto.');
   const prefix='member_'+account.replaceAll('-','')+'_';
-  const names=/\b(chats|chats_upd|projects|project_files|project_file_parts|clear_project_files|memories|clear_project_memories|chat_models)\b/g;
+  const names=/\b(chats|chats_upd|projects|project_files|project_file_parts|clear_project_files|memories|clear_project_memories|chat_models|nvidia_access)\b/g;
   const DB={
     prepare(sql){
       const scoped=sql.replace(names,word=>prefix+word);
@@ -40,9 +40,14 @@ function memberEnvironment(env,account){
     batch:items=>env.DB.batch(items)
   };
   // Keep the owner's SSH, OAuth, task, agent and saved-reply bindings private.
-  return {DB,memberModelKey:()=>modelEncryptionKey(env,account),NVIDIA_API_KEY:env.NVIDIA_API_KEY,
-    AI:env.AI,TAVILY_API_KEY:env.TAVILY_API_KEY,BROWSER:env.BROWSER};
+  const shared=modelAccess==='shared';
+  return {DB,memberModelKey:()=>modelEncryptionKey(env,account),ownNvidia:!shared,
+    NVIDIA_API_KEY:shared?env.NVIDIA_API_KEY:undefined,AI:shared?env.AI:undefined,
+    TAVILY_API_KEY:env.TAVILY_API_KEY,BROWSER:env.BROWSER};
 }
+
+const missingKey=()=>json({error:'Hinterlege unter Einstellungen → Modell & Antworten deinen NVIDIA-API-Schlüssel oder wähle ein eigenes API-Modell.'},422);
+const unavailableKey=()=>json({error:'Dein NVIDIA-Schlüssel konnte nicht geladen werden. Prüfe ihn unter Einstellungen → Modell & Antworten.'},502);
 
 api.use('*',async (c,next)=>{
   const req=c.req.raw;
@@ -55,7 +60,8 @@ api.use('*',async (c,next)=>{
   if((req.headers.get('x-nemo-account')||'owner')!==session.account)return changedAccount();
   if(session.account!=='owner'){
     if(!memberPaths.has(new URL(req.url).pathname))return json({error:'Nur für das Eigentümerkonto verfügbar.'},403);
-    c.env=memberEnvironment(c.env,session.account);
+    c.env=memberEnvironment(c.env,session);
+    if(c.env.ownNvidia&&c.req.path==='/api/image')return json({error:'Die Bilderzeugung über das zentrale Cloudflare-Konto ist nicht freigegeben.'},403);
   }
   c.set('ownerSession',session.id);
   await next();
@@ -64,8 +70,14 @@ api.use('*',async (c,next)=>{
 api.on(['GET','POST'],'/agent',c=>handleAgent(c.req.raw,c.env));
 api.on(['GET','PUT','DELETE'],'/memories',c=>handleMemories(c.req.raw,c.env));
 api.on(['GET','PUT','DELETE'],'/models',c=>handleModels(c.req.raw,c.env));
+api.on(['GET','PUT','DELETE'],'/nvidia-key',c=>handleNvidiaKey(c.req.raw,c.env));
 api.post('/cloud-browser',c=>cloudBrowser(c.req.raw,c.env,c.get('ownerSession')));
-api.post('/speech',c=>synthesizeSpeech(c.req.raw,c.env));
+api.post('/speech',async c=>{
+  let env;
+  try{env=await nvidiaEnvironment(c.env)}catch{return unavailableKey()}
+  if(env.ownNvidia&&!env.NVIDIA_API_KEY)return json({error:'Für KI-Stimmen brauchst du einen eigenen NVIDIA-Schlüssel. Alternativ kannst du eine Browserstimme wählen.'},422);
+  return synthesizeSpeech(c.req.raw,env);
+});
 api.route('/',toolRoutes);
 api.all('/shares',c=>chatShares(c.req.raw,c.env,true));
 api.post('/github',c=>readGitHub(c.req.raw,c.env));
@@ -96,15 +108,16 @@ api.all('/ssh-resource',c=>manageSshResource(c.req.raw,c.env.DB));
 api.all('/projects',c=>handleProjects(c.req.raw,c.env));
 api.all('/task-push',c=>handleTaskPush(c.req.raw,c.env));
 api.all('/task-plans',c=>handleTaskPlans(c.req.raw,c.env));
-api.all('/ping',({env})=>json({
-  ok:true,nvidiaKey:!!env.NVIDIA_API_KEY,tavilyKey:!!env.TAVILY_API_KEY,sync:!!env.DB,model:MODEL
+api.all('/ping',async({env})=>json({
+  ok:true,nvidiaKey:await nvidiaConfigured(env),tavilyKey:!!env.TAVILY_API_KEY,sync:!!env.DB,model:MODEL
 }));
 
 api.get('/chat-reply',c=>forwardReply(c.env,c.req.query('id'),c.req.method,undefined,c.req.header('x-nemo-attempt')));
 api.delete('/chat-reply',c=>forwardReply(c.env,c.req.query('id'),'DELETE'));
 
 api.post('/chat',async c=>{
-  const req=c.req.raw,env=c.env;
+  const req=c.req.raw;
+  let env=c.env;
   let body;
   try { body = await req.json(); } catch { return json({ error: 'Ungültige Anfrage.' }, 400); }
   if(!body||typeof body!=='object'||Array.isArray(body))return json({error:'Ungültige Anfrage.'},400);
@@ -116,7 +129,10 @@ api.post('/chat',async c=>{
     !/^application\/json(?:;|$)/i.test(req.headers.get('content-type')||'')))
     return json({error:'Assistentenanfragen brauchen den geöffneten Chat.'},403);
   body.model ||= MODEL;
-  if (!isCustom(body.model)&&!env.NVIDIA_API_KEY) return json({ error: 'NVIDIA_API_KEY ist in Cloudflare nicht gesetzt.' }, 500);
+  if(!isCustom(body.model)){
+    try{env=await nvidiaEnvironment(env)}catch{return unavailableKey()}
+    if(!env.NVIDIA_API_KEY)return env.ownNvidia?missingKey():json({error:'NVIDIA_API_KEY ist in Cloudflare nicht gesetzt.'},500);
+  }
   const replyId=req.headers.get('x-nemo-reply');
   if(replyId&&env.CHAT_REPLIES&&body.stream===true)
     return forwardReply(env,replyId,'POST',JSON.stringify(body));
@@ -124,7 +140,15 @@ api.post('/chat',async c=>{
   let up;
   try {
     up = await sendChat(env, body, req.signal);
-  } catch (e) { return json({ error: 'NVIDIA nicht erreichbar: ' + e.message }, 502); }
+  } catch { return json({ error: 'Der Modellanbieter ist nicht erreichbar.' }, 502); }
+  if(env.memberModelKey&&!isCustom(body.model)&&!up.ok){
+    // Keep provider diagnostics, which may contain parts of a key, on the server.
+    await up.body?.cancel().catch(()=>{});
+    if(up.status===401||up.status===403)return json({error:env.ownNvidia?
+      'NVIDIA hat den Zugriff abgelehnt. Prüfe deinen API-Schlüssel und die Modellfreigabe.':
+      'NVIDIA hat den geteilten Zugang abgelehnt. Bitte informiere den Eigentümer.'},422);
+    return json({error:'NVIDIA konnte die Anfrage nicht verarbeiten (HTTP '+up.status+').'},up.status>=400?up.status:502);
+  }
   const headers = new Headers({ 'content-type': up.headers.get('content-type') || 'application/json', 'cache-control': 'no-store' });
   const retryAfter = up.headers.get('retry-after');
   if (retryAfter !== null) headers.set('retry-after', retryAfter);

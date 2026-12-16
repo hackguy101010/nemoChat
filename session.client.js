@@ -2,6 +2,7 @@
 // owner's keys intact, and give invited accounts independent browser storage.
 const nemoAccount=document.documentElement.dataset.account||'owner';
 const nemoMember=nemoAccount!=='owner';
+const nemoOwnNvidia=nemoMember&&document.documentElement.dataset.modelAccess==='own';
 const nemoStorageName=key=>nemoMember?'nemo.'+nemoAccount+'.'+key:key;
 const nemoStorage={
   getItem:key=>localStorage.getItem(nemoStorageName(key)),
@@ -218,6 +219,9 @@ const nemoTheme=(()=>{
     };
     const pane=get('connection-pane'),dialog=get('dg'),change=get('password-change');
     const inviteBox=get('account-invites'),inviteLink=get('invite-link'),invStatus=get('invite-status');
+    const access=get('invite-access');
+    const accessLabel=mode=>mode==='shared'?'Geteilter Zugang':'Eigene Schlüssel';
+    access.onchange=clearInvite;
     let revision=0,disabled=false,working=false,inviting=false,issued;
     const visible=id=>id===revision&&dialog.open&&!pane.hidden;
     const date=seconds=>new Date(seconds*1000).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'});
@@ -226,11 +230,13 @@ const nemoTheme=(()=>{
     }
     function close(){
       revision++;clearInvite();name.value='';list.replaceChildren();get('invite-list').replaceChildren();
+      get('invite-own').checked=true;
       inviteBox.hidden=true;status.textContent='';
     }
     async function showInvites(id,fresh){
       if(nemoMember||!visible(id))return;
       inviteBox.hidden=false;
+      access.disabled=!fresh||inviting;
       get('invite-new').disabled=!fresh||inviting;
       if(!fresh)invStatus.textContent='Melde dich zum Verwalten von Einladungen erneut an.';
       try{
@@ -240,7 +246,10 @@ const nemoTheme=(()=>{
         if(issued&&!data.invites.some(i=>i.id===issued))clearInvite();
         for(const invite of data.invites){
           const row=document.createElement('div'),desc=document.createElement('span'),remove=document.createElement('button');
-          desc.textContent=invite.id.slice(0,6)+' · bis '+date(invite.expires);
+          const meta=document.createElement('small');
+          desc.textContent=accessLabel(invite.modelAccess);
+          meta.textContent=invite.id.slice(0,6)+' · bis '+date(invite.expires);
+          desc.append(meta);
           remove.type='button';remove.textContent='Widerrufen';remove.disabled=!fresh;
           remove.setAttribute('aria-label','Einladung '+invite.id.slice(0,6)+' widerrufen');
           remove.onclick=async()=>{
@@ -260,17 +269,23 @@ const nemoTheme=(()=>{
     get('invite-new').onclick=async()=>{
       if(nemoMember||inviting)return;
       const id=revision;
-      inviting=true;get('invite-new').disabled=true;clearInvite();
+      const modelAccess=access.querySelector('input:checked').value;
+      inviting=true;access.disabled=get('invite-new').disabled=true;clearInvite();
       try{
-        const result=await manage('invites/create');
+        const result=await manage('invites/create',{modelAccess});
         if(!visible(id))return;
         issued=result.id;
-        get('invite-info').textContent='Link '+issued.slice(0,6)+' · bis '+date(result.expires);
+        get('invite-info').textContent=accessLabel(result.modelAccess)+' · '+issued.slice(0,6)+' · bis '+date(result.expires);
         inviteLink.value=location.origin+'/einladung#'+result.token;
         get('invite-result').hidden=false;inviteLink.focus();inviteLink.select();inviteLink.scrollLeft=0;
         await showInvites(id,true);
       }catch(e){if(visible(id))invStatus.textContent=message(e)}
-      finally{inviting=false;if(visible(id))get('invite-new').disabled=false;else if(dialog.open&&!pane.hidden)void render()}
+      finally{
+        inviting=false;
+        if(visible(id)){
+          access.disabled=get('invite-new').disabled=false;
+        }else if(dialog.open&&!pane.hidden)void render();
+      }
     };
     get('invite-copy').onclick=async()=>{
       const current=issued;

@@ -1,6 +1,12 @@
 # Offene Praxistests
 
-Stand v30.5 · 16. Dezember 2026
+Stand v30.6 · 16. Dezember 2026
+
+## Modellzugang pro Einladung · v30.6
+
+- [x] Registrierung mit beiden Freigaben, unveränderbare Auswahl beim Einlösen, getrennte NVIDIA-Schlüssel, KI-Stimmen, eigene Modellprofile und die Sperre zentraler Bilderzeugung in der lokalen Worker-Laufzeit mit temporärer D1-Datenbank geprüft.
+- [x] Bestehende Konten und noch offene Links beim Umstieg geprüft. In Chromium die Auswahl am Link und die Schlüsselverwaltung auf einem schmalen Bildschirm getestet.
+- [ ] Die Freigaben der gewünschten NVIDIA-Modelle und Magpie mit einem echten persönlichen Schlüssel prüfen. Die automatisierten Tests simulieren die Anbieter.
 
 ## Chat- und Projektdateien · v30.2
 

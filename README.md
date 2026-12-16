@@ -2,6 +2,19 @@
 
 Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) enthält den aktuellen Stand, die Bedienung der einzelnen Funktionen und die nächsten Entwicklungsschritte. Die [Liste der offenen Praxistests](OFFENE_ARBEITEN.md) hält fest, was noch zu testen und weiterzuentwickeln ist.
 
+## Modellzugang pro Einladung · v30.6
+
+Wähle als Eigentümer unter **Einstellungen → Verbindung → Einladungen** vor dem Erstellen des Links den Modellzugang für das neue Konto.
+
+| Auswahl | Integrierte Modelle und KI-Stimmen | Weitere Modelle |
+| --- | --- | --- |
+| **Eigene API-Schlüssel** (Vorauswahl) | Das neue Konto braucht einen eigenen NVIDIA-Schlüssel. Dein Schlüssel und die Bilderzeugung über dein Cloudflare-Konto sind gesperrt. | Eigene API-Modelle lassen sich auch ohne NVIDIA-Schlüssel nutzen. |
+| **Meinen NVIDIA-Zugang mitnutzen** | Die Person nutzt dein NVIDIA-Kontingent. Der Schlüssel bleibt verborgen. Die Bilderzeugung über Cloudflare ist freigegeben. | Eigene API-Modelle bleiben möglich. |
+
+Die Auswahl steht am erzeugten Link und in der Liste der offenen Einladungen. Ist die falsche Option gewählt, widerrufe den Link vor der Registrierung und erstelle einen neuen. Bestehende Konten und vor v30.6 ausgestellte Links behalten ihren geteilten Zugang. Recherchetools wie die Websuche können in beiden Modi das Kontingent der Installation nutzen.
+
+**Als eingeladene Person** öffnest du **Einstellungen → Modell & Antworten**. Unter **Eigener NVIDIA-Zugang** kannst du deinen Schlüssel hinzufügen, ersetzen oder entfernen. Die Änderung gilt sofort für dieses Konto auf allen Geräten. Die integrierten Modelle bleiben in der normalen Modellauswahl. Über **Eigene API-Modelle verwalten** kannst du einen anderen Anbieter mit eigener URL, Modell-ID und passendem Schlüssel einrichten. Ein fehlender oder abgelehnter persönlicher Schlüssel führt zu einem Hinweis. Nemo greift in diesem Fall nie auf den NVIDIA-Zugang des Eigentümers zurück.
+
 ## Dateien im Chat und Projekt · v30.2
 
 Öffne das **Ordnersymbol** direkt links neben der Modellauswahl. **Meine Dateien** zeigt deine Anhänge. Unter **Von der KI erstellt** findest du generierte Bilder, Python-Ausgaben wie Tabellen und Diagramme sowie abgeschlossene Codeblöcke aus Antworten. Klicke auf einen Eintrag, um die Vorschau zu öffnen und die verfügbare Datei herunterzuladen. Ohne Dateinamen erhält ein Codeblock einen Namen wie `Code-1.html`.
@@ -25,7 +38,7 @@ Dein bisheriger Zugang heißt **Nemo**. Lass bei der Passwortanmeldung den Benut
 
 Für ein neues Konto brauchst du den vollständigen Link, einen eigenen Benutzernamen und ein Passwort mit 15 bis 256 Zeichen. Nach der Registrierung kannst du einen eigenen Passkey einrichten und das Passwort sperren. Es gibt keine öffentliche Registrierung.
 
-Eingeladene Personen haben eigene Chats, Projekte, Projektdateien, Erinnerungen, Modelle und Einstellungen. Sie nutzen die zentralen KI- und Recherchekontingente der Installation mit. SSH, Plugins, interaktive Cloud-Browser-Sitzungen, Freigabe und Hintergrundaufträge sowie KI-Agent und persönlicher Assistent bleiben beim Eigentümerkonto.
+Eingeladene Personen haben eigene Chats, Projekte, Projektdateien, Erinnerungen, Modelle und Einstellungen. Der [Modellzugang](#modellzugang-pro-einladung--v306) hängt von der Einladung ab. SSH, Plugins, interaktive Cloud-Browser-Sitzungen, Freigabe und Hintergrundaufträge sowie KI-Agent und persönlicher Assistent bleiben beim Eigentümerkonto.
 
 **Auf gemeinsam genutzten Geräten** sollte jede Person ein eigenes Browserprofil verwenden. Nemo trennt die Daten in der Oberfläche und beim Serverabgleich. Das Abmelden löscht lokale Daten wie Chatkopien jedoch nicht aus dem Browserprofil.
 

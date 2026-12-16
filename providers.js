@@ -3,7 +3,7 @@ export const MODEL = 'nvidia/nemotron-3-ultra-550b-a55b';
 
 export function postChat(env, body, signal) {
   return fetch(BASE + '/chat/completions', {
-    method:'POST', signal,
+    method:'POST', signal, redirect:'error',
     headers:{authorization:'Bearer ' + env.NVIDIA_API_KEY, 'content-type':'application/json',
       accept:body.stream ? 'text/event-stream' : 'application/json'},
     body:JSON.stringify(body)

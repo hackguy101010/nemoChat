@@ -111,7 +111,8 @@ async function privatePage(req,env,content){
   if(content===agentPage)headers['content-security-policy']="default-src 'none'; img-src data:; frame-src 'self'; worker-src 'self'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'self'; object-src 'none'; base-uri 'none'; form-action 'none'";
   if(!active)headers['content-security-policy']="default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
   if(active&&active.account!=='owner'&&content!==chatHtml)return Response.redirect(new URL('/',req.url).href,303);
-  const html=active?content.replace('<html lang="de">','<html lang="de" data-account="'+active.account+'">'):loginPage;
+  const access=active?.modelAccess?' data-model-access="'+active.modelAccess+'"':'';
+  const html=active?content.replace('<html lang="de">','<html lang="de" data-account="'+active.account+'"'+access+'>'):loginPage;
   return new Response(html,{headers});
 }
 

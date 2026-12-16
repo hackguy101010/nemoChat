@@ -4,6 +4,11 @@
 
 Stand 16. Dezember 2026 · Diese Übersicht enthält geplante Erweiterungen und bereits umgesetzte Punkte. Reihenfolge und Versionsnummern sind offen. Die [offenen Praxistests](OFFENE_ARBEITEN.md) bleiben separat erfasst.
 
+### Modellzugang pro Einladung · v30.6
+
+- [x] Beim Erstellen jedes Einladungslinks zwischen einem geteilten NVIDIA-Zugang und eigenen API-Schlüsseln wählen. Die Freigabe am Link und bei offenen Einladungen anzeigen.
+- [x] Integrierte Chatmodelle und Stimmen mit dem eigenen NVIDIA-Schlüssel verwenden. Bei fehlendem oder ungültigem Schlüssel bleibt der zentrale Zugang gesperrt. [Eigene API-Modelle](README.md#modellzugang-pro-einladung--v306) funktionieren unabhängig davon.
+
 ### Konten und Passkeys · v30.0
 
 - [x] Passwortanmeldung pro Konto mit einem bestätigten Passkey sperren oder wieder zulassen. Der letzte Passkey bleibt bei gesperrtem Passwort erhalten.

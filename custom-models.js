@@ -35,6 +35,52 @@ async function unseal(env,{id,endpoint,credential}){
   return new TextDecoder().decode(bytes);
 }
 
+// One secret for the built-in NVIDIA services, within the member's scoped DB.
+// A revision guards against replacing or deleting a newer key from a stale tab.
+const nvidiaPurpose='nemo/nvidia/v1';
+async function nvidiaRecord(env,secret=false){
+  const db=env.DB;
+  await db.prepare('CREATE TABLE IF NOT EXISTS nvidia_access (slot INTEGER PRIMARY KEY CHECK(slot=1), revision TEXT NOT NULL, credential TEXT NOT NULL)').run();
+  return db.prepare('SELECT revision'+(secret?',credential':'')+' FROM nvidia_access WHERE slot=1').first();
+}
+
+export async function nvidiaConfigured(env){
+  return env.ownNvidia?!!await nvidiaRecord(env):!!env.NVIDIA_API_KEY;
+}
+
+export async function nvidiaEnvironment(env){
+  if(!env.ownNvidia)return env;
+  const row=await nvidiaRecord(env,true);
+  if(!row)return env;
+  const key=await unseal(env,{id:row.revision,endpoint:nvidiaPurpose,credential:row.credential});
+  return {...env,NVIDIA_API_KEY:key};
+}
+
+export async function handleNvidiaKey(req,env){
+  if(!env.ownNvidia)return fail('Dieser Zugang verwendet den zentralen NVIDIA-Schlüssel.',403);
+  try{
+    const current=(await nvidiaRecord(env))?.revision??null;
+    if(req.method==='GET')return json({revision:current});
+    if(req.headers.get('content-type')?.split(';')[0]!=='application/json')return fail('JSON erforderlich.',415);
+    if(Number(req.headers.get('content-length'))>8192)return fail('Anfrage zu groß.',413);
+    const data=await req.json().catch(()=>null);
+    const conflict=()=>fail('Der Schlüssel wurde inzwischen geändert. Öffne den Dialog erneut.',409);
+    if(data?.revision!==current)return conflict();
+    const db=env.DB;
+    if(req.method==='DELETE'){
+      const removed=await db.prepare('DELETE FROM nvidia_access WHERE slot=1 AND revision=?').bind(current).run();
+      return removed.meta.changes?json({revision:null}):conflict();
+    }
+    const key=clean(data.key);
+    if(!/^[\x21-\x7e]{1,4096}$/.test(key))return fail('Gib einen gültigen NVIDIA-API-Schlüssel ein.');
+    const revision=crypto.randomUUID(),ciphertext=await seal(env,revision,nvidiaPurpose,key);
+    const result=current?
+      await db.prepare('UPDATE nvidia_access SET revision=?,credential=? WHERE slot=1 AND revision=?').bind(revision,ciphertext,current).run():
+      await db.prepare('INSERT OR IGNORE INTO nvidia_access(slot,revision,credential) VALUES(1,?,?)').bind(revision,ciphertext).run();
+    return result.meta.changes?json({revision}):conflict();
+  }catch{return fail('Nemo konnte deinen NVIDIA-Zugang nicht laden oder ändern.',500)}
+}
+
 // Only the revision-specific ref travels with a chat, including queued jobs.
 // Updating a destination must never silently redirect a previous selection.
 export async function handleModels(req,env){

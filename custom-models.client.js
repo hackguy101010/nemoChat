@@ -1,3 +1,102 @@
+// The provider key is write-only. Only the revision is kept in this tab.
+const nvidiaAccess=(()=>{
+  if(!nemoMember)return {render(){}};
+  $('#member-models').hidden=false;
+  const title=$('#member-access'),description=$('#member-access-note');
+  if(!nemoOwnNvidia){
+    title.textContent='Geteilter NVIDIA-Zugang';
+    description.textContent='Integrierte Modelle und KI-Stimmen nutzen das Kontingent des Eigentümers. Für eigene API-Modelle hinterlegst du deinen eigenen Schlüssel.';
+    return {render(){}};
+  }
+  const dialog=$('#nvidia-dialog'),key=$('#nvidia-key'),save=$('#nvidia-save'),remove=$('#nvidia-remove');
+  const status=$('#nvidia-status'),manage=$('#nvidia-manage');
+  let revision,epoch=0,saving;
+  title.textContent='Eigener NVIDIA-Zugang';
+  manage.hidden=false;
+  function render(){
+    const empty=revision===null;
+    $('#nvidia-start').hidden=!empty||isCustom(activeModel());
+    manage.textContent=empty?'NVIDIA-Schlüssel hinzufügen':'NVIDIA-Schlüssel verwalten';
+    description.textContent=revision?'Dein Schlüssel ist für die integrierten NVIDIA-Modelle und KI-Stimmen hinterlegt.':
+      'Nutze die integrierten Modelle mit deinem NVIDIA-Schlüssel oder richte ein eigenes API-Modell ein.';
+  }
+  function note(text,error=false){
+    status.textContent=text;status.toggleAttribute('data-error',error);
+  }
+  function pending(value){
+    key.disabled=save.disabled=remove.disabled=value;
+  }
+  async function request(method,body){
+    const res=await nemoFetch('/api/nvidia-key',{method,headers:{'content-type':'application/json'},
+      signal:AbortSignal.timeout(15000),body:JSON.stringify(body)});
+    const result=await res.json().catch(()=>null);
+    if(!res.ok||!result||!(result.revision===null||typeof result.revision==='string'))
+      throw Error(result?.error||'Dein NVIDIA-Zugang ist gerade nicht erreichbar.');
+    return result.revision;
+  }
+  async function load(edit=false){
+    if(!edit&&(dialog.open||saving))return;
+    const id=++epoch;
+    if(edit){
+      pending(true);key.value='';remove.hidden=true;note('Zugang wird geladen …');
+      if(!dialog.open)dialog.showModal();
+    }
+    try{
+      if(saving)await saving;
+      if(id!==epoch)return;
+      const current=await request('GET');
+      if(id!==epoch)return;
+      revision=current;render();
+      if(!edit||!dialog.open)return;
+      note(current?'Ein Schlüssel ist hinterlegt. Speichern ersetzt ihn auf allen Geräten.':'Dieser Schlüssel gilt nur für dein Konto.');
+      remove.hidden=!current;
+      save.textContent=current?'Ersetzen':'Speichern';
+      key.placeholder=current?'Neuer API-Schlüssel':'NVIDIA-API-Schlüssel';
+      pending(false);key.focus();
+    }catch{
+      if(edit&&id===epoch&&dialog.open)note('Zugang nicht geladen. Schließe den Dialog und versuche es erneut.',true);
+    }
+  }
+  async function change(method,body){
+    if(saving||!dialog.open)return;
+    const id=++epoch;
+    key.value='';pending(true);note(method==='DELETE'?'Schlüssel wird entfernt …':'Schlüssel wird gespeichert …');
+    try{
+      const current=await (saving=request(method,body).then(value=>({value}),error=>({error})));
+      if(current.error)throw current.error;
+      revision=current.value;render();
+      if(id===epoch&&dialog.open)dialog.close();
+    }catch(error){
+      if(id===epoch&&dialog.open){
+        note(error.name==='TimeoutError'?'Keine Bestätigung erhalten. Öffne den Dialog erneut.':error.message,true);
+        pending(false);
+      }
+    }finally{saving=null}
+  }
+  $('#nvidia-form').onsubmit=event=>{
+    event.preventDefault();
+    if(save.disabled||saving)return;
+    const value=key.value.trim();
+    if(!/^[\x21-\x7e]{1,4096}$/.test(value)){
+      note('Gib deinen NVIDIA-API-Schlüssel ohne Leerzeichen ein.',true);key.focus();return;
+    }
+    void change('PUT',{revision,key:value});
+  };
+  remove.onclick=async()=>{
+    const id=epoch;
+    if(!revision||saving||!await confirmRemoval('NVIDIA-Schlüssel entfernen?',
+      'Integrierte Modelle und KI-Stimmen sind danach für dieses Konto deaktiviert. Eigene API-Modelle bleiben erhalten.','Entfernen'))return;
+    if(id===epoch)void change('DELETE',{revision});
+  };
+  dialog.addEventListener('close',()=>{if(!dialog.open){epoch++;key.value='';note('')}});
+  addEventListener('pagehide',()=>{key.value=''});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void load()});
+  manage.onclick=$('#nvidia-start-key').onclick=()=>load(true);
+  $('#nvidia-start-custom').onclick=()=>apiModels.open();
+  void load();
+  return {render};
+})();
+
 // Public metadata stays in memory. Only the versioned model reference is a preference.
 const apiModels=(()=>{
   const dialog=$('#api-models'),form=$('#api-form'),list=$('#api-list'),status=$('#api-status');

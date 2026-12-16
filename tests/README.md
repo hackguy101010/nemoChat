@@ -1,5 +1,7 @@
 # Nemo Chat lokal testen
 
+Mit `node --test --test-name-pattern='Session preserves|Session switches|Routing runs' tests/browser.test.mjs` prüfst du beide Einladungsoptionen, die Migration alter Einladungen und die Trennung von NVIDIA-Schlüsseln in Chat und Vorlesefunktion. Die Tests verwenden lokale Testschlüssel und simulierte Dienstantworten.
+
 Benötigt werden Node.js ab 22.13 mit node:sqlite und npm. Im Projektordner einmal `npm install` und `npx playwright install chromium` ausführen. Alternativ kann `CHROMIUM_PATH` auf eine bereits installierte Chromium-Datei zeigen. Danach startet `npm test` die Tests.
 
 Der Test baut die Cloudflare-Dateien per Wrangler im Trockenlauf und lädt die erzeugte Oberfläche in Chromium. Chatantworten, Orte, Kartenkacheln und gespeicherte Daten kommen aus lokalen Testfällen. Die Tests brauchen kein Nemo-Passwort, veröffentlichen nichts und verwenden keine produktive Datenbank. Die mobile Ansicht ist eine Touch-Simulation.

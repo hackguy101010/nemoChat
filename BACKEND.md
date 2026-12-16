@@ -1,5 +1,13 @@
 # Backend von Nemo Chat
 
+## Modellzugang pro Einladung ab v30.6
+
+`auth_invites.model_access` speichert die Wahl des Eigentümers. `invites/create` akzeptiert genau `own` oder `shared`. Beim Einlösen kopiert der Worker den Wert im selben D1-Vorgang direkt aus der Einladung nach `auth_members.model_access`. Bereits vor dem Update erstellte Datensätze erhalten bei der Migration `shared`. Die Berechtigung wird für jede Sitzung serverseitig gelesen.
+
+Nur bei `shared` gibt die API den zentralen NVIDIA-Schlüssel und die Workers-AI-Bindung an die freigegebenen Handler weiter. Bei `own` greifen Chat und Magpie auf den persönlichen NVIDIA-Zugang zurück. Die Websuche, öffentliche Seitenabfragen und der Chatabgleich bleiben davon unabhängig. Der separate KI-Agent mit seiner Modellauswahl bleibt dem Eigentümer vorbehalten.
+
+Unter `/api/nvidia-key` dürfen Konten mit `own` die aktuelle Revision lesen, einen Schlüssel hinterlegen, ersetzen oder entfernen. Die Tabelle `nvidia_access` liegt im Namensraum des Kontos. AES-GCM verwendet den kontobezogenen Modellschlüssel und bindet das Geheimnis an die Revision und den NVIDIA-Verwendungszweck. Die API gibt nur die Revision zurück. Veraltete Schreibzugriffe erhalten HTTP 409. Eigene API-Modelle verwenden weiterhin ausschließlich den Schlüssel des jeweiligen Profils.
+
 ## Kontogrenzen ab v30.0
 
 Die Installation ergänzt bestehende Sitzungen in D1 um `principal` mit dem Vorgabewert `owner`. Bei der Prüfung müssen der signierte Kontobezeichner und die Sitzung übereinstimmen. Der Header `X-Nemo-Account` schützt vor Schreibzugriffen aus alten Tabs nach einem Kontowechsel. Er vergibt keine Rechte. Für alte Eigentümer-Tabs bleibt der fehlende Header kompatibel.
