@@ -56,6 +56,8 @@ Nur der ausgewählte Zugang geht bei der Anmeldung über Cloudflare an die Websi
 
 ## KI-Agent · v29.1
 
+**Bereinigung des früheren Chat-Modus · v30.10.** Nemo entfernt beim Öffnen einer angemeldeten Seite die alten Einstellungen und Freigaben des früheren Assistenten im jeweiligen Browserprofil und Konto. Chats, Agentendaten, Dateien und andere Einstellungen bleiben erhalten.
+
 Seit **v30.7** ist der KI-Agent der einzige eigenständige Modus für Aufträge. Den früheren Eintrag im Plus-Menü und den zugehörigen Einstellungsbereich gibt es nicht mehr. Die bisherigen Chats und die Freigaben des KI-Agenten bleiben erhalten. Die Werkzeuge des normalen Chats steuerst du weiter unter **Einstellungen → Tools**.
 
 Öffne **KI-Agent** in der Seitenleiste oder [direkt in Nemo](https://nemo-chat.hackguy-101010.workers.dev/#agent). Wähle **Persönlich** oder ein Projekt. Jeder Bereich hat einen eigenen Verlauf, eigene Freigaben und ein eigenes Gedächtnis. Ein Klick auf **Zum Chat** bringt dich zu deinem bisherigen Chatentwurf zurück.

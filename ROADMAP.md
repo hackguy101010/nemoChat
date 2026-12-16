@@ -2,7 +2,7 @@
 
 ## Geplante Erweiterungen
 
-Stand 16. Dezember 2026 · Diese Übersicht enthält geplante Erweiterungen und bereits umgesetzte Punkte. Reihenfolge und Versionsnummern sind offen. Die [offenen Praxistests](OFFENE_ARBEITEN.md) bleiben separat erfasst.
+Stand 17. Dezember 2026 · Diese Übersicht enthält geplante Erweiterungen und bereits umgesetzte Punkte. Reihenfolge und Versionsnummern sind offen. Die [offenen Praxistests](OFFENE_ARBEITEN.md) bleiben separat erfasst.
 
 ### Chat und KI-Agent · v30.7
 
@@ -41,7 +41,9 @@ Stand 16. Dezember 2026 · Diese Übersicht enthält geplante Erweiterungen und 
 
 - [x] **v29.2 · Sichtbare Zugangsdaten.** Nemo verdeckt eingeblendete Passwörter und SSH-Codes nach 30 Sekunden und beim Wechsel in einen anderen Tab. Nach einem Anmeldefehler ist das Eingabefeld wieder verdeckt. Sperrt sich der Passwortmanager, schließt sich auch eine offene Löschbestätigung.
 
-### Eigenständiger KI-Agent · v30.9
+### Eigenständiger KI-Agent · v30.10
+
+- [x] **Bereinigung des früheren Chat-Modus · v30.10.** Die beiden alten lokalen Einträge auch beim direkten Agentenstart und nach Schreibvorgängen älterer Tabs entfernen.
 
 - [x] **Beendete Projektchat-Aufträge · v30.9.** Alte Zeitüberschreitungen mit dem ursprünglichen Datum anzeigen und den letzten reinen Projektchat-Auftrag nach einer Zeitüberschreitung per Klick mit aktuellen Freigaben neu starten.
 

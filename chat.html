@@ -948,7 +948,7 @@ html[data-member] :is(#agent-open,.task-link,#project-tasks,#share-chat,#backgro
   <div id="list"></div>
   <footer>
     <button id="cfgb" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-settings"/></svg>Einstellungen</button>
-    <span class="ver">v30.9</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
+    <span class="ver">v30.10</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
   </footer>
 </aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
@@ -1834,11 +1834,6 @@ html[data-member] :is(#agent-open,.task-link,#project-tasks,#share-chat,#backgro
 </dialog>
 <script>
 const $=s=>document.querySelector(s),L=nemoStorage;
-// Retire only the two local preferences of the former chat mode.
-try{
-  L.removeItem('nc.assistant.v1');
-  L.removeItem('nc.assistant.grants.v1');
-}catch{}
 const ld=(k,d)=>{try{return JSON.parse(L.getItem(k))??d}catch{return d}};
 let chats=ld('nc.chats',[]),cfg={think:'medium',temp:1,sys:'',model:'',...ld('nc.cfg',{})},curId=null,busy=false,ctl=null,docs=[],selectedTool='chat';
 if(!Array.isArray(chats))chats=[];

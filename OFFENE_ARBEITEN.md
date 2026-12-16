@@ -1,6 +1,10 @@
 # Offene Praxistests
 
-Stand v30.9 · 16. Dezember 2026
+Stand v30.10 · 17. Dezember 2026
+
+## Bereinigung des früheren Chat-Modus · v30.10
+
+- [x] Direkteinstieg, altes Browserfenster, getrennte Konten, eine fehlgeschlagene Löschung und ähnlich benannte Einträge in Chromium geprüft.
 
 ## Neustart nach einer Zeitüberschreitung · v30.9
 

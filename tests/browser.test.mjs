@@ -6010,6 +6010,52 @@ test('Chat removes obsolete assistant preferences and keeps ordinary tools, sett
   assert.match(await page.innerText('#msgs'),/Normale Antwort/);
 });
 
+test('Session discards only retired keys on direct agent entry and after a legacy tab writes',async t=>{
+  const context=await browser.newContext({serviceWorkers:'block'});
+  t.after(()=>context.close());
+  const {page}=await openChat(t,false,undefined,undefined,context);
+  const keep={'nc.assistant.unrelated':'old','nc.assistant.v10':'other','nc.agent.v1':'keep',
+    'nc.cfg':'{"sys":"Mein Kontext","tools":false}','nemo.other.nc.assistant.v1':'other account'};
+  await page.evaluate(values=>{
+    for(const [key,value] of Object.entries(values))localStorage.setItem(key,value);
+    localStorage.setItem('nc.assistant.v1','invalid json');
+    localStorage.setItem('nc.assistant.grants.v1','private');
+  },keep);
+  await page.route(base+'/api/agent?space=*',r=>r.fulfill({status:503,json:{error:'Pause'}}));
+  await page.goto(base+'/agent');
+  const check=async()=>{
+    assert.deepEqual(await page.evaluate(keys=>keys.map(k=>localStorage.getItem(k)),
+      [...Object.keys(keep),'nc.assistant.v1','nc.assistant.grants.v1']),[...Object.values(keep),null,null]);
+  };
+  await check();
+  const old=await page.context().newPage();
+  t.after(()=>old.close());
+  await old.route(base+'/legacy',r=>r.fulfill({contentType:'text/html',body:'<p>Alt</p>'}));
+  await old.goto(base+'/legacy');
+  await old.evaluate(()=>{
+    localStorage.setItem('nc.assistant.v1','old');
+    localStorage.setItem('nc.assistant.grants.v1','private');
+    localStorage.setItem('nc.assistant.v10','other');
+  });
+  await page.waitForFunction(()=>['nc.assistant.v1','nc.assistant.grants.v1'].every(k=>localStorage.getItem(k)===null));
+  await check();
+  // One failed deletion cannot suppress the other or stop page initialization.
+  await page.evaluate(()=>{
+    localStorage.setItem('nc.assistant.v1','old');
+    localStorage.setItem('nc.assistant.grants.v1','old');
+  });
+  await page.addInitScript(()=>{
+    const remove=Storage.prototype.removeItem;
+    Storage.prototype.removeItem=function(key){
+      if(key==='nc.assistant.grants.v1')throw new Error('Zugriff blockiert');
+      return remove.call(this,key);
+    };
+  });
+  await page.reload();
+  assert.deepEqual(await page.evaluate(()=>[localStorage.getItem('nc.assistant.v1'),localStorage.getItem('nc.assistant.grants.v1'),
+    typeof window.nemoFetch]),[null,'old','function']);
+});
+
 test('Agent browser server refuses foreign origins, saved replies and server tool metadata',async t=>{
   const {env,login,read}=authFixture(t),[cookie]=cookies(await login());
   const headers={cookie,origin:base,'content-type':'application/json','x-nemo-agent-browser':'1'};
@@ -7518,6 +7564,15 @@ test('Session switches to passkey only, protects the last key and creates an iso
   assert.equal(await page.inputValue('#sy'),'');
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('nc.cfg')).sys),'Private Owner Note');
   assert.equal(await page.evaluate(()=>nemoMember&&nemoStorageName('nc')!=='nc'),true);
+  await page.evaluate(()=>{
+    localStorage.setItem('nc.assistant.v1','other account');
+    nemoStorage.setItem('nc.assistant.v1','old');
+    nemoStorage.setItem('nc.assistant.grants.v1','old');
+  });
+  await page.reload();
+  assert.deepEqual(await page.evaluate(()=>[localStorage.getItem('nc.assistant.v1'),nemoStorage.getItem('nc.assistant.v1'),
+    nemoStorage.getItem('nc.assistant.grants.v1')]),['other account',null,null]);
+  await settings();
   assert.equal(await page.evaluate(()=>document.querySelector('#connection-pane').scrollWidth<=document.querySelector('#connection-pane').clientWidth),true);
   await page.click('#key-add');
   await page.waitForSelector('#password-change:enabled');

@@ -31,6 +31,16 @@ const nemoTheme=(()=>{
 })();
 
 (() => {
+  // Only authenticated pages know the correct namespace. A pre-v30.7 tab
+  // can still recreate either key. Never enumerate storage or edit messages.
+  if(document.documentElement.dataset.account){
+    const retired=['nc.assistant.grants.v1','nc.assistant.v1'].map(nemoStorageName);
+    const discard=key=>{try{localStorage.removeItem(key)}catch{}};
+    retired.forEach(discard);
+    addEventListener('storage',event=>{
+      if(event.newValue!==null&&retired.includes(event.key))discard(event.key);
+    });
+  }
   // Runs before the chat or planner reads the old configuration.
   try{
     const cfg=JSON.parse(nemoStorage.getItem('nc.cfg'));
