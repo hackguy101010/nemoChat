@@ -8406,6 +8406,49 @@ test('Agent project answer checks the source again after generation and never re
   assert.equal(f.calls.length,3);
 });
 
+test('Agent honors explicit no-tool requests even with standing permissions and a selected project',async t=>{
+  const f=await chatProjectFixture(t,d=>d.planning?{actions:[{tool:'search',query:'Beispiel'},{tool:'projectChats'}]}:{text:'Antwort'});
+  const permissions={projectChats:'always',project:'agent',search:'always'};
+  await f.post(await f.current(),'settings',{permissions,watch:0});
+  for(const text of ['Analysiere den Code ohne Tools.','Keine Werkzeuge verwenden, bitte. Lies nur meine Nachricht.',
+    'Antworte zu diesem Projektchat. Keine Tool-Aufrufe!','Do not use tools. Review the project.']){
+    const row=await f.send(await f.current(),text,{tool:'auto',chatRef:{id:'current',ts:5}});
+    if(row.job.planning)await f.post(row,'advance');
+    const current=await f.current();
+    assert.deepEqual(current.job?.tools,[],text);
+    await f.post(current,'advance');
+    assert.deepEqual(f.calls.at(-1).context.sources,{});
+  }
+  assert.equal(f.calls.length,4);
+  assert.deepEqual(f.queries,[]);
+  assert.equal((await f.current()).permissions.projectChats,'always');
+});
+
+test('Agent excludes rejected project sources even when the planner proposes both',async t=>{
+  const f=await chatProjectFixture(t,d=>d.planning?{actions:[{tool:'projectChats'},{tool:'project'}]}:{text:'Antwort'});
+  await f.post(await f.current(),'settings',{permissions:{projectChats:'always',project:'always'},watch:0});
+  for(const [text,key] of [
+    ['Lies den Projektchat ohne Projektdateien.','projectChats'],
+    ['Nutze keine Projektdateien. Lies den Projektchat.','projectChats'],
+    ['Nutze keine Projektdateien, sondern den Projektchat.','projectChats'],
+    ['Keine Projektchats, lies die Projektdateien.','project'],
+    ['Lies den Projektchat, aber verwende den Projektkontext nicht.','projectChats'],
+    ['Lies die Projektdateien ohne Projektchats.','project'],
+    ['Nutze die Projektdateien. Den Chat bitte nicht lesen.','project']
+  ]){
+    const row=await f.send(await f.current(),text,{tool:'auto',chatRef:{id:'current',ts:5}});
+    await f.post(row,'advance');
+    const planned=await f.current();
+    assert.deepEqual(planned.job?.tools,[key],text);
+    await f.post(planned,'advance');
+    await f.post(await f.current(),'advance');
+    const sources=f.calls.at(-1).context.sources;
+    assert.equal(!!sources.projectChats,key==='projectChats');
+    assert.equal(!!sources.project,key==='project');
+    assert.equal(!!sources.files,key==='project');
+  }
+});
+
 test('Agent recognizes project file requests and short follow-ups but honors chat exclusions',async t=>{
   const f=await chatProjectFixture(t);
   await f.post(await f.current(),'settings',{permissions:{projectChats:'agent'},watch:0});

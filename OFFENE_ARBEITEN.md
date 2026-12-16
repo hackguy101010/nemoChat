@@ -1,6 +1,10 @@
 # Offene Praxistests
 
-Stand v30.16 · 17. Dezember 2026
+Stand v30.17 · 17. Dezember 2026
+
+## Ausgeschlossene Werkzeuge und Projektquellen · v30.17
+
+- [x] Die Werkzeugwahl mit erteilten Dauerfreigaben, widersprüchlichen Modellvorschlägen und expliziten Ausschlüssen im Auftrag getestet.
 
 ## Ungespeicherte Eingaben im Agenten · v30.16
 

@@ -60,6 +60,8 @@ Nur der ausgewählte Zugang geht bei der Anmeldung über Cloudflare an die Websi
 
 ## KI-Agent · v29.1
 
+**Ausgeschlossene Werkzeuge und Projektquellen · v30.17.** Mit „ohne Tools“ überspringt Nemo die Werkzeugwahl für diesen Auftrag. Die Antwort nutzt weiterhin den normalen Agentenkontext. „Ohne Projektdateien“ schließt das Werkzeug für Projektfakten und Dateiauszüge aus. „Ohne Projektchats“ schließt das Lesen der Projektchats aus. Für dauerhafte Sperren verwende **Freigaben**.
+
 **Ungespeicherte Eingaben im Agenten · v30.16.** Schlägt eine Anfrage fehl, bleibt dein Entwurf im geöffneten Dialog. Bei einem Konflikt kannst du ihn kopieren und den Dialog mit dem aktuellen Stand erneut öffnen. Ungespeicherte Änderungen sind nur im geöffneten Tab verfügbar.
 
 **Bestätigungen in mehreren Tabs · v30.15.** Wenn ein anderer Tab bereits die nächste Freigabe geöffnet hat, kann ein Klick auf eine veraltete Frage keine neue Freigabe erteilen. Beim Schreiben im Eingabefeld lehnt Escape keine Anfrage ab.

@@ -125,9 +125,26 @@ function proposals(actions){
   }
   return out;
 }
+// Standing permissions are a ceiling. A narrower request still wins over
+// planner proposals and deterministic shortcuts for this single job.
+function exclusions(goal){
+  const all=/\b(?:ohne|kein(?:e|erlei)?|no|without|do not use|don't use)\s+(?:jegliche\s+|any\s+)?(?:tools?|werkzeuge?|tool[- ]?aufrufe?|tool calls?)\b|\b(?:tools?|werkzeuge?|tool[- ]?aufrufe?)\s+(?:bitte\s+)?nicht\s+(?:verwenden|benutzen|nutzen|aufrufen|einsetzen)\b/iu.test(goal);
+  const clauses=goal.replace(/,\s*(?=(?:aber|sondern|lies|nutze|verwende|prüfe|nimm|greif\w*)\b)/giu,';');
+  const chat=/\b(?:ohne|kein\w*|nicht|ignoriere)\b[^.!?;\n]{0,45}\b(?:projekt[- ]?)?chat\w*|\b(?:projekt[- ]?)?chat\w*\s+(?:bitte\s+)?nicht\b|\b(?:projekt[- ]?)?chat\w*[^.!?;\n]{0,30}\bnicht (?:lesen|verwenden|benutzen|nutzen|einbeziehen)\b/iu.test(clauses);
+  const project=/\b(?:ohne|kein\w*|nicht|ignoriere)\b[^.!?;\n]{0,40}\bprojekt[- ]?(?:datei\w*|kontext|fakten|daten)\b|\bprojekt[- ]?(?:datei\w*|kontext|fakten|daten)\s+(?:bitte\s+)?nicht\b/iu.test(clauses);
+  return {all,chat,project};
+}
+
 export async function planTools(env,row,active){
   const {job:j,permissions}=row.state;
-  const possible=keys.filter(k=>!Object.hasOwn(feeds,k)&&permissions[k]!=='block'&&(!['project','projectChats'].includes(k)||row.id!=='personal'));
+  const skip=exclusions(j.goal);
+  if(skip.all){
+    j.actions=[];j.tools=[];j.planning=false;
+    return;
+  }
+  const possible=keys.filter(k=>!Object.hasOwn(feeds,k)&&permissions[k]!=='block'&&
+    (k!=='project'||row.id!=='personal'&&!skip.project)&&
+    (k!=='projectChats'||row.id!=='personal'&&!skip.chat));
   const system=`Wähle die passenden Werkzeuge für Nemos KI-Agenten. Plane nur für den aktuellen Nutzerauftrag. Antworte ausschließlich als JSON:
 {"actions":[{"tool":"search","query":"Dresden"}],"limit":1}. Keine Aktionen nötig: actions ist []. limit ist 1 für eine Antwort, 3, 6 oder 12 für komplexe Aufgaben.
 Wähle nur notwendige Werkzeuge, höchstens fünf, jedes einmal. Niemals für verneinte oder nur erklärte Aktionen. Alle Parameter gehen an die jeweiligen Dienste. Keine Geheimnisse, privaten Inhalte oder Kontodaten in öffentlichen Suchanfragen. Keine URLs erfinden. Verwende nur Schlüssel aus der folgenden Liste:
@@ -154,8 +171,7 @@ search, wiki, price, learn, cloudflare, deepwiki brauchen query. map, traffic un
   const continuation=/\b(?:jetzt|nun|inzwischen)\b.{0,70}\b(?:sehen|lesen|zugriff|siehst|liest|freigegeben)\b|^(?:bitte\s+)?(?:weiter|mach(?:e)? weiter|fortsetzen|arbeite weiter)\b/iu.test(j.goal);
   const existingCode=/(?:verbess\w*|überarbeite\w*|weiterentwick\w*|analysier\w*|prüf\w*|finde\w*|lies|siehst|zeig\w*|vorhanden\w*|bisherig\w*|bestehend\w*)/iu.test(j.goal)&&
     /\b(?:\w*code|codeblock|html|projekt|spiel|skript)\b/i.test(j.goal);
-  const excluded=/\b(?:ohne|kein\w*|nicht|ignoriere)\b.{0,45}\b(?:projekt[- ]?)?chat\w*|\b(?:projekt[- ]?)?chat\w*\s+(?:bitte\s+)?nicht\b|\b(?:projekt[- ]?)?chat\w*.{0,30}\bnicht (?:lesen|verwenden|benutzen|nutzen|einbeziehen)\b/iu.test(j.goal);
-  const projectFiles=/\b(?:projekt[- ]?datei\w*|datei\w*\b.{0,60}\bprojekt|projekt\b.{0,60}\bdatei\w*)\b/iu.test(j.goal)&&
+  const projectFiles=!skip.project&&/\b(?:projekt[- ]?datei\w*|datei\w*\b.{0,60}\bprojekt|projekt\b.{0,60}\bdatei\w*)\b/iu.test(j.goal)&&
     !/\b(?:ohne|kein\w*|nicht|ignoriere)\b.{0,40}\b(?:projekt[- ]?)?datei/iu.test(j.goal);
   const localOrExternal=/\b(?:github|gitlab|drive|gmail|ordner|lokal\w*|anhänge|anhang|(?:allen|anderen|früheren) chats)\b|https?:\/\//iu.test(j.goal);
   const fileRequest=/\b[\p{L}\d_-][\p{L}\d_.-]{0,119}\.(?:html?|js|mjs|jsx|css|tsx?|py|svg|json|md|sql|cpp|rs|go|java|sh)\b|\b(?:quellcode|codeblock|html[- ]?datei|spielcode)\b/iu.test(j.goal);
@@ -165,7 +181,7 @@ search, wiki, price, learn, cloudflare, deepwiki brauchen query. map, traffic un
   const proposed=proposals(result.actions);
   // Naming a new output file does not imply access to an existing conversation.
   const createNew=/\b(?:erstelle?n?|erzeuge?n?|generiere?n?|programmiere?n?|schreibe?n?|baue?n?|neu(?:e[nrms]?)?)\b/iu.test(j.goal);
-  const chatWanted=row.id!=='personal'&&!excluded&&(refersToChat||!localOrExternal&&(
+  const chatWanted=row.id!=='personal'&&!skip.chat&&(refersToChat||!localOrExternal&&(
     continuation||existingCode||projectFiles||!createNew&&(fileRequest||followUp||
     j.chatRef&&/\b(?:datei\w*|code|spiel|html)\b/iu.test(j.goal)&&proposed.some(a=>['files','project','projectChats'].includes(a.tool)))));
   if(outage){
@@ -177,7 +193,6 @@ search, wiki, price, learn, cloudflare, deepwiki brauchen query. map, traffic un
   if(projectFiles&&possible.includes('project'))actions.push({key:'project',args:{}});
   for(const raw of proposed){
     const key=raw?.tool;
-    if(key==='projectChats'&&excluded)continue;
     // A project code block lives in the message, not in the optional global archive.
     if(chatWanted&&!localOrExternal&&['files','folder'].includes(key))continue;
     if(!possible.includes(key)||actions.some(a=>a.key===key))continue;
