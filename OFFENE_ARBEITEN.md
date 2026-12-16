@@ -1,6 +1,12 @@
 # Offene Praxistests
 
-Stand v30.7 · 16. Dezember 2026
+Stand v30.8 · 16. Dezember 2026
+
+## Projektchat nach einer Unterbrechung · v30.8
+
+- [x] In Chromium drei Fassungen in den Nachrichten 18, 20 und 22 und eine Zeitüberschreitung nach dem Einlesen simuliert. Nur Nachricht 22 samt CSS und JavaScript ging an die Antwortmodelle. Der zweite Versuch lief automatisch.
+- [x] Abgelaufene Reservierung mit zwei gleichzeitig gestarteten Zeitgebern, verspätete Antwort, geänderte Quelle, Stopp, Widerruf, Modellzugang und Teilantworten geprüft. HTTP 524 auch in der Worker-Laufzeit mit temporärer D1-Datenbank simuliert.
+- [ ] Im persönlichen Snake-Projekt mit echten Modellen die gewählte Nachrichtennummer und die Vollständigkeit des überarbeiteten Codes prüfen.
 
 ## Chat und KI-Agent · v30.7
 

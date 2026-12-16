@@ -138,7 +138,7 @@
     $('check').hidden=!!j||!!state.suggestion;
     const nextGoal=state.goals.filter(g=>g.status==='active').sort((a,b)=>a.next-b.next)[0];
     $('dot').className=k?'wait':j||state.watch||nextGoal?'on':'';
-    const progress=j?.continuing?'Fortsetzung der Antwort':j?.goalId?'Ziel · Schritt '+(j.step+1):j?.planning?'Werkzeugwahl':j?.kind==='check'?'Prüfung':j?.stage==='tools'?'Werkzeugabruf':j?.limit===1?'Antwort':'Schritt '+(j?.step+1)+' von '+j?.limit;
+    const progress=j?.retrying?'Neuer Antwortversuch':j?.continuing?'Fortsetzung der Antwort':j?.goalId?'Ziel · Schritt '+(j.step+1):j?.planning?'Werkzeugwahl':j?.kind==='check'?'Prüfung':j?.stage==='tools'?'Werkzeugabruf':j?.limit===1?'Antwort':'Schritt '+(j?.step+1)+' von '+j?.limit;
     $('status').textContent=k?'Freigabe erforderlich':j?.live?'Wartet auf '+labels[j.live]:j?progress+(j.running?' läuft …':' eingeplant'):
       state.suggestion?'Ein Vorschlag wartet':nextGoal&&(!state.watch||nextGoal.next<state.nextCheck)?
       'Nächster Ziellauf · '+stamp(nextGoal.next):state.watch?'Nächste Prüfung · '+stamp(state.nextCheck):'Bereit · Hintergrundprüfungen aus';
@@ -189,7 +189,8 @@
   // checks the deadline and revision again if cron or another tab gets there first.
   async function kick(data){
     const j=data.job;
-    if(!j||j.pending||j.running||writing||activeInput||!visible()||state?.rev!==data.rev||startedRev===data.rev)return;
+    if(!j||j.pending||writing||activeInput||!visible()||state?.rev!==data.rev||startedRev===data.rev)return;
+    if(j.running&&(!j.canResume||j.due>Date.now()))return;
     if(j.live){
       if(!j.claimed&&!document.querySelector('dialog[open]'))return handleInput(data);
       return;

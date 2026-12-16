@@ -144,3 +144,7 @@ Mit `node --test --test-name-pattern='Chat and project files|Chat files ' tests/
 ## Rückfragen und HTTP 410 · v30.5
 
 `node --test --test-name-pattern='Agent follows Siehst|Agent replaces a gone|Agent can plan past|Agent short follow|Agent keeps the checked' tests/browser.test.mjs` testet die Abfolge „Siehst du es jetzt?“ und „Und?“, zwei HTML-Fassungen, den Modellwechsel bei HTTP 410, Ablehnungen sowie die erneute Freigabe. Die Modellantworten und HTTP-Fehler sind simuliert.
+
+## Wiederaufnahme nach dem Projektchat · v30.8
+
+`node --test --test-name-pattern='Agent project answer|Agent project chat|Routing runs' tests/browser.test.mjs` testet die Auswahl der jüngsten HTML-Antwort mit CSS und JavaScript, automatische Wiederaufnahme in Chromium, unterbrochene Teilantworten und abgelaufene Reservierungen mit konkurrierenden Zeitgebern. Die Tests simulieren Modellstörungen und prüfen auch Stopp, geänderte Freigaben, gelöschte Chats, HTTP 403 und die Grenze für Wiederholungen.

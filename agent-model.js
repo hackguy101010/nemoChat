@@ -47,6 +47,28 @@ export class AgentModelError extends Error {
   }
 }
 
+// Only this phase has a persisted source snapshot and no outstanding actions.
+// Goal runs, planning and a still-running tool must never be resubmitted.
+export function projectAnswer(job){
+  return job.kind==='work'&&!job.planning&&!job.chatCheck&&!!job.chatVersion&&
+    job.actions?.some(a=>a.key==='projectChats')&&!!job.data?.projectChats?.messages?.length;
+}
+
+// Keep each answer request shorter than its lease, even with multiple fast failures.
+const projectBudget=75000;
+export const projectLease=projectBudget+20000;
+
+export function resumeAnswer(job,failed){
+  if(!projectAnswer(job)||(job.recoveries||0)>=2)return false;
+  const {primary,candidates}=selection(job);
+  const unavailable=new Set([...(job.unavailable||[]),...(failed||[primary.id])]);
+  if(!candidates.some(m=>!unavailable.has(m.id)))return false;
+  job.unavailable=[...unavailable];
+  job.recoveries=(job.recoveries||0)+1;
+  job.retrying=true;
+  return true;
+}
+
 // Only the planning pass may return proposed calls. Normal output, including
 // data from an external tool, is never fed back into the planner.
 function decode(raw,check,final,planning){
@@ -85,8 +107,9 @@ export async function agentCompletion(env,job,messages,active){
   // A busy planner used to end the job before the source permissions were checked.
   // Give planning three choices within the original 80 s budget.
   if(job.planning&&candidates.includes(profiles.analyse)&&!attempts.includes(profiles.analyse))attempts.push(profiles.analyse);
-  const budget=job.planning?80000:autoTools&&!coding?100000:160000;
-  const perModel=Math.floor(budget/attempts.length),deadline=Date.now()+budget;
+  const savedChat=projectAnswer(job);
+  const budget=savedChat?projectBudget:job.planning?80000:autoTools&&!coding?100000:160000;
+  const perModel=savedChat?budget:Math.floor(budget/attempts.length),deadline=Date.now()+budget;
   const rememberFailures=()=>{
     if(failed.length>1)job.unavailable=[...new Set([...(job.unavailable||[]),...failed.slice(0,-1)])];
   };
@@ -97,7 +120,7 @@ export async function agentCompletion(env,job,messages,active){
     if(remaining<=0&&last)break;
     const body={model:model.id,messages,stream:false,temperature:0.2,max_tokens:check?650:coding?6000:autoTools&&failed.length?1900:3800};
     if(model===profiles.plan)body.chat_template_kwargs={enable_thinking:false};
-    if(model===profiles.code)body.reasoning_effort='medium';
+    if(model===profiles.code)body.reasoning_effort=savedChat?'low':'medium';
     // Keep requests below the client deadline. Automatic tool collection
     // has its own checkpoint and does not consume this budget.
     const signal=AbortSignal.timeout(Math.max(1,Math.min(perModel,remaining)));
@@ -126,6 +149,7 @@ export async function agentCompletion(env,job,messages,active){
         last=new AgentModelError(model,auth?'Zugriff verweigert. Prüfe den NVIDIA-Zugang in Cloudflare.':
           r.status===429?'Anfragelimit erreicht. Versuche es später erneut.':
           r.status>=500?'Der Modelldienst ist vorübergehend nicht verfügbar.':'Der Modelldienst hat die Anfrage abgelehnt.',r.status);
+        if(savedChat&&[408,504,524].includes(r.status))break;
         if([400,404,408,413,422,429].includes(r.status)||r.status>=500)continue;
         throw last;
       }
@@ -172,9 +196,12 @@ export async function agentCompletion(env,job,messages,active){
         last=new AgentModelError(model,'Verbindung zum Modelldienst fehlgeschlagen.');
         last.transient=true;
       }
+      if(savedChat&&last.transient)break;
     }
   }
-  if(job.planning&&failed.length<candidates.length&&(last.transient||last.status>=500||[408,429].includes(last.status))){
+  if(savedChat&&(last.transient||[408,504,524].includes(last.status))){
+    last.interrupted=failed;
+  }else if(job.planning&&failed.length<candidates.length&&(last.transient||last.status>=500||[408,429].includes(last.status))){
     last.unavailable=failed;
   }
   throw last;

@@ -327,6 +327,7 @@ export default {
         globalThis.fetch=async(_,init)=>{
           const data=JSON.parse(JSON.parse(init.body).messages[1].content);
           inputs.push(data);
+          if(inputs.length===2)return new Response('timeout',{status:524});
           return Response.json({choices:[{message:{content:data.planning?'{"actions":[]}':'Quelle verarbeitet'}}]});
         };
         await send('send',{text:'siehst du es jetzt?',tool:'auto'});
@@ -344,6 +345,12 @@ export default {
         check(inputs.length===2&&!JSON.stringify(inputs[0]).includes('AlphaText'),'Planner received content');
         const result=JSON.stringify(inputs[1].context.sources.projectChats);
         check(result.includes('AlphaText')&&result.includes('Antwort Alt')&&!/NichtSenden|BetaText|GlobalText/.test(result),'Incorrect project chat excerpt');
+        const retry=await current();
+        check(retry.job?.retrying&&!retry.job.pending&&!retry.job.running,'Timeout did not checkpoint the saved answer');
+        await send('advance');
+        const final=await current();
+        check(!final.job&&final.entries.at(-1).body==='Quelle verarbeitet','Could not finish saved answer');
+        check(inputs.length===3&&JSON.stringify(inputs[2].context.sources.projectChats)===result,'Changed or repeated sources');
         await send('clear');
       }finally{globalThis.fetch=original;delete env.NVIDIA_API_KEY}
     }

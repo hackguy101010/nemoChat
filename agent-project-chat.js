@@ -23,9 +23,25 @@ export function isChatCheck(goal){
 export function codeLabels(files=[],limit){
   return files.slice(0,limit).map(file=>{
     const duplicate=files.some(other=>other!==file&&other.name===file.name);
-    const details=[duplicate?'Nachricht '+file.message:'',file.limited?'gekürzt':''].filter(Boolean);
+    const details=[duplicate||file.focused?'Nachricht '+file.message:'',file.limited?'gekürzt':''].filter(Boolean);
     return file.name+(details.length?' ('+details.join(', ')+')':'');
   });
+}
+
+// Choose before the shared character budget is spent on older versions.
+// A newer response can contain a HTML fragment with separate CSS and JS.
+function latestHtml(rows,goal,named){
+  if(!/\b(?:neueste|neuste|aktuelle|letzte)\w*\b/u.test(goal)||!/\bhtml?\b/.test(goal)||
+     /vergleich|unterschied|versionen|fassungen|älter|früher|vorher|nachricht\s*\d|alle dateien/.test(goal))return;
+  for(const row of [...rows].sort((a,b)=>b.pos-a.pos)){
+    if(row.role!=='assistant')continue;
+    for(const file of generatedCodeFiles(row.body)){
+      if(file.type==='text/html'&&(!named||file.name.toLowerCase()===named))return row;
+    }
+    // A clipped message may contain the actual latest HTML. Do not silently
+    // substitute an older, fully readable version in its place.
+    if(row.total>budget&&/(?:<html\b|(?:~~~|```)\s*html\b)/i.test(row.body))return row;
+  }
 }
 
 // Rendered only as a plain status, never as Markdown or model-generated text.
@@ -83,8 +99,9 @@ export async function readProjectChat(db,id,job){
       pos DESC LIMIT 25`).bind(id,id,row.id,row.ts,named,named,Number(html)).all();
   if(!results.length)return {error:missing};
   const messages=[],files=[];
-  let left=budget,limited=results.length>24;
-  for(const item of results.slice(0,24)){
+  const focused=job.kind==='work'&&latestHtml(results,goal,named);
+  let left=budget,limited=!focused&&results.length>24;
+  for(const item of focused?[focused]:results.slice(0,24)){
     if(left<160){limited=true;break}
     const size=left;
     let text=item.body;
@@ -96,7 +113,7 @@ export async function readProjectChat(db,id,job){
     const message=item.pos+1;
     if(item.role==='assistant'&&files.length<24){
       for(const file of generatedCodeFiles(text)){
-        files.push({name:file.name,message,limited:item.total>size||item.body.length>size});
+        files.push({name:file.name,message,limited:item.total>size||item.body.length>size,...(focused?{focused:true}:{})});
         if(files.length===24)break;
       }
     }

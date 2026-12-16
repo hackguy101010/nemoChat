@@ -41,7 +41,9 @@ Stand 16. Dezember 2026 · Diese Übersicht enthält geplante Erweiterungen und 
 
 - [x] **v29.2 · Sichtbare Zugangsdaten.** Nemo verdeckt eingeblendete Passwörter und SSH-Codes nach 30 Sekunden und beim Wechsel in einen anderen Tab. Nach einem Anmeldefehler ist das Eingabefeld wieder verdeckt. Sperrt sich der Passwortmanager, schließt sich auch eine offene Löschbestätigung.
 
-### Eigenständiger KI-Agent · v30.5
+### Eigenständiger KI-Agent · v30.8
+
+- [x] **Antwort nach einer Unterbrechung · v30.8.** Den geprüften Projektchatauszug für bis zu zwei automatische Wiederaufnahmen verwenden. Einmalige Freigaben bleiben auf denselben Auftrag beschränkt. Bei der Frage nach der neuesten HTML-Datei die jüngste passende Antwort mit zugehörigem CSS und JavaScript bevorzugen.
 
 - [x] **Rückfragen und HTTP 410 · v30.5.** „Und?“ im Projektchat mit erneut geprüfter Lesefreigabe beantworten, gleichnamige Dateien nach Nachricht unterscheiden und bei HTTP 410 im selben Zeitbudget auf ein anderes Modell wechseln.
 

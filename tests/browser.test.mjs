@@ -7809,6 +7809,166 @@ test('Agent uses the opened Snake project, synchronizes edits and finds named ge
   assert.doesNotMatch(JSON.stringify(f.calls),/Denkgeheimnis|Dateigeheimnis/);
 });
 
+const improveHtml='Analysiere die neueste HTML-Datei des Snake-Spiels und verbessere den vorhandenen Code.';
+async function preparedProjectAnswer(f){
+  const task=await f.send(await f.current(),improveHtml,{tool:'auto',chatRef:{id:'current',ts:5}});
+  await f.post(task,'advance');
+  const planned=await f.current();
+  assert.equal(planned.job.pending,'projectChats');
+  await f.post(await f.post(planned,'approve',{tool:'projectChats',scope:'once'}),'advance');
+  const result=await f.current();
+  assert.equal(result.job.stage,'answer');
+  assert.equal(result.job.canResume,true);
+  return result;
+}
+
+test('Agent project answer uses the latest HTML with its CSS and JS and recovers in Chromium without another click',async t=>{
+  const f=await chatProjectFixture(t,d=>{
+    if(d.planning)return {actions:[]};
+    if(f.calls.length===2)throw new DOMException('timeout','TimeoutError');
+    return {text:'Eingabe über updateInput() korrigiert.'};
+  });
+  const latest='~~~html\n<canvas id="spiel"></canvas>\n~~~\n~~~css\ncanvas{display:block}\n~~~\n~~~js\n'+
+    '// Spielzustand\n'.repeat(2800)+'function updateInput(){}\n~~~';
+  const msgs=Array.from({length:22},()=>({role:'user',content:'Frühere Nachricht'}));
+  for(const n of [18,20])msgs[n-1]={role:'assistant',content:'~~~html\n<html>alteFassung'+n+'x'.repeat(62000)+'</html>\n~~~'};
+  msgs[21]={role:'assistant',content:latest};
+  await f.db.prepare("UPDATE chats SET data=? WHERE id='newest'").bind(JSON.stringify({title:'Snake-Spiel',projectId:f.id,msgs})).run();
+  const {page}=await openChat(t);await f.route(page);
+  await page.click('#agent-open');
+  const frame=page.frameLocator('#agent-frame');
+  await frame.locator('#space').selectOption(f.id);
+  await frame.locator('#text').fill(improveHtml);
+  await frame.locator('#send').click();
+  await frame.locator('[data-scope=once]').click();
+  const answer=frame.locator('article.answer');
+  await answer.waitFor({timeout:11000});
+  assert.match(await answer.innerText(),/Nachricht 22/);
+  assert.match(await answer.innerText(),/updateInput/);
+  assert.equal(f.calls.length,3);
+  assert.notEqual(f.models[1],f.models[2]);
+  assert.equal(f.calls.filter(c=>c.planning).length,1);
+  for(const {context} of f.calls.slice(1)){
+    const chat=context.sources.projectChats;
+    assert.deepEqual(chat.messages,[{role:'assistant',message:22,text:latest}]);
+    assert.deepEqual(chat.files.map(file=>file.name),['Code-1.html','Code-2.css','Code-3.js']);
+    assert.equal(chat.limited,false);
+  }
+  assert.equal((await f.current()).permissions.projectChats,'ask');
+});
+
+test('Agent project answer reclaims an expired lease once and discards a late result without rerunning tools',async t=>{
+  const started=Promise.withResolvers(),release=Promise.withResolvers();
+  const f=await chatProjectFixture(t,async d=>{
+    if(d.planning)return {actions:[]};
+    if(f.calls.length===2){started.resolve();await release.promise;return {text:'Veraltete Fassung'}}
+    return {text:'Neue Antwort'};
+  });
+  const task=await preparedProjectAnswer(f);
+  const running=f.post(task,'advance');
+  await started.promise;
+  try{
+    const lease=await f.current();
+    assert.ok(lease.job.running);
+    assert.ok(lease.job.due<Date.now()+120000);
+    await f.post(lease,'advance',{},409);
+    await f.tick(lease.job.due-1);
+    assert.equal(f.calls.length,2);
+    await Promise.all([f.tick(lease.job.due),f.tick(lease.job.due)]);
+  }finally{release.resolve();await running}
+  const final=await f.current();
+  assert.equal(final.job,null);
+  assert.deepEqual(final.entries.map(e=>e.kind),['user','answer']);
+  assert.equal(final.entries.at(-1).body,'Neue Antwort');
+  assert.equal(f.calls.length,3);
+  assert.notEqual(f.models[1],f.models[2]);
+  assert.deepEqual(f.calls[1].context.sources,f.calls[2].context.sources);
+});
+
+test('Agent project answer bounds interruptions and respects stop, changed sources, permissions and authentication errors',async t=>{
+  let auth=false;
+  const f=await chatProjectFixture(t,d=>d.planning?{actions:[]}:new Response('private failure',{status:auth?403:524}));
+  for(const action of ['stop','settings','changed','auth','exhausted']){
+    const task=await preparedProjectAnswer(f);
+    const before=f.calls.length;
+    auth=action==='auth';
+    await f.post(task,'advance');
+    const retry=await f.current();
+    if(auth){
+      assert.equal(retry.job,null);
+      assert.match(retry.entries.at(-1).body,/403/);
+      assert.equal(f.calls.length,before+1);
+      continue;
+    }
+    assert.ok(retry.job.retrying);
+    assert.equal(retry.job.running,false);
+    assert.doesNotMatch(JSON.stringify(retry),/renderScene|private failure/);
+    if(action==='changed'){
+      await f.db.prepare("UPDATE chats SET del=1 WHERE id='current'").run();
+      await f.post(retry,'advance');
+      await f.db.prepare("UPDATE chats SET del=0 WHERE id='current'").run();
+      assert.match((await f.current()).entries.at(-1).body,/geändert/);
+    }else if(action==='exhausted'){
+      await f.post(retry,'advance');
+      await f.post(await f.current(),'advance');
+      assert.match((await f.current()).entries.at(-1).body,/524/);
+      assert.equal(new Set(f.models.slice(before)).size,3);
+    }else await f.post(retry,action,{key:retry.job.key,permissions:{projectChats:'ask'},watch:0});
+    await f.tick(Date.now()+600000);
+    assert.equal((await f.current()).job,null);
+    assert.equal(f.calls.length,before+(action==='exhausted'?3:1));
+  }
+});
+
+test('Agent project answer continues from its hidden partial text after a timeout',async t=>{
+  const f=await chatProjectFixture(t,(d,body)=>{
+    if(d.planning)return {actions:[]};
+    if(f.calls.length===2)return agentChunk('Erster Abschnitt ','length');
+    if(f.calls.length===3)return new Response('timeout',{status:504});
+    return agentChunk(body.messages[2]?.content==='Erster Abschnitt '?'und Ende.':'Fehlender Entwurf.','stop');
+  });
+  let state=await preparedProjectAnswer(f);
+  for(let i=0;i<3;i++){
+    await f.post(state,'advance');
+    state=await f.current();
+    if(i<2){
+      assert.ok(state.job.continuing);
+      assert.doesNotMatch(JSON.stringify(state),/Erster Abschnitt/);
+    }
+  }
+  assert.equal(state.entries.at(-1).body,'Erster Abschnitt und Ende.');
+  assert.equal(f.calls.length,4);
+});
+
+test('Agent project answer checks the source again after generation and never replays an expired tool',async t=>{
+  const f=await chatProjectFixture(t,async d=>{
+    if(d.planning)return {actions:[]};
+    await f.db.prepare("UPDATE chats SET ts=ts+1 WHERE id='current'").run();
+    return {text:'Stale answer',notes:'Stale notes'};
+  });
+  await f.post(await preparedProjectAnswer(f),'advance');
+  const stale=await f.current();
+  assert.equal(stale.job,null);
+  assert.match(stale.entries.at(-1).body,/geändert/);
+  assert.doesNotMatch(JSON.stringify(stale),/Stale answer|Stale notes/);
+
+  const task=await f.send(stale,improveHtml,{tool:'auto',chatRef:{id:'current',ts:6}});
+  await f.post(task,'advance');
+  const granted=await f.post(await f.current(),'approve',{tool:'projectChats',scope:'once'});
+  // Simulate process loss after claiming a tool but before committing any source.
+  await f.db.prepare("UPDATE agent_spaces SET due=1,state=json_set(state,'$.job.running',json('true'),'$.job.due',1) WHERE id=?")
+    .bind(f.id).run();
+  const stuck=await f.current();
+  assert.equal(stuck.job.key,granted.job.key);
+  assert.equal(stuck.job.canResume,false);
+  await f.post(stuck,'advance',{},409);
+  await f.tick(Date.now());
+  const stopped=await f.current();
+  assert.equal(stopped.job,null);
+  assert.match(stopped.entries.at(-1).body,/Zeitlimit/);
+  assert.equal(f.calls.length,3);
+});
+
 test('Agent recognizes project file requests and short follow-ups but honors chat exclusions',async t=>{
   const f=await chatProjectFixture(t);
   await f.post(await f.current(),'settings',{permissions:{projectChats:'agent'},watch:0});
