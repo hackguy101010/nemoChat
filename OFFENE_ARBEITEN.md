@@ -1,6 +1,10 @@
 # Offene Praxistests
 
-Stand v30.13 · 17. Dezember 2026
+Stand v30.14 · 17. Dezember 2026
+
+## Freigaben auf kleinen Bildschirmen · v30.14
+
+- [x] Bei 320 × 570 und 608 × 340 Pixeln die Bedienelemente, die Zuordnung aller Rechte, das Speichern einer einzelnen Änderung und den Abbruch vor dem Zurücksetzen geprüft.
 
 ## Anmeldung und Abmeldung · v30.13
 

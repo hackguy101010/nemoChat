@@ -6449,6 +6449,50 @@ test('Agent recovers dropped responses without repeating a completed step or lea
   assert.equal(await frame.locator('#error').textContent(),'');
 });
 
+test('Agent groups each permission once with a single scroll area and keeps controls visible on small screens',async t=>{
+  const f=await agentFixture(t);
+  const id=await f.project('Test <Projekt> & Gerät','');
+  const {page}=await openChat(t,true);
+  await f.route(page);
+  await page.setViewportSize({width:320,height:570});
+  await page.goto(base+'/agent#'+id);
+  await page.waitForSelector('#intro');
+  await page.waitForFunction(id=>document.querySelector('#space').value===id,id);
+  const initial=await f.get(id);
+  await page.click('#settings');
+  assert.equal(await page.textContent('#options-scope'),'Test <Projekt> & Gerät');
+  assert.deepEqual(await page.locator('#rights select').evaluateAll(all=>all.map(e=>e.id.slice(6)).sort()),Object.keys(initial.catalog).sort());
+  assert.ok(await page.locator('#rights select').evaluateAll(all=>all.every(e=>e.labels.length===1&&document.getElementById(e.getAttribute('aria-describedby')))));
+  const visible=async()=>assert.ok(await page.evaluate(()=>{
+    const dialog=document.querySelector('#options'),body=document.querySelector('#options-body');
+    const save=document.querySelector('#apply').getBoundingClientRect();
+    return dialog.scrollHeight<=dialog.clientHeight+1&&dialog.scrollWidth<=dialog.clientWidth+1&&
+      body.scrollHeight>body.clientHeight&&body.scrollWidth<=body.clientWidth+1&&
+      save.bottom<=innerHeight&&save.top>=body.getBoundingClientRect().bottom;
+  }));
+  await visible();
+  await page.selectOption('#right-projectChats','block');
+  assert.equal(await page.getAttribute('#right-projectChats','data-mode'),'block');
+  await page.locator('#clear').scrollIntoViewIfNeeded();
+  await visible();
+  await page.click('#apply');
+  await page.waitForSelector('#options',{state:'hidden'});
+  const updated=await f.get(id);
+  assert.deepEqual(updated.permissions,{...initial.permissions,projectChats:'block'});
+  await page.click('#settings');
+  assert.equal(await page.locator('#options-body').evaluate(e=>e.scrollTop),0);
+  await page.click('#clear');
+  assert.equal(await page.textContent('#confirm-scope'),'Test <Projekt> & Gerät');
+  await page.keyboard.press('Escape');
+  assert.equal((await f.get(id)).rev,updated.rev);
+  await page.setViewportSize({width:608,height:340});
+  await page.fill('#text','Lange Nachricht '.repeat(50));
+  assert.ok((await page.locator('#scroll').boundingBox()).height>=130);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),608);
+  await page.click('#settings');
+  await visible();
+});
+
 test('Agent workspace in Chromium keeps the chat draft, checks grants, recalls notes and fits mobile',async t=>{
   const fixture=await agentFixture(t,data=>data.planning?{actions:[data.goal==='Stadt finden'?{tool:'search',query:'Dresden'}:{tool:'folder'}]}:
     data.goal.startsWith('Prüfe,')?{suggestion:'Formuliere die Einladung.'}:
@@ -6511,7 +6555,7 @@ test('Agent workspace in Chromium keeps the chat draft, checks grants, recalls n
   await page.setViewportSize({width:320,height:680});
   await el('settings').click();
   assert.ok(await el('options').evaluate(e=>e.scrollWidth<=e.clientWidth+1&&document.body.scrollWidth<=innerWidth));
-  await frame.locator('#options [data-close]').click();
+  await frame.locator('#options').getByRole('button',{name:'Schließen'}).click();
   await el('back').click();
   await page.locator('#t').waitFor();
   assert.equal(await page.inputValue('#t'),'Chatentwurf');

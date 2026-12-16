@@ -75,9 +75,30 @@ textarea,input[type=text]{width:100%;resize:vertical}
 #text{min-height:54px;max-height:24vh;border:none;resize:none;outline:none;padding:6px;font-size:16px}
 article img{max-width:100%;height:auto;border-radius:12px}
 #permission-detail{max-height:34dvh;overflow:auto;overflow-wrap:anywhere}
-#rights{overflow:auto;max-height:40dvh;padding-right:6px}
-#rights label{flex-wrap:wrap;gap:6px}
-#rights small{border-bottom:1px solid var(--edge);padding-bottom:8px}
+#options[open]{padding:0;gap:0;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;width:min(620px,96vw)}
+#options>.between{padding:12px 18px;border-bottom:1px solid var(--edge)}
+#options>.actions{padding:10px 18px;border-top:1px solid var(--edge)}
+#options-scope{max-width:38ch;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+#options-body{overflow:auto;overscroll-behavior:contain;padding:16px 18px;display:grid;gap:10px;scroll-padding:14px}
+#options #rights{gap:20px}
+#rights h3{color:var(--accent);font-size:14px;margin-bottom:4px}
+.right-row{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 12px;padding:12px 0}
+.right-row+.right-row{border-top:1px solid var(--edge)}
+.right-row label{align-self:end}
+.right-row small{grid-column:1;align-self:start}
+.right-row select{grid-column:2;grid-row:1/3}
+.right-row select[data-mode=always],.right-row select[data-mode=agent]{background:var(--tint);border-color:var(--accent)}
+.right-row select[data-mode=block]{color:var(--danger)}
+#options #end{margin-top:4px}
+#options #apply{min-width:120px}
+@media(max-width:500px){
+  #options>.between,#options>.actions,#options-body{padding:10px 12px}
+  #options-scope{max-width:42vw}
+  #options .actions button{flex:1;padding:6px 4px;font-size:13px}
+  .right-row{display:flex;flex-direction:column;align-items:stretch}
+  .right-row label{align-self:start}
+  .right-row select{margin-top:3px}
+}
 #composer .hint{flex:1;min-width:120px}#send{margin-left:auto}
 #composer .row{gap:6px}
 #composer button,#composer select{font-size:13px;padding:7px 9px}
@@ -138,6 +159,25 @@ dialog .actions{justify-content:flex-end}
  #as-goal,#send{flex-shrink:0}
  .markdown th,.markdown td{padding:6px 9px}
  #goals-note{max-width:54vw}
+}
+@media(max-height:500px){
+ header,#bar{padding:4px 8px;gap:4px}
+ header .row{gap:4px}
+ header button,header select,#bar button,#composer .row button{min-height:32px;font-size:13px;padding:4px 6px}
+ footer.wrap{padding:4px 8px;gap:3px}
+ #composer{padding:4px 6px;display:flex;align-items:end;gap:6px}
+ #composer .row{flex-wrap:nowrap;gap:4px}
+ #composer .row .hint{display:none}
+ #text{flex:1;min-height:34px;max-height:18dvh;margin:0;padding:4px}
+ #permission-detail{max-height:none;overflow:visible}
+}
+@media(max-height:500px) and (min-width:500px){
+ header .row{width:auto}header .row button{white-space:nowrap}
+ #space{flex:1;max-width:300px}header .grow{display:none}
+}
+@media(max-height:500px) and (max-width:499px){
+ #composer{display:block}
+ #composer .row{margin-top:3px}
 }
 </style>
 </head>
@@ -250,15 +290,19 @@ dialog .actions{justify-content:flex-end}
   </div>
 </dialog>
 <dialog id="options" aria-labelledby="opts-title">
-  <div class="between"><h2 id="opts-title">Freigaben</h2><button data-close>Schließen</button></div>
-  <small>Nur für den ausgewählten KI-Agenten. Auf allen Geräten. „Für Agenten“ endet über „Einsatz beenden“. Eine Dauerfreigabe gilt bis zum Widerruf. Ergebnisse gehen über Cloudflare an NVIDIA. Separate Anmeldungen und Bestätigungen bleiben nötig.</small>
+  <div class="between"><div><h2 id="opts-title">Freigaben</h2><small id="options-scope"></small></div><button data-close>Schließen</button></div>
+  <div id="options-body" tabindex="0" role="region" aria-label="Freigaben bearbeiten">
+  <small>Die Auswahl gilt für diesen Bereich auf allen Geräten. „Für Agenten“ gilt bis zum Ende des Einsatzes, „Immer“ bis zum Widerruf. Ergebnisse gehen über Cloudflare an NVIDIA.</small>
   <label class="between">Im Hintergrund prüfen<select id="interval"><option value="0">Aus</option><option value="1">Stündlich</option><option value="6">Alle 6 Stunden</option><option value="24">Täglich</option></select></label>
-  <small>Prüft beim Einschalten und danach regelmäßig, auch bei geschlossenem Tab. Sendet bei Änderungen oder am nächsten Tag Kontext an NVIDIA. In Projekten werden dafür Projektfakten und Dateiauszüge angefragt. Vorschläge starten keine Aufträge.</small>
-  <div id="rights"></div>
+  <small>Prüft sofort und danach regelmäßig, auch bei geschlossenem Tab. Bei Änderungen oder am Folgetag geht Kontext an NVIDIA. In Projekten fragt Nemo dafür Fakten und Dateiauszüge an. Vorschläge starten keine Aufträge.</small>
   <small id="last-check"></small>
-  <small>Speichern beendet laufende Aufträge. Bereits gestartete Anfragen lassen sich nicht zurückholen. Ergebnisse können Inhalte der Quellen enthalten und im Gedächtnis bleiben.</small>
-  <div class="between"><button id="end">Einsatz beenden</button><button class="primary" id="apply">Speichern</button></div>
+  <div id="rights"></div>
+  <small>Separate Anmeldungen und Bestätigungen bleiben nötig. Bereits gesendete Daten lassen sich nicht zurückholen. Ergebnisse können im Gedächtnis bleiben.</small>
+  <button id="end">Einsatz beenden</button>
+  <small>Beendet den laufenden Auftrag, pausiert Ziele und beendet Hintergrundprüfungen. Dauerfreigaben bleiben erhalten.</small>
   <button class="danger" id="clear">Bereich zurücksetzen …</button>
+  </div>
+  <div class="actions"><button data-close>Abbrechen</button><button class="primary" id="apply">Speichern</button></div>
 </dialog>
 <dialog id="notebook" aria-labelledby="mem-title">
   <div class="between"><h2 id="mem-title">Gedächtnis</h2><button data-close>Schließen</button></div>
@@ -287,7 +331,7 @@ dialog .actions{justify-content:flex-end}
   <button id="attach" class="primary" hidden>Auszug senden</button>
 </dialog>
 <dialog id="confirm" aria-labelledby="confirm-title">
-  <h2 id="confirm-title">Diesen Bereich zurücksetzen?</h2>
+  <h2 id="confirm-title">„<bdi id="confirm-scope"></bdi>“ zurücksetzen?</h2>
   <p>Das löscht Verlauf, Gedächtnis, Freigaben und Aufträge dieses Agenten unwiderruflich. Projektdateien und normale Chats bleiben erhalten.</p>
   <div class="actions"><button data-close>Abbrechen</button><button class="danger" id="erase">Endgültig löschen</button></div>
 </dialog>

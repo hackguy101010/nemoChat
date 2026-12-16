@@ -385,16 +385,37 @@
     $('interval').value=String(state.watch);
     $('last-check').textContent=state.lastCheck?'Zuletzt geprüft · '+stamp(state.lastCheck):'Noch keine Prüfung abgeschlossen.';
     $('apply').textContent=state.job?'Auftrag stoppen und speichern':'Speichern';
+    const option=$('space').selectedOptions[0];
+    $('options-scope').textContent=$('options-scope').title=option?.value===space?option.text:space==='personal'?'Persönlich':'Projekt · '+space.slice(-8);
     $('rights').replaceChildren();
-    for(const [k,name] of Object.entries(labels)){
-      if(['project','projectChats'].includes(k)&&space==='personal')continue;
-      const label=document.createElement('label'),select=document.createElement('select'),help=document.createElement('small');
-      label.className='between';select.id='right-'+k;
-      for(const [v,title] of Object.entries({ask:'Nachfragen',agent:'Für Agenten',always:'Immer',block:'Sperren'}))select.add(new Option(title,v));
-      select.value=state.permissions[k];label.append(name,select);help.textContent=details[k];
-      $('rights').append(label,help);
+    const groups=[
+      ['Projekt und Gedächtnis',['project','projectChats','memory','files','folder']],
+      ['Recherche und Karten',['search','wiki','price','weather','traffic','map','mapView','learn','deepwiki','cloudflare']],
+      ['Browser und Werkzeuge',['browser','cloud','python','ssh','team','image']],
+      ['Verbundene Dienste',['github','gmail','calendar','drive']],
+      ['Hintergrundaufträge',Object.keys(labels).filter(k=>k.endsWith('Watch'))],
+      ['Weitere Freigaben',Object.keys(labels)]
+    ];
+    const remaining=new Set(Object.keys(state.catalog));
+    if(space==='personal'){remaining.delete('project');remaining.delete('projectChats')}
+    for(const [title,keys] of groups){
+      const section=document.createElement('section'),heading=document.createElement('h3');
+      heading.textContent=title;section.append(heading);
+      for(const k of keys){
+        if(!remaining.delete(k))continue;
+        const row=document.createElement('div'),label=document.createElement('label'),select=document.createElement('select'),help=document.createElement('small');
+        row.className='right-row';select.id='right-'+k;
+        label.htmlFor=select.id;label.textContent=labels[k];
+        help.id=select.id+'-help';help.textContent=details[k];select.setAttribute('aria-describedby',help.id);
+        for(const [v,text] of Object.entries({ask:'Nachfragen',agent:'Für Agenten',always:'Immer',block:'Sperren'}))select.add(new Option(text,v));
+        select.value=state.permissions[k];
+        select.onchange=()=>{select.dataset.mode=select.value};select.onchange();
+        row.append(label,help,select);section.append(row);
+      }
+      if(section.children.length>1)$('rights').append(section);
     }
     $('options').showModal();
+    $('options-body').scrollTop=0;
   };
   $('monitor').onclick=()=>{$('settings').click();$('interval').focus()};
   $('apply').onclick=async()=>{
@@ -403,7 +424,10 @@
     if(await mutate('settings',{watch:Number($('interval').value),permissions},dialogRev)){$('options').close()}
   };
   $('end').onclick=async()=>{if(await mutate('end',{},dialogRev)){$('options').close()}};
-  $('clear').onclick=()=>{$('options').close();$('confirm').showModal()};
+  $('clear').onclick=()=>{
+    $('confirm-scope').textContent=$('options-scope').textContent;
+    $('options').close();$('confirm').showModal();
+  };
   $('erase').onclick=async()=>{
     if(await mutate('clear',{},dialogRev)){
       drafts.delete(space);$('text').value='';$('confirm').close();enable();

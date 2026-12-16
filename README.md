@@ -60,6 +60,8 @@ Nur der ausgewählte Zugang geht bei der Anmeldung über Cloudflare an die Websi
 
 ## KI-Agent · v29.1
 
+**Freigaben auf kleinen Bildschirmen · v30.14.** Im Dialog „Freigaben“ siehst du oben den Bereich und unten die Schaltflächen zum Speichern oder Abbrechen. Im scrollbaren Teil findest du die einzelnen Funktionen und „Einsatz beenden“.
+
 **Projektchat beim Modellwechsel · v30.12.** Wenn du den Projektchat änderst, verschiebst oder löschst, stoppt der Agent auch vor einem weiteren Modellversuch innerhalb desselben Arbeitsschritts.
 
 **Verbindungsabbrüche im KI-Agenten · v30.11.** Nach einem Verbindungsausfall prüft Nemo den gespeicherten Stand. Beim Wiederverbinden werden weder deine Eingabe noch deine Freigabe automatisch neu gesendet. Sobald die Verbindung wieder steht, verschwindet der Hinweis.
