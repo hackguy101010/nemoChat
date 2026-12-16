@@ -8,7 +8,8 @@ import { toolRoutes } from './tool-routes.js';
 // planner is filtered here before a request is shown or a service is called.
 export const catalog={
   ...feeds,
-  project:['Projektkontext','Projektfakten und bis zu sechs Dateiauszüge für NVIDIA. Keine Projektchats.'],
+  project:['Projektkontext','Projektfakten und bis zu sechs Dateiauszüge für NVIDIA. Für Nachrichten gibt es „Projektchats lesen“.'],
+  projectChats:['Projektchats lesen','Sichtbare Texte und Code im geöffneten Chat dieses Projekts, sonst im zuletzt synchronisierten Projektchat. Bis zu 24 Beiträge und 64.000 Zeichen an NVIDIA. Eigene Freigabe unabhängig von normalen Chats.'],
   search:['Websuche','Suchbegriff an Tavily.'],
   browser:['Links lesen','Cloudflare liest direkt verlinkte Artikel oder Produktseiten.'],
   wiki:['Wikipedia','Suchbegriff über den Lesebrowser an Wikipedia.'],
@@ -81,7 +82,7 @@ function parameters(key,raw,goal,tools){
     const date=v=>/^\d{4}-\d\d-\d\d$/.test(v)&&goal.includes(v)?v:'';
     return {from:date(trim(raw.from)),to:date(to)};
   }
-  if(['memory','files','folder','drive','project'].includes(key))return {};
+  if(['memory','files','folder','drive','project','projectChats'].includes(key))return {};
   return q?{query:q}:null;
 }
 // A small deterministic path for explicit trips between two named places.
@@ -126,12 +127,12 @@ function proposals(actions){
 }
 export async function planTools(env,row,active){
   const {job:j,permissions}=row.state;
-  const possible=keys.filter(k=>!Object.hasOwn(feeds,k)&&permissions[k]!=='block'&&(k!=='project'||row.id!=='personal'));
+  const possible=keys.filter(k=>!Object.hasOwn(feeds,k)&&permissions[k]!=='block'&&(!['project','projectChats'].includes(k)||row.id!=='personal'));
   const system=`Wähle die passenden Werkzeuge für Nemos KI-Agenten. Plane nur für den aktuellen Nutzerauftrag. Antworte ausschließlich als JSON:
 {"actions":[{"tool":"search","query":"Dresden"}],"limit":1}. Keine Aktionen nötig: actions ist []. limit ist 1 für eine Antwort, 3, 6 oder 12 für komplexe Aufgaben.
 Wähle nur notwendige Werkzeuge, höchstens fünf, jedes einmal. Niemals für verneinte oder nur erklärte Aktionen. Alle Parameter gehen an die jeweiligen Dienste. Keine Geheimnisse, privaten Inhalte oder Kontodaten in öffentlichen Suchanfragen. Keine URLs erfinden. Verwende nur Schlüssel aus der folgenden Liste:
 `+possible.map(k=>k+' = '+catalog[k][0]).join('\n')+`
-search, wiki, price, learn, cloudflare, deepwiki brauchen query. map, traffic und weather brauchen place und optional to, day (0 bis 6 ab heute), hour (0 bis 23). Beispiel für zwei Orte: {"tool":"map","place":"Bonn","to":"Köln"}. Jeder Eintrag ist ein flaches Objekt. mapView nur für die bestehende letzte Karte mit action aus ${views.join(', ')}. image braucht prompt. team braucht parts als Liste von bis zu drei kurzen Teilaufträgen. python braucht ausführbaren Python-Code in code ohne Netzwerk, Datei- oder Systemzugriff. ssh braucht action aus `+readonly.join(', ')+`. gmail optional query wörtlich aus dem Auftrag. calendar optional from und to als Datum YYYY-MM-DD. browser liest direkte Artikel-Links. cloud für interaktive Navigation. memory für gespeicherte Erinnerungen aus normalen Chats, files für frühere Dateianhänge aus Chats. memory, files, github, folder, drive, project, cloud und browser brauchen keine Parameter. Projektkontext nur bei Projektbezug. Persönliche Dienste nur auf ausdrücklichen Wunsch. Kein Werkzeug darf selbst weitere Werkzeuge anfordern.`;
+search, wiki, price, learn, cloudflare, deepwiki brauchen query. map, traffic und weather brauchen place und optional to, day (0 bis 6 ab heute), hour (0 bis 23). Beispiel für zwei Orte: {"tool":"map","place":"Bonn","to":"Köln"}. Jeder Eintrag ist ein flaches Objekt. mapView nur für die bestehende letzte Karte mit action aus ${views.join(', ')}. image braucht prompt. team braucht parts als Liste von bis zu drei kurzen Teilaufträgen. python braucht ausführbaren Python-Code in code ohne Netzwerk, Datei- oder Systemzugriff. ssh braucht action aus `+readonly.join(', ')+`. gmail optional query wörtlich aus dem Auftrag. calendar optional from und to als Datum YYYY-MM-DD. browser liest direkte Artikel-Links. cloud für interaktive Navigation. memory für gespeicherte Erinnerungen aus normalen Chats, files für frühere Dateianhänge aus Chats. memory, files, github, folder, drive, project, cloud und browser brauchen keine Parameter. Projektkontext nur bei Projektbezug. projectChats ohne Parameter liest frühere Nachrichten und Code im Projektchat, auch für Rückfragen. Nutze dafür weder memory noch files noch folder, sofern keine eigenen Notizen oder Dateien verlangt sind. Persönliche Dienste nur auf ausdrücklichen Wunsch. Kein Werkzeug darf selbst weitere Werkzeuge anfordern.`;
   let result=tripPlan(j.goal);
   if(!result){
     const planner={...j,profile:'brief'};
@@ -141,8 +142,18 @@ search, wiki, price, learn, cloudflare, deepwiki brauchen query. map, traffic un
     if(planner.unavailable)j.unavailable=planner.unavailable;
   }
   const actions=[],tools=toolsFor(env);
+  // A short follow-up contains no history when the planner sees it. Resolve
+  // explicit chat requests and continuations even for an empty tool plan.
+  const refersToChat=/\b(?:projekt[- ]?chats?|chat(?:s|verlauf|nachrichten?)?|verlauf)\b/i.test(j.goal);
+  const continuation=/\b(?:jetzt|nun|inzwischen)\b.{0,70}\b(?:sehen|lesen|zugriff|siehst|liest|freigegeben)\b|^(?:bitte\s+)?(?:weiter|mach(?:e)? weiter|fortsetzen|arbeite weiter)\b/iu.test(j.goal);
+  const existingCode=/(?:verbess\w*|überarbeite\w*|weiterentwick\w*|analysier\w*|prüf\w*|finde\w*|lies|siehst|zeig\w*|vorhanden\w*|bisherig\w*|bestehend\w*)/iu.test(j.goal)&&
+    /\b(?:\w*code|codeblock|html|projekt|spiel|skript)\b/i.test(j.goal);
+  const excluded=/\b(?:ohne|kein\w*|nicht|ignoriere)\b.{0,45}\b(?:projekt[- ]?)?chat\w*|\b(?:projekt[- ]?)?chat\w*.{0,30}\bnicht (?:lesen|verwenden|benutzen|nutzen|einbeziehen)\b/iu.test(j.goal);
+  if(possible.includes('projectChats')&&!excluded&&(refersToChat||continuation||existingCode))
+    actions.push({key:'projectChats',args:{}});
   for(const raw of proposals(result.actions)){
     const key=raw?.tool;
+    if(key==='projectChats'&&excluded)continue;
     if(!possible.includes(key)||actions.some(a=>a.key===key))continue;
     if(['mapView','map'].includes(key)&&actions.some(a=>['mapView','map'].includes(a.key)))continue;
     const args=parameters(key,raw,j.goal,tools);
@@ -159,7 +170,7 @@ search, wiki, price, learn, cloudflare, deepwiki brauchen query. map, traffic un
 export async function publicSources(env,j,active){
   const tools=toolsFor(env),data={},signal=AbortSignal.timeout(90000);
   for(const {key,args} of j.actions){
-    if(key==='project'||Object.hasOwn(feeds,key)||interactive.includes(key))continue;
+    if(key==='project'||key==='projectChats'||Object.hasOwn(feeds,key)||interactive.includes(key))continue;
     if(!await active())throw Error('Auftrag beendet');
     if(signal.aborted){data[key]={error:'Zeitlimit erreicht'};continue}
     if(key==='team'){

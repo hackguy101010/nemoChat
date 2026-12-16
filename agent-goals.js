@@ -28,16 +28,16 @@ export function goalSpec(env,row,p,now){
   }catch{return}
   for(const src of p.sources){
     const key=src?.key;
-    if(typeof key!=='string'||!['project','team','search','price','browser','weather','traffic','wiki',...Object.keys(feeds)].includes(key)||
+    if(typeof key!=='string'||!['project','projectChats','team','search','price','browser','weather','traffic','wiki',...Object.keys(feeds)].includes(key)||
       g.sources.some(x=>x.key===key)||row.state.permissions[key]==='block')return;
-    if(key==='project'&&row.id==='personal')return;
+    if(['project','projectChats'].includes(key)&&row.id==='personal')return;
     const target=typeof src.target==='string'?src.target.trim():'';
     if(Object.hasOwn(feeds,key)&&!connected(env,row,key))return;
     if(key==='browser'){
       if(!articleUrl(target))return;
     }else if(key==='driveWatch'){
       if(!/^[a-zA-Z0-9_-]{10,160}$/.test(target))return;
-    }else if(['project','team','calendarWatch','slackWatch','teamsWatch'].includes(key)){
+    }else if(['project','projectChats','team','calendarWatch','slackWatch','teamsWatch'].includes(key)){
       if(target)return;
     }else if(!bounded(target,['weather','traffic'].includes(key)?100:400))return;
     g.sources.push({key,target});

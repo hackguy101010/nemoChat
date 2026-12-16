@@ -7652,3 +7652,101 @@ test('Session switches to passkey only, protects the last key and creates an iso
   assert.deepEqual(errors,[]);
   assert.deepEqual(denied,[]);
 });
+
+async function chatProjectFixture(t){
+  const f=await agentFixture(t,d=>d.planning?{actions:[]}:{text:'Gelesen',done:true});
+  const id=await f.project('Codeprojekt','Fakten');
+  const db=f.env.DB;
+  await db.prepare('CREATE TABLE IF NOT EXISTS chats(id TEXT PRIMARY KEY,ts INTEGER,upd INTEGER,del INTEGER,data TEXT)').run();
+  const insert=(key,projectId,ts,title,msgs,del=0)=>db.prepare(
+    'INSERT INTO chats(id,ts,del,data) VALUES(?,?,?,?)').bind(key,ts,del,JSON.stringify({title,projectId,msgs})).run();
+  const code='<html>\n<script>\n'+'// Beispielzeile\n'.repeat(2400)+'function renderScene(){}\n</script></html>';
+  await insert('current',id,5,'HTML-Spiel',[
+    {role:'system',content:'PrivatSystem'},
+    {role:'user',content:'Schreibe HTML',docs:[{text:'PrivatDatei'}]},
+    {role:'assistant',content:'<think>PrivatGedanke</think>'+code,reasoning:'PrivatGedanke',steps:[{text:'PrivatTool'}]},
+    ...Array.from({length:28},(_,i)=>({role:'user',content:'Eintrag '+i})),
+    {role:'assistant',content:'PrivatEntwurf',delivery:{}},{role:'assistant',content:'PrivatFehler',err:'oops'},
+    {role:'assistant',content:'<think>PrivatUnfertig'},{role:'assistant',content:'PrivatLaufend',gen:true}
+  ]);
+  await insert('newest',id,8,'Zweiter Chat',[{role:'assistant',content:'Andere Antwort'}]);
+  await insert('deleted',id,9,'Gelöscht',[{role:'user',content:'PrivatGelöscht'}],1);
+  await insert('other',await f.project('Anderes Projekt',''),10,'Anderes Projekt',[{role:'assistant',content:'PrivatProjekt'}]);
+  await insert('global',null,11,'Eigener Chat',[{role:'user',content:'PrivatGlobal'}]);
+  return {...f,id,code,db,current:()=>f.get(id)};
+}
+
+test('Agent project chat in Chromium uses the open project chat on a short follow-up after separate approval',async t=>{
+  const f=await chatProjectFixture(t);
+  await f.post(await f.current(),'settings',{permissions:{project:'agent',memory:'agent',files:'agent'},watch:0});
+  const {page}=await openChat(t);
+  await f.route(page);
+  await page.evaluate(id=>{
+    chats.push({id:'current',ts:5,sy:5,projectId:id,title:'HTML-Spiel',msgs:[{role:'user',content:'Browsertext'}]});
+    curId='current';
+  },f.id);
+  await page.click('#agent-open');
+  const frame=page.frameLocator('#agent-frame');
+  await frame.locator('#space').selectOption(f.id);
+  await frame.locator('#intro').waitFor();
+  await frame.locator('#text').fill('Jetzt solltest du es sehen');
+  await frame.locator('#send').click();
+  await frame.locator('#permission').waitFor();
+  assert.match(await frame.locator('#permission-title').innerText(),/Projektchats lesen/);
+  assert.equal(f.calls.length,1);
+  assert.doesNotMatch(JSON.stringify(f.calls[0]),/Browsertext|HTML-Spiel|renderScene|Privat/);
+  await frame.locator('[data-scope=once]').click();
+  await frame.locator('article.answer').waitFor();
+  assert.match(await frame.locator('article.answer small').innerText(),/HTML-Spiel.*gekürzt/);
+  const excerpt=f.calls.at(-1).context.sources.projectChats;
+  assert.equal(excerpt.messages[0].text,f.code);
+  assert.equal(excerpt.messages.at(-1).text,'Eintrag 27');
+  assert.equal(excerpt.messages.length,24);
+  assert.doesNotMatch(JSON.stringify(f.calls),/Privat|Andere Antwort|Browsertext/);
+  assert.equal((await f.current()).permissions.projectChats,'ask');
+});
+
+test('Agent project chat checks project ID and timestamp, refuses changed sources and respects a block',async t=>{
+  const f=await chatProjectFixture(t);
+  const run=async ref=>{
+    await f.post(await f.send(await f.current(),'Lies den Projektchat',{tool:'auto',chatRef:ref}),'advance');
+    await f.post(await f.current(),'advance');
+    await f.post(await f.current(),'advance');
+  };
+  await f.post(await f.current(),'settings',{permissions:{projectChats:'always'},watch:0});
+  await run({id:'other',ts:10});
+  assert.ok(f.calls.at(-1).context.sources.projectChats.error);
+  await run({id:'current',ts:7});
+  assert.match(f.calls.at(-1).context.sources.projectChats.error,/synchronisiert/);
+  await run();
+  assert.equal(f.calls.at(-1).context.sources.projectChats.messages[0].text,'Andere Antwort');
+  assert.doesNotMatch(JSON.stringify(f.calls),/Privat|renderScene/);
+  await f.post(await f.send(await f.current(),'Lies den Projektchat',{tool:'auto'}),'advance');
+  await f.post(await f.current(),'advance');
+  await f.db.prepare("UPDATE chats SET del=1 WHERE id='newest'").run();
+  const count=f.calls.length;
+  await f.post(await f.current(),'advance');
+  assert.equal(f.calls.length,count);
+  assert.match((await f.current()).entries.at(-1).body,/gelöscht/);
+  const blocked=await f.post(await f.current(),'settings',{permissions:{projectChats:'block'},watch:0});
+  await f.post(await f.send(blocked,'Zeige den Code aus dem Chat',{tool:'auto'}),'advance');
+  assert.deepEqual((await f.current()).job.tools,[]);
+  await f.post(await f.current(),'advance');
+  assert.equal(f.calls.at(-1).context.sources.projectChats,undefined);
+  await f.post(await f.get(),'goalCreate',{goal:routineSpec({sources:[{key:'projectChats'}]})},400);
+});
+
+test('Agent project chat is an explicit goal source and clips very long code with its ending intact',async t=>{
+  const f=await chatProjectFixture(t);
+  const body='<html>'+'A'.repeat(90000)+'Ende</html>';
+  await f.db.prepare('UPDATE chats SET data=? WHERE id=?').bind(JSON.stringify({projectId:f.id,
+    msgs:[{role:'assistant',content:body}]}),'newest').run();
+  const row=await f.post(await f.current(),'goalCreate',{goal:routineSpec({sources:[{key:'projectChats'}]})});
+  assert.equal(row.job.pending,'projectChats');
+  const approved=await f.post(row,'approve',{tool:'projectChats',scope:'once'});
+  await f.post(approved,'advance');
+  const data=f.calls.at(-1).context.sources.projectChats;
+  assert.equal(data.limited,true);
+  assert.match(data.messages[0].text,/^<html>.*gekürzt.*Ende<\/html>$/s);
+  assert.ok(data.messages[0].text.length<=64000);
+});

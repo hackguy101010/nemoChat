@@ -1,6 +1,6 @@
 # Offene Praxistests
 
-Stand v30.0 · 16. Dezember 2026
+Stand v30.1 · 16. Dezember 2026
 
 ## Konten und Passkeys · v30.0
 
@@ -36,6 +36,9 @@ Stand v30.0 · 16. Dezember 2026
 - [x] Die automatische Sperre nach fünf Minuten und die Einzelfreigabe im KI-Agenten lokal geprüft. Eine Testseite, die das Passwort im Klartext zurückgab, führte zum Abbruch vor der Modellanfrage.
 
 ## KI-Agent
+
+- [x] **Projektchats lesen · v30.1.** In Chromium „Jetzt solltest du es sehen“ mit einem längeren HTML-Beitrag und einem neueren zweiten Chat geprüft. Getrennte Freigabe, vollständigen Code, Kürzung bei Überlänge, Projektsperre, veraltete Auswahl, Löschen nach dem Abruf und ein dauerhaftes Ziel geprüft. In workerd mit temporärer D1 geprüft, dass nur sichtbare Texte desselben Projekts an das simulierte Antwortmodell gehen.
+- [ ] **Projektchat live prüfen.** Synchronisierten Chat mit HTML-Code öffnen und im KI-Agenten dasselbe Projekt wählen. „Lies den Code aus dem Projektchat und nenne zwei vorhandene Funktionen.“ Einmal erlauben, Titel und Funktionsnamen vergleichen. Bei „Für Agenten“ danach „Jetzt solltest du es sehen“ prüfen. Kein Kopieren des Codes erforderlich.
 
 - [x] **v29.1 lokal geprüft.** Mit zehn früheren Beiträgen und vielen Suchbegriffen in `workerd` mit temporärer D1 den Abbruch vor der Modellantwort reproduziert. Nach der Korrektur treffen Archivfund, Kartendaten und Antwort ein. Den Auftrag Dresden–Leipzig mit vier simulierten Diensten im bestehenden Projekt separat geprüft.
 - [x] Im Chromium-Test drei Teile einer langen simulierten Codeantwort zu einer Antwort mit allen drei GNOME-Dateien zusammengefügt. Stopp, begrenzte Fortsetzung und einmaligen Werkzeugabruf auch bei unterbrochenem JSON geprüft.

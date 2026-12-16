@@ -126,3 +126,7 @@ Im Test `Routing runs` führt der gebaute Worker die interne Kartensuche mit zwe
 `node --test --test-name-pattern='Agent |Routing runs' tests/browser.test.mjs` schließt den Fall mit zehn vorherigen Beiträgen und einer langen Suchanfrage ein. Die Prüfung in `workerd` ist wichtig, weil die lokale Node-SQLite-Datenbank die frühere Abfrage mit mehr als fünf SELECT-Teilen akzeptiert. Der Test mit dem Ausflugsauftrag prüft zusätzlich die vier Dienste und die Karte im bestehenden Projekt.
 
 Die Chromium-Prüfung simuliert drei Modellantwortteile für ein GNOME-Projekt mit insgesamt mehr als 18.000 Zeichen. Kontrolliert werden die vollständigen Codeblöcke, die Übergänge, eine einmalige Projektfreigabe und die automatische Fortsetzung. Weitere Tests prüfen das Abbrechen, unterbrochenes JSON, die Obergrenze und den Schutz interner Denkinhalte.
+
+## Projektchats im KI-Agenten · v30.1
+
+`node --test --test-name-pattern='Agent project chat|Routing runs' tests/browser.test.mjs` testet die Auswahl im Projekt, kurze Anschlussfragen, einen langen HTML-Beitrag, getrennte Freigaben, veraltete und gelöschte Chats, einen dauerhaften Auftrag und die Datenbankabfrage in der Worker-Laufzeit. Die Tests verwenden synthetische Chatdaten und simulierte Modellantworten.

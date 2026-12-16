@@ -30,7 +30,9 @@ Stand 16. Dezember 2026 · Diese Übersicht enthält geplante Erweiterungen und 
 
 - [x] **v29.2 · Sichtbare Zugangsdaten.** Nemo verdeckt eingeblendete Passwörter und SSH-Codes nach 30 Sekunden und beim Wechsel in einen anderen Tab. Nach einem Anmeldefehler ist das Eingabefeld wieder verdeckt. Sperrt sich der Passwortmanager, schließt sich auch eine offene Löschbestätigung.
 
-### Eigenständiger KI-Agent · v29.1
+### Eigenständiger KI-Agent · v30.1
+
+- [x] **Projektchats lesen · v30.1.** Eigene Freigabe für Nachrichten und Code im geöffneten oder jüngsten synchronisierten Projektchat. Bei Rückfragen den Auszug auch bei leerer Werkzeugplanung berücksichtigen. Titel, Umfang und Kürzung am Ergebnis anzeigen. Für dauerhafte Ziele als eigene Quelle verfügbar.
 
 - [x] **Antworten in längeren Projekten · v29.1.** Frühere Beiträge auch ab zehn Nachrichten für Aufträge mit vielen Suchbegriffen lesen. Angefangene Antworten bei gemeldetem Längenlimit bis zu zweimal fortsetzen. Markdown-Codeblöcke bis zum letzten Zeichen erhalten. [Anleitung](README.md#werkzeuge-ausprobieren-und-fehler-einordnen)
 

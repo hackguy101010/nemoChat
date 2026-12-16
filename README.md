@@ -42,6 +42,16 @@ Nur der ausgewählte Zugang geht bei der Anmeldung über Cloudflare an die Websi
 3. Serveraufträge laufen nach der Freigabe auch bei geschlossenem Tab weiter. Bei einer offenen Rückfrage wartet der Agent. Unter **Stopp** beendest du die weitere Arbeit. Pro Bereich läuft ein Auftrag gleichzeitig.
 4. Über **Freigaben → Im Hintergrund prüfen** kannst du stündliche, sechsstündliche oder tägliche Prüfungen aktivieren. Voreinstellung ist **Aus**. Mit **Jetzt prüfen** testest du es einmal. Bei einer offenen Aufgabe bietet Nemo einen Entwurf an. Prüfe ihn vor dem Senden. Neue Ergebnisse und wartende Rückfragen erkennst du an **Neu** in der Seitenleiste.
 
+### Code aus einem Projektchat verwenden · v30.1
+
+1. Öffne den normalen Chat mit dem Code. Warte, bis der Abgleich bestätigt ist. Wechsle zum **KI-Agenten** und wähle dasselbe Projekt.
+2. Schreibe zum Beispiel „Lies den HTML-Code aus dem geöffneten Projektchat und prüfe ihn auf Fehler.“ Der Agent fragt nach **Projektchats lesen**. Du kannst einmal erlauben oder unter **Freigaben** für diesen Agenten freigeben. Die bisherigen Rechte **Projektkontext**, **Chat-Erinnerungen** und **Dateien anderer Chats** bleiben unverändert.
+3. Am Ergebnis erkennst du den Chattitel, die Zahl der gelesenen Beiträge und gegebenenfalls den Hinweis **gekürzt**. Falls kein Chat dieses Projekts geöffnet ist, verwendet Nemo den zuletzt aktualisierten synchronisierten Chat im Projekt. Fehlt der ausgewählte Chat auf dem Server, prüfe den Abgleich über die Uhrzeit neben der Version.
+
+Die Freigabe gilt unabhängig vom Schalter für Auszüge in normalen Projektchats. Sie erlaubt bis zu 24 sichtbare Textbeiträge mit zusammen höchstens 64.000 Zeichen pro Auftrag. Der jüngste erkannte Codeblock hat Vorrang. Bei sehr langem Code bleiben Anfang und Ende mit einer markierten Lücke erhalten. Der Auszug wird über Cloudflare an NVIDIA übertragen. Anhänge, Werkzeugprotokolle und Denkprozesse gehören nicht dazu. Ergebnisse und Arbeitsnotizen können Inhalte daraus enthalten.
+
+Für ein dauerhaftes Ziel kannst du **Projektchats lesen** als eigene Quelle hinzufügen. Jeder Lauf liest den zuletzt aktualisierten synchronisierten Projektchat. Die regelmäßige Prüfung auf Hilfsangebote erhält dadurch keinen Zugriff auf Chattexte.
+
 ### Werkzeuge ausprobieren und Fehler einordnen
 
 Probiere im KI-Agenten „Plane einen Tagesausflug von Dresden nach Leipzig. Berücksichtige Wetter, Verkehr und Sehenswürdigkeiten und zeige mir die Entfernung auf der Karte.“ Bei der Einstellung **Nachfragen** siehst du die Freigaben für Wetter, Verkehr, Karte und Websuche nacheinander. Mit **Einmal freigeben** gibst du sie für diesen Auftrag frei. Erst nach allen erforderlichen Freigaben beginnt der Abruf. Bei zwei gefundenen Orten kannst du über **Karte öffnen** die Luftlinie ansehen. Die Fahrstrecke kann davon abweichen.
@@ -121,7 +131,7 @@ Der Agent plant anhand deines neuen Auftrags bis zu fünf verschiedene Werkzeuge
 
 | Nutzung | Funktionen |
 | --- | --- |
-| Auf dem Server | Projektkontext, Websuche, Links lesen, Wikipedia, Preisvergleich, Karte und Entfernung, Wetter, Verkehr, Microsoft Learn, Cloudflare Docs, DeepWiki, Bildgenerierung über Workers AI und bis zu drei Subagenten |
+| Auf dem Server | Projektkontext, Projektchats lesen, Websuche, Links lesen, Wikipedia, Preisvergleich, Karte und Entfernung, Wetter, Verkehr, Microsoft Learn, Cloudflare Docs, DeepWiki, Bildgenerierung über Workers AI und bis zu drei Subagenten |
 | Mit geöffnetem Agenten | Kartenansicht, interaktiver Cloud-Browser, GitHub, Gmail, Kalender, Drive, SSH-Leseabfragen, Python, lokale Textdateien, gespeicherte Chat-Erinnerungen und Dateien aus anderen Chats |
 
 Probiere „Fasse meine Workshop-Mail aus Gmail zusammen“. Erst nach deiner Auswahl geht die Nachricht an den Agenten. Bei GitHub kann er zu einem Repository-Link eine Übersicht lesen. Für einzelne Dateien öffnet er den Auswahldialog. E-Mails versenden, GitHub-Änderungen veröffentlichen und SSH-Schreibaktionen gehören nicht zu den automatischen Funktionen.

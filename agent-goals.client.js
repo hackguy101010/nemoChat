@@ -74,9 +74,9 @@
     const group=node('div','','stack'),line=node('div','','row'),sel=node('select',''),target=node('input',''),hint=node('small','');
     target.type='text';sel.setAttribute('aria-label','Quelle');sel.className='grow';
     const used=[...list.querySelectorAll('select')].map(e=>e.value);
-    const keys=['search','price','browser','weather','traffic','wiki','project','team',...state.connections.ready];
+    const keys=['search','price','browser','weather','traffic','wiki','project','projectChats','team',...state.connections.ready];
     for(const key of keys){
-      if(state.permissions[key]==='block'||key==='project'&&space==='personal')continue;
+      if(state.permissions[key]==='block'||['project','projectChats'].includes(key)&&space==='personal')continue;
       sel.add(new Option(labels[key],key));
     }
     const first=Array.from(sel.options).find(o=>!used.includes(o.value));
@@ -87,7 +87,7 @@
       target.hidden=!needTarget[k];target.placeholder=needTarget[k]||'';target.value='';
       target.setAttribute('aria-label',needTarget[k]||'Ziel');
       target.maxLength=k==='browser'?2400:['weather','traffic'].includes(k)?100:400;
-      hint.textContent=details[k]+' · '+({ask:'Nachfragen',agent:'Für Agenten',always:'Immer'})[state.permissions[k]];
+      hint.textContent=(k==='projectChats'?'Bei jedem Lauf den zuletzt synchronisierten Chat dieses Projekts als Auszug lesen.':details[k])+' · '+({ask:'Nachfragen',agent:'Für Agenten',always:'Immer'})[state.permissions[k]];
     };
     sel.onchange();
     line.append(sel,button('Entfernen',()=>{group.remove();$('add-source').disabled=false;$('source-help').hidden=!!list.childElementCount}));

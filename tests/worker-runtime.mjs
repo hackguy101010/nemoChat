@@ -261,6 +261,31 @@ export default {
       chat('Global',null,'GlobalText',3),{...chat('Weg',null,'NichtSenden',4),del:1},
       ...Array.from({length:15},(_,i)=>chat('Test'+i,null,'Anderes Thema',20+i))
     ]}});
+    // Exercise the new, separate project chat grant with the real D1 query.
+    {
+      const current=async()=>await (await request('/api/agent?space='+projectA,200,{cookie:access})).json();
+      const send=async(action,params={})=>(await request('/api/agent',200,{cookie:access,
+        headers:{'x-nemo-agent':'1'},body:{id:projectA,rev:(await current()).rev,action,...params}})).json();
+      const inputs=[];
+      try{
+        env.NVIDIA_API_KEY='runtime-test';
+        globalThis.fetch=async(_,init)=>{
+          const data=JSON.parse(JSON.parse(init.body).messages[1].content);
+          inputs.push(data);
+          return Response.json({choices:[{message:{content:data.planning?'{"actions":[]}':'Quelle verarbeitet'}}]});
+        };
+        await send('send',{text:'Jetzt solltest du es sehen',tool:'auto'});
+        await send('advance');
+        check((await current()).job?.pending==='projectChats','Missing separate chat grant');
+        await send('approve',{tool:'projectChats',scope:'once'});
+        await send('advance');
+        await send('advance');
+        check(inputs.length===2&&!JSON.stringify(inputs[0]).includes('AlphaText'),'Planner received content');
+        const result=JSON.stringify(inputs[1].context.sources.projectChats);
+        check(result.includes('AlphaText')&&result.includes('Antwort Alt')&&!/NichtSenden|BetaText|GlobalText/.test(result),'Incorrect project chat excerpt');
+        await send('clear');
+      }finally{globalThis.fetch=original;delete env.NVIDIA_API_KEY}
+    }
     const example={id:crypto.randomUUID(),task:'Stand der Mondbasis',revision:0,days:[1,2],time:'08:15',zone:'Europe/Berlin',enabled:true};
     const savePlan=async(body,status=200)=>{
       const response=await request('/api/task-plans',status,{cookie:access,method:'PUT',body});

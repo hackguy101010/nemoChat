@@ -273,7 +273,9 @@
       editGoal();
       return;
     }
-    if(await mutate('send',{text,tool:'auto'})){
+    const chatRef=space!=='personal'&&state.permissions.projectChats!=='block'&&parent!==window?
+      parent.nemoAgentChatRef?.(window,space):undefined;
+    if(await mutate('send',{text,tool:'auto',chatRef})){
       readNext=readNext?.draft===text?{job:state.job.key}:null;
       if($('text').value===text)$('text').value='';
       $('text').oninput();
@@ -301,7 +303,7 @@
     $('apply').textContent=state.job?'Auftrag stoppen und speichern':'Speichern';
     $('rights').replaceChildren();
     for(const [k,name] of Object.entries(labels)){
-      if(k==='project'&&space==='personal')continue;
+      if(['project','projectChats'].includes(k)&&space==='personal')continue;
       const label=document.createElement('label'),select=document.createElement('select'),help=document.createElement('small');
       label.className='between';select.id='right-'+k;
       for(const [v,title] of Object.entries({ask:'Nachfragen',agent:'Für Agenten',always:'Immer',block:'Sperren'}))select.add(new Option(title,v));
