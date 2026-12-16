@@ -8029,3 +8029,127 @@ test('Agent uses the project grant on planner timeouts and never bypasses an aut
   assert.equal(f.calls.length,4);
   assert.doesNotMatch(JSON.stringify(f.calls),/renderScene|HTML-Spiel/);
 });
+
+test('Agent follows Siehst du es jetzt and Und with the newest complete HTML and recovers after 503 then 410',async t=>{
+  const f=await chatProjectFixture(t,d=>{
+    if(d.planning)return {actions:[]};
+    if(f.calls.length===1)return new Response('busy',{status:503});
+    if(f.calls.length===2)return new Response('private response',{status:410});
+    return {text:'Die aktuelle Fassung verwendet updateComboDisplay().'};
+  });
+  const html=name=>'~~~html\n<html><script>function '+name+'(){}\n'+'// Snake\n'.repeat(4400)+'</script></html>\n~~~';
+  const latest=html('updateComboDisplay');
+  const msgs=[{role:'user',content:'Mach ein Spiel'},{role:'assistant',content:html('oldVersion')},
+    {role:'user',content:'Verbessere es'},{role:'assistant',content:latest}];
+  await f.db.prepare("UPDATE chats SET data=? WHERE id='current'").bind(JSON.stringify({title:'Snake-Spiel',projectId:f.id,msgs})).run();
+  await f.post(await f.current(),'settings',{permissions:{projectChats:'agent'},watch:0});
+  const {page}=await openChat(t);
+  await f.route(page);
+  await page.evaluate(id=>{
+    chats.push({id:'current',ts:5,sy:5,projectId:id,title:'Snake-Spiel',msgs:[{role:'user',content:'Browsertext'}]});
+    curId='current';
+  },f.id);
+  await page.click('#agent-open');
+  const frame=page.frameLocator('#agent-frame');
+  const ask=async text=>{
+    await frame.locator('#text').fill(text);
+    await frame.locator('#send').click();
+  };
+  await ask('Siehst du es jetzt?');
+  const notice=frame.locator('article.notice');
+  await notice.waitFor();
+  assert.equal(f.calls.length,0);
+  assert.match(await notice.innerText(),/Code-1.html.*Nachricht 4.*Code-1.html.*Nachricht 2.*gekürzt/);
+  await ask('Und?');
+  await frame.locator('article.answer').waitFor({timeout:6000});
+  assert.equal(f.calls.length,3);
+  assert.equal(new Set(f.models).size,3);
+  for(const d of f.calls){
+    assert.ok(!d.planning);
+    const chat=d.context.sources.projectChats;
+    assert.equal(chat.title,'Snake-Spiel');
+    assert.equal(chat.messages.find(m=>m.message===4).text,latest);
+    assert.deepEqual(chat.files.map(file=>[file.message,file.limited]),[[4,false],[2,true]]);
+  }
+  assert.match(await frame.locator('article.answer').innerText(),/updateComboDisplay/);
+  assert.doesNotMatch(await frame.locator('#timeline').innerText(),/private response|HTTP 410/);
+});
+
+test('Agent replaces a gone model even at the last attempt without repeating tools or ignoring a refusal',async t=>{
+  const f=await agentFixture(t,()=>{
+    if(f.calls.length===1)return new Response('busy',{status:503});
+    if(f.calls.length===2)return new Response('gone',{status:410});
+    return Response.json({choices:[{message:{refusal:'no'}}]});
+  });
+  const task=await f.send(await f.get(),'Formuliere einen Brief',{tool:'search',target:'Berlin'});
+  await f.post(await f.post(task,'approve',{tool:'search',scope:'once'}),'advance');
+  assert.equal(f.calls.length,3);
+  assert.equal(new Set(f.models).size,3);
+  assert.deepEqual(f.queries,['Berlin']);
+  assert.match((await f.get()).entries.at(-1).body,/abgelehnt/);
+});
+
+test('Agent can plan past HTTP 410 and stops when every endpoint is gone',async t=>{
+  let down=false;
+  const f=await agentFixture(t,d=>{
+    if(down||f.calls.length===1)return new Response('internal body',{status:410});
+    return d.planning?{actions:[]}:{text:'Antwort'};
+  });
+  const task=await f.send(await f.get(),'Hallo',{tool:'auto'});
+  await f.post(task,'advance');
+  const next=await f.get();
+  assert.ok(next.job&&!next.job.planning);
+  await f.post(next,'advance');
+  assert.equal((await f.get()).entries.at(-1).body,'Antwort');
+  assert.ok(!f.models.slice(1).includes(f.models[0]));
+  const start=f.calls.length;
+  down=true;
+  await f.post(await f.send(await f.get(),'Hallo'),'advance');
+  const attempts=f.models.slice(start);
+  assert.equal(new Set(attempts).size,attempts.length);
+  assert.ok(attempts.length>1&&attempts.length<=6);
+  const entry=(await f.get()).entries.at(-1);
+  assert.match(entry.body,/410.*nicht mehr verfügbar/);
+  assert.doesNotMatch(entry.body,/internal body/);
+});
+
+test('Agent keeps the checked chat for Und even when another chat syncs and asks again after a one-time grant',async t=>{
+  const f=await chatProjectFixture(t);
+  const once=async row=>{
+    assert.equal(row.job.pending,'projectChats');
+    return f.post(row,'approve',{tool:'projectChats',scope:'once'});
+  };
+  const task=await f.send(await f.current(),'Siehst du es jetzt?',{tool:'auto'});
+  await f.post(await once(task),'advance');
+  await f.db.prepare("UPDATE chats SET ts=20 WHERE id='current'").run();
+  const next=await f.send(await f.current(),'Und?',{tool:'auto'});
+  assert.equal(next.job.planning,false);
+  assert.deepEqual(next.job.tools,['projectChats']);
+  assert.equal(f.calls.length,0);
+  await f.post(await once(next),'advance');
+  await f.post(await f.current(),'advance');
+  assert.equal(f.calls.length,1);
+  assert.equal(f.calls[0].context.sources.projectChats.title,'Zweiter Chat');
+  assert.doesNotMatch(JSON.stringify(f.calls),/renderScene|Privat/);
+  const unrelated=await f.send(await f.current(),'Und?',{tool:'auto'});
+  assert.equal(unrelated.job.planning,true);
+});
+
+test('Agent short follow-up respects deletion, changed permissions and personal scope',async t=>{
+  const f=await chatProjectFixture(t);
+  const ask=(state,text)=>f.send(state,text,{tool:'auto'});
+  const enabled=await f.post(await f.current(),'settings',{permissions:{projectChats:'agent'},watch:0});
+  await f.post(await ask(enabled,'Siehst du es jetzt?'),'advance');
+  await f.db.prepare("UPDATE chats SET del=1 WHERE id='newest'").run();
+  await f.post(await ask(await f.current(),'Und?'),'advance');
+  const missing=await f.current();
+  assert.equal(missing.job,null);
+  assert.match(missing.entries.at(-1).body,/Kein lesbarer/);
+  await f.post(await ask(missing,'Siehst du es jetzt?'),'advance');
+  const disabled=await f.post(await f.current(),'settings',{permissions:{projectChats:'block'},watch:0});
+  await f.send(disabled,'Und?',{tool:'auto',chatRef:{id:'current',ts:5}},403);
+  const personal=await ask(await f.get(),'Und?');
+  assert.equal(personal.job.planning,true);
+  assert.deepEqual(personal.job.tools,[]);
+  assert.equal(f.calls.length,0);
+});

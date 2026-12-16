@@ -142,3 +142,7 @@ Mit `node --test --test-name-pattern='Chat and project files|Chat files ' tests/
 ## Projektchat bei Modellstörungen · v30.4
 
 `node --test --test-name-pattern='Agent checks project|Agent checks only|Agent can switch|Agent recovers project|Agent uses the project grant|Routing runs' tests/browser.test.mjs` prüft die Zugriffsfrage ohne Modell, die Freigabe, die Projektauswahl, den dritten Planungsversuch, Zeitüberschreitungen, HTTP 403 und HTTP 503. Modellanfragen sind simuliert.
+
+## Rückfragen und HTTP 410 · v30.5
+
+`node --test --test-name-pattern='Agent follows Siehst|Agent replaces a gone|Agent can plan past|Agent short follow|Agent keeps the checked' tests/browser.test.mjs` testet die Abfolge „Siehst du es jetzt?“ und „Und?“, zwei HTML-Fassungen, den Modellwechsel bei HTTP 410, Ablehnungen sowie die erneute Freigabe. Die Modellantworten und HTTP-Fehler sind simuliert.

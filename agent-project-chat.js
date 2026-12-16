@@ -20,12 +20,20 @@ export function isChatCheck(goal){
     /^hast du zugriff auf den (?:projekt)?chat$/.test(text);
 }
 
+export function codeLabels(files=[],limit){
+  return files.slice(0,limit).map(file=>{
+    const duplicate=files.some(other=>other!==file&&other.name===file.name);
+    const details=[duplicate?'Nachricht '+file.message:'',file.limited?'gekürzt':''].filter(Boolean);
+    return file.name+(details.length?' ('+details.join(', ')+')':'');
+  });
+}
+
 // Rendered only as a plain status, never as Markdown or model-generated text.
 export function chatReceipt(chat,selected){
   if(chat.error)return chat.error;
   const source=selected?'Geöffneter Projektchat':'Zuletzt synchronisierter Projektchat';
   const files=chat.files||[];
-  const names=files.slice(0,5).map(f=>f.name+(f.limited?' (gekürzt)':''));
+  const names=codeLabels(files,5);
   return source+' „'+chat.title+'“ gelesen · '+chat.messages.length+
     (chat.messages.length===1?' Beitrag':' Beiträge')+(chat.limited?' (Auszug gekürzt)':'')+'.\n'+
     (names.length?'Erkannte Codedateien · '+names.join(', ')+(files.length>5?' …':''):

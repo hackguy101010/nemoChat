@@ -1,6 +1,6 @@
 # Offene Praxistests
 
-Stand v30.4 · 16. Dezember 2026
+Stand v30.5 · 16. Dezember 2026
 
 ## Chat- und Projektdateien · v30.2
 
@@ -43,7 +43,9 @@ Stand v30.4 · 16. Dezember 2026
 ## KI-Agent
 
 - [x] **Projektchat bei HTTP 503 · v30.4.** „Siehst du es jetzt?“ ohne ausgewählten Chat und ohne Modellaufruf im mobilen Browser geprüft. In der Worker-Laufzeit mit temporärer D1 die einmalige Freigabe geprüft. Mit simulierten Modellfehlern den Wechsel und das Lesen des freigegebenen Codes geprüft.
-- [ ] **Snake-Projekt live · v30.4.** „Siehst du es jetzt?“ senden. Chattitel und Dateinamen mit dem Ordner vergleichen. Anschließend den Agenten nach vorhandenen Funktionen im HTML-Code aus dem Projektchat fragen.
+- [x] **Snake-Projekt live · v30.4.** Laut Nutzertest hat der Agent den richtigen Chat und zwei gleichnamige HTML-Fassungen gefunden. Die Antwort auf „Und?“ scheiterte danach mit HTTP 410.
+- [x] **Rückfrage · v30.5.** In Chromium zwei gleichnamige HTML-Fassungen, den Wechsel nach simuliertem HTTP 503 und 410 und die Übergabe der vollständigen neueren Fassung geprüft. Weitere Tests decken einmalige Freigaben, Löschung und Sperrung ab.
+- [ ] **Snake-Projekt live · v30.5.** „Siehst du es jetzt?“ und danach „Und?“ senden. Nachrichtennummern und Kürzung mit den gespeicherten Fassungen vergleichen. Prüfen, ob ein Modell mit konkreten Angaben zur neuesten Fassung antwortet.
 
 - [x] **Erzeugter Code · v30.3.** Mit einem nachgestellten Snake-Projekt in Chromium geprüft, dass der Agent das Projekt übernimmt, noch ausstehende Nachrichten abgleicht und trotz falschem Vorschlag des simulierten Planungsmodells die HTML-Datei findet. Auf dem Handyformat zusätzlich das Ordnersymbol, einen Projektwechsel und die Ablehnung der Lesefreigabe geprüft.
 

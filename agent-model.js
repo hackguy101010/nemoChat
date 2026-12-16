@@ -33,8 +33,10 @@ export function selection(job){
   const pool=[...new Set([preferred,known,profiles.plan,profiles.analyse,profiles.write,profiles.code,profiles.brief,profiles.check].filter(Boolean))];
   const available=pool.filter(m=>!job.unavailable?.includes(m.id));
   const resume=available.find(m=>m.id===job.partial?.id);
-  const [primary,second]=[...new Set([resume,...available,...pool].filter(Boolean))];
-  return {preferred,primary,second};
+  const candidates=resume?[resume,...available.filter(m=>m!==resume)]:available;
+  // Old saved jobs may have exhausted the pool before a checkpoint.
+  if(!candidates.length)candidates.push(...pool);
+  return {preferred,primary:candidates[0],candidates};
 }
 
 export class AgentModelError extends Error {
@@ -69,29 +71,36 @@ function decode(raw,check,final,planning){
 }
 
 export async function agentCompletion(env,job,messages,active){
-  const {preferred,primary,second}=selection(job),check=job.kind==='check';
+  const {preferred,candidates}=selection(job),check=job.kind==='check';
   const work=job.kind==='work'&&!job.planning;
   const partial=work&&job.partial;
   if(partial)messages=[...messages,{role:'assistant',content:partial.text},
     {role:'user',content:'Die Ausgabe wurde am Längenlimit unterbrochen. Setze exakt ab dem nächsten Zeichen fort. Wiederhole keinen Text, erhalte Einrückung und Format, schließe offene Codeblöcke oder JSON ab und bringe die Antwort zu Ende. Keine weiteren Werkzeugaufrufe.'}];
   const autoTools=job.kind==='work'&&job.actions?.length>0;
-  const attempts=[primary,second];
+  const attempts=candidates.slice(0,2);
   // Small text models can remain available while the larger ones are busy.
   const coding=work&&preferred===profiles.code;
-  if(autoTools&&!coding&&!attempts.includes(profiles.brief)&&!job.unavailable?.includes(profiles.brief.id))attempts.push(profiles.brief);
+  if(autoTools&&!coding&&!attempts.includes(profiles.brief)&&candidates.includes(profiles.brief))attempts.push(profiles.brief);
   const failed=[];
   // A busy planner used to end the job before the source permissions were checked.
-  // Three attempts at most, within the original 80 s planning budget.
-  if(job.planning&&!attempts.includes(profiles.analyse))attempts.push(profiles.analyse);
+  // Give planning three choices within the original 80 s budget.
+  if(job.planning&&candidates.includes(profiles.analyse)&&!attempts.includes(profiles.analyse))attempts.push(profiles.analyse);
+  const budget=job.planning?80000:autoTools&&!coding?100000:160000;
+  const perModel=Math.floor(budget/attempts.length),deadline=Date.now()+budget;
+  const rememberFailures=()=>{
+    if(failed.length>1)job.unavailable=[...new Set([...(job.unavailable||[]),...failed.slice(0,-1)])];
+  };
   let last;
   for(const model of attempts){
     if(!await active())throw Error('Auftrag beendet');
+    const remaining=deadline-Date.now();
+    if(remaining<=0&&last)break;
     const body={model:model.id,messages,stream:false,temperature:0.2,max_tokens:check?650:coding?6000:autoTools&&failed.length?1900:3800};
     if(model===profiles.plan)body.chat_template_kwargs={enable_thinking:false};
     if(model===profiles.code)body.reasoning_effort='medium';
     // Keep requests below the client deadline. Automatic tool collection
     // has its own checkpoint and does not consume this budget.
-    const signal=AbortSignal.timeout(job.planning?Math.floor(80000/attempts.length):autoTools&&!coding?Math.floor(100000/attempts.length):80000);
+    const signal=AbortSignal.timeout(Math.max(1,Math.min(perModel,remaining)));
     last=new AgentModelError(model,'Das Modell hat kein lesbares Ergebnis geliefert.');
     failed.push(model.id);
     try{
@@ -105,6 +114,14 @@ export async function agentCompletion(env,job,messages,active){
       }
       if(!r.ok){
         await r.body?.cancel();
+        if(r.status===410){
+          // A gone endpoint must not consume the last chance for an answer.
+          // Extend only with an unused built-in model, never the deadline or tool scope.
+          last=new AgentModelError(model,'Dieser Modell-Endpunkt ist nicht mehr verfügbar.',410);
+          const spare=candidates.find(p=>!attempts.includes(p));
+          if(spare)attempts.push(spare);
+          continue;
+        }
         const auth=[401,403].includes(r.status);
         last=new AgentModelError(model,auth?'Zugriff verweigert. Prüfe den NVIDIA-Zugang in Cloudflare.':
           r.status===429?'Anfragelimit erreicht. Versuche es später erneut.':
@@ -136,12 +153,13 @@ export async function agentCompletion(env,job,messages,active){
           // A separate revision gives the next request its own time budget.
           // Never put this incomplete envelope in the journal or planner.
           if((job.continuations||0)>=2)continue;
+          rememberFailures();
           return {partial:{text:raw,id:model.id}};
         }
         result=decode(raw.trim(),check,autoTools||work&&job.step+1===job.limit||model===attempts.at(-1),job.planning);
       }
       if(result){
-        if(failed.length>1)job.unavailable=[...new Set([...(job.unavailable||[]),...failed.slice(0,-1)])];
+        rememberFailures();
         const reason=model===preferred?model.reason:'Ersatz für '+preferred.name+' · '+preferred.reason;
         return {result,model:model.name,id:model.id,reason};
       }
@@ -156,7 +174,7 @@ export async function agentCompletion(env,job,messages,active){
       }
     }
   }
-  if(job.planning&&(last.transient||last.status>=500||[408,429].includes(last.status))){
+  if(job.planning&&failed.length<candidates.length&&(last.transient||last.status>=500||[408,429].includes(last.status))){
     last.unavailable=failed;
   }
   throw last;
