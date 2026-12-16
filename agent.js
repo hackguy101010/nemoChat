@@ -1,7 +1,7 @@
 import { nextRun, dueGoal, goalSpec, goalJob, pauseGoal, goalPrompt, finishRun } from './agent-goals.js';
 import { connectGoogle, connectionInfo, feeds, readFeed, connected } from './agent-feeds.js';
 import { catalog, keys, interactive, planTools, publicSources } from './agent-tools.js';
-import { readProjectChat, chatUnchanged } from './agent-project-chat.js';
+import { readProjectChat, chatUnchanged, isChatCheck, chatReceipt } from './agent-project-chat.js';
 import { validId } from './projects.js';
 import { articleUrl, readBrowserPage } from './browser-reader.js';
 import { search } from './task-model.js';
@@ -39,9 +39,9 @@ function cancel(s){
 async function snapshot(db,row,env){
   const {id,rev,state:s,unread}=row,j=s.job;
   const job=j?{key:j.key,stage:stage(j),goalId:j.goalId,kind:j.kind,step:j.step,limit:j.limit,goal:j.goal,next:j.next,running:j.running,
-    planning:!!j.planning,continuing:!!j.partial,live:live(s)?.key,claimed:!!j.claimed,
+    planning:!!j.planning,chatCheck:!!j.chatCheck,continuing:!!j.partial,live:live(s)?.key,claimed:!!j.claimed,
     target:j.actions?Object.values(j.actions.find(a=>a.key===pending(s))?.args||{}).filter(v=>v!==undefined&&v!=='').join(' · ').slice(0,6000):j.target,
-    plannedModel:j.planning?'MiniMax M3.1 Flash':selection(j).primary.name,pending:pending(s),tools:j.tools,due:j.due}:null;
+    plannedModel:j.chatCheck?'':j.planning?'MiniMax M3.1 Flash':selection(j).primary.name,pending:pending(s),tools:j.tools,due:j.due}:null;
   const goals=s.goals.map(({fingerprint,...g})=>g);
   return json({id,rev,catalog,goals,connections:connectionInfo(env,row),permissions:s.permissions,folderUntil:s.folderUntil||0,watch:s.watch,
     nextCheck:s.nextCheck,lastCheck:s.lastCheck,suggestion:s.suggestion,job,
@@ -207,7 +207,9 @@ export async function handleAgent(req,env){
         const ref=input.chatRef;
         if(ref&&(id==='personal'||!str(ref.id,40)||!ref.id||!Number.isSafeInteger(ref.ts)||ref.ts<0))return error();
         const chatRef=ref&&s.permissions.projectChats!=='block'?{id:ref.id,ts:ref.ts}:undefined;
-        enqueue(s,{kind:'work',planning:true,goal:text.trim(),tools:[],limit:1,chatRef},now);
+        const chatCheck=id!=='personal'&&isChatCheck(text);
+        if(chatCheck&&s.permissions.projectChats==='block')return error('Projektchats lesen ist für diesen Agenten gesperrt. Prüfe die Freigaben.',403);
+        enqueue(s,{kind:'work',planning:!chatCheck,chatCheck,goal:text.trim(),tools:chatCheck?['projectChats']:[],limit:1,chatRef},now);
         entry=['user',text.trim()];
         break;
       }
@@ -380,7 +382,8 @@ function incomplete(j,reason){
       const data=j.data[key];
       if(!data)continue;
       let text='';
-      if(['weather','traffic','map'].includes(key)&&!data.error)text=data.text;
+      if(key==='projectChats'&&!data.error)text=chatReceipt(data,!!j.chatRef);
+      else if(['weather','traffic','map'].includes(key)&&!data.error)text=data.text;
       else if(['search','wiki','price','browser','learn','deepwiki','cloudflare'].includes(key)){
         text=data.sources?.filter(s=>typeof s.url==='string'&&s.url.startsWith('https://'))
           .slice(0,4).map(s=>String(s.title||'Quelle').slice(0,150)+'\n'+s.url.slice(0,450)).join('\n');
@@ -444,6 +447,14 @@ async function advance(env,row,now){
   const active=async()=>!!await db.prepare('SELECT 1 FROM agent_spaces WHERE id=? AND rev=?').bind(row.id,row.rev).first();
   let entry,readingHistory=false;
   try{
+    if(j.chatCheck){
+      // Use the ordinary server-side permissions and project filter. Keep only the receipt.
+      const {projectChats}=await sources(env,row,active,now);
+      const changed=j.chatVersion&&!await chatUnchanged(db,row.id,j.chatVersion);
+      const receipt=changed?'Der Projektchat hat sich geändert. Bitte prüfe ihn erneut.':chatReceipt(projectChats,!!j.chatRef);
+      s.job=null;
+      return save(db,row,{notify:true,entry:['notice',receipt,null,null,{tools:j.tools}]});
+    }
     if(!env.NVIDIA_API_KEY)throw new AgentModelError({name:'NVIDIA'},'In Cloudflare fehlt der NVIDIA-Zugang.');
     if(j.planning){
       await planTools(env,row,active);

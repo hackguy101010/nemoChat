@@ -1,5 +1,5 @@
 import { feeds } from './agent-feeds.js';
-import { agentCompletion } from './agent-model.js';
+import { agentCompletion, AgentModelError } from './agent-model.js';
 import { createChatTools } from './shared-tools.js';
 import { cleanProductText, productProblem } from './browser-reader.js';
 import { toolRoutes } from './tool-routes.js';
@@ -133,13 +133,19 @@ export async function planTools(env,row,active){
 Wähle nur notwendige Werkzeuge, höchstens fünf, jedes einmal. Niemals für verneinte oder nur erklärte Aktionen. Alle Parameter gehen an die jeweiligen Dienste. Keine Geheimnisse, privaten Inhalte oder Kontodaten in öffentlichen Suchanfragen. Keine URLs erfinden. Verwende nur Schlüssel aus der folgenden Liste:
 `+possible.map(k=>k+' = '+catalog[k][0]).join('\n')+`
 search, wiki, price, learn, cloudflare, deepwiki brauchen query. map, traffic und weather brauchen place und optional to, day (0 bis 6 ab heute), hour (0 bis 23). Beispiel für zwei Orte: {"tool":"map","place":"Bonn","to":"Köln"}. Jeder Eintrag ist ein flaches Objekt. mapView nur für die bestehende letzte Karte mit action aus ${views.join(', ')}. image braucht prompt. team braucht parts als Liste von bis zu drei kurzen Teilaufträgen. python braucht ausführbaren Python-Code in code ohne Netzwerk, Datei- oder Systemzugriff. ssh braucht action aus `+readonly.join(', ')+`. gmail optional query wörtlich aus dem Auftrag. calendar optional from und to als Datum YYYY-MM-DD. browser liest direkte Artikel-Links. cloud für interaktive Navigation. memory für gespeicherte Erinnerungen aus normalen Chats, files für frühere Dateianhänge aus Chats. memory, files, github, folder, drive, project, cloud und browser brauchen keine Parameter. Projektkontext nur bei Projektbezug. projectChats ohne Parameter liest frühere Nachrichten und daraus erzeugte Codedateien im Projektchat, auch für Rückfragen und Dateinamen wie Code-1.html. project allein enthält keine Codedateien aus Chatantworten. Nutze dafür weder memory noch files noch folder, sofern keine eigenen Notizen oder Dateien verlangt sind. Persönliche Dienste nur auf ausdrücklichen Wunsch. Kein Werkzeug darf selbst weitere Werkzeuge anfordern.`;
-  let result=tripPlan(j.goal);
+  let result=tripPlan(j.goal),outage;
   if(!result){
     const planner={...j,profile:'brief'};
-    const reply=await agentCompletion(env,planner,[{role:'system',content:system},{role:'user',content:JSON.stringify({goal:j.goal,planning:true})}],active);
-    result=reply.result;
-    j.plannedBy=reply.id;
-    if(planner.unavailable)j.unavailable=planner.unavailable;
+    try{
+      const reply=await agentCompletion(env,planner,[{role:'system',content:system},{role:'user',content:JSON.stringify({goal:j.goal,planning:true})}],active);
+      result=reply.result;
+      j.plannedBy=reply.id;
+      if(planner.unavailable)j.unavailable=planner.unavailable;
+    }catch(error){
+      if(!(error instanceof AgentModelError)||!error.unavailable||!possible.includes('projectChats'))throw error;
+      outage=error;
+      result={actions:[]};
+    }
   }
   const actions=[],tools=toolsFor(env);
   // A short follow-up contains no history when the planner sees it. Resolve
@@ -148,7 +154,7 @@ search, wiki, price, learn, cloudflare, deepwiki brauchen query. map, traffic un
   const continuation=/\b(?:jetzt|nun|inzwischen)\b.{0,70}\b(?:sehen|lesen|zugriff|siehst|liest|freigegeben)\b|^(?:bitte\s+)?(?:weiter|mach(?:e)? weiter|fortsetzen|arbeite weiter)\b/iu.test(j.goal);
   const existingCode=/(?:verbess\w*|überarbeite\w*|weiterentwick\w*|analysier\w*|prüf\w*|finde\w*|lies|siehst|zeig\w*|vorhanden\w*|bisherig\w*|bestehend\w*)/iu.test(j.goal)&&
     /\b(?:\w*code|codeblock|html|projekt|spiel|skript)\b/i.test(j.goal);
-  const excluded=/\b(?:ohne|kein\w*|nicht|ignoriere)\b.{0,45}\b(?:projekt[- ]?)?chat\w*|\b(?:projekt[- ]?)?chat\w*.{0,30}\bnicht (?:lesen|verwenden|benutzen|nutzen|einbeziehen)\b/iu.test(j.goal);
+  const excluded=/\b(?:ohne|kein\w*|nicht|ignoriere)\b.{0,45}\b(?:projekt[- ]?)?chat\w*|\b(?:projekt[- ]?)?chat\w*\s+(?:bitte\s+)?nicht\b|\b(?:projekt[- ]?)?chat\w*.{0,30}\bnicht (?:lesen|verwenden|benutzen|nutzen|einbeziehen)\b/iu.test(j.goal);
   const projectFiles=/\b(?:projekt[- ]?datei\w*|datei\w*\b.{0,60}\bprojekt|projekt\b.{0,60}\bdatei\w*)\b/iu.test(j.goal)&&
     !/\b(?:ohne|kein\w*|nicht|ignoriere)\b.{0,40}\b(?:projekt[- ]?)?datei/iu.test(j.goal);
   const localOrExternal=/\b(?:github|gitlab|drive|gmail|ordner|lokal\w*|anhänge|anhang|(?:allen|anderen|früheren) chats)\b|https?:\/\//iu.test(j.goal);
@@ -162,6 +168,11 @@ search, wiki, price, learn, cloudflare, deepwiki brauchen query. map, traffic un
   const chatWanted=row.id!=='personal'&&!excluded&&(refersToChat||!localOrExternal&&(
     continuation||existingCode||projectFiles||!createNew&&(fileRequest||followUp||
     j.chatRef&&/\b(?:datei\w*|code|spiel|html)\b/iu.test(j.goal)&&proposed.some(a=>['files','project','projectChats'].includes(a.tool)))));
+  if(outage){
+    // No guessed external actions or other sources when the planner is offline.
+    if(!chatWanted||localOrExternal||projectFiles)throw outage;
+    j.unavailable=outage.unavailable;
+  }
   if(possible.includes('projectChats')&&chatWanted)actions.push({key:'projectChats',args:{}});
   if(projectFiles&&possible.includes('project'))actions.push({key:'project',args:{}});
   for(const raw of proposed){

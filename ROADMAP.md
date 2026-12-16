@@ -32,7 +32,9 @@ Stand 16. Dezember 2026 · Diese Übersicht enthält geplante Erweiterungen und 
 
 - [x] **v29.2 · Sichtbare Zugangsdaten.** Nemo verdeckt eingeblendete Passwörter und SSH-Codes nach 30 Sekunden und beim Wechsel in einen anderen Tab. Nach einem Anmeldefehler ist das Eingabefeld wieder verdeckt. Sperrt sich der Passwortmanager, schließt sich auch eine offene Löschbestätigung.
 
-### Eigenständiger KI-Agent · v30.3
+### Eigenständiger KI-Agent · v30.4
+
+- [x] **Zugriff bei Modellstörungen · v30.4.** Kurze Zugriffsfragen direkt im Worker beantworten. Bei der Werkzeugwahl bis zu drei Modelle versuchen und bei Ausfällen für erkannte Projektchat-Aufträge die vorhandene Lesefreigabe prüfen.
 
 - [x] **Erzeugten Code im Projektchat finden · v30.3.** Die Dateiübersicht über das Ordnersymbol neben der Modellauswahl öffnen. Beim Wechsel zum Agenten das Projekt übernehmen und den gewählten Chat mit Freigabestatus anzeigen. Erzeugte Codedateien im Chat erkennen und bei Antworten mit Dateinamen belegen. [Anleitung](README.md#code-aus-einem-projektchat-verwenden--v303)
 

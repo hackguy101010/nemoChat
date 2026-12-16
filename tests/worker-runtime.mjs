@@ -274,6 +274,12 @@ export default {
           inputs.push(data);
           return Response.json({choices:[{message:{content:data.planning?'{"actions":[]}':'Quelle verarbeitet'}}]});
         };
+        await send('send',{text:'siehst du es jetzt?',tool:'auto'});
+        check((await current()).job?.pending==='projectChats','Visibility check needs consent');
+        await send('approve',{tool:'projectChats',scope:'once'});
+        await send('advance');
+        const receipt=(await current()).entries.at(-1);
+        check(!inputs.length&&receipt.kind==='notice'&&receipt.body.includes('gelesen')&&!/AlphaText|BetaText|GlobalText/.test(receipt.body),'Incorrect visibility receipt');
         await send('send',{text:'Jetzt solltest du es sehen',tool:'auto'});
         await send('advance');
         check((await current()).job?.pending==='projectChats','Missing separate chat grant');

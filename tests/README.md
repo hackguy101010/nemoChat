@@ -138,3 +138,7 @@ Die Chromium-Prüfung simuliert drei Modellantwortteile für ein GNOME-Projekt m
 ## Dateien in Chat und Projekt · v30.2
 
 Mit `node --test --test-name-pattern='Chat and project files|Chat files ' tests/browser.test.mjs` prüft Chromium beide Dateigruppen, lange HTML-Downloads, gleichnamige Ergebnisse, Projektgrenzen, die mobile Darstellung und das erneute Öffnen aus dem Browserspeicher. Ein Test hält die Modellantwort zurück, bis die Liste geöffnet ist, und prüft dann die Aktualisierung.
+
+## Projektchat bei Modellstörungen · v30.4
+
+`node --test --test-name-pattern='Agent checks project|Agent checks only|Agent can switch|Agent recovers project|Agent uses the project grant|Routing runs' tests/browser.test.mjs` prüft die Zugriffsfrage ohne Modell, die Freigabe, die Projektauswahl, den dritten Planungsversuch, Zeitüberschreitungen, HTTP 403 und HTTP 503. Modellanfragen sind simuliert.

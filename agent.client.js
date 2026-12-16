@@ -150,7 +150,9 @@
     $('permission').hidden=!k;
     if(k){
       $('permission-title').textContent=labels[k]+' freigeben?';
-      $('permission-detail').textContent=details[k]+(j.goalId?'\nDauerauftrag · '+j.goal:'')+(j.target?'\n'+j.target:'')+'\nErgebnisse gehen über Cloudflare an NVIDIA.';
+      $('permission-detail').textContent=j.chatCheck?
+        'Nemo prüft den ausgewählten oder zuletzt synchronisierten Projektchat auf Cloudflare und zeigt Chattitel und erkannte Codedateien an. Diese Prüfung braucht kein KI-Modell. Bei späteren KI-Aufträgen können freigegebene Auszüge an NVIDIA gehen.':
+        details[k]+(j.goalId?'\nDauerauftrag · '+j.goal:'')+(j.target?'\n'+j.target:'')+'\nErgebnisse gehen über Cloudflare an NVIDIA.';
       if(newGrant)$('permission-detail').scrollTop=0;
     }
     $('proposal').hidden=!state.suggestion;

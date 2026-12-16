@@ -80,6 +80,9 @@ export async function agentCompletion(env,job,messages,active){
   const coding=work&&preferred===profiles.code;
   if(autoTools&&!coding&&!attempts.includes(profiles.brief)&&!job.unavailable?.includes(profiles.brief.id))attempts.push(profiles.brief);
   const failed=[];
+  // A busy planner used to end the job before the source permissions were checked.
+  // Three attempts at most, within the original 80 s planning budget.
+  if(job.planning&&!attempts.includes(profiles.analyse))attempts.push(profiles.analyse);
   let last;
   for(const model of attempts){
     if(!await active())throw Error('Auftrag beendet');
@@ -88,7 +91,7 @@ export async function agentCompletion(env,job,messages,active){
     if(model===profiles.code)body.reasoning_effort='medium';
     // Keep requests below the client deadline. Automatic tool collection
     // has its own checkpoint and does not consume this budget.
-    const signal=AbortSignal.timeout(job.planning?40000:autoTools&&!coding?Math.floor(100000/attempts.length):80000);
+    const signal=AbortSignal.timeout(job.planning?Math.floor(80000/attempts.length):autoTools&&!coding?Math.floor(100000/attempts.length):80000);
     last=new AgentModelError(model,'Das Modell hat kein lesbares Ergebnis geliefert.');
     failed.push(model.id);
     try{
@@ -144,9 +147,17 @@ export async function agentCompletion(env,job,messages,active){
       }
     }catch(error){
       if(error instanceof AgentModelError)throw error;
-      if(signal.aborted||['TimeoutError','AbortError'].includes(error.name))last=new AgentModelError(model,'Zeitlimit für die Modellantwort erreicht.');
-      else if(error.name!=='SyntaxError')last=new AgentModelError(model,'Verbindung zum Modelldienst fehlgeschlagen.');
+      if(signal.aborted||['TimeoutError','AbortError'].includes(error.name)){
+        last=new AgentModelError(model,'Zeitlimit für die Modellantwort erreicht.');
+        last.transient=true;
+      }else if(error.name!=='SyntaxError'){
+        last=new AgentModelError(model,'Verbindung zum Modelldienst fehlgeschlagen.');
+        last.transient=true;
+      }
     }
+  }
+  if(job.planning&&(last.transient||last.status>=500||[408,429].includes(last.status))){
+    last.unavailable=failed;
   }
   throw last;
 }

@@ -1,6 +1,6 @@
 # Offene Praxistests
 
-Stand v30.3 · 16. Dezember 2026
+Stand v30.4 · 16. Dezember 2026
 
 ## Chat- und Projektdateien · v30.2
 
@@ -41,6 +41,9 @@ Stand v30.3 · 16. Dezember 2026
 - [x] Die automatische Sperre nach fünf Minuten und die Einzelfreigabe im KI-Agenten lokal geprüft. Eine Testseite, die das Passwort im Klartext zurückgab, führte zum Abbruch vor der Modellanfrage.
 
 ## KI-Agent
+
+- [x] **Projektchat bei HTTP 503 · v30.4.** „Siehst du es jetzt?“ ohne ausgewählten Chat und ohne Modellaufruf im mobilen Browser geprüft. In der Worker-Laufzeit mit temporärer D1 die einmalige Freigabe geprüft. Mit simulierten Modellfehlern den Wechsel und das Lesen des freigegebenen Codes geprüft.
+- [ ] **Snake-Projekt live · v30.4.** „Siehst du es jetzt?“ senden. Chattitel und Dateinamen mit dem Ordner vergleichen. Anschließend den Agenten nach vorhandenen Funktionen im HTML-Code aus dem Projektchat fragen.
 
 - [x] **Erzeugter Code · v30.3.** Mit einem nachgestellten Snake-Projekt in Chromium geprüft, dass der Agent das Projekt übernimmt, noch ausstehende Nachrichten abgleicht und trotz falschem Vorschlag des simulierten Planungsmodells die HTML-Datei findet. Auf dem Handyformat zusätzlich das Ordnersymbol, einen Projektwechsel und die Ablehnung der Lesefreigabe geprüft.
 

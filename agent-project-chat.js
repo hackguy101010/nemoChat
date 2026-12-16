@@ -11,6 +11,28 @@ const eligible=`del=0 AND CASE WHEN json_valid(data) THEN
   json_extract(data,'$.projectId')=? AND json_type(data,'$.msgs')='array' END
   AND EXISTS(SELECT 1 FROM projects WHERE id=? AND archived=0)`;
 
+// Only standalone visibility questions. Mixed tasks need normal planning.
+export function isChatCheck(goal){
+  const text=goal.trim().toLowerCase().replace(/\s+/g,' ').replace(/[?!. ]+$/,'')
+    .replace(/^und /,'').replace(/\b(?:jetzt|nun|inzwischen)\b/g,'').replace(/ +/g,' ').trim();
+  return /^(?:siehst|findest|erkennst) du (?:es|ihn|den (?:html[- ]?)?code|den (?:projekt)?chat|die (?:html[- ]?)?datei)$/.test(text)||
+    /^kannst du (?:es|ihn|den code|den (?:projekt)?chat) (?:sehen|lesen)$/.test(text)||
+    /^hast du zugriff auf den (?:projekt)?chat$/.test(text);
+}
+
+// Rendered only as a plain status, never as Markdown or model-generated text.
+export function chatReceipt(chat,selected){
+  if(chat.error)return chat.error;
+  const source=selected?'Geöffneter Projektchat':'Zuletzt synchronisierter Projektchat';
+  const files=chat.files||[];
+  const names=files.slice(0,5).map(f=>f.name+(f.limited?' (gekürzt)':''));
+  return source+' „'+chat.title+'“ gelesen · '+chat.messages.length+
+    (chat.messages.length===1?' Beitrag':' Beiträge')+(chat.limited?' (Auszug gekürzt)':'')+'.\n'+
+    (names.length?'Erkannte Codedateien · '+names.join(', ')+(files.length>5?' …':''):
+      'Im Auszug wurde keine abgeschlossene Codedatei erkannt.')+
+    (selected?'':'\nFür einen bestimmten Chat öffne ihn zuerst und wechsle dann zum KI-Agenten.');
+}
+
 export async function readProjectChat(db,id,job){
   if(!validId(id))return {error:missing};
   if(!await db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='chats'").first())return {error:missing};

@@ -7657,8 +7657,8 @@ test('Session switches to passkey only, protects the last key and creates an iso
   assert.deepEqual(denied,[]);
 });
 
-async function chatProjectFixture(t){
-  const f=await agentFixture(t,d=>d.planning?{actions:[]}:{text:'Gelesen',done:true});
+async function chatProjectFixture(t,model=d=>d.planning?{actions:[]}:{text:'Gelesen',done:true}){
+  const f=await agentFixture(t,model);
   const id=await f.project('Codeprojekt','Fakten');
   const db=f.env.DB;
   await db.prepare('CREATE TABLE IF NOT EXISTS chats(id TEXT PRIMARY KEY,ts INTEGER,upd INTEGER,del INTEGER,data TEXT)').run();
@@ -7915,15 +7915,117 @@ test('Agent recognizes project file requests and short follow-ups but honors cha
   const f=await chatProjectFixture(t);
   await f.post(await f.current(),'settings',{permissions:{projectChats:'agent'},watch:0});
   for(const [text,expected] of [
-    ['Welche Dateien siehst du?',true],['Welche Dateien sind in meinem Projekt?',true],['Kannst du es jetzt sehen?',true],['immer noch',true],
+    ['Welche Dateien siehst du?',true],['Welche Dateien sind in meinem Projekt?',true],['Kannst du es jetzt sehen?',true],['Kannst du es jetzt sehen und verbessern?',true],['immer noch',true],
     ['Mach das Snake-Spiel besser',true],['Was steht in Code-1.html?',true],
     ['Erstelle snake.html',false],['Schreibe eine neue HTML-Datei.',false],
     ['Lies die snake.html in meinem lokalen Ordner',false],['Nutze keine Projektchats. Verbessere das Spiel.',false],['Wie spät ist es?',false]
   ]){
     const row=await f.send(await f.current(),text,{tool:'auto',chatRef:{id:'current',ts:5}});
-    await f.post(row,'advance');
+    if(row.job.planning)await f.post(row,'advance');
     const current=await f.current();
     assert.equal(current.job.tools.includes('projectChats'),expected,text);
     await f.post(current,'stop',{key:current.job.key});
   }
+});
+
+test('Agent checks project chat access in Chromium without a planner, a selected chat or a working model',async t=>{
+  const f=await chatProjectFixture(t,()=>new Response('busy',{status:503}));
+  await f.db.prepare("UPDATE chats SET del=1 WHERE id='newest'").run();
+  await f.post(await f.current(),'settings',{permissions:{projectChats:'agent'},watch:0});
+  const {page}=await openChat(t,true);
+  await f.route(page);
+  await page.goto(base+'/agent#'+f.id);
+  await page.locator('#chat-source').filter({hasText:'Zuletzt synchronisierter Chat'}).waitFor();
+  await page.fill('#text','siehst du es jetzt?');
+  await page.click('#send');
+  const notice=page.locator('article.notice');
+  await notice.waitFor();
+  assert.match(await notice.innerText(),/Zuletzt synchronisierter Projektchat „HTML-Spiel“ gelesen/);
+  assert.match(await notice.innerText(),/index\.html/);
+  assert.doesNotMatch(await notice.innerText(),/Privat|renderScene|503/);
+  assert.equal((await f.current()).job,null);
+  assert.equal(f.calls.length,0);
+});
+
+test('Agent checks only the requested project chat after approval and honors denial, stale selection and blocks',async t=>{
+  const f=await chatProjectFixture(t);
+  const check=(row,id='current')=>f.send(row,'Kannst du es jetzt sehen?',{tool:'auto',chatRef:{id,ts:5}});
+  const denied=await check(await f.current());
+  assert.equal(denied.job.pending,'projectChats');
+  await f.post(denied,'deny');
+  assert.doesNotMatch(JSON.stringify(await f.current()),/HTML-Spiel|renderScene/);
+  for(const id of ['current','other','missing']){
+    const row=await check(await f.current(),id);
+    assert.equal(row.job.pending,'projectChats');
+    await f.post(await f.post(row,'approve',{tool:'projectChats',scope:'once'}),'advance');
+    const entry=(await f.current()).entries.at(-1);
+    assert.match(entry.body,id==='current'?/Geöffneter Projektchat „HTML-Spiel“.*\n.*index\.html/:/Kein lesbarer/);
+    assert.doesNotMatch(entry.body,/Privat|renderScene|Zweiter Chat/);
+  }
+  const blocked=await f.post(await f.current(),'settings',{permissions:{projectChats:'block'},watch:0});
+  await f.send(blocked,'Siehst du es jetzt?',{tool:'auto'},403);
+  assert.equal(f.calls.length,0);
+});
+
+test('Agent can switch the planner after two 503s and does not repeat those models to answer',async t=>{
+  const f=await agentFixture(t,d=>f.calls.length<3?new Response('busy',{status:503}):
+    d.planning?{actions:[]}:{text:'Fertig',done:true});
+  await f.post(await f.send(await f.get(),'Was ist HTML?',{tool:'auto'}),'advance');
+  await f.post(await f.get(),'advance');
+  assert.equal((await f.get()).entries.at(-1).body,'Fertig');
+  assert.equal(new Set(f.models.slice(0,3)).size,3);
+  assert.ok(!f.models.slice(0,2).includes(f.models.at(-1)));
+});
+
+test('Agent recovers project code after a planner outage, checks grants and never guesses other tools',async t=>{
+  let allDown=false;
+  const f=await chatProjectFixture(t,d=>d.planning||allDown?new Response('private failure',{status:503}):{text:'Fertig'});
+  const send=async text=>{
+    await f.post(await f.send(await f.current(),text,{tool:'auto',chatRef:{id:'current',ts:5}}),'advance');
+    return f.current();
+  };
+  const pending=await send('Lies den Code aus dem Projektchat und nenne zwei Funktionen.');
+  assert.equal(pending.job.pending,'projectChats');
+  assert.equal(f.calls.length,3);
+  assert.doesNotMatch(JSON.stringify(f.calls),/renderScene|HTML-Spiel/);
+  const approved=await f.post(pending,'approve',{tool:'projectChats',scope:'agent'});
+  await f.post(approved,'advance');
+  await f.post(await f.current(),'advance');
+  assert.equal(f.calls.at(-1).context.sources.projectChats.messages[0].text,f.code);
+  assert.equal(new Set(f.models).size,4);
+  allDown=true;
+  const mixed=await send('Siehst du es jetzt? Verbessere das Spiel.');
+  await f.post(mixed,'advance');
+  await f.post(await f.current(),'advance');
+  const receipt=(await f.current()).entries.at(-1).body;
+  assert.match(receipt,/Antwort.*503/);
+  assert.match(receipt,/index\.html/);
+  assert.doesNotMatch(receipt,/renderScene|private failure/);
+  for(const text of ['Suche nach Dresden','Lies snake.html auf GitHub','Lies den Projektchat nicht und verbessere das Spiel']){
+    const state=await send(text);
+    assert.equal(state.job,null);
+    assert.match(state.entries.at(-1).body,/Werkzeugwahl.*503/);
+  }
+  assert.deepEqual(f.queries,[]);
+});
+
+test('Agent uses the project grant on planner timeouts and never bypasses an authentication error',async t=>{
+  let busy=true;
+  const f=await chatProjectFixture(t,()=>{
+    if(busy)throw new DOMException('timeout','TimeoutError');
+    return new Response('no',{status:403});
+  });
+  const start=async()=>{
+    await f.post(await f.send(await f.current(),'Lies den Projektchat',{tool:'auto'}),'advance');
+    return f.current();
+  };
+  const pending=await start();
+  assert.equal(pending.job.pending,'projectChats');
+  await f.post(pending,'deny');
+  busy=false;
+  const blocked=await start();
+  assert.equal(blocked.job,null);
+  assert.match(blocked.entries.at(-1).body,/Werkzeugwahl.*403/);
+  assert.equal(f.calls.length,4);
+  assert.doesNotMatch(JSON.stringify(f.calls),/renderScene|HTML-Spiel/);
 });
