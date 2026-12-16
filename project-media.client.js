@@ -222,33 +222,6 @@ function collectPythonFiles(message,key,result){
   for(const [i,html] of (result.html||[]).entries())add('HTML-Ausgabe '+(i+1)+'.html',new Blob([html],{type:'text/html'}),true);
   if(outputs.length||!result.err)message.outputs=(message.outputs||[]).filter(f=>f.key!==key).concat(outputs);
 }
-const codeExtensions=new Map(Object.entries({
-  javascript:'js',typescript:'ts',python:'py',rust:'rs',ruby:'rb',csharp:'cs','c#':'cs','c++':'cpp',
-  markdown:'md',bash:'sh',shell:'sh',powershell:'ps1',text:'txt',plaintext:'txt',htm:'html',
-  ...Object.fromEntries('js jsx ts tsx mjs py rb rs html svg css scss php vue svelte java kt swift go c cpp h cs sh ps1 sql json xml yaml yml toml ini md txt csv tsv diff lua r dart'.split(' ').map(ext=>[ext,ext]))
-}));
-function* generatedCodeFiles(content){
-  // Read only finished blocks. A longer outer fence may contain literal shorter ones.
-  const filename=value=>value.match(/(?:^|[\s="`'*])([\p{L}\d_-][\p{L}\d_.-]{0,119}\.([a-z0-9]{1,10}))[`'"*:]*$/iu);
-  let number=0,opening=null;
-  for(const line of content.matchAll(/^[ \t]*(`{3,}|~{3,})([^\r\n]*)\r?$/gm)){
-    if(!opening){opening=line;continue}
-    if(line[1][0]!==opening[1][0]||line[1].length<opening[1].length||line[2].trim())continue;
-    const start=opening;opening=null;
-    const code=content.slice(start.index+start[0].length+1,line.index);
-    if(!code.trim())continue;
-    const info=start[2].trim(),language=info.split(/\s/)[0].toLowerCase();
-    const before=content.slice(Math.max(0,start.index-200),start.index).trimEnd().split('\n').at(-1);
-    const file=filename(info)||filename(before);
-    const inferred=/^\s*<(!doctype html|html\b)/i.test(code)?'html':/^\s*<svg\b/i.test(code)?'svg':'txt';
-    const ext=codeExtensions.get(language)||codeExtensions.get(file?.[2].toLowerCase())||inferred;
-    number++;
-    const name=file&&codeExtensions.get(file[2].toLowerCase())===ext?file[1]:'Code-'+number+'.'+ext;
-    yield {name,code,type:ext==='svg'?'image/svg+xml':ext==='html'?'text/html':'text/plain'};
-  }
-  if(!number&&/^\s*(?:<!doctype html[^>]*>\s*)?<html\b[\s\S]*<\/html>\s*$/i.test(content))
-    yield {name:'index.html',code:content,type:'text/html'};
-}
 function chatProjectFiles(project,allChats=false,chat=null){
   const entries=[],seen=new Set();
   const sources=chat?[chat]:chats.filter(c=>allChats||c.projectId===project).sort((a,b)=>(b.activity??b.ts)-(a.activity??a.ts));
@@ -274,7 +247,7 @@ function chatProjectFiles(project,allChats=false,chat=null){
       }
       if(m.role!=='assistant')continue;
       if(!allChats){
-        for(const {name,code,type} of generatedCodeFiles(split(m).c))
+        for(const {name,code,type} of NemoTools.generatedCodeFiles(split(m).c))
           add(name,type,new Blob([code],{type}),null,null,'Codeblock');
         continue;
       }

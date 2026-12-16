@@ -4,7 +4,7 @@ Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) e
 
 ## Dateien im Chat und Projekt · v30.2
 
-Öffne oben im Chat **Dateien** (auf schmalen Bildschirmen die Büroklammer). **Meine Dateien** zeigt deine Anhänge. Unter **Von der KI erstellt** findest du generierte Bilder, Python-Ausgaben wie Tabellen und Diagramme sowie abgeschlossene Codeblöcke aus Antworten. Klicke auf einen Eintrag, um die Vorschau zu öffnen und die verfügbare Datei herunterzuladen. Ohne Dateinamen erhält ein Codeblock einen Namen wie `Code-1.html`.
+Öffne das **Ordnersymbol** direkt links neben der Modellauswahl. **Meine Dateien** zeigt deine Anhänge. Unter **Von der KI erstellt** findest du generierte Bilder, Python-Ausgaben wie Tabellen und Diagramme sowie abgeschlossene Codeblöcke aus Antworten. Klicke auf einen Eintrag, um die Vorschau zu öffnen und die verfügbare Datei herunterzuladen. Ohne Dateinamen erhält ein Codeblock einen Namen wie `Code-1.html`.
 
 Über **Alle Projektdateien** oder den Projektnamen gelangst du zur Übersicht aller zugehörigen Chats. Dort stehen direkt im Projekt hochgeladene Dateien ebenfalls unter **Meine Dateien**. Chatname und Nachrichtennummer helfen bei gleichnamigen Ergebnissen. Die Übersicht berücksichtigt auch ältere gespeicherte Nachrichten.
 
@@ -50,13 +50,13 @@ Nur der ausgewählte Zugang geht bei der Anmeldung über Cloudflare an die Websi
 3. Serveraufträge laufen nach der Freigabe auch bei geschlossenem Tab weiter. Bei einer offenen Rückfrage wartet der Agent. Unter **Stopp** beendest du die weitere Arbeit. Pro Bereich läuft ein Auftrag gleichzeitig.
 4. Über **Freigaben → Im Hintergrund prüfen** kannst du stündliche, sechsstündliche oder tägliche Prüfungen aktivieren. Voreinstellung ist **Aus**. Mit **Jetzt prüfen** testest du es einmal. Bei einer offenen Aufgabe bietet Nemo einen Entwurf an. Prüfe ihn vor dem Senden. Neue Ergebnisse und wartende Rückfragen erkennst du an **Neu** in der Seitenleiste.
 
-### Code aus einem Projektchat verwenden · v30.1
+### Code aus einem Projektchat verwenden · v30.3
 
-1. Öffne den normalen Chat mit dem Code. Warte, bis der Abgleich bestätigt ist. Wechsle zum **KI-Agenten** und wähle dasselbe Projekt.
+1. Öffne den normalen Chat mit dem Code. Wechsle zum **KI-Agenten**. Nemo wählt automatisch das zugehörige Projekt. Über der Eingabe siehst du die Freigabe und den Chattitel. Beim Senden wartet Nemo bei ausstehenden Änderungen auf den Chatabgleich.
 2. Schreibe zum Beispiel „Lies den HTML-Code aus dem geöffneten Projektchat und prüfe ihn auf Fehler.“ Der Agent fragt nach **Projektchats lesen**. Du kannst einmal erlauben oder unter **Freigaben** für diesen Agenten freigeben. Die bisherigen Rechte **Projektkontext**, **Chat-Erinnerungen** und **Dateien anderer Chats** bleiben unverändert.
-3. Am Ergebnis erkennst du den Chattitel, die Zahl der gelesenen Beiträge und gegebenenfalls den Hinweis **gekürzt**. Falls kein Chat dieses Projekts geöffnet ist, verwendet Nemo den zuletzt aktualisierten synchronisierten Chat im Projekt. Fehlt der ausgewählte Chat auf dem Server, prüfe den Abgleich über die Uhrzeit neben der Version.
+3. Am Ergebnis erkennst du den Chattitel, die Zahl der gelesenen Beiträge, bis zu drei erkannte Dateinamen und gegebenenfalls den Hinweis **gekürzt**. Falls kein Chat dieses Projekts geöffnet ist, verwendet Nemo den zuletzt aktualisierten synchronisierten Chat im Projekt. Fehlt der ausgewählte Chat auf dem Server, prüfe den Abgleich über die Uhrzeit neben der Version.
 
-Die Freigabe gilt unabhängig vom Schalter für Auszüge in normalen Projektchats. Sie erlaubt bis zu 24 sichtbare Textbeiträge mit zusammen höchstens 64.000 Zeichen pro Auftrag. Der jüngste erkannte Codeblock hat Vorrang. Bei sehr langem Code bleiben Anfang und Ende mit einer markierten Lücke erhalten. Der Auszug wird über Cloudflare an NVIDIA übertragen. Anhänge, Werkzeugprotokolle und Denkprozesse gehören nicht dazu. Ergebnisse und Arbeitsnotizen können Inhalte daraus enthalten.
+Die Freigabe gilt unabhängig vom Schalter für Auszüge in normalen Projektchats. Sie erlaubt bis zu 24 sichtbare Textbeiträge mit zusammen höchstens 64.000 Zeichen pro Auftrag. Nenne am besten den Dateinamen aus dem Ordner. Nemo bevorzugt Beiträge, die den Dateinamen im Text enthalten, und bei Fragen zu HTML oder einem Spiel auch HTML-Seiten. Bei sehr langem Code bleiben Anfang und Ende mit einer markierten Lücke erhalten. Der Auszug wird über Cloudflare an NVIDIA übertragen. Anhänge, Werkzeugprotokolle und Denkprozesse gehören nicht dazu. Ergebnisse und Arbeitsnotizen können Inhalte daraus enthalten.
 
 Für ein dauerhaftes Ziel kannst du **Projektchats lesen** als eigene Quelle hinzufügen. Jeder Lauf liest den zuletzt aktualisierten synchronisierten Projektchat. Die regelmäßige Prüfung auf Hilfsangebote erhält dadurch keinen Zugriff auf Chattexte.
 

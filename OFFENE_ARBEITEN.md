@@ -1,6 +1,6 @@
 # Offene Praxistests
 
-Stand v30.2 · 16. Dezember 2026
+Stand v30.3 · 16. Dezember 2026
 
 ## Chat- und Projektdateien · v30.2
 
@@ -42,8 +42,10 @@ Stand v30.2 · 16. Dezember 2026
 
 ## KI-Agent
 
+- [x] **Erzeugter Code · v30.3.** Mit einem nachgestellten Snake-Projekt in Chromium geprüft, dass der Agent das Projekt übernimmt, noch ausstehende Nachrichten abgleicht und trotz falschem Vorschlag des simulierten Planungsmodells die HTML-Datei findet. Auf dem Handyformat zusätzlich das Ordnersymbol, einen Projektwechsel und die Ablehnung der Lesefreigabe geprüft.
+
 - [x] **Projektchats lesen · v30.1.** In Chromium „Jetzt solltest du es sehen“ mit einem längeren HTML-Beitrag und einem neueren zweiten Chat geprüft. Getrennte Freigabe, vollständigen Code, Kürzung bei Überlänge, Projektsperre, veraltete Auswahl, Löschen nach dem Abruf und ein dauerhaftes Ziel geprüft. In workerd mit temporärer D1 geprüft, dass nur sichtbare Texte desselben Projekts an das simulierte Antwortmodell gehen.
-- [ ] **Projektchat live prüfen.** Synchronisierten Chat mit HTML-Code öffnen und im KI-Agenten dasselbe Projekt wählen. „Lies den Code aus dem Projektchat und nenne zwei vorhandene Funktionen.“ Einmal erlauben, Titel und Funktionsnamen vergleichen. Bei „Für Agenten“ danach „Jetzt solltest du es sehen“ prüfen. Kein Kopieren des Codes erforderlich.
+- [ ] **Projektchat live prüfen.** Im eigenen Snake-Projekt den Chat mit dem HTML-Code öffnen, über den Ordner den Dateinamen prüfen und zum KI-Agenten wechseln. Projekt, Chattitel und Freigabe prüfen. „Lies den Code aus dem Projektchat und nenne zwei vorhandene Funktionen.“ Einmal erlauben, Titel und Funktionsnamen vergleichen. Bei „Für Agenten“ danach „Jetzt solltest du es sehen“ prüfen. Kein Kopieren des Codes erforderlich.
 
 - [x] **v29.1 lokal geprüft.** Mit zehn früheren Beiträgen und vielen Suchbegriffen in `workerd` mit temporärer D1 den Abbruch vor der Modellantwort reproduziert. Nach der Korrektur treffen Archivfund, Kartendaten und Antwort ein. Den Auftrag Dresden–Leipzig mit vier simulierten Diensten im bestehenden Projekt separat geprüft.
 - [x] Im Chromium-Test drei Teile einer langen simulierten Codeantwort zu einer Antwort mit allen drei GNOME-Dateien zusammengefügt. Stopp, begrenzte Fortsetzung und einmaligen Werkzeugabruf auch bei unterbrochenem JSON geprüft.

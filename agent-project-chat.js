@@ -1,6 +1,7 @@
 // Read only the owner's synced, visible text. The agent route is owner-only.
 // Never trust a browser-supplied chat ID without checking the project in D1.
 import { validId } from './projects.js';
+import { generatedCodeFiles } from './shared-tools.js';
 
 const budget=64000;
 const missing='Kein lesbarer Projektchat gefunden. Öffne den Chat im selben Projekt, synchronisiere ihn und versuche es erneut.';
@@ -21,8 +22,11 @@ export async function readProjectChat(db,id,job){
   if(!row)return {error:missing};
   if(ref&&row.ts<ref.ts)return {error:outdated};
 
-  // Filter before limiting. Reserve a place for the most recent code block
-  // even when a long discussion follows the code. No raw JSON leaves D1.
+  // Prefer a requested filename or a complete HTML page over newer snippets.
+  // Never send the browser's unsynced text as a substitute for an approved source.
+  const goal=job.goal.toLowerCase();
+  const named=goal.match(/[\p{L}\d_-][\p{L}\d_.-]{0,119}\.[a-z0-9]{1,10}\b/u)?.[0]||'';
+  const html=/\b(?:html?|spiel|webseite|website)\b/.test(goal);
   const {results}=await db.prepare(`WITH selected AS (
       SELECT data FROM chats WHERE `+eligible+` AND id=? AND ts=?
     ), messages AS (
@@ -30,21 +34,25 @@ export async function readProjectChat(db,id,job){
       FROM selected c,json_each(c.data,'$.msgs') m WHERE CASE WHEN m.type='object' THEN
         json_extract(m.value,'$.role') IN ('user','assistant')
         AND json_type(m.value,'$.content')='text'
-        AND json_extract(m.value,'$.err') IS NULL AND json_extract(m.value,'$.delivery') IS NULL
+        AND coalesce(json_extract(m.value,'$.err'),'')='' AND json_extract(m.value,'$.delivery') IS NULL
         AND NOT coalesce(json_extract(m.value,'$.gen'),0) END
     ), visible AS (
       SELECT pos,role,CASE WHEN instr(raw,'</think>')>0 THEN substr(raw,instr(raw,'</think>')+8) ELSE raw END AS body
       FROM messages
     ), ranked AS (
-      SELECT *,max(CASE WHEN instr(body,char(96,96,96))>0 OR instr(lower(body),'<html')>0 THEN pos END) OVER () codePos
+      SELECT *,CASE WHEN instr(body,char(96,96,96))>0 OR instr(body,'~~~')>0 OR instr(lower(body),'<html')>0 THEN
+        CASE WHEN ?<>'' AND instr(lower(body),?)>0 THEN 4
+             WHEN ? AND instr(lower(body),'<html')>0 THEN 3
+             WHEN role='assistant' THEN 2 ELSE 1 END ELSE 0 END AS priority
       FROM visible WHERE length(trim(body))>0 AND instr(lower(body),'<think>')=0
         AND ltrim(body) NOT LIKE 'data:image/%'
     )
     SELECT pos,role,length(body) total,substr(body,1,64000) body,
       CASE WHEN length(body)>64000 THEN substr(body,-16000) END tail
-    FROM ranked ORDER BY (pos=codePos) DESC,pos DESC LIMIT 25`).bind(id,id,row.id,row.ts).all();
+    FROM ranked ORDER BY (pos=(SELECT pos FROM ranked ORDER BY priority DESC,pos DESC LIMIT 1)) DESC,
+      pos DESC LIMIT 25`).bind(id,id,row.id,row.ts,named,named,Number(html)).all();
   if(!results.length)return {error:missing};
-  const messages=[];
+  const messages=[],files=[];
   let left=budget,limited=results.length>24;
   for(const item of results.slice(0,24)){
     if(left<160){limited=true;break}
@@ -55,12 +63,19 @@ export async function readProjectChat(db,id,job){
       text=text.slice(0,size-end-marker.length)+marker+(item.tail||text).slice(-end);
       limited=true;
     }
-    messages.push({pos:item.pos,role:item.role,text});
+    const message=item.pos+1;
+    if(item.role==='assistant'&&files.length<24){
+      for(const file of generatedCodeFiles(text)){
+        files.push({name:file.name,message,limited:item.total>size||item.body.length>size});
+        if(files.length===24)break;
+      }
+    }
+    messages.push({message,role:item.role,text});
     left-=text.length;
   }
   job.chatVersion={id:row.id,ts:row.ts};
   return {title:typeof row.title==='string'&&row.title||'Projektchat',limited,
-    messages:messages.sort((a,b)=>a.pos-b.pos).map(({role,text})=>({role,text}))};
+    files,messages:messages.sort((a,b)=>a.message-b.message)};
 }
 
 export async function chatUnchanged(db,id,version){

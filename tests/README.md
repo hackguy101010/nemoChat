@@ -131,6 +131,10 @@ Die Chromium-Prüfung simuliert drei Modellantwortteile für ein GNOME-Projekt m
 
 `node --test --test-name-pattern='Agent project chat|Routing runs' tests/browser.test.mjs` testet die Auswahl im Projekt, kurze Anschlussfragen, einen langen HTML-Beitrag, getrennte Freigaben, veraltete und gelöschte Chats, einen dauerhaften Auftrag und die Datenbankabfrage in der Worker-Laufzeit. Die Tests verwenden synthetische Chatdaten und simulierte Modellantworten.
 
+## Erzeugte Codedateien im KI-Agenten · v30.3
+
+`node --test --test-name-pattern='Agent uses the opened Snake|Agent recognizes project file' tests/browser.test.mjs` prüft das Ordnersymbol, den Projektwechsel, den Abgleich vor dem Senden und die Übergabe eines älteren HTML-Beitrags an das simulierte Antwortmodell. Auch kurze Rückfragen, lokale Dateien und der ausdrückliche Ausschluss von Projektchats sind abgedeckt.
+
 ## Dateien in Chat und Projekt · v30.2
 
 Mit `node --test --test-name-pattern='Chat and project files|Chat files ' tests/browser.test.mjs` prüft Chromium beide Dateigruppen, lange HTML-Downloads, gleichnamige Ergebnisse, Projektgrenzen, die mobile Darstellung und das erneute Öffnen aus dem Browserspeicher. Ein Test hält die Modellantwort zurück, bis die Liste geöffnet ist, und prüft dann die Aktualisierung.

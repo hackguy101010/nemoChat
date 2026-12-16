@@ -8,7 +8,8 @@
   const names={user:'Du',answer:'Nemo',step:'Zwischenergebnis',notice:'Status',suggestion:'Vorschlag'};
   const drafts=new Map();
   const stamp=t=>new Date(t).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'});
-  let space=/^#[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(location.hash)?location.hash.slice(1):'personal',state,writing=false,generation=0,busyRead=false,entries=[],more=false,lastPoll=0;
+  const validSpace=id=>typeof id==='string'&&/^(?:personal|[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})$/i.test(id);
+  let space=validSpace(location.hash.slice(1))?location.hash.slice(1):'personal',state,writing=false,generation=0,busyRead=false,entries=[],more=false,lastPoll=0;
   let preview=null,handles=[],pickerVersion=0,seenRev,dialogRev;
   const md=window.markdownit?.({html:false,linkify:false,typographer:false}).disable(['image','autolink']);
   function report(e){$('error').textContent=e?.message||''}
@@ -105,6 +106,15 @@
     seenRev=state.rev;
     void request('',{action:'seen',id:space,rev:seenRev}).then(()=>post('seen')).catch(()=>{seenRev=null});
   }
+  function showChatSource(){
+    const el=$('chat-source');
+    el.hidden=space==='personal'||!state;
+    if(el.hidden)return;
+    const chat=parent!==window&&parent.nemoAgentChatInfo?.(window,space);
+    const permission=state.permissions.projectChats;
+    const scope=permission==='block'?'gesperrt':permission==='ask'?'auf Nachfrage':'freigegeben';
+    el.textContent=el.title='Projektchat '+scope+' · '+(chat?.title||'Zuletzt synchronisierter Chat');
+  }
   function render(data,force=false){
     const log=$('scroll'),near=log.scrollHeight-log.scrollTop-log.clientHeight<110;
     const same=state?.id===data.id,last=entries.at(-1)?.seq;
@@ -119,7 +129,7 @@
     for(const [key,[name,detail]] of Object.entries(data.catalog)){
       labels[key]=name;details[key]=detail;
     }
-    onSpeechResult(state,data);state=data;goalStatus();
+    onSpeechResult(state,data);state=data;goalStatus();showChatSource();
     const j=state.job,k=j?.pending;
     syncTimeline(entries.filter(e=>!(e.kind==='suggestion'&&e===entries.at(-1)&&state.suggestion)));
     $('older').hidden=!more;
@@ -222,6 +232,9 @@
     writing=true;generation++;enable();report();
     let data;
     try{
+      if(action==='send'&&extra.tool==='auto'&&space!=='personal'&&state.permissions.projectChats!=='block'&&parent!==window){
+        extra.chatRef=await parent.nemoAgentChatRef?.(window,space);
+      }
       data=await request('',{action,id:space,rev,...extra});
       render(data,true);
     }catch(e){
@@ -237,7 +250,7 @@
     if(writing||space===id)return;
     stopVoice();$('presence').hidden=true;
     drafts.set(space,$('text').value);
-    space=id;generation++;state=null;entries=[];lastPoll=0;
+    space=id;generation++;state=null;entries=[];lastPoll=0;showChatSource();
     for(const d of document.querySelectorAll('dialog[open]'))d.close();
     $('text').value=drafts.get(id)||'';$('text').oninput();report();
     $('timeline').replaceChildren();
@@ -273,9 +286,7 @@
       editGoal();
       return;
     }
-    const chatRef=space!=='personal'&&state.permissions.projectChats!=='block'&&parent!==window?
-      parent.nemoAgentChatRef?.(window,space):undefined;
-    if(await mutate('send',{text,tool:'auto',chatRef})){
+    if(await mutate('send',{text,tool:'auto'})){
       readNext=readNext?.draft===text?{job:state.job.key}:null;
       if($('text').value===text)$('text').value='';
       $('text').oninput();
@@ -461,9 +472,9 @@
   window.addEventListener('message',e=>{
     if(e.origin!==location.origin||e.source!==parent)return;
     if(e.data==='agent-hidden'){stopVoice();return}
-    if(e.data?.agentSpace&&[...$('space').options].some(o=>o.value===e.data.agentSpace))changeSpace(e.data.agentSpace);
+    if(validSpace(e.data?.agentSpace))changeSpace(e.data.agentSpace);
     else if(e.data!=='agent-refresh')return;
-    void spaces();void refresh();
+    showChatSource();void spaces();void refresh();
   });
   document.addEventListener('visibilitychange',()=>{if(visible()){void spaces();void refresh()}});
   document.addEventListener('keydown',e=>{

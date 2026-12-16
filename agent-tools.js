@@ -132,7 +132,7 @@ export async function planTools(env,row,active){
 {"actions":[{"tool":"search","query":"Dresden"}],"limit":1}. Keine Aktionen nötig: actions ist []. limit ist 1 für eine Antwort, 3, 6 oder 12 für komplexe Aufgaben.
 Wähle nur notwendige Werkzeuge, höchstens fünf, jedes einmal. Niemals für verneinte oder nur erklärte Aktionen. Alle Parameter gehen an die jeweiligen Dienste. Keine Geheimnisse, privaten Inhalte oder Kontodaten in öffentlichen Suchanfragen. Keine URLs erfinden. Verwende nur Schlüssel aus der folgenden Liste:
 `+possible.map(k=>k+' = '+catalog[k][0]).join('\n')+`
-search, wiki, price, learn, cloudflare, deepwiki brauchen query. map, traffic und weather brauchen place und optional to, day (0 bis 6 ab heute), hour (0 bis 23). Beispiel für zwei Orte: {"tool":"map","place":"Bonn","to":"Köln"}. Jeder Eintrag ist ein flaches Objekt. mapView nur für die bestehende letzte Karte mit action aus ${views.join(', ')}. image braucht prompt. team braucht parts als Liste von bis zu drei kurzen Teilaufträgen. python braucht ausführbaren Python-Code in code ohne Netzwerk, Datei- oder Systemzugriff. ssh braucht action aus `+readonly.join(', ')+`. gmail optional query wörtlich aus dem Auftrag. calendar optional from und to als Datum YYYY-MM-DD. browser liest direkte Artikel-Links. cloud für interaktive Navigation. memory für gespeicherte Erinnerungen aus normalen Chats, files für frühere Dateianhänge aus Chats. memory, files, github, folder, drive, project, cloud und browser brauchen keine Parameter. Projektkontext nur bei Projektbezug. projectChats ohne Parameter liest frühere Nachrichten und Code im Projektchat, auch für Rückfragen. Nutze dafür weder memory noch files noch folder, sofern keine eigenen Notizen oder Dateien verlangt sind. Persönliche Dienste nur auf ausdrücklichen Wunsch. Kein Werkzeug darf selbst weitere Werkzeuge anfordern.`;
+search, wiki, price, learn, cloudflare, deepwiki brauchen query. map, traffic und weather brauchen place und optional to, day (0 bis 6 ab heute), hour (0 bis 23). Beispiel für zwei Orte: {"tool":"map","place":"Bonn","to":"Köln"}. Jeder Eintrag ist ein flaches Objekt. mapView nur für die bestehende letzte Karte mit action aus ${views.join(', ')}. image braucht prompt. team braucht parts als Liste von bis zu drei kurzen Teilaufträgen. python braucht ausführbaren Python-Code in code ohne Netzwerk, Datei- oder Systemzugriff. ssh braucht action aus `+readonly.join(', ')+`. gmail optional query wörtlich aus dem Auftrag. calendar optional from und to als Datum YYYY-MM-DD. browser liest direkte Artikel-Links. cloud für interaktive Navigation. memory für gespeicherte Erinnerungen aus normalen Chats, files für frühere Dateianhänge aus Chats. memory, files, github, folder, drive, project, cloud und browser brauchen keine Parameter. Projektkontext nur bei Projektbezug. projectChats ohne Parameter liest frühere Nachrichten und daraus erzeugte Codedateien im Projektchat, auch für Rückfragen und Dateinamen wie Code-1.html. project allein enthält keine Codedateien aus Chatantworten. Nutze dafür weder memory noch files noch folder, sofern keine eigenen Notizen oder Dateien verlangt sind. Persönliche Dienste nur auf ausdrücklichen Wunsch. Kein Werkzeug darf selbst weitere Werkzeuge anfordern.`;
   let result=tripPlan(j.goal);
   if(!result){
     const planner={...j,profile:'brief'};
@@ -149,11 +149,26 @@ search, wiki, price, learn, cloudflare, deepwiki brauchen query. map, traffic un
   const existingCode=/(?:verbess\w*|überarbeite\w*|weiterentwick\w*|analysier\w*|prüf\w*|finde\w*|lies|siehst|zeig\w*|vorhanden\w*|bisherig\w*|bestehend\w*)/iu.test(j.goal)&&
     /\b(?:\w*code|codeblock|html|projekt|spiel|skript)\b/i.test(j.goal);
   const excluded=/\b(?:ohne|kein\w*|nicht|ignoriere)\b.{0,45}\b(?:projekt[- ]?)?chat\w*|\b(?:projekt[- ]?)?chat\w*.{0,30}\bnicht (?:lesen|verwenden|benutzen|nutzen|einbeziehen)\b/iu.test(j.goal);
-  if(possible.includes('projectChats')&&!excluded&&(refersToChat||continuation||existingCode))
-    actions.push({key:'projectChats',args:{}});
-  for(const raw of proposals(result.actions)){
+  const projectFiles=/\b(?:projekt[- ]?datei\w*|datei\w*\b.{0,60}\bprojekt|projekt\b.{0,60}\bdatei\w*)\b/iu.test(j.goal)&&
+    !/\b(?:ohne|kein\w*|nicht|ignoriere)\b.{0,40}\b(?:projekt[- ]?)?datei/iu.test(j.goal);
+  const localOrExternal=/\b(?:github|gitlab|drive|gmail|ordner|lokal\w*|anhänge|anhang|(?:allen|anderen|früheren) chats)\b|https?:\/\//iu.test(j.goal);
+  const fileRequest=/\b[\p{L}\d_-][\p{L}\d_.-]{0,119}\.(?:html?|js|mjs|jsx|css|tsx?|py|svg|json|md|sql|cpp|rs|go|java|sh)\b|\b(?:quellcode|codeblock|html[- ]?datei|spielcode)\b/iu.test(j.goal);
+  const followUp=j.chatRef&&(/^(?:immer noch|und jetzt|nochmal|erneut versuchen|noch mal versuchen)[.!? ]*$/iu.test(j.goal)||
+    /\b(?:siehst|liest|findest|erkennst) du (?:es|ihn|sie|den code|die datei)\b|\b(?:mache?|entwickle|optimiere|erweiter\w*|bearbeite|ändere)\b.{0,60}\b(?:spiel|code|weiter|besser|datei)\b/iu.test(j.goal)||
+    /\b(?:welche|wo|zeige?|lies|siehst|findest|öffne|kannst)\b.{0,60}\bdatei(?:en)?\b/iu.test(j.goal));
+  const proposed=proposals(result.actions);
+  // Naming a new output file does not imply access to an existing conversation.
+  const createNew=/\b(?:erstelle?n?|erzeuge?n?|generiere?n?|programmiere?n?|schreibe?n?|baue?n?|neu(?:e[nrms]?)?)\b/iu.test(j.goal);
+  const chatWanted=row.id!=='personal'&&!excluded&&(refersToChat||!localOrExternal&&(
+    continuation||existingCode||projectFiles||!createNew&&(fileRequest||followUp||
+    j.chatRef&&/\b(?:datei\w*|code|spiel|html)\b/iu.test(j.goal)&&proposed.some(a=>['files','project','projectChats'].includes(a.tool)))));
+  if(possible.includes('projectChats')&&chatWanted)actions.push({key:'projectChats',args:{}});
+  if(projectFiles&&possible.includes('project'))actions.push({key:'project',args:{}});
+  for(const raw of proposed){
     const key=raw?.tool;
     if(key==='projectChats'&&excluded)continue;
+    // A project code block lives in the message, not in the optional global archive.
+    if(chatWanted&&!localOrExternal&&['files','folder'].includes(key))continue;
     if(!possible.includes(key)||actions.some(a=>a.key===key))continue;
     if(['mapView','map'].includes(key)&&actions.some(a=>['mapView','map'].includes(a.key)))continue;
     const args=parameters(key,raw,j.goal,tools);

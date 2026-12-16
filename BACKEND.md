@@ -129,11 +129,13 @@ Der Server prüft für den Auftrag alle benötigten Rechte vor dem ersten Zugrif
 
 Bei aktivierter Prüfung untersucht der Worker den Agentenkontext und gegebenenfalls freigegebene Projektinformationen. Gleicher Inhalt am selben UTC-Tag spart eine erneute automatische Modellanfrage. Ein Vorschlag pausiert weitere Prüfungen bis zur Bearbeitung. Ein Fehler bei einer Prüfung deaktiviert das Intervall. **Jetzt prüfen** erzwingt eine einzelne Prüfung. Prüfungen können weder die Websuche noch den Browser oder lokale Dateien anfordern.
 
-### Synchronisierter Projektchat · v30.1
+### Synchronisierter Projektchat · v30.3
 
-Die Elternseite übermittelt für Textaufträge bei übereinstimmendem Projekt die Kennung und den Zeitstempel des geöffneten Chats. Die Planung sieht nur den Auftrag und die erlaubten Werkzeugnamen. Bei Hinweisen auf einen Chat, vorhandenen Code oder eine kurze Fortsetzung kann der Worker die Quelle auch bei leerem Modellplan ergänzen. Der Standard ist „Nachfragen“. Eine Sperre gilt vor dem Datenbankzugriff. Ziele müssen die Quelle ausdrücklich enthalten.
+Beim Öffnen aus einem Projektchat übernimmt der Agent das Projekt, sofern kein anderer Bereich ausdrücklich verlinkt ist. Bei ausstehenden Änderungen wartet die Elternseite vor dem Senden auf den aktiven Abgleich und stößt bei Bedarf den regulären Abgleich an. Die Elternseite übermittelt für Textaufträge bei übereinstimmendem Projekt die Kennung und den Zeitstempel des geöffneten Chats. Die Planung sieht nur den Auftrag und die erlaubten Werkzeugnamen. Bei Hinweisen auf einen Chat, vorhandenen Code oder eine kurze Fortsetzung kann der Worker die Quelle auch bei leerem Modellplan ergänzen. Der Standard ist „Nachfragen“. Eine Sperre gilt vor dem Datenbankzugriff. Ziele müssen die Quelle ausdrücklich enthalten.
 
 `agent-project-chat.js` prüft im Eigentümerkonto die Projektzuordnung, den Archivstatus und die Löschmarkierung. Fehlt eine Kennung, wird genau ein Chat nach Aktualisierungszeit gewählt. Bei einer angegebenen, fehlenden oder veralteten Auswahl erfolgt kein Ersatz aus einem anderen Chat. Die Datenbank liefert ausschließlich sichtbaren Text aus Nutzer- und Assistentenbeiträgen. Pro Auftrag gehen höchstens 24 Beiträge und 64.000 Zeichen mit Titel und Kürzungshinweis an das Antwortmodell. Das Ergebnis des Abrufs wird im laufenden Auftrag zwischengespeichert. Vor der Antwort prüft der Worker Projektzuordnung und Änderungszeit erneut. Ein Wechsel der Freigaben beendet laufende Aufträge.
+
+Die Dateiübersicht und der Worker verwenden gemeinsam `generatedCodeFiles` aus `shared-tools.js`. Die Liste `projectChats.files` referenziert erkannte Codeblöcke über die Nachrichtennummer in `projectChats.messages`. Der Code wird nur einmal übertragen. Bei Anfragen nach erzeugtem Code kann die Werkzeugplanung den freigegebenen Projektchat auch dann auswählen, wenn das Modell nur die allgemeine Dateisuche vorgeschlagen hat.
 
 ### Automatische Werkzeugwahl · v28.1
 

@@ -515,7 +515,10 @@ for(const mobile of [false,true]){
     await page.click('#plans .plan');
     assert.equal(await page.inputValue('#context-source'),'all');
     await page.uncheck('#use-context');
+    // Closing the editor briefly exposes the previous list before refresh replaces it.
+    const previousPlan=await page.locator('#plans .plan').elementHandle();
     await save.click();
+    await page.waitForFunction(plan=>!plan.isConnected,previousPlan);
     await page.waitForSelector('#plans .plan');
     assert.equal(plans[0].contextSource,'none');
     assert.equal(plans[0].useAgents,true);
@@ -7748,6 +7751,7 @@ test('Agent project chat is an explicit goal source and clips very long code wit
   await f.post(approved,'advance');
   const data=f.calls.at(-1).context.sources.projectChats;
   assert.equal(data.limited,true);
+  assert.deepEqual(data.files,[{name:'index.html',message:1,limited:true}]);
   assert.match(data.messages[0].text,/^<html>.*gekürzt.*Ende<\/html>$/s);
   assert.ok(data.messages[0].text.length<=64000);
 });
@@ -7862,4 +7866,64 @@ test('Chat files update on reply completion and reopen from local chat storage',
   await page.waitForSelector('#preview-content pre');
   assert.equal(await page.textContent('#preview-content pre'),'Spielregeln');
   assert.equal(await page.getAttribute('#preview-download','download'),'Plan.txt');
+});
+
+test('Agent uses the opened Snake project, synchronizes edits and finds named generated code even when the planner asks for files',async t=>{
+  const f=await agentFixture(t,d=>d.planning?{actions:[{tool:'files'}]}:{text:'Auswertung',done:true});
+  const projectId=await f.project('Snake 3d','');
+  await f.post(await f.get(projectId),'settings',{permissions:{projectChats:'agent',files:'block'},watch:0});
+  const {page}=await openChat(t);
+  await f.route(page);
+  const cookie=cookies(await postAuth(worker,f.env,'login',{password:f.env.APP_PASSWORD}))[0];
+  await page.route(base+'/api/sync',async route=>{
+    const req=route.request();
+    const res=await worker.fetch(new Request(req.url(),{method:'POST',headers:{cookie,origin:base,'content-type':'application/json'},body:req.postData()}),f.env);
+    await route.fulfill({status:res.status,json:await res.json()});
+  });
+  const code='<html><script>function placeFoodMesh(){}\n'+'// Punkt\n'.repeat(3500)+'function updateComboDisplay(){}<\/script></html>';
+  await page.evaluate(({projectId,code})=>{
+    acceptProject({id:projectId,name:'Snake 3d',revision:1,facts:'',shareHistory:false});
+    const msgs=[{role:'user',content:'Mach ein Spiel',docs:[{name:'privat.txt',text:'Dateigeheimnis'}]},
+      {role:'assistant',content:'**snake.html**\n```html\n'+code+'\n```',reasoning:'Denkgeheimnis'},
+      ...Array.from({length:25},(_,i)=>({role:'user',content:'Hinweis '+i})),
+      {role:'assistant',content:'```js\nconsole.log(42);\n```'}];
+    chats.push({id:'game',ts:42,projectId,title:'Snake-Spiel in HTML programmieren',msgs});
+    switchChat('game');
+  },{projectId,code});
+  assert.equal(await page.getAttribute('#chat-files use','href'),'#ui-folder');
+  assert.equal(await page.getAttribute('#at use','href'),'#ui-clip');
+  await page.click('#chat-files');
+  assert.match(await page.innerText('#chat-ai-files'),/snake\.html/);
+  await page.click('#chat-library .sheet-x');
+  await page.click('#agent-open');
+  const frame=page.frameLocator('#agent-frame');
+  await frame.locator('#intro').waitFor();
+  assert.equal(await frame.locator('#space').inputValue(),projectId);
+  assert.match(await frame.locator('#chat-source').innerText(),/Snake-Spiel in HTML/);
+  await frame.locator('#text').fill('Kannst du snake.html sehen?');
+  await frame.locator('#send').click();
+  await frame.locator('article.answer').waitFor();
+  const result=f.calls.at(-1).context.sources.projectChats;
+  assert.ok(result.messages.some(m=>m.text.includes(code)));
+  assert.equal(result.files[0].name,'snake.html');
+  assert.match(await frame.locator('article.answer small').innerText(),/snake\.html/);
+  assert.doesNotMatch(JSON.stringify(f.calls[0]),/placeFoodMesh|Snake-Spiel in HTML/);
+  assert.doesNotMatch(JSON.stringify(f.calls),/Denkgeheimnis|Dateigeheimnis/);
+});
+
+test('Agent recognizes project file requests and short follow-ups but honors chat exclusions',async t=>{
+  const f=await chatProjectFixture(t);
+  await f.post(await f.current(),'settings',{permissions:{projectChats:'agent'},watch:0});
+  for(const [text,expected] of [
+    ['Welche Dateien siehst du?',true],['Welche Dateien sind in meinem Projekt?',true],['Kannst du es jetzt sehen?',true],['immer noch',true],
+    ['Mach das Snake-Spiel besser',true],['Was steht in Code-1.html?',true],
+    ['Erstelle snake.html',false],['Schreibe eine neue HTML-Datei.',false],
+    ['Lies die snake.html in meinem lokalen Ordner',false],['Nutze keine Projektchats. Verbessere das Spiel.',false],['Wie spät ist es?',false]
+  ]){
+    const row=await f.send(await f.current(),text,{tool:'auto',chatRef:{id:'current',ts:5}});
+    await f.post(row,'advance');
+    const current=await f.current();
+    assert.equal(current.job.tools.includes('projectChats'),expected,text);
+    await f.post(current,'stop',{key:current.job.key});
+  }
 });
