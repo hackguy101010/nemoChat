@@ -155,12 +155,47 @@
     const scope=permission==='block'?'gesperrt':permission==='ask'?'auf Nachfrage':'freigegeben';
     el.textContent=el.title='Projektchat '+scope+' · '+(chat?.title||'Zuletzt synchronisierter Chat');
   }
+  function bindDecision({id,rev,job:{key,pending}}){
+    // A click or keypress can straddle a refresh from another tab. Retire
+    // the old buttons so releasing the pointer cannot approve a different tool.
+    const old=$('permission').querySelector('.row'),row=old.cloneNode(true);
+    const focused=old.contains(document.activeElement);
+    old.replaceWith(row);
+    for(const button of row.querySelectorAll('button')){
+      button.onclick=()=>{
+        if(!row.isConnected||!visible()||space!==id||state?.rev!==rev||
+           state.job?.key!==key||state.job.pending!==pending)return;
+        const scope=button.dataset.scope;
+        if(scope)void mutate('approve',{scope,tool:pending},rev);
+        else void mutate('deny',{},rev);
+      };
+    }
+    if(focused)$('permission-title').focus({preventScroll:true});
+  }
+  function grantDetails(job){
+    const detail=$('permission-detail');
+    detail.textContent=job.chatCheck?
+      'Nemo prüft den ausgewählten oder zuletzt synchronisierten Projektchat auf Cloudflare und zeigt Chattitel und erkannte Codedateien an. Diese Prüfung braucht kein KI-Modell. Bei späteren KI-Aufträgen können freigegebene Auszüge an NVIDIA gehen.':
+      details[job.pending];
+    // Keep service arguments and user-provided titles outside the app's
+    // disclosure text. Make directional overrides visible in the preview.
+    for(const [label,value] of [['Dauerauftrag',job.goalId&&job.goal],['Angaben zum Aufruf',job.target]]){
+      if(!value)continue;
+      const box=document.createElement('span'),name=document.createElement('strong'),text=document.createElement('bdi');
+      box.className='grant-value';name.textContent=label;
+      text.textContent=value.replace(/[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,
+        c=>'[U+'+c.charCodeAt(0).toString(16).toUpperCase().padStart(4,'0')+']');
+      box.append(name,text);detail.append(box);
+    }
+    if(!job.chatCheck)detail.append((detail.childElementCount?'':'\n')+'Ergebnisse gehen über Cloudflare an NVIDIA.');
+    detail.tabIndex=detail.scrollHeight>detail.clientHeight?0:-1;
+  }
   function render(data,force=false){
     if(retryStep?.rev!==data.rev)retryStep=null;
     connected();
     const log=$('scroll'),near=log.scrollHeight-log.scrollTop-log.clientHeight<110;
     const same=state?.id===data.id,last=entries.at(-1)?.seq;
-    const newGrant=data.job?.pending&&(!same||state.job?.key!==data.job.key||state.job?.pending!==data.job.pending);
+    const newGrant=data.job?.pending&&(!same||state.rev!==data.rev||state.job?.key!==data.job.key||state.job?.pending!==data.job.pending);
     if(same&&entries.length&&data.entries.some(e=>e.seq===entries.at(-1)?.seq)){
       entries=[...entries.filter(e=>e.seq<data.entries[0].seq),...data.entries];
       more=more&&data.more;
@@ -193,10 +228,8 @@
     $('permission').hidden=!k;
     if(k){
       $('permission-title').textContent=labels[k]+' freigeben?';
-      $('permission-detail').textContent=j.chatCheck?
-        'Nemo prüft den ausgewählten oder zuletzt synchronisierten Projektchat auf Cloudflare und zeigt Chattitel und erkannte Codedateien an. Diese Prüfung braucht kein KI-Modell. Bei späteren KI-Aufträgen können freigegebene Auszüge an NVIDIA gehen.':
-        details[k]+(j.goalId?'\nDauerauftrag · '+j.goal:'')+(j.target?'\n'+j.target:'')+'\nErgebnisse gehen über Cloudflare an NVIDIA.';
-      if(newGrant)$('permission-detail').scrollTop=0;
+      grantDetails(j);
+      if(newGrant){$('permission-detail').scrollTop=0;bindDecision(data)}
     }
     $('proposal').hidden=!state.suggestion;
     $('suggestion-text').textContent=state.suggestion;
@@ -370,7 +403,6 @@
     $('text').oninput();$('text').focus();
   };
   $('check').onclick=()=>mutate('check');
-  $('deny').onclick=()=>mutate('deny');
   $('stop').onclick=()=>mutate('stop',{key:state.job.key});
   $('dismiss').onclick=()=>mutate('dismiss');
   $('adopt').onclick=()=>{
@@ -378,7 +410,6 @@
     $('text').value=state.suggestion;
     $('text').oninput();$('text').focus();
   };
-  for(const btn of document.querySelectorAll('[data-scope]'))btn.onclick=()=>mutate('approve',{scope:btn.dataset.scope,tool:state.job.pending});
   for(const btn of document.querySelectorAll('[data-close]'))btn.onclick=()=>btn.closest('dialog').close();
   $('settings').onclick=()=>{
     dialogRev=state.rev;
@@ -575,7 +606,9 @@
   });
   document.addEventListener('visibilitychange',()=>{if(visible()){void spaces();void refresh()}});
   document.addEventListener('keydown',e=>{
-    if(e.key==='Escape'&&!document.querySelector('dialog[open]')&&state?.job?.pending)$('deny').click();
+    if(e.key!=='Escape'||e.defaultPrevented||e.isComposing||e.repeat||
+       e.target?.matches?.('input,textarea,select,[contenteditable=true]'))return;
+    if(!document.querySelector('dialog[open]')&&state?.job?.pending)$('deny').click();
   });
   window.addEventListener('online',()=>{if(visible())void refresh()});
   setInterval(()=>{if(visible()&&Date.now()>=nextRead&&Date.now()-lastPoll>(state?.job?2500:25000))void refresh()},1000);

@@ -60,6 +60,8 @@ Nur der ausgewählte Zugang geht bei der Anmeldung über Cloudflare an die Websi
 
 ## KI-Agent · v29.1
 
+**Bestätigungen in mehreren Tabs · v30.15.** Wenn ein anderer Tab bereits die nächste Freigabe geöffnet hat, kann ein Klick auf eine veraltete Frage keine neue Freigabe erteilen. Beim Schreiben im Eingabefeld lehnt Escape keine Anfrage ab.
+
 **Freigaben auf kleinen Bildschirmen · v30.14.** Im Dialog „Freigaben“ siehst du oben den Bereich und unten die Schaltflächen zum Speichern oder Abbrechen. Im scrollbaren Teil findest du die einzelnen Funktionen und „Einsatz beenden“.
 
 **Projektchat beim Modellwechsel · v30.12.** Wenn du den Projektchat änderst, verschiebst oder löschst, stoppt der Agent auch vor einem weiteren Modellversuch innerhalb desselben Arbeitsschritts.

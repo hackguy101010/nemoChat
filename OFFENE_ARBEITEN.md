@@ -1,6 +1,10 @@
 # Offene Praxistests
 
-Stand v30.14 · 17. Dezember 2026
+Stand v30.15 · 17. Dezember 2026
+
+## Bestätigungen in mehreren Tabs · v30.15
+
+- [x] Fragewechsel mit verspätetem Klick, Escape bei Texteingabe, Richtungszeichen und HTML im Suchbegriff, mehrere Freigaben nacheinander und kleine Bildschirme in Chromium geprüft.
 
 ## Freigaben auf kleinen Bildschirmen · v30.14
 

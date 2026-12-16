@@ -6449,6 +6449,44 @@ test('Agent recovers dropped responses without repeating a completed step or lea
   assert.equal(await frame.locator('#error').textContent(),'');
 });
 
+test('Agent binds a decision to the displayed grant when another tab moves to the next tool',async t=>{
+  const f=await agentFixture(t,d=>d.planning?{actions:[{tool:'search',query:'Museen\u202e<button>Beispiel</button>'},{tool:'weather',place:'Berlin'}]}:{text:'Ergebnis'});
+  const task=await f.post(await f.get(),'send',{text:'Museen und Wetter in Berlin',tool:'auto'});
+  await f.post(task,'advance');
+  const first=await f.get();
+  assert.equal(first.job.pending,'search');
+  const {page}=await openChat(t,true);await f.route(page);
+  const actions=[];
+  await page.route(base+'/api/agent*',route=>{
+    if(route.request().method()==='POST')actions.push(route.request().postDataJSON().action);
+    return route.fallback();
+  });
+  await page.goto(base+'/agent');
+  await page.waitForSelector('#permission');
+  const old=await page.locator('[data-scope=always]').elementHandle();
+  assert.equal(await page.textContent('#permission-detail bdi'),'Museen[U+202E]<button>Beispiel</button>');
+  assert.equal(await page.locator('#permission-detail button').count(),0);
+  await old.focus();
+  await f.post(first,'approve',{tool:'search',scope:'once'});
+  await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+  await page.locator('#permission-title').filter({hasText:'Wetter'}).waitFor();
+  // The key or pointer action began while the previous question was visible.
+  await old.evaluate(el=>el.click());
+  await page.locator('#text').dispatchEvent('keydown',{key:'Escape',isComposing:true,bubbles:true});
+  await page.fill('#text','Noch nicht senden');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#text:enabled');
+  assert.ok(!actions.includes('approve')&&!actions.includes('deny'));
+  assert.equal((await f.get()).job?.pending,'weather');
+  assert.deepEqual(f.queries,[]);
+  await page.click('#deny');
+  await page.waitForSelector('#permission',{state:'hidden'});
+  const last=await f.get();
+  assert.equal(last.job,null);
+  assert.equal(last.permissions.weather,'ask');
+  assert.equal(await page.inputValue('#text'),'Noch nicht senden');
+});
+
 test('Agent groups each permission once with a single scroll area and keeps controls visible on small screens',async t=>{
   const f=await agentFixture(t);
   const id=await f.project('Test <Projekt> & Gerät','');

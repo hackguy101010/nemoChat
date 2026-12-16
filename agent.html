@@ -75,6 +75,9 @@ textarea,input[type=text]{width:100%;resize:vertical}
 #text{min-height:54px;max-height:24vh;border:none;resize:none;outline:none;padding:6px;font-size:16px}
 article img{max-width:100%;height:auto;border-radius:12px}
 #permission-detail{max-height:34dvh;overflow:auto;overflow-wrap:anywhere}
+.grant-value{display:block;background:var(--bg);border:1px solid var(--edge);border-radius:8px;margin:6px 0;padding:6px 10px}
+.grant-value strong{display:block;font-size:12px;color:var(--muted)}
+.grant-value bdi{white-space:pre-wrap;overflow-wrap:anywhere}
 #options[open]{padding:0;gap:0;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;width:min(620px,96vw)}
 #options>.between{padding:12px 18px;border-bottom:1px solid var(--edge)}
 #options>.actions{padding:10px 18px;border-top:1px solid var(--edge)}
@@ -205,8 +208,8 @@ dialog .actions{justify-content:flex-end}
   </section>
   <div id="timeline"></div>
   <div id="job" hidden></div>
-  <section id="permission" class="card" hidden>
-    <h3 id="permission-title"></h3><p id="permission-detail"></p>
+  <section id="permission" class="card" aria-labelledby="permission-title" aria-describedby="permission-detail" hidden>
+    <h3 id="permission-title" tabindex="-1" aria-live="polite"></h3><p id="permission-detail"></p>
     <div class="row"><button data-scope="once" class="primary">Einmal freigeben</button><button data-scope="agent">Für Agenten freigeben</button><button data-scope="always">Für immer freigeben</button><button id="deny">Ablehnen</button></div>
     <small>Einmal gilt für diesen Auftrag. Für Agenten gilt bis „Einsatz beenden“. Immer gilt bis zum Widerruf. Deine Wahl gilt für diese Funktion in diesem Bereich auf allen Geräten.</small>
   </section>
