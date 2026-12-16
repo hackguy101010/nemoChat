@@ -1,6 +1,10 @@
 # Offene Praxistests
 
-Stand v30.10 · 17. Dezember 2026
+Stand v30.11 · 17. Dezember 2026
+
+## Verbindungsabbrüche im KI-Agenten · v30.11
+
+- [x] Fehlende Serverantwort vor und nach dem Auftragsschritt, eine unterbrochene Statusabfrage und die Rückkehr ins Netz in Chromium simuliert. Nur ein Suchaufruf und eine Freigabe.
 
 ## Bereinigung des früheren Chat-Modus · v30.10
 

@@ -4,7 +4,7 @@
   const post=type=>{if(parent!==window)parent.postMessage('agent-'+type,location.origin)};
   const visible=()=>!document.hidden&&!window.frameElement?.hidden;
   const labels={},details={};
-  let activeInput,startedRev;
+  let activeInput,startedRev,retryStep,readFailures=0,nextRead=0;
   const names={user:'Du',answer:'Nemo',step:'Zwischenergebnis',notice:'Status',suggestion:'Vorschlag'};
   const drafts=new Map();
   const stamp=t=>new Date(t).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'});
@@ -17,9 +17,19 @@
     const res=await window.nemoFetch('/api/agent'+query,body?{
       method:'POST',headers:{'content-type':'application/json','x-nemo-agent':'1'},
       body:JSON.stringify(body),signal:AbortSignal.timeout(body.action==='advance'?185000:25000)
-    }:{cache:'no-store',signal:AbortSignal.timeout(20000)});
-    const result=await res.json();
-    if(!res.ok)throw Object.assign(Error(result.error||'Der Agent ist nicht erreichbar.'),{status:res.status});
+    }:{cache:'no-store',signal:AbortSignal.timeout(20000)}).catch(e=>{
+      if(e.name==='TimeoutError')throw Object.assign(Error('Zeitüberschreitung. Prüfe den aktuellen Stand im Verlauf.'),{status:408});
+      if(e instanceof TypeError)throw Object.assign(Error(e.message),{status:0});
+      throw e;
+    });
+    // Intermediaries can return a whole HTML error page instead of our JSON.
+    // Never show response fragments, parser errors or provider diagnostics.
+    const result=await res.json().catch(()=>null);
+    if(!res.ok||!result||typeof result!=='object'||Array.isArray(result)){
+      const message=res.status<500&&typeof result?.error==='string'?result.error:
+        res.ok?'Unvollständige Antwort vom Agenten.':'Der Agent ist gerade nicht erreichbar (HTTP '+res.status+').';
+      throw Object.assign(Error(message),{status:res.ok?502:res.status});
+    }
     return result;
   }
   async function spaces(){
@@ -29,7 +39,7 @@
       $('space').replaceChildren(...items.map(p=>new Option((data.unread.includes(p.id)&&p.id!==space?'● ':'')+p.name,p.id)));
       if(items.some(p=>p.id===space))$('space').value=space;
       else if(!writing)changeSpace('personal');
-    }catch(e){if(!state)report(e)}
+    }catch(e){if(!state&&!transient(e))report(e)}
   }
   function article(item){
     const el=document.createElement('article');
@@ -146,6 +156,8 @@
     el.textContent=el.title='Projektchat '+scope+' · '+(chat?.title||'Zuletzt synchronisierter Chat');
   }
   function render(data,force=false){
+    if(retryStep?.rev!==data.rev)retryStep=null;
+    connected();
     const log=$('scroll'),near=log.scrollHeight-log.scrollTop-log.clientHeight<110;
     const same=state?.id===data.id,last=entries.at(-1)?.seq;
     const newGrant=data.job?.pending&&(!same||state.job?.key!==data.job.key||state.job?.pending!==data.job.pending);
@@ -198,6 +210,15 @@
     }
     ack();
   }
+  function transient(e){
+    return e.status>=500||[0,408,429].includes(e.status);
+  }
+  function connected(){
+    readFailures=nextRead=0;
+    $('connection').textContent=retryStep?
+      (retryStep.count<=3?'Verbindung unterbrochen. Nemo prüft den letzten Schritt erneut.':
+        'Nemo wartet auf den Server. Dein Auftrag bleibt gespeichert.'):'';
+  }
   async function refresh(){
     if(busyRead||writing||!visible())return;
     busyRead=true;
@@ -206,11 +227,15 @@
       const data=await request('?space='+space+'&rev='+(state?.rev||''));
       if(gen!==generation)return;
       if(!data.unchanged)render(data);
-      else ack();
+      else {connected();ack()}
       if(state)void kick(state);
       lastPoll=Date.now();
     }catch(e){
-      if(gen===generation){report(e);if(e.status===404)void spaces()}
+      if(gen===generation){
+        nextRead=Date.now()+Math.min(30000,2000*2**Math.min(readFailures++,4));
+        if(transient(e))$('connection').textContent='Verbindung unterbrochen. Nemo ruft den aktuellen Stand automatisch ab.';
+        else {report(e);if(e.status===404)void spaces()}
+      }
     }finally{
       busyRead=false;
       if(gen!==generation&&!state)void refresh();
@@ -227,9 +252,20 @@
       return;
     }
     if(j.due===null||j.step&&!j.continuing&&j.due>Date.now())return;
+    if(retryStep?.rev===data.rev&&(retryStep.count>3||Date.now()<retryStep.after))return;
     startedRev=data.rev;
     try{await request('',{action:'advance',id:data.id,rev:data.rev})}
-    catch(e){if(e.status&&e.status!==409&&space===data.id)report(e)}
+    catch(e){
+      if(space!==data.id||state?.rev!==data.rev||startedRev!==data.rev)return;
+      if(transient(e)){
+        // Only retry a checkpoint after a fresh server read of the same
+        // revision. Never replay a send, approval or interactive input.
+        startedRev=null;
+        const count=(retryStep?.count||0)+1;
+        retryStep={rev:data.rev,count,after:Date.now()+2000*2**(count-1)};
+        connected();
+      }else if(e.status!==409)report(e);
+    }
     finally{void refresh()}
   }
   async function handleInput({job:j,id,rev}){
@@ -287,7 +323,7 @@
     if(writing||space===id)return;
     stopVoice();$('presence').hidden=true;
     drafts.set(space,$('text').value);
-    space=id;generation++;state=null;entries=[];lastPoll=0;showChatSource();
+    space=id;generation++;state=null;entries=[];lastPoll=0;retryStep=null;connected();showChatSource();
     for(const d of document.querySelectorAll('dialog[open]'))d.close();
     $('text').value=drafts.get(id)||'';$('text').oninput();report();
     $('timeline').replaceChildren();
@@ -517,7 +553,8 @@
   document.addEventListener('keydown',e=>{
     if(e.key==='Escape'&&!document.querySelector('dialog[open]')&&state?.job?.pending)$('deny').click();
   });
-  setInterval(()=>{if(visible()&&Date.now()-lastPoll>(state?.job?2500:25000))void refresh()},1000);
+  window.addEventListener('online',()=>{if(visible())void refresh()});
+  setInterval(()=>{if(visible()&&Date.now()>=nextRead&&Date.now()-lastPoll>(state?.job?2500:25000))void refresh()},1000);
   setInterval(()=>{if(visible())void spaces()},60000);
   enable();void spaces();void refresh();
 })();

@@ -6344,6 +6344,73 @@ test('Agent workspace fences concurrent claims and drops results after stop or r
   assert.equal(calls.length,2);
 });
 
+test('Agent checks the server revision after a failed advance and never resends the prompt or grant',async t=>{
+  const f=await agentFixture(t,d=>d.planning?{actions:[{tool:'search',query:'Dresden'}]}:{text:'Gefunden'});
+  const {page}=await openChat(t,true);
+  await f.route(page);
+  const actions=[];
+  let interrupted=false,checked=false;
+  await page.route(base+'/api/agent*',async route=>{
+    const req=route.request();
+    if(req.method()==='POST'){
+      const {action}=req.postDataJSON();
+      actions.push(action);
+      if(action==='advance'&&actions.includes('approve')&&!interrupted){
+        interrupted=true;
+        return route.fulfill({status:502,contentType:'text/html',body:'<p>private provider details</p>'});
+      }
+    }else if(interrupted&&req.url().includes('space=personal'))checked=true;
+    return route.fallback();
+  });
+  await page.click('#menu');await page.click('#agent-open');
+  const frame=page.frameLocator('#agent-frame');
+  await frame.locator('#intro').waitFor();
+  await frame.locator('#text').fill('Suche Dresden');
+  await frame.locator('#send').click();
+  await frame.locator('[data-scope=once]').click();
+  await frame.locator('#connection').waitFor();
+  await frame.locator('#text').fill('Entwurf');
+  assert.doesNotMatch(await frame.locator('body').innerText(),/private provider|Unexpected token/);
+  await frame.locator('article.answer').waitFor({timeout:11000});
+  assert.ok(checked);
+  assert.equal(await frame.locator('#connection').textContent(),'');
+  assert.equal(await frame.locator('#text').inputValue(),'Entwurf');
+  assert.equal(actions.filter(k=>k==='send').length,1);
+  assert.equal(actions.filter(k=>k==='approve').length,1);
+  assert.deepEqual(f.queries,['Dresden']);
+  assert.equal(f.calls.length,2);
+});
+
+test('Agent recovers dropped responses without repeating a completed step or leaking server errors',async t=>{
+  const f=await agentFixture(t);
+  const task=await f.send(await f.get(),'Frage');
+  const {page}=await openChat(t);
+  await f.route(page);
+  let attempts=0,broken=true;
+  await page.route(base+'/api/agent*',async route=>{
+    const req=route.request();
+    if(req.method()==='POST'&&req.postDataJSON().action==='advance'){
+      attempts++;
+      await f.post(task,'advance');
+      return route.abort();
+    }
+    if(req.method()==='GET'&&attempts&&broken&&req.url().includes('space=personal')){
+      broken=false;
+      return route.fulfill({status:503,body:'<html>private error</html>'});
+    }
+    return route.fallback();
+  });
+  await page.click('#agent-open');
+  const frame=page.frameLocator('#agent-frame');
+  await frame.locator('#connection').filter({hasText:'aktuellen Stand'}).waitFor();
+  await frame.locator('#text').evaluate(el=>el.ownerDocument.defaultView.dispatchEvent(new Event('online')));
+  await frame.locator('article.answer').waitFor();
+  assert.equal(attempts,1);
+  assert.equal(f.calls.length,1);
+  assert.equal(await frame.locator('#connection').textContent(),'');
+  assert.equal(await frame.locator('#error').textContent(),'');
+});
+
 test('Agent workspace in Chromium keeps the chat draft, checks grants, recalls notes and fits mobile',async t=>{
   const fixture=await agentFixture(t,data=>data.planning?{actions:[data.goal==='Stadt finden'?{tool:'search',query:'Dresden'}:{tool:'folder'}]}:
     data.goal.startsWith('Prüfe,')?{suggestion:'Formuliere die Einladung.'}:

@@ -92,7 +92,8 @@ dialog .actions{justify-content:flex-end}
 .preview{max-height:35vh;overflow:auto;font-size:14px}
 #permission p,#suggestion-text{white-space:pre-wrap}
 #error{max-height:15vh;overflow:auto;width:100%;font-size:14px}
-#error:empty{display:none}
+#error:empty,#connection:empty{display:none}
+#connection{width:100%;padding:5px 0;color:var(--ink);font-size:13px;overflow-wrap:anywhere}
 @media(max-width:620px){
   header{gap:6px;padding:8px 10px}header h1{font-size:16px}header button,header select{font-size:13px;padding:7px 9px}
   #space{flex:1;max-width:none}header .grow{display:none}header .row{width:100%}header .row button{flex:1}
@@ -175,6 +176,7 @@ dialog .actions{justify-content:flex-end}
   </section>
 </div></main>
 <footer class="wrap">
+  <div id="connection" role="status"></div>
   <div id="error" role="alert"></div>
   <div id="presence" hidden><span id="goals-note"></span><button id="review-goals">Ansehen</button></div>
   <small id="chat-source" hidden></small>

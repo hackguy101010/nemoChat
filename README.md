@@ -56,6 +56,8 @@ Nur der ausgewählte Zugang geht bei der Anmeldung über Cloudflare an die Websi
 
 ## KI-Agent · v29.1
 
+**Verbindungsabbrüche im KI-Agenten · v30.11.** Nach einem Verbindungsausfall prüft Nemo den gespeicherten Stand. Beim Wiederverbinden werden weder deine Eingabe noch deine Freigabe automatisch neu gesendet. Sobald die Verbindung wieder steht, verschwindet der Hinweis.
+
 **Bereinigung des früheren Chat-Modus · v30.10.** Nemo entfernt beim Öffnen einer angemeldeten Seite die alten Einstellungen und Freigaben des früheren Assistenten im jeweiligen Browserprofil und Konto. Chats, Agentendaten, Dateien und andere Einstellungen bleiben erhalten.
 
 Seit **v30.7** ist der KI-Agent der einzige eigenständige Modus für Aufträge. Den früheren Eintrag im Plus-Menü und den zugehörigen Einstellungsbereich gibt es nicht mehr. Die bisherigen Chats und die Freigaben des KI-Agenten bleiben erhalten. Die Werkzeuge des normalen Chats steuerst du weiter unter **Einstellungen → Tools**.
