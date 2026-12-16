@@ -1,6 +1,12 @@
 # Offene Praxistests
 
-Stand v29.10 · 16. Dezember 2026
+Stand v30.0 · 16. Dezember 2026
+
+## Konten und Passkeys · v30.0
+
+- [x] Eigentümerkonto und eingeladenes Konto in Chromium mit virtuellen Passkeys geprüft. Sperren, andere Passwortsitzungen beenden, letzten Passkey schützen und Passwort wieder zulassen funktionieren für das jeweils gewählte Konto.
+- [x] Paralleles Einlösen desselben Links, gesperrte Benutzernamen, Namenskonflikt, Ablauf, Widerruf und Rollenprüfung lokal getestet. Getrennte Chats, Projekte und Erinnerungen mit identischen Kennungen sowie Projektdateien und eigene Modellschlüssel im gebauten Worker mit temporärer D1-Datenbank geprüft.
+- [ ] Anmeldung und zweiten Passkey mit echten Geräten und voneinander getrennten Browserprofilen prüfen. Vor einem Wechsel der Domain oder der Worker-Secrets die Anmeldung für alle betroffenen Konten sicherstellen.
 
 ## Prüfungen bestehender Funktionen
 

@@ -2,6 +2,25 @@
 
 Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) enthält den aktuellen Stand, die Bedienung der einzelnen Funktionen und die nächsten Entwicklungsschritte. Die [Liste der offenen Praxistests](OFFENE_ARBEITEN.md) hält fest, was noch zu testen und weiterzuentwickeln ist.
 
+## Konten und Passkeys · v30.0
+
+Dein bisheriger Zugang heißt **Nemo**. Lass bei der Passwortanmeldung den Benutzernamen leer oder gib Nemo ein. Vorhandene Chats, Projekte und Passkeys gehören weiter zu diesem Konto. Wer bisher das App-Passwort oder einen seiner Passkeys genutzt hat, hatte denselben Zugang. Prüfe deshalb die registrierten Geräte, bevor du andere Personen einlädst.
+
+**Nur mit Passkey anmelden** wird empfohlen.
+
+1. Öffne **Einstellungen → Verbindung**. Innerhalb von fünf Minuten nach dem Anmelden kannst du unter **Passkey hinzufügen** dein Gerät registrieren.
+2. Prüfe die Anmeldung mit deinem Passkey. Richte möglichst einen zweiten Passkey auf einem unabhängigen Gerät ein. Wenn du alle Passkeys verlierst und das Passwort gesperrt hast, gibt es keine Wiederherstellung auf der Anmeldeseite.
+3. Wähle **Passwort sperren** und bestätige mit einem Passkey. Andere Passwortsitzungen dieses Kontos enden. Der letzte Passkey lässt sich bei gesperrtem Passwort nicht entfernen.
+4. Über **Passwort wieder zulassen** kannst du das bisherige Passwort per Passkey wieder aktivieren. Wenn du beide Anmeldearten behalten willst, lasse die Passwortanmeldung aktiv.
+
+**Weitere Personen einladen** kannst du als Eigentümer unter **Einstellungen → Verbindung → Einladungen**. Melde dich dafür bei Bedarf neu an. Klicke auf **Einladungslink erstellen** und kopiere den Link direkt. Wer ihn zuerst erfolgreich einlöst, kann ein Konto erstellen. Er verfällt nach 24 Stunden. Über **Widerrufen** machst du einen unbenutzten Link ungültig. Ein bereits erstelltes Konto bleibt bestehen.
+
+Für ein neues Konto brauchst du den vollständigen Link, einen eigenen Benutzernamen und ein Passwort mit 15 bis 256 Zeichen. Nach der Registrierung kannst du einen eigenen Passkey einrichten und das Passwort sperren. Es gibt keine öffentliche Registrierung.
+
+Eingeladene Personen haben eigene Chats, Projekte, Projektdateien, Erinnerungen, Modelle und Einstellungen. Sie nutzen die zentralen KI- und Recherchekontingente der Installation mit. SSH, Plugins, interaktive Cloud-Browser-Sitzungen, Freigabe und Hintergrundaufträge sowie KI-Agent und persönlicher Assistent bleiben beim Eigentümerkonto.
+
+**Auf gemeinsam genutzten Geräten** sollte jede Person ein eigenes Browserprofil verwenden. Nemo trennt die Daten in der Oberfläche und beim Serverabgleich. Das Abmelden löscht lokale Daten wie Chatkopien jedoch nicht aus dem Browserprofil.
+
 ## Passwortmanager · v29.0
 
 Öffne **Einstellungen → Tools → Passwortmanager**. Lege ein eigenes Masterpasswort mit mindestens zwölf Zeichen fest. Unter **Zugang hinzufügen** gibst du die genaue Website, etwa `https://konto.beispiel.de`, und den Nutzernamen ein. Du kannst dein Passwort eingeben oder eines erzeugen. Das Erzeugen ändert kein Passwort auf der Website. Mehrere Konten pro Website lassen sich durchsuchen, bearbeiten und löschen.
@@ -156,7 +175,7 @@ Nemo verdeckt eingeblendete Passwörter und SSH-Codes nach 30 Sekunden und beim 
 
 Seit v22.0 öffnet sich die Anmeldung vor Chat und Aufgaben. Melde dich auf der HTTPS-Adresse deiner Installation mit dem bisherigen App-Passwort an. Alte Tabs einmal neu laden. Die neue Seite entfernt das frühere Passwort aus den lokalen Einstellungen dieses Browsers. Für jedes weitere Gerät die Seite ebenfalls neu öffnen.
 
-Unter **Einstellungen → Verbindung → Passkey hinzufügen** kannst du innerhalb von fünf Minuten nach einer Anmeldung einen Passkey einrichten. Bestätige die Einrichtung auf deinem Gerät. Zum Ausprobieren **Abmelden → Mit Passkey anmelden** wählen. Das App-Passwort bleibt als Ersatz verfügbar. [Sitzungen, Daten und Schlüssel](ROADMAP.md#anmeldung-und-passkeys--v220)
+Unter **Einstellungen → Verbindung → Passkey hinzufügen** kannst du innerhalb von fünf Minuten nach einer Anmeldung einen Passkey einrichten. Bestätige die Einrichtung auf deinem Gerät. Zum Ausprobieren **Abmelden → Mit Passkey anmelden** wählen. Ob das Passwort als Ersatz verfügbar bleibt, bestimmst du unter [Konten und Passkeys](#konten-und-passkeys--v300). [Sitzungen, Daten und Schlüssel](ROADMAP.md#anmeldung-und-passkeys--v220)
 
 ## Langzeitgedächtnis und Dateien · v27.1
 

@@ -1,3 +1,13 @@
+// The server renders the signed-in account on private pages. Keep the existing
+// owner's keys intact, and give invited accounts independent browser storage.
+const nemoAccount=document.documentElement.dataset.account||'owner';
+const nemoMember=nemoAccount!=='owner';
+const nemoStorageName=key=>nemoMember?'nemo.'+nemoAccount+'.'+key:key;
+const nemoStorage={
+  getItem:key=>localStorage.getItem(nemoStorageName(key)),
+  setItem:(key,value)=>localStorage.setItem(nemoStorageName(key),value),
+  removeItem:key=>localStorage.removeItem(nemoStorageName(key))
+};
 // Set the page colors before the first paint, including login and standalone tasks.
 const nemoTheme=(()=>{
   const system=matchMedia('(prefers-color-scheme: dark)');
@@ -12,7 +22,7 @@ const nemoTheme=(()=>{
     mode=value==='light'||value==='dark'?value:'system';
     paint();
   }
-  try{mode=JSON.parse(localStorage.getItem('nc.cfg'))?.theme}catch{}
+  try{mode=JSON.parse(nemoStorage.getItem('nc.cfg'))?.theme}catch{}
   apply(mode);
   system.addEventListener('change',paint);
   document.addEventListener('DOMContentLoaded',paint);
@@ -22,25 +32,28 @@ const nemoTheme=(()=>{
 (() => {
   // Runs before the chat or planner reads the old configuration.
   try{
-    const cfg=JSON.parse(localStorage.getItem('nc.cfg'));
+    const cfg=JSON.parse(nemoStorage.getItem('nc.cfg'));
     if(cfg&&Object.hasOwn(cfg,'pw')){
       delete cfg.pw;
-      localStorage.setItem('nc.cfg',JSON.stringify(cfg));
+      nemoStorage.setItem('nc.cfg',JSON.stringify(cfg));
     }
-  }catch{try{localStorage.removeItem('nc.cfg')}catch{}}
+  }catch{try{nemoStorage.removeItem('nc.cfg')}catch{}}
 
   const channel=window.BroadcastChannel?new BroadcastChannel('nemo-session'):null;
-  if(channel)channel.onmessage=event=>{if(event.data==='logout')location.reload()};
+  if(channel)channel.onmessage=event=>{
+    if(event.data==='logout'||event.data?.login&&event.data.login!==nemoAccount)location.reload();
+  };
   addEventListener('pageshow',event=>{if(event.persisted)location.reload()});
   const lock=fn=>navigator.locks?navigator.locks.request('nemo-auth',fn):fn();
-  const post=(action,body={})=>fetch('/api/auth/'+action,{
+  const post=(action,body={},account=nemoAccount)=>fetch('/api/auth/'+action,{
     method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',
-    headers:{'content-type':'application/json','x-nemo-auth':'1'},
+    headers:{'content-type':'application/json','x-nemo-auth':'1','x-nemo-account':account},
     body:JSON.stringify(body),signal:AbortSignal.timeout(15000)
   });
   let refreshing;
   function refresh(){
-    return refreshing??=lock(()=>post('refresh')).finally(()=>{refreshing=null});
+    // The sign-in page does not yet know the account behind the refresh cookie.
+    return refreshing??=lock(()=>post('refresh',{},document.documentElement.dataset.account||'')).finally(()=>{refreshing=null});
   }
   async function waitForRefresh(signal){
     if(!signal)return refresh();
@@ -60,17 +73,20 @@ const nemoTheme=(()=>{
   async function withSession(send,signal){
     signal?.throwIfAborted();
     const res=await send();
+    if(res.status===409&&res.headers.get('x-nemo-session')==='changed')location.reload();
     if(res.status!==401||res.headers.get('x-nemo-session')!=='expired')return res;
     const renewed=await waitForRefresh(signal);
     signal?.throwIfAborted();
     if(renewed.ok)return send();
-    if(renewed.status===401)location.reload();
+    if(renewed.status===401||renewed.headers.get('x-nemo-session')==='changed')location.reload();
     return renewed.clone();
   }
   window.nemoFetch=(path,init)=>{
     const url=new URL(path,location.href);
     if(url.origin!==location.origin||!url.pathname.startsWith('/api/'))throw Error('Ungültiger API-Pfad.');
-    return withSession(()=>fetch(url,{...init,credentials:'same-origin',redirect:'error'}),init?.signal).catch(error=>{
+    const headers=new Headers(init?.headers);
+    headers.set('x-nemo-account',nemoAccount);
+    return withSession(()=>fetch(url,{...init,headers,credentials:'same-origin',redirect:'error'}),init?.signal).catch(error=>{
       if(!(error instanceof TypeError)||init?.signal?.aborted)throw error;
       // Transport failures remain TypeErrors so saved replies can reconnect.
       throw new TypeError(navigator.onLine===false?
@@ -91,7 +107,31 @@ const nemoTheme=(()=>{
     e.name==='InvalidStateError'?'Auf diesem Gerät ist bereits ein Passkey eingerichtet.':
     e.name==='Error'?e.message:'Anfrage fehlgeschlagen. Prüfe deine Verbindung und versuche es erneut.';
   async function login(){
-    const pw=get('password'),show=get('show'),status=get('notice');
+    const pw=get('password'),show=get('show'),status=get('notice'),username=get('username');
+    const joining=location.pathname==='/einladung';
+    const invitation=joining?location.hash.slice(1):'';
+    if(joining){
+      history.replaceState(null,'','/einladung');
+      document.title='Konto erstellen · Nemo Chat';
+      get('login-heading').textContent='Konto erstellen';
+      get('login-intro').textContent='Deine Einladung gilt einmal. Wähle einen eigenen Benutzernamen und ein Passwort mit mindestens 15 Zeichen.';
+      get('login-divider').hidden=get('passkey-login').hidden=true;
+      get('password-label').textContent='Neues Passwort';
+      get('username-help').textContent='3–32 Zeichen. Beginne mit einem Buchstaben (A–Z) oder einer Ziffer. Danach sind auch Punkt, Bindestrich und Unterstrich erlaubt.';
+      get('signin').textContent='Konto erstellen';
+      get('login-back').hidden=false;
+      username.required=true;username.pattern='[a-zA-Z0-9][a-zA-Z0-9._\\-]{2,31}';
+      username.oninvalid=event=>{
+        event.preventDefault();
+        status.textContent='Prüfe deinen Benutzernamen.';
+        username.focus();
+      };
+      pw.autocomplete='new-password';pw.maxLength=256;pw.minLength=15;
+      if(!/^[-_a-zA-Z0-9]{43}$/.test(invitation)){
+        status.textContent='Öffne den vollständigen Einladungslink, um dein Konto zu erstellen.';
+        get('login').hidden=true;return;
+      }
+    }
     if(!window.isSecureContext){
       pw.disabled=true;
       status.textContent='Öffne Nemo über HTTPS, um dich anzumelden.';
@@ -106,16 +146,20 @@ const nemoTheme=(()=>{
       if(visible)maskTimer=setTimeout(()=>reveal(false),30000);
     };
     const busy=value=>{
-      get('signin').disabled=get('passkey-login').disabled=show.disabled=pw.readOnly=value;
+      get('signin').disabled=get('passkey-login').disabled=show.disabled=pw.readOnly=username.readOnly=value;
       get('login').setAttribute('aria-busy',String(value));
     };
     document.addEventListener('visibilitychange',()=>{if(document.hidden)reveal(false)});
     addEventListener('pagehide',()=>{reveal(false);pw.value=''});
-    const proceed=async()=>{
+    const proceed=async(result)=>{
       // Check cookie acceptance before navigating, including in browsers blocking cookies.
-      const res=await post('keys');
-      if(!res.ok)throw Error('Anmeldung nicht bestätigt. Bitte erlaube Cookies für Nemo.');
-      location.reload();
+      const account=result?.account||'owner';
+      const res=await post('keys',{},account);
+      if(!res.ok)throw Error(joining?
+        'Dein Konto wurde erstellt. Erlaube Cookies für Nemo und melde dich mit deinem Benutzernamen und Passwort an.':
+        'Anmeldung nicht bestätigt. Bitte erlaube Cookies für Nemo.');
+      channel?.postMessage({login:account});
+      if(joining)location.replace('/');else location.reload();
     };
     const run=async(fn,passkey=false)=>{
       reveal(false);
@@ -124,8 +168,8 @@ const nemoTheme=(()=>{
       const button=get(passkey?'passkey-login':'signin');
       const label=button.lastChild;
       const original=label.textContent;
-      label.textContent=passkey?'Passkey wird geprüft …':'Anmelden …';
-      try{await fn();await proceed()}
+      label.textContent=passkey?'Passkey wird geprüft …':joining?'Konto wird erstellt …':'Anmelden …';
+      try{await proceed(await fn())}
       catch(e){
         label.textContent=original;
         status.textContent=message(e);busy(false);
@@ -135,25 +179,27 @@ const nemoTheme=(()=>{
     show.onclick=()=>reveal(pw.type==='password');
     pw.oninvalid=event=>{
       event.preventDefault();
-      status.textContent='Gib dein App-Passwort ein.';
+      if(joining&&!username.validity.valid)return;
+      status.textContent=joining?'Verwende ein Passwort mit mindestens 15 Zeichen.':'Gib dein Passwort ein.';
       pw.focus();
     };
     get('login').onsubmit=event=>{
       event.preventDefault();
       if(get('signin').disabled)return;
       const password=pw.value;
-      run(()=>auth('login',{password}));
+      run(()=>auth(joining?'join':'login',{password,username:username.value.trim(),...(joining?{invite:invitation}:{})}));
     };
     get('passkey-login').onclick=()=>run(async()=>{
       if(!supported())throw Error('Dieser Browser unterstützt keine Passkeys.');
       const optionsJSON=await auth('passkey/options');
       const credential=await SimpleWebAuthnBrowser.startAuthentication({optionsJSON});
-      await auth('passkey/login',{credential});
+      return auth('passkey/login',{credential});
     },true);
     if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+    if(joining){busy(false);return}
     try{
       const res=await refresh();
-      if(res.ok)return await proceed();
+      if(res.ok)return await proceed(await res.json());
       if(res.status!==401)status.textContent=(await res.json()).error;
     }catch(e){status.textContent=message(e)}
     busy(false);
@@ -170,42 +216,151 @@ const nemoTheme=(()=>{
     get('logout').onclick=async()=>{
       try{await logout()}catch(e){get('st').textContent=message(e)}
     };
-    async function render(note=''){
+    const pane=get('connection-pane'),dialog=get('dg'),change=get('password-change');
+    const inviteBox=get('account-invites'),inviteLink=get('invite-link'),invStatus=get('invite-status');
+    let revision=0,disabled=false,working=false,inviting=false,issued;
+    const visible=id=>id===revision&&dialog.open&&!pane.hidden;
+    const date=seconds=>new Date(seconds*1000).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'});
+    function clearInvite(){
+      inviteLink.value='';get('invite-result').hidden=true;issued=null;invStatus.textContent='';
+    }
+    function close(){
+      revision++;clearInvite();name.value='';list.replaceChildren();get('invite-list').replaceChildren();
+      inviteBox.hidden=true;status.textContent='';
+    }
+    async function showInvites(id,fresh){
+      if(nemoMember||!visible(id))return;
+      inviteBox.hidden=false;
+      get('invite-new').disabled=!fresh||inviting;
+      if(!fresh)invStatus.textContent='Melde dich zum Verwalten von Einladungen erneut an.';
       try{
-        const {keys,fresh}=await manage('keys');
-        list.replaceChildren();
+        const data=await manage('invites');
+        if(!visible(id)||!Array.isArray(data.invites))return;
+        const holder=get('invite-list');holder.replaceChildren();
+        if(issued&&!data.invites.some(i=>i.id===issued))clearInvite();
+        for(const invite of data.invites){
+          const row=document.createElement('div'),desc=document.createElement('span'),remove=document.createElement('button');
+          desc.textContent=invite.id.slice(0,6)+' · bis '+date(invite.expires);
+          remove.type='button';remove.textContent='Widerrufen';remove.disabled=!fresh;
+          remove.setAttribute('aria-label','Einladung '+invite.id.slice(0,6)+' widerrufen');
+          remove.onclick=async()=>{
+            if(!visible(id)||!await confirmRemoval('Einladung widerrufen?','Mit diesem Link kann kein neues Konto mehr erstellt werden. Bestehende Konten bleiben erhalten.','Widerrufen')||!visible(id))return;
+            remove.disabled=true;
+            try{
+              await manage('invites/revoke',{id:invite.id});
+              if(!visible(id))return;
+              if(issued===invite.id)clearInvite();
+              row.remove();invStatus.textContent='Einladung widerrufen.';
+            }catch(e){if(visible(id)){remove.disabled=false;invStatus.textContent=message(e)}}
+          };
+          row.append(desc,remove);holder.append(row);
+        }
+      }catch(e){if(visible(id))invStatus.textContent=message(e)}
+    }
+    get('invite-new').onclick=async()=>{
+      if(nemoMember||inviting)return;
+      const id=revision;
+      inviting=true;get('invite-new').disabled=true;clearInvite();
+      try{
+        const result=await manage('invites/create');
+        if(!visible(id))return;
+        issued=result.id;
+        get('invite-info').textContent='Link '+issued.slice(0,6)+' · bis '+date(result.expires);
+        inviteLink.value=location.origin+'/einladung#'+result.token;
+        get('invite-result').hidden=false;inviteLink.focus();inviteLink.select();inviteLink.scrollLeft=0;
+        await showInvites(id,true);
+      }catch(e){if(visible(id))invStatus.textContent=message(e)}
+      finally{inviting=false;if(visible(id))get('invite-new').disabled=false;else if(dialog.open&&!pane.hidden)void render()}
+    };
+    get('invite-copy').onclick=async()=>{
+      const current=issued;
+      if(!current)return;
+      try{
+        await navigator.clipboard.writeText(inviteLink.value);
+        if(issued===current)invStatus.textContent='Einladungslink kopiert.';
+      }catch{
+        if(issued===current){inviteLink.focus();inviteLink.select();invStatus.textContent='Link markiert. Du kannst ihn jetzt kopieren.'}
+      }
+    };
+    async function render(note=''){
+      if(working||pane.hidden||!dialog.open)return;
+      const id=++revision;
+      name.disabled=add.disabled=change.disabled=true;
+      list.replaceChildren();status.textContent='Anmeldung wird geprüft …';
+      try{
+        const data=await manage('keys');
+        if(!visible(id))return;
+        const {keys,fresh}=data;
+        disabled=data.passwordDisabled===true;
+        get('account-label').textContent=data.username||'Nemo';
+        get('password-mode').textContent=disabled?'Nur Passkey · Passwort gesperrt':'Passwortanmeldung aktiv';
+        get('password-note').textContent=disabled?
+          'Der letzte Passkey bleibt geschützt. Bewahre einen zweiten Passkey als Reserve auf.':
+          keys.length?'Nur Passkey wird empfohlen. Prüfe vor dem Sperren, ob du auch bei Geräteverlust Zugang hast.':
+            'Lege zuerst einen Passkey an, um das Passwort zu sperren.';
+        change.textContent=disabled?'Passwort wieder zulassen':'Passwort sperren';
+        change.disabled=!keys.length||!supported();
         for(const key of keys){
           const row=document.createElement('div'),label=document.createElement('span'),remove=document.createElement('button');
-          label.textContent=key.name+' · '+new Date(key.created*1000).toLocaleDateString('de-DE');
-          remove.type='button';remove.textContent='Entfernen';remove.disabled=!fresh;
+          label.textContent=key.name+' · '+date(key.created);
+          remove.type='button';remove.textContent='Entfernen';remove.disabled=!fresh||disabled&&keys.length===1;
           remove.onclick=async()=>{
-            if(!await confirmRemoval('Passkey entfernen?','Passkey „'+key.name+'“ entfernen und die damit angemeldeten Sitzungen beenden?','Entfernen')||!remove.isConnected)return;
-            try{
+            if(!await confirmRemoval('Passkey entfernen?','Passkey „'+key.name+'“ entfernen und die damit angemeldeten Sitzungen beenden?','Entfernen')||!remove.isConnected||!visible(id))return;
+            await perform(async()=>{
               const result=await manage('keys/remove',{id:key.id});
-              if(result.loggedOut)return await logout();
-              await render('Passkey entfernt.');
-            }catch(e){status.textContent=message(e)}
+              if(result.loggedOut)return logout();
+              return 'Passkey entfernt.';
+            });
           };
           row.append(label,remove);list.append(row);
         }
         name.disabled=add.disabled=!fresh||!supported();
-        status.textContent=!fresh?'Bitte melde dich ab und wieder an, um Passkeys zu verwalten.':
+        status.textContent=!fresh?'Bitte melde dich erneut an, um Passkeys hinzuzufügen oder zu entfernen.':
           !supported()?'Dieser Browser unterstützt keine Passkeys.':note;
-      }catch(e){status.textContent=message(e)}
+        if(data.account==='owner')void showInvites(id,fresh);
+      }catch(e){if(visible(id))status.textContent=message(e)}
     }
-    const pane=get('connection-pane');
-    new MutationObserver(()=>{if(!pane.hidden)render()}).observe(pane,{attributes:true,attributeFilter:['hidden']});
-    add.onclick=async()=>{
-      status.textContent='Bestätige die Einrichtung auf deinem Gerät.';
-      add.disabled=true;
-      try{
-        const optionsJSON=await manage('register/options');
-        const credential=await SimpleWebAuthnBrowser.startRegistration({optionsJSON});
-        await manage('register/finish',{name:name.value,credential});
-        name.value='';
-        await render('Passkey hinzugefügt.');
-      }catch(e){add.disabled=false;status.textContent=message(e)}
+    async function perform(fn){
+      if(working)return;
+      const id=revision;
+      working=true;
+      name.disabled=add.disabled=change.disabled=true;
+      list.querySelectorAll('button').forEach(button=>button.disabled=true);
+      status.textContent='Vorgang wird bestätigt …';
+      let note='';
+      try{note=await fn(id)}catch(e){note=message(e)}
+      finally{working=false;if(dialog.open&&!pane.hidden)await render(visible(id)?note:'')}
+    }
+    change.onclick=async()=>{
+      const id=revision,target=!disabled;
+      const ok=await showNotice(target?'Nur noch mit Passkey anmelden?':'Passwort wieder zulassen?',
+        target?'Andere Passwort-Sitzungen dieses Kontos werden beendet. Ohne einen verfügbaren Passkey kannst du dich nicht mehr anmelden. Bewahre möglichst einen zweiten Passkey auf.':
+          'Dein bisheriges Passwort funktioniert anschließend wieder zusätzlich zum Passkey. Diese Option wird nicht empfohlen.',
+        target?'Mit Passkey sperren':'Mit Passkey bestätigen');
+      if(!ok||!visible(id))return;
+      await perform(async current=>{
+        const optionsJSON=await manage('password/options',{disabled:target});
+        if(!visible(current))return;
+        const credential=await SimpleWebAuthnBrowser.startAuthentication({optionsJSON});
+        if(!visible(current))return;
+        await manage('password/finish',{disabled:target,credential});
+        return target?'Passwortanmeldung gesperrt.':'Passwortanmeldung wieder möglich.';
+      });
     };
+    const visibility=new MutationObserver(()=>{if(pane.hidden||!dialog.open)close();else void render()});
+    visibility.observe(pane,{attributes:true,attributeFilter:['hidden']});
+    visibility.observe(dialog,{attributes:true,attributeFilter:['open']});
+    addEventListener('pagehide',close);
+    add.onclick=()=>perform(async id=>{
+      const label=name.value;
+      const optionsJSON=await manage('register/options');
+      if(!visible(id))return;
+      const credential=await SimpleWebAuthnBrowser.startRegistration({optionsJSON});
+      if(!visible(id))return;
+      await manage('register/finish',{name:label,credential});
+      if(visible(id))name.value='';
+      return 'Passkey hinzugefügt.';
+    });
   }
   document.addEventListener('DOMContentLoaded',()=>{
     if(get('login'))login();

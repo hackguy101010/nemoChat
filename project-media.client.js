@@ -306,12 +306,14 @@ async function loadProjectLibrary(project){
   }catch(error){if(generation===galleryGeneration)status.textContent=error.message}
 }
 async function projectPlans(project,view,signal){
+  if(nemoMember)return {plans:[],results:[]};
   const q=new URLSearchParams({project});if(view)q.set('view',view);
   const response=await nemoFetch('/api/task-plans?'+q,{signal,cache:'no-store',headers:{}});
   if(!response.ok){const data=await response.json().catch(()=>({}));throw new Error(data.error||'Projektaufgaben konnten nicht geladen werden.')}
   return response.json();
 }
 async function showProjectPlans(project){
+  if(nemoMember)return;
   const section=$('#project-tasks'),list=$('#project-task-list'),status=$('#project-task-status');
   section.hidden=!project;list.replaceChildren();status.textContent='';
   if(!project)return;

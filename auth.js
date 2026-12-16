@@ -32,13 +32,21 @@ async function installation(db){
   if(!seed){
     await db.batch([
       'CREATE TABLE IF NOT EXISTS auth_install (id INTEGER PRIMARY KEY, seed TEXT NOT NULL)',
-      'CREATE TABLE IF NOT EXISTS auth_sessions (id TEXT PRIMARY KEY, token TEXT UNIQUE, created INTEGER, expires INTEGER, credential TEXT)',
+      "CREATE TABLE IF NOT EXISTS auth_sessions (id TEXT PRIMARY KEY, token TEXT UNIQUE, created INTEGER, expires INTEGER, credential TEXT, principal TEXT NOT NULL DEFAULT 'owner')",
+      'CREATE TABLE IF NOT EXISTS auth_members (id TEXT PRIMARY KEY, username TEXT UNIQUE NOT NULL COLLATE NOCASE, handle TEXT UNIQUE NOT NULL, salt TEXT NOT NULL, verifier TEXT NOT NULL, created INTEGER NOT NULL)',
+      'CREATE TABLE IF NOT EXISTS auth_invites (id TEXT PRIMARY KEY, digest TEXT UNIQUE NOT NULL, expires INTEGER NOT NULL)',
+      'CREATE TABLE IF NOT EXISTS auth_password_locks (principal TEXT PRIMARY KEY)',
       'CREATE TABLE IF NOT EXISTS auth_browsers (handle TEXT PRIMARY KEY, sid TEXT, session TEXT, target TEXT, mobile INTEGER, step INTEGER, busy INTEGER, expires INTEGER)',
       'CREATE TABLE IF NOT EXISTS auth_spent (token TEXT PRIMARY KEY, sid TEXT, expires INTEGER)',
       'CREATE TABLE IF NOT EXISTS auth_challenges (nonce TEXT PRIMARY KEY, challenge TEXT, kind TEXT, sid TEXT, expires INTEGER)',
       'CREATE TABLE IF NOT EXISTS auth_keys (id TEXT PRIMARY KEY, owner TEXT, public_key TEXT, counter INTEGER, created INTEGER, name TEXT)',
       'CREATE TABLE IF NOT EXISTS auth_attempts (bucket TEXT PRIMARY KEY, tries INTEGER, expires INTEGER)'
     ].map(sql=>db.prepare(sql)));
+    const hasPrincipal=async()=> (await db.prepare('PRAGMA table_info(auth_sessions)').all()).results.some(c=>c.name==='principal');
+    if(!await hasPrincipal()){
+      try{await db.prepare("ALTER TABLE auth_sessions ADD COLUMN principal TEXT NOT NULL DEFAULT 'owner'").run()}
+      catch(error){if(!await hasPrincipal())throw error}
+    }
     await db.prepare('INSERT OR IGNORE INTO auth_install (id,seed) VALUES(1,?)').bind(random()).run();
     seed=(await db.prepare('SELECT seed FROM auth_install WHERE id=1').first()).seed;
     installed.set(db,seed);
@@ -47,12 +55,13 @@ async function installation(db){
 }
 
 // Separate key and purpose from session signing, shared across Worker hostnames.
-export async function modelEncryptionKey(env){
+export async function modelEncryptionKey(env,account='owner'){
+  if(env.memberModelKey)return env.memberModelKey();
   const seed=await installation(env.DB);
   const master=await crypto.subtle.importKey('raw',base64url.decode(seed),'HKDF',false,['deriveKey']);
   return crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',
     salt:await hash(JSON.stringify([env.APP_PASSWORD,env.JWT_SECRET||''])),
-    info:enc.encode('nemo/custom-models/v1')},master,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+    info:enc.encode('nemo/custom-models/v1'+(account==='owner'?'':'/'+account))},master,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
 }
 
 async function context(env,origin){
@@ -63,7 +72,16 @@ async function context(env,origin){
     info:enc.encode('nemo/v1/'+origin)},master,256);
   const key=new Uint8Array(bits);
   const owner=await digest('nemo-owner/'+base64url.encode(key));
-  return {db,key,owner,origin,rpID:new URL(origin).hostname};
+  return {db,key,owner,root:owner,principal:'owner',username:'Nemo',origin,rpID:new URL(origin).hostname};
+}
+
+const memberContext=(ctx,row)=>({...ctx,principal:row.id,username:row.username,owner:row.handle});
+const accountId=id=>id==='owner'||typeof id==='string'&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(id);
+const expectedAccount=req=>req.headers.get('x-nemo-account')||'owner';
+export function changedAccount(){
+  const res=fail('Das Konto hat gewechselt. Lade die Seite neu.',409);
+  res.headers.set('x-nemo-session','changed');
+  return res;
 }
 
 async function verified(req,ctx){
@@ -72,38 +90,40 @@ async function verified(req,ctx){
   let claims;
   try{
     ({payload:claims}=await jwtVerify(jwt,ctx.key,{
-      algorithms:['HS256'],typ:'at+jwt',issuer:ctx.origin,audience:'nemo',subject:'owner',
-      requiredClaims:['exp','iat','sid'],maxTokenAge:ACCESS_TIME
+      algorithms:['HS256'],typ:'at+jwt',issuer:ctx.origin,audience:'nemo',
+      requiredClaims:['exp','iat','sid','sub'],maxTokenAge:ACCESS_TIME
     }));
   }catch{return null}
-  return ctx.db.prepare('SELECT id,created,expires,credential,token FROM auth_sessions WHERE id=? AND expires>?')
-    .bind(claims.sid,now()).first();
+  if(!accountId(claims.sub))return null;
+  return ctx.db.prepare('SELECT id,created,expires,credential,token,principal FROM auth_sessions WHERE id=? AND principal=? AND expires>?')
+    .bind(claims.sid,claims.sub,now()).first();
 }
 
-export async function ownerSessionId(req,env){
+export async function accountSession(req,env){
   if(!cookie(req,ACCESS)||!env.APP_PASSWORD||!env.DB)return false;
-  return (await verified(req,await context(env,new URL(req.url).origin)))?.id;
+  const session=await verified(req,await context(env,new URL(req.url).origin));
+  if(!session)return null;
+  if(session.principal==='owner')return {id:session.id,account:'owner',username:'Nemo'};
+  const user=await env.DB.prepare('SELECT username FROM auth_members WHERE id=?').bind(session.principal).first();
+  return user&&{id:session.id,account:session.principal,username:user.username};
 }
 
-export async function signedIn(req,env){
-  return !!await ownerSessionId(req,env);
-}
-
-async function issue(ctx,sid,token,expires){
+async function issue(ctx,sid,token,expires,principal=ctx.principal){
   const time=now(),ttl=Math.min(ACCESS_TIME,expires-time);
   if(ttl<=0)return unauthorized();
   const jwt=await new SignJWT({sid}).setProtectedHeader({alg:'HS256',typ:'at+jwt'})
-    .setIssuer(ctx.origin).setSubject('owner').setAudience('nemo')
+    .setIssuer(ctx.origin).setSubject(principal).setAudience('nemo')
     .setIssuedAt(time).setExpirationTime(time+ttl).sign(ctx.key);
-  return reply({ok:true},200,[setCookie(ACCESS,jwt,ttl),setCookie(REFRESH,token,expires-time),setCookie(CHALLENGE,'',0)]);
+  return reply(principal==='owner'?{ok:true}:{ok:true,account:principal},200,[setCookie(ACCESS,jwt,ttl),setCookie(REFRESH,token,expires-time),setCookie(CHALLENGE,'',0)]);
 }
-const fingerprint=(ctx,token)=>digest(ctx.owner+'/'+token);
+const fingerprint=(ctx,token)=>digest(ctx.root+'/'+token);
 async function start(ctx,credential=null){
   const sid=random(),token=random(),time=now(),expires=time+SESSION_TIME;
   // A passkey might have been removed while its signature was being verified.
-  const created=await ctx.db.prepare(`INSERT INTO auth_sessions(id,token,created,expires,credential)
-    SELECT ?,?,?,?,? WHERE ? IS NULL OR EXISTS(SELECT 1 FROM auth_keys WHERE id=? AND owner=?)`)
-    .bind(sid,await fingerprint(ctx,token),time,expires,credential,credential,credential,ctx.owner).run();
+  const created=await ctx.db.prepare(`INSERT INTO auth_sessions(id,token,created,expires,credential,principal)
+    SELECT ?,?,?,?,?,? WHERE (? IS NULL AND NOT EXISTS(SELECT 1 FROM auth_password_locks WHERE principal=?))
+    OR EXISTS(SELECT 1 FROM auth_keys WHERE id=? AND owner=?)`)
+    .bind(sid,await fingerprint(ctx,token),time,expires,credential,ctx.principal,credential,ctx.principal,credential,ctx.owner).run();
   return created.meta.changes?issue(ctx,sid,token,expires):unauthorized();
 }
 
@@ -112,7 +132,13 @@ async function refresh(req,ctx){
   if(!old)return unauthorized();
   const previous=await fingerprint(ctx,old);
   // A different tab may already have renewed both cookies under the browser-wide lock.
-  if((await verified(req,ctx))?.token===previous)return reply({ok:true});
+  const active=await verified(req,ctx);
+  const expected=req.headers.get('x-nemo-account');
+  if(expected){
+    const target=active?.token===previous?active:await ctx.db.prepare('SELECT principal FROM auth_sessions WHERE token=?').bind(previous).first();
+    if(target&&target.principal!==expected)return changedAccount();
+  }
+  if(active?.token===previous)return reply({ok:true,account:active.principal});
   const token=random(),next=await fingerprint(ctx,token),time=now();
   const {db}=ctx;
   // D1 executes this batch as one transaction. Only the current digest can be exchanged.
@@ -125,8 +151,8 @@ async function refresh(req,ctx){
     await db.prepare('DELETE FROM auth_sessions WHERE id=(SELECT sid FROM auth_spent WHERE token=?)').bind(previous).run();
     return unauthorized();
   }
-  const session=await db.prepare('SELECT id,expires FROM auth_sessions WHERE token=?').bind(next).first();
-  return session?issue(ctx,session.id,token,session.expires):unauthorized();
+  const session=await db.prepare('SELECT id,expires,principal FROM auth_sessions WHERE token=?').bind(next).first();
+  return session&&accountId(session.principal)?issue(ctx,session.id,token,session.expires,session.principal):unauthorized();
 }
 
 async function rateLimit(req,ctx,kind,count){
@@ -142,13 +168,15 @@ async function rateLimit(req,ctx,kind,count){
 async function options(ctx,kind,sid){
   const {db,owner,rpID}=ctx;
   const registering=kind==='register';
-  const keys=(await db.prepare('SELECT id FROM auth_keys WHERE owner=?').bind(owner).all()).results;
+  const keys=kind==='login'?(await db.prepare('SELECT id FROM auth_keys LIMIT 1').all()).results:
+    (await db.prepare('SELECT id FROM auth_keys WHERE owner=?').bind(owner).all()).results;
   if(!registering&&!keys.length)return fail('Noch kein Passkey eingerichtet. Melde dich mit dem App-Passwort an.');
   const result=registering?await generateRegistrationOptions({
-    rpName:'Nemo Chat',rpID,userName:'Nemo',userDisplayName:'Nemo Chat',userID:base64url.decode(owner),
+    rpName:'Nemo Chat',rpID,userName:ctx.username,userDisplayName:ctx.username+' · Nemo Chat',userID:base64url.decode(owner),
     attestationType:'none',excludeCredentials:keys,timeout:90000,
     authenticatorSelection:{residentKey:'required',userVerification:'required'}
-  }):await generateAuthenticationOptions({rpID,userVerification:'required',timeout:90000});
+  }):await generateAuthenticationOptions({rpID,userVerification:'required',timeout:90000,
+    ...(kind==='login'?{}:{allowCredentials:keys})});
   const nonce=random();
   await db.prepare('INSERT INTO auth_challenges(nonce,challenge,kind,sid,expires) VALUES(?,?,?,?,?)')
     .bind(await digest(nonce),result.challenge,kind,sid,now()+CHALLENGE_TIME).run();
@@ -176,15 +204,107 @@ async function complete(req,ctx,kind,sid,body){
     if(!inserted.meta.changes)return fail('Passkey bereits registriert oder Anmeldung abgelaufen.',409);
     return reply({ok:true},200,[setCookie(CHALLENGE,'',0)]);
   }
-  const stored=await db.prepare('SELECT * FROM auth_keys WHERE owner=? AND id=?').bind(owner,response.id).first();
-  if(!stored||response.response?.userHandle!==owner)return unauthorized();
+  if(kind==='login'&&response.response?.userHandle!==owner){
+    const handle=response.response?.userHandle;
+    if(typeof handle!=='string')return unauthorized();
+    const user=await db.prepare('SELECT id,username,handle FROM auth_members WHERE handle=?').bind(handle).first();
+    if(!user)return unauthorized();
+    ctx=memberContext(ctx,user);
+  }
+  const stored=await db.prepare('SELECT * FROM auth_keys WHERE owner=? AND id=?').bind(ctx.owner,response.id).first();
+  if(!stored||((kind==='login'||response.response?.userHandle)&&response.response?.userHandle!==ctx.owner))return unauthorized();
   const result=await verifyAuthenticationResponse({...expected,credential:{id:stored.id,
     publicKey:base64url.decode(stored.public_key),counter:stored.counter}}).catch(()=>null);
   if(!result?.verified)return unauthorized();
   const changed=await db.prepare('UPDATE auth_keys SET counter=? WHERE owner=? AND id=? AND counter=?')
-    .bind(result.authenticationInfo.newCounter,owner,stored.id,stored.counter).run();
+    .bind(result.authenticationInfo.newCounter,ctx.owner,stored.id,stored.counter).run();
   if(!changed.meta.changes)return unauthorized();
+  if(kind==='lock'||kind==='unlock'){
+    const {principal}=ctx;
+    const proof='EXISTS(SELECT 1 FROM auth_sessions JOIN auth_keys ON auth_keys.id=? AND auth_keys.owner=? WHERE auth_sessions.id=? AND principal=? AND expires>?)';
+    const args=[stored.id,ctx.owner,sid,principal,now()];
+    const [bound]=await db.batch([
+      db.prepare('UPDATE auth_sessions SET credential=? WHERE id=? AND '+proof).bind(stored.id,sid,...args),
+      kind==='lock'?db.prepare('INSERT OR IGNORE INTO auth_password_locks(principal) SELECT ? WHERE '+proof).bind(principal,...args):
+        db.prepare('DELETE FROM auth_password_locks WHERE principal=? AND '+proof).bind(principal,...args),
+      db.prepare('DELETE FROM auth_sessions WHERE principal=? AND credential IS NULL AND EXISTS(SELECT 1 FROM auth_password_locks WHERE principal=?)').bind(principal,principal)
+    ]);
+    if(!bound.meta.changes)return unauthorized();
+    return reply({ok:true,passwordDisabled:kind==='lock'},200,[setCookie(CHALLENGE,'',0)]);
+  }
   return start(ctx,stored.id);
+}
+
+const passwordDisabled=async ctx=>!!await ctx.db.prepare('SELECT 1 FROM auth_password_locks WHERE principal=?').bind(ctx.principal).first();
+const userName=value=>typeof value==='string'?value.trim():'';
+const validName=name=>/^[a-zA-Z0-9][a-zA-Z0-9._-]{2,31}$/.test(name)&&!/^(nemo|admin|owner)$/i.test(name);
+
+async function passwordHash(password,salt){
+  const key=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveBits']);
+  const bits=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:base64url.decode(salt),iterations:600000},key,256);
+  return new Uint8Array(bits);
+}
+async function passwordLogin(req,ctx,body){
+  const {db}=ctx,name=userName(body.username),password=body.password;
+  // Bound the total cost of verification per address, independently of names.
+  // A successful login must never reset another account's failed attempts.
+  await rateLimit(req,ctx,'password-total',60);
+  const bucket=await rateLimit(req,ctx,'password/'+(name||'nemo').toLowerCase().slice(0,32),10);
+  const denied=()=>fail('Anmeldung fehlgeschlagen. Prüfe deine Angaben oder nutze deinen Passkey.',401);
+  if(typeof password!=='string'||!password||password.length>4096)return denied();
+  if(name&&!/^nemo$/i.test(name)){
+    if(!validName(name))return denied();
+    const user=await db.prepare('SELECT * FROM auth_members WHERE username=?').bind(name).first();
+    const proof=await passwordHash(password,user?.salt||random());
+    if(!user||!crypto.subtle.timingSafeEqual(proof,base64url.decode(user.verifier)))return denied();
+    ctx=memberContext(ctx,user);
+  }else if(!crypto.subtle.timingSafeEqual(await hash(password),await hash(ctx.appPassword)))return denied();
+  if(await passwordDisabled(ctx))return denied();
+  await db.prepare('DELETE FROM auth_attempts WHERE bucket=?').bind(bucket).run();
+  return start(ctx);
+}
+async function join(req,ctx,body){
+  const {db}=ctx;
+  await rateLimit(req,ctx,'join',15);
+  const username=userName(body.username);
+  if(!validName(username))return fail('Wähle einen Namen mit 3 bis 32 Zeichen aus Buchstaben, Ziffern, Punkt, Bindestrich oder Unterstrich. Nemo, Admin und Owner sind reserviert.');
+  if(typeof body.password!=='string'||body.password.length<15||body.password.length>256||!body.password.trim())
+    return fail('Verwende ein Passwort mit 15 bis 256 Zeichen.');
+  const invalid=()=>fail('Diese Einladung ist ungültig, abgelaufen oder bereits verwendet.',410);
+  if(typeof body.invite!=='string'||!/^[-_a-zA-Z0-9]{43}$/.test(body.invite))return invalid();
+  const code=await digest(body.invite);
+  const valid=()=>db.prepare('SELECT 1 FROM auth_invites WHERE digest=? AND expires>?').bind(code,now()).first();
+  if(!await valid())return invalid();
+  const id=crypto.randomUUID(),handle=random(),salt=random();
+  const verifier=base64url.encode(await passwordHash(body.password,salt));
+  // Keep the link usable on a name collision. Validate it again inside the
+  // transaction so two registrations cannot both consume the same invite.
+  const [inserted]=await db.batch([
+    db.prepare(`INSERT OR IGNORE INTO auth_members(id,username,handle,salt,verifier,created)
+      SELECT ?,?,?,?,?,? FROM auth_invites WHERE digest=? AND expires>?`).bind(id,username,handle,salt,verifier,now(),code,now()),
+    db.prepare('DELETE FROM auth_invites WHERE digest=? AND EXISTS(SELECT 1 FROM auth_members WHERE id=?)').bind(code,id)
+  ]);
+  if(!inserted.meta.changes)return await valid()?fail('Dieser Benutzername ist bereits vergeben.',409):invalid();
+  return start(memberContext(ctx,{id,username,handle}));
+}
+async function manageInvites(ctx,action,body,session){
+  if(ctx.principal!=='owner')return fail('Nur der Eigentümer darf Einladungen verwalten.',403);
+  const db=ctx.db;
+  if(action==='invites'){
+    const {results}=await db.prepare('SELECT id,expires FROM auth_invites WHERE expires>? ORDER BY expires DESC').bind(now()).all();
+    return reply({invites:results});
+  }
+  if(now()-session.created>300)return fail('Bitte melde dich erneut an, um Einladungen zu erstellen oder zu widerrufen.',403);
+  if(action==='invites/revoke'&&typeof body.id==='string'){
+    await db.prepare('DELETE FROM auth_invites WHERE id=?').bind(body.id).run();
+    return reply({ok:true});
+  }
+  if(action!=='invites/create')return fail('Ungültige Einladung.');
+  const token=random(),id=crypto.randomUUID(),expires=now()+86400;
+  const result=await db.prepare(`INSERT INTO auth_invites(id,digest,expires)
+    SELECT ?,?,? WHERE (SELECT COUNT(*) FROM auth_invites WHERE expires>?)<30`).bind(id,await digest(token),expires,now()).run();
+  if(!result.meta.changes)return fail('Es sind bereits 30 Einladungen offen. Widerrufe zuerst einen Link.',409);
+  return reply({token,id,expires},201);
 }
 
 export async function authApi(req,env,action){
@@ -199,25 +319,31 @@ export async function authApi(req,env,action){
   if(!body||typeof body!=='object')return fail('Ungültige Anfrage.');
   if(action==='refresh'&&!cookie(req,REFRESH))return unauthorized();
   try{
-    const ctx=await context(env,url.origin),{db,owner}=ctx;
+    let ctx=await context(env,url.origin);
+    const {db}=ctx;
     if(action==='refresh')return await refresh(req,ctx);
-    if(action==='login'){
-      const bucket=await rateLimit(req,ctx,'password',10);
-      if(typeof body.password!=='string'||!crypto.subtle.timingSafeEqual(await hash(body.password),await hash(env.APP_PASSWORD)))
-        return fail('Anmeldung fehlgeschlagen. Prüfe dein App-Passwort.',401);
-      await db.prepare('DELETE FROM auth_attempts WHERE bucket=?').bind(bucket).run();
-      return await start(ctx);
-    }
+    if(action==='login')return await passwordLogin(req,{...ctx,appPassword:env.APP_PASSWORD},body);
+    if(action==='join')return await join(req,ctx,body);
     if(action==='passkey/options'){
       await rateLimit(req,ctx,'passkey',40);
       return await options(ctx,'login','');
     }
     if(action==='passkey/login')return await complete(req,ctx,'login','',body);
     const session=await verified(req,ctx);
+    if(session&&session.principal!==expectedAccount(req))return changedAccount();
+    if(session&&session.principal!=='owner'){
+      const user=await db.prepare('SELECT id,username,handle FROM auth_members WHERE id=?').bind(session.principal).first();
+      if(!user)return unauthorized();
+      ctx=memberContext(ctx,user);
+    }
+    const {owner,principal}=ctx;
     if(action==='logout'){
       const token=cookie(req,REFRESH);
-      const revoked=await db.prepare('DELETE FROM auth_sessions WHERE id=? OR token=? RETURNING id')
-        .bind(session?.id||'',token?await fingerprint(ctx,token):'').all();
+      const digest=token?await fingerprint(ctx,token):'';
+      const target=digest&&await db.prepare('SELECT principal FROM auth_sessions WHERE token=?').bind(digest).first();
+      if(target&&target.principal!==expectedAccount(req))return changedAccount();
+      const revoked=await db.prepare('DELETE FROM auth_sessions WHERE (id=? OR token=?) AND principal=? RETURNING id')
+        .bind(session?.id||'',digest,expectedAccount(req)).all();
       if(env.BROWSER?.closeSession)for(const {id} of revoked.results){
         const tabs=await db.prepare('DELETE FROM auth_browsers WHERE sid=? RETURNING session').bind(id).all();
         await Promise.allSettled(tabs.results.map(tab=>env.BROWSER.closeSession(tab.session)));
@@ -226,18 +352,28 @@ export async function authApi(req,env,action){
         .concat(['__Host-nemo-gh','__Host-nemo-gh-flow'].map(name=>name+'=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax')));
     }
     if(!session)return unauthorized();
+    if(action==='invites'||action.startsWith('invites/'))return await manageInvites(ctx,action,body,session);
     if(action==='keys'){
       const keys=(await db.prepare('SELECT id,created,name FROM auth_keys WHERE owner=? ORDER BY created').bind(owner).all()).results;
-      return reply({keys,fresh:now()-session.created<=300});
+      return reply({keys,fresh:now()-session.created<=300,username:ctx.username,account:principal,passwordDisabled:await passwordDisabled(ctx)});
+    }
+    if(action==='password/options'||action==='password/finish'){
+      if(typeof body.disabled!=='boolean')return fail('Bitte wähle den Anmeldemodus.');
+      const kind=body.disabled?'lock':'unlock';
+      if(action==='password/options')return await options(ctx,kind,session.id);
+      return await complete(req,ctx,kind,session.id,body);
     }
     if(now()-session.created>300)return fail('Melde dich zum Verwalten der Passkeys bitte neu an.',403);
     if(action==='register/options')return await options(ctx,'register',session.id);
     if(action==='register/finish')return await complete(req,ctx,'register',session.id,body);
     if(action==='keys/remove'&&typeof body.id==='string'){
-      await db.batch([
-        db.prepare('DELETE FROM auth_sessions WHERE credential IN (SELECT id FROM auth_keys WHERE id=? AND owner=?)').bind(body.id,owner),
-        db.prepare('DELETE FROM auth_keys WHERE id=? AND owner=?').bind(body.id,owner)
+      const [removed]=await db.batch([
+        db.prepare(`DELETE FROM auth_keys WHERE id=? AND owner=? AND
+          (NOT EXISTS(SELECT 1 FROM auth_password_locks WHERE principal=?) OR EXISTS(SELECT 1 FROM auth_keys WHERE owner=? AND id<>?))`)
+          .bind(body.id,owner,principal,owner,body.id),
+        db.prepare('DELETE FROM auth_sessions WHERE credential=? AND principal=? AND NOT EXISTS(SELECT 1 FROM auth_keys WHERE id=?)').bind(body.id,principal,body.id)
       ]);
+      if(!removed.meta.changes)return fail('Passkey nicht verfügbar. Bei gesperrtem Passwort muss mindestens ein Passkey bleiben.',409);
       return reply({ok:true,loggedOut:body.id===session.credential});
     }
     return fail('Unbekannte Aktion.',404);
@@ -251,6 +387,6 @@ export async function cleanAuth(env){
   if(!env.DB||!env.APP_PASSWORD)return;
   // Run once per hour, including on installations with no active sessions.
   await installation(env.DB);
-  await env.DB.batch(['auth_browsers','auth_spent','auth_sessions','auth_attempts','auth_challenges'].map(
+  await env.DB.batch(['auth_browsers','auth_spent','auth_sessions','auth_attempts','auth_challenges','auth_invites'].map(
     table=>env.DB.prepare('DELETE FROM '+table+' WHERE expires<=?').bind(now())));
 }

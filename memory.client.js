@@ -14,7 +14,7 @@ const memory=(()=>{
   }
   async function pins(method='getAll',value){
     const db=await (local??=new Promise((resolve,reject)=>{
-      const r=indexedDB.open('nemo-memory-files',1);
+      const r=indexedDB.open(nemoStorageName('nemo-memory-files'),1);
       r.onupgradeneeded=()=>r.result.createObjectStore('files',{keyPath:'id'});
       r.onsuccess=()=>resolve(r.result);
       r.onerror=()=>reject(r.error);

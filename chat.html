@@ -571,10 +571,25 @@ button.p:hover{filter:brightness(1.09)}
 .scale{margin:2px 0 0;font-size:12px}
 #key-list>div{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0;overflow-wrap:anywhere}
 #key-list button,#logout{color:var(--err);min-height:44px}
+#passkeys>small,#passkeys>label{display:block}
+#passkeys>label{margin:12px 0 6px}
 #key-add{margin-top:10px}
 #key-name{min-width:0;width:100%}
 #key-status:not(:empty){display:block;margin-top:8px}
 #key-add,#ts{color:var(--accent);background:var(--wash);min-height:44px}
+#account-label,#password-mode{color:var(--accent);overflow-wrap:anywhere}
+#password-options,#account-invites:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+#password-options{margin-top:16px;border-top:1px solid var(--line);padding-top:14px}
+#password-options small,#account-invites :is(small,h4,label){margin:0}
+#password-mode,#invite-list>div{font-size:14px}
+#password-change,#invite-new{width:100%;min-height:44px}
+#invite-result:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:12px;border-radius:12px;background:var(--wash)}
+#invite-result input{min-width:0}
+#invite-list:empty,#invite-status:empty{display:none}
+#invite-list>div{display:flex;align-items:center;justify-content:space-between;gap:8px;overflow-wrap:anywhere;padding-block:9px;border-top:1px solid var(--line)}
+#invite-list button{color:var(--err);flex:none;font-size:13px;padding:6px}
+#invite-copy,#invite-list button{min-height:44px}
+html[data-member] :is(#agent-open,.task-link,#project-tasks,#share-chat,#background-tool,#cloud-tool,#cloud-permissions,#github-tool,#gmail-tool,#drive-tool,#calendar-tool,#ssh-tool,#assistant-tool,#assistant-tab,#assistant-bar,#assistant-pane,#tools-pane label[for=plugins-enabled],#tools-pane label[for=cloud-enabled],#tools-pane>div:has(#ssh-settings),#toolsPanel .tool-section:has(+ #github-tool),#toolsPanel .tool-section:has(+ #ssh-tool)){display:none!important}
 #st:empty{display:none}
 #st:not(:empty){font-size:13px;margin-top:10px;color:var(--subtle);overflow-wrap:anywhere}
 #st[data-state=error]{color:var(--err)}
@@ -911,7 +926,7 @@ button.p:hover{filter:brightness(1.09)}
   <div id="list"></div>
   <footer>
     <button id="cfgb" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-settings"/></svg>Einstellungen</button>
-    <span class="ver">v29.10</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
+    <span class="ver">v30.0</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
   </footer>
 </aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
@@ -1605,7 +1620,7 @@ button.p:hover{filter:brightness(1.09)}
     </section>
     <section class="sheet-body" id="connection-pane" role="tabpanel" aria-labelledby="connection-tab" hidden>
       <div>
-        <h4>Angemeldet bei Nemo</h4>
+        <h4>Angemeldet als <span id="account-label">…</span></h4>
         <div class="password-line">
           <button type="button" id="logout">Abmelden</button>
           <button id="ts" type="button" aria-label="Verbindung testen" title="Verbindung testen"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-pulse"/></svg>Testen</button>
@@ -1619,8 +1634,27 @@ button.p:hover{filter:brightness(1.09)}
         <label for="key-name">Gerätename (optional)</label>
         <input id="key-name" placeholder="z. B. Mein Handy" maxlength="60" autocomplete="off">
         <button id="key-add" type="button" disabled>Passkey hinzufügen</button>
+        <div id="password-options">
+          <strong id="password-mode">Passwortanmeldung</strong>
+          <small id="password-note">Lege zuerst einen Passkey an, um das Passwort zu sperren.</small>
+          <button type="button" id="password-change" aria-describedby="password-note" disabled>Passwort sperren</button>
+        </div>
         <small id="key-status" role="status"></small>
       </div>
+      <section id="account-invites" class="wait-box" hidden>
+        <h4>Einladungen</h4>
+        <small>Jeder Link erlaubt die Erstellung eines Kontos. Er gilt einmal für 24 Stunden. Teile ihn nur mit der vorgesehenen Person.</small>
+        <small>Neue Konten haben eigene Chats, Projekte und Modelle. Sie können das zentrale KI-Kontingent nutzen. Deine persönlichen Verbindungen bleiben privat.</small>
+        <button type="button" class="p" id="invite-new">Einladungslink erstellen</button>
+        <div id="invite-result" hidden>
+          <label for="invite-link" id="invite-info">Einladungslink</label>
+          <input type="text" id="invite-link" readonly autocomplete="off" spellcheck="false">
+          <button type="button" id="invite-copy">Link kopieren</button>
+          <small>Kopiere diesen Link jetzt. Beim Schließen wird er ausgeblendet.</small>
+        </div>
+        <small id="invite-status" role="status"></small>
+        <div id="invite-list"></div>
+      </section>
     </section>
     <section class="sheet-body" id="voices-pane" role="tabpanel" aria-labelledby="voices-tab" hidden>
       <div>
@@ -1751,12 +1785,16 @@ button.p:hover{filter:brightness(1.09)}
   </form>
 </dialog>
 <script>
-const $=s=>document.querySelector(s),L=localStorage;
+const $=s=>document.querySelector(s),L=nemoStorage;
 const ld=(k,d)=>{try{return JSON.parse(L.getItem(k))??d}catch{return d}};
 let chats=ld('nc.chats',[]),cfg={think:'medium',temp:1,sys:'',model:'',...ld('nc.cfg',{})},curId=null,busy=false,ctl=null,docs=[],selectedTool='chat';
 if(!Array.isArray(chats))chats=[];
 chats=chats.filter(c=>c?.id&&Array.isArray(c.msgs));
 const ULTRA='nvidia/nemotron-3-ultra-550b-a55b',VLM='nvidia/nemotron-3.5-super-vl-120b-a12b',KIMI='moonshotai/kimi-k3.1-pro';
+if(nemoMember){
+  cfg.plugins=false;cfg.cloudBrowser=false;cfg.sshEnabled=false;
+  document.documentElement.setAttribute('data-member','');
+}
 const extraNvidia=new Map([
   ['mistralai/mistral-large-4-1t-a52b','Mistral Large 4'],
   ['qwen/qwen4-35b-a3b','Qwen4 35B'],
@@ -1779,7 +1817,7 @@ function modelWait(id,settings){
 let activeReply=null,activeConversation=null,activeGuidance=null;
 const displayedChat=()=>activeConversation?.id===curId?activeConversation:cur();
 const cur=()=>chats.find(c=>c.id===curId);
-const IDB=new Promise(res=>{try{const r=indexedDB.open('nc',1);r.onupgradeneeded=()=>r.result.createObjectStore('chats',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch{res(null)}});
+const IDB=new Promise(res=>{try{const r=indexedDB.open(nemoStorageName('nc'),1);r.onupgradeneeded=()=>r.result.createObjectStore('chats',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch{res(null)}});
 let saved=new Map(),storageQueue=Promise.resolve(),backup=null;
 try{backup=L.getItem('nc.chats')}catch{}
 function fp(c){
@@ -2675,7 +2713,7 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null,continuing=fal
         if(a.phase==='Sendet Anfrage …'){
           ph(a,'Wartet auf '+label+' …','Antwortheader ausstehend');upd();
         }
-        const durable=guide?.durable&&!subtask&&!wantsSsh&&!hasImg&&!continuing&&mode!=='decide'&&
+        const durable=!nemoMember&&guide?.durable&&!subtask&&!wantsSsh&&!hasImg&&!continuing&&mode!=='decide'&&
           new TextEncoder().encode(request.body).length<=1024*1024;
         const serverTools=mode==='native'&&tools.length?{version:1,links:links.length<=2?links:[],sources:a.sources?.length||0}:null;
         const response=durable?await startDelivery(c,a,request,id,upd,serverTools):await nemoFetch('/api/chat',request);
@@ -3640,6 +3678,10 @@ window.nemoAgentInput=async(source,goal,{key,args},signal,space)=>{
 };
 const agentRoute=()=>/^#agent(?:\/(?:personal|[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}))?$/i.test(location.hash);
 function showAgent(open){
+  if(nemoMember){
+    if(agentRoute())history.replaceState(null,'',location.pathname+location.search);
+    return;
+  }
   if(open){
     closePreview(false);
     const target=agentRoute()?location.hash.split('/')[1]:null;
@@ -3660,7 +3702,7 @@ function showAgent(open){
 $('#agent-open').onclick=()=>{if(location.hash!=='#agent')location.hash='agent';else showAgent(true)};
 addEventListener('hashchange',()=>showAgent(agentRoute()));
 async function agentBadge(){
-  if(document.hidden)return;
+  if(document.hidden||nemoMember)return;
   try{
     const r=await nemoFetch('/api/agent?summary=1');
     if(r.ok)$('#agent-badge').hidden=!(await r.json()).unread?.length;
@@ -3889,12 +3931,13 @@ plannerDialog.addEventListener('close',()=>{
   }
 });
 
-const settings=$('#dg'),tabs=[...settings.querySelectorAll('[role=tab]')];
+const settings=$('#dg'),tabs=[...settings.querySelectorAll('[role=tab]')].filter(tab=>!nemoMember||tab.id!=='assistant-tab');
 function settingsTab(current){
   for(const tab of tabs){
     const selected=tab===current;
     tab.setAttribute('aria-selected',String(selected));tab.tabIndex=selected?0:-1;
-    document.getElementById(tab.getAttribute('aria-controls')).hidden=!selected;
+    const pane=document.getElementById(tab.getAttribute('aria-controls'));
+    if(pane.hidden===selected)pane.hidden=!selected;
   }
   const strip=current.parentElement;
   if(strip.scrollWidth>strip.clientWidth){
@@ -3997,7 +4040,7 @@ function refreshToolPreferences(){
   const stored=ld('nc.cfg',{});
   let changed=false;
   for(const [key,id,fallback] of toolPreferences){
-    const value=stored[key]??fallback;
+    const value=nemoMember&&['sshEnabled','plugins','cloudBrowser'].includes(key)?false:stored[key]??fallback;
     if(typeof value!=='boolean'||value===(cfg[key]??fallback))continue;
     changed=true;
     previousConfig[key]=cfg[key]=value;
@@ -4008,7 +4051,7 @@ function refreshToolPreferences(){
   if(cfg.sshEnabled===false&&selectedTool==='ssh')selectTool('chat');
   memory.syncControls();
 }
-addEventListener('storage',e=>{if(e.key==='nc.cfg'||!e.key)refreshToolPreferences()});
+addEventListener('storage',e=>{if(e.key===nemoStorageName('nc.cfg')||!e.key)refreshToolPreferences()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshToolPreferences()});
 function openCfg(msg){
   waitDrafts.clear();

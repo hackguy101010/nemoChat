@@ -63,6 +63,19 @@ export default {
     const cookies=login.headers.getSetCookie();
     check(cookies.length===3,'Expected separate access, refresh and challenge cookies');
     const [access,refresh]=cookies.map(c=>c.split(';')[0]);
+    const invitation=await (await request('/api/auth/invites/create',201,{cookie:access,body:{}})).json();
+    const signup={username:'testkonto',password:'Langes Testpasswort im lokalen Test',invite:invitation.token};
+    const joined=await request('/api/auth/join',200,{body:signup});
+    const member=(await joined.json()).account;
+    check(member&&member!=='owner','Missing member account');
+    await request('/api/auth/join',410,{body:signup});
+    await request('/api/auth/login',200,{body:{username:signup.username,password:signup.password}});
+    const guest={cookie:joined.headers.getSetCookie()[0].split(';')[0],headers:{'x-nemo-account':member}};
+    await request('/api/agent',403,guest);
+    await request('/api/ping',409,{cookie:guest.cookie});
+    const privateChat=JSON.stringify({title:'Nur für das zweite Konto',msgs:[]});
+    const result=await request('/api/sync',200,{...guest,body:{since:0,chats:[{id:'sample',ts:42,data:privateChat}]}});
+    check((await result.json()).chats[0]?.data===privateChat,'Member sync failed');
     const ping=await request('/api/ping',200,{cookie:access});
     check((await ping.json()).sync,'D1 unavailable');
     {
@@ -70,16 +83,26 @@ export default {
       const profile={name:'Testanbieter',model:'test-1',endpoint,key};
       const response=await request('/api/models',200,{cookie:access,method:'PUT',body:profile});
       const {selected,models}=await response.json();
+      const mine=await (await request('/api/models',200,guest)).json();
+      check(mine.models.length===0,'Member can see owner models');
+      await request('/api/chat',409,{...guest,body:{model:selected,messages:[]}});
+      const personalKey=crypto.randomUUID();
+      const personal=await (await request('/api/models',200,{...guest,method:'PUT',body:{...profile,key:personalKey}})).json();
+      check(personal.selected!==selected&&personal.models.length===1,'Member models not separated');
+      await request('/api/chat',409,{cookie:access,body:{model:personal.selected,messages:[]}});
       check(models.length===1&&models[0].ref===selected&&!JSON.stringify(models).includes(key),'Profile metadata');
       const original=globalThis.fetch;
-      let sent=false;
+      let sent=false,expectedKey=key;
       try{
         globalThis.fetch=async(url,init)=>{
-          sent=url===endpoint&&init.headers.authorization==='Bearer '+key&&JSON.parse(init.body).model===profile.model;
+          sent=url===endpoint&&init.headers.authorization==='Bearer '+expectedKey&&JSON.parse(init.body).model===profile.model;
           return Response.json({choices:[{message:{content:'ok'}}]});
         };
         await request('/api/chat',200,{cookie:access,body:{model:selected,messages:[],stream:false}});
         check(sent,'D1 model key or endpoint mismatch');
+        sent=false;expectedKey=personalKey;
+        await request('/api/chat',200,{...guest,body:{model:personal.selected,messages:[],stream:false}});
+        check(sent,'Wrong key for invited user');
       }finally{globalThis.fetch=original}
       await request('/api/models',200,{cookie:access,method:'DELETE',body:{ref:selected}});
       await request('/api/chat',409,{cookie:access,body:{model:selected,messages:[]}});
@@ -88,9 +111,12 @@ export default {
       const id=crypto.randomUUID();
       await request('/api/memories',200,{cookie:access});
       await request('/api/memories',201,{cookie:access,method:'PUT',body:{id,revision:0,text:'Kurze Antworten'}});
+      await request('/api/memories',201,{...guest,method:'PUT',body:{id,revision:0,text:'Mehr Details'}});
       const result=await request('/api/memories',200,{cookie:access});
       check((await result.json()).items[0].text==='Kurze Antworten','Memory not stored');
       await request('/api/memories',200,{cookie:access,method:'DELETE',body:{id,revision:1}});
+      const other=await (await request('/api/memories',200,guest)).json();
+      check(other.items.length===1&&other.items[0].text==='Mehr Details','Overlapping memory IDs');
     }
     const snapshot=JSON.stringify({title:'Beispiel',msgs:[{role:'user',content:'sample chat'}]});
     const saved=await request('/api/sync',200,{cookie:access,body:{
@@ -98,6 +124,8 @@ export default {
     }});
     const firstPage=await saved.json();
     check(firstPage.chats[0]?.data===snapshot,'D1 synchronization failed');
+    const reread=await (await request('/api/sync',200,{...guest,body:{since:0}})).json();
+    check(reread.chats.length===1&&reread.chats[0].data===privateChat,'Overlapping chat IDs must be isolated');
     await request('/api/sync',400,{cookie:access,body:{chats:[{id:'sample',ts:2,data:'sample chat'}]}});
     const batchPage=await (await request('/api/sync',200,{cookie:access,body:{
       since:firstPage.now,chats:Array.from({length:34},(_,i)=>({id:'removed-'+i,ts:1,del:1}))
@@ -207,6 +235,21 @@ export default {
         id,name,facts:'Fakt'+name,shareHistory:id===projectA,revision:0
       }});
     }
+    await request('/api/projects?id='+projectA,404,guest);
+    await request('/api/projects',200,{...guest,method:'PUT',body:{
+      id:projectA,name:'Gast',facts:'Projekt für Gast',shareHistory:false,revision:0
+    }});
+    const originalProject=await (await request('/api/projects?id='+projectA,200,{cookie:access})).json();
+    check(originalProject.project.name==='Alpha','Private projects overlap');
+    const fileURL='/api/project-files?project='+projectA+'&id='+crypto.randomUUID();
+    const form=new FormData();
+    form.set('file',new File(['Nur für das zweite Konto'],'probe.txt',{type:'text/plain'}));
+    const upload=await worker.fetch(new Request(origin+fileURL,{method:'PUT',body:form,
+      headers:{origin,cookie:guest.cookie,...guest.headers}}),env,ctx);
+    check(upload.status===201,'Guest upload failed: '+upload.status);
+    await request(fileURL,404,{cookie:access});
+    const uploaded=await (await request(fileURL,200,guest)).arrayBuffer();
+    check(new TextDecoder().decode(uploaded)==='Nur für das zweite Konto','Wrong account file');
     const chat=(id,projectId,text,ts)=>({id,ts,data:JSON.stringify({title:id,projectId,msgs:[
       {role:'user',content:text,docs:[{text:'NichtSenden'}]},
       {role:'assistant',content:'<think>NichtSenden</think>Antwort '+id,reasoning:'NichtSenden'},

@@ -25,11 +25,17 @@ button{font-weight:600;justify-content:center;cursor:pointer}button:disabled{opa
 input{padding:10px 49px 10px 13px}#show{position:absolute;inset:0 0 0 auto;width:46px;color:var(--sub);border:0}
 #show[aria-pressed=true] path:last-child{display:none}
 svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
-#signin{background:var(--accent);border:0;color:white}#signin:hover{filter:brightness(1.09)}
+[hidden]{display:none!important}
+#login-intro,#username-help,#login-back{color:var(--sub);font-size:14px}
+#login-intro{margin:0 0 18px}
+#login-back{display:block;text-align:center;margin-top:12px}
+#username-help{display:block;margin:4px 0 15px}
+#username{margin-top:6px;padding-right:12px}
+main:has(#login-back:not([hidden])) #signin,#passkey-login{background:var(--accent);border:0;color:white}#passkey-login:hover{filter:brightness(1.09)}
 .divider{margin:18px 0;color:var(--sub);font-size:13px}.divider:before,.divider:after{content:"";flex:1;height:1px;background:var(--line)}
 #notice{color:var(--err);margin-top:15px;font-size:14px}#notice:empty{margin:0}
 :focus-visible{outline:2px solid currentColor;outline-offset:3px}
-#signin:focus-visible{outline-color:var(--ink)}
+#passkey-login:focus-visible{outline-color:var(--ink)}
 #show:focus-visible{outline-offset:-4px}
 input{min-width:0}button svg{flex:none}
 @media(max-width:360px){body{padding:12px;grid-template-columns:minmax(0,1fr)}main{padding:18px}button{font-size:15px}}
@@ -37,11 +43,19 @@ input{min-width:0}button svg{flex:none}
 </head>
 <body>
 <main>
-  <header><img src="/icon-192.png" width="36" height="36" alt="">Nemo Chat <small>v29.10</small></header>
-  <h1>Anmelden</h1>
+  <header><img src="/icon-192.png" width="36" height="36" alt="">Nemo Chat <small>v30.0</small></header>
+  <h1 id="login-heading">Anmelden</h1>
+  <p id="login-intro">Wir empfehlen den Passkey. Neue Konten sind nur per Einladung möglich.</p>
+  <button type="button" id="passkey-login" disabled>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="7" r="4"/><path d="M1 21v-2a7 6 0 0 1 11-5M18 13v8l2-2-2-2 2-2-2-2"/><circle cx="18" cy="10" r="3"/></svg>
+    Mit Passkey anmelden
+  </button>
+  <div class="divider" id="login-divider">oder mit Passwort</div>
   <form id="login" method="post">
-    <input type="hidden" autocomplete="username" value="Nemo">
-    <label for="password">App-Passwort</label>
+    <label for="username">Benutzername</label>
+    <input id="username" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="32" aria-describedby="username-help">
+    <small id="username-help">Für das bisherige Eigentümerkonto leer lassen.</small>
+    <label for="password" id="password-label">Passwort</label>
     <div>
       <input type="password" id="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" autocorrect="off" aria-describedby="notice" required>
       <button id="show" type="button" aria-controls="password" aria-pressed="false" aria-label="Passwort anzeigen">
@@ -50,12 +64,8 @@ input{min-width:0}button svg{flex:none}
     </div>
     <button id="signin" disabled>Anmelden</button>
   </form>
-  <div class="divider">oder</div>
-  <button type="button" id="passkey-login" disabled>
-    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="7" r="4"/><path d="M1 21v-2a7 6 0 0 1 11-5M18 13v8l2-2-2-2 2-2-2-2"/><circle cx="18" cy="10" r="3"/></svg>
-    Mit Passkey anmelden
-  </button>
   <div id="notice" role="status"></div>
+  <a id="login-back" href="/" hidden>Zur Anmeldung</a>
   <noscript>Bitte aktiviere JavaScript für die Anmeldung.</noscript>
 </main>
 </body>

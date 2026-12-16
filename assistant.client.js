@@ -99,7 +99,7 @@ const assistant=(()=>{
     }
   }
   addEventListener('storage',e=>{
-    if(!e.key||[preference,rules].includes(e.key)){
+    if(!e.key||[preference,rules].map(nemoStorageName).includes(e.key)){
       cancel();render();
       if($('#dg').open){settings();el('status').textContent='In einem anderen Tab geändert. Bitte erneut prüfen.'}
     }

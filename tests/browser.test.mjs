@@ -4920,14 +4920,17 @@ test('Cloud browser opens its own public HTTPS site in an independent profile',a
   const response=await post('cloud-browser',{type:'open',url:site+'/'},cookie);
   assert.equal(response.status,200);
   const page=await response.json();
-  assert.ok(page.login);assert.equal(page.login.userId,-1);
+  assert.ok(page.login);
+  assert.ok(page.login.userId>=0);
+  assert.equal(await remote.locator('#username').inputValue(),'');
   assert.equal(page.text,'');assert.equal(page.address,site+'/');
   assert.equal(await remote.locator('#password').inputValue(),'');
   assert.doesNotMatch(JSON.stringify(programs),/test-only-admin/);
-  const attempt=cloudNext(page,'login',{...page.login,password:'fake',account:''});
+  const attempt=cloudNext(page,'login',{...page.login,password:'fake',account:'Nemo'});
   assert.equal((await post('cloud-browser',attempt,cookie)).status,400);
   await remote.locator('form').evaluate(e=>e.action='https://different.example.org/');
   assert.equal((await post('cloud-browser',{...attempt,approve:true},cookie)).status,409);
+  assert.equal(await remote.locator('#username').inputValue(),'');
   assert.equal(await remote.locator('#password').inputValue(),'');
 });
 
@@ -7467,4 +7470,185 @@ test('Session service errors keep HTML out of notices and leave an unconfirmed s
   await page.waitForSelector('#st[data-state=error]');
   assert.match(await page.textContent('#st'),/HTTP 503/);
   assert.doesNotMatch(await page.textContent('#st'),/Fehlerseite|Unexpected token|SyntaxError/);
+});
+
+test('Session migrates existing owner sessions and enforces single-use invitations across accounts',async t=>{
+  const {env,post,read,login}=authFixture(t);
+  env.DB.prepare('CREATE TABLE auth_sessions (id TEXT PRIMARY KEY, token TEXT UNIQUE, created INTEGER, expires INTEGER, credential TEXT)').run();
+  env.DB.prepare("INSERT INTO auth_sessions(id) VALUES('legacy')").run();
+  const [owner]=cookies(await login());
+  assert.equal(env.DB.prepare("SELECT principal FROM auth_sessions WHERE id='legacy'").first().principal,'owner');
+  const invite=async()=>{
+    const res=await post('invites/create',{},owner);
+    assert.equal(res.status,201);
+    return res.json();
+  };
+  const password='Ein Passwort nur im Test',user={username:'Anton',password};
+  assert.equal((await post('join',user)).status,410);
+  assert.equal((await post('invites/create',{})).status,401);
+  assert.equal((await post('password/options',{disabled:true},owner)).status,400);
+  const link=await invite();
+  assert.ok(link.expires*1000>Date.now()+23*3600000);
+  assert.notEqual(env.DB.prepare('SELECT digest FROM auth_invites').first().digest,link.token);
+  assert.ok(!(await (await post('invites',{},owner)).text()).includes(link.token));
+  const signup={...user,invite:link.token};
+  assert.equal((await post('join',{...signup,username:'NeMo'})).status,400);
+  assert.equal((await post('join',{...signup,password:'short'})).status,400);
+  const results=await Promise.all([post('join',signup),post('join',{...signup,username:'Berta'})]);
+  assert.deepEqual(results.map(r=>r.status).sort(),[200,410]);
+  const res=results.find(r=>r.status===200),[access,refresh]=cookies(res);
+  const {account}=await res.json(),extra={'x-nemo-account':account};
+  const row=env.DB.prepare('SELECT username,verifier FROM auth_members').first();
+  assert.notEqual(row.verifier,password);
+  assert.equal((await post('login',{username:row.username,password:'invalid'})).status,401);
+  const again=await post('login',{username:row.username.toUpperCase(),password});
+  assert.equal((await again.json()).account,account);
+  assert.equal((await post('keys',{},access)).status,409);
+  assert.equal((await post('keys',{},owner,extra)).status,409);
+  assert.equal((await (await post('keys',{},access,extra)).json()).username,row.username);
+  for(const path of ['invites','invites/create','invites/revoke']){
+    assert.equal((await post(path,{},access,extra)).status,403);
+  }
+  for(const path of ['agent','task-plans','shares','ssh-resource','github','chat-reply','cloud-browser']){
+    assert.equal((await read('/api/'+path,access,extra)).status,403,path);
+  }
+  assert.equal((await read('/agent',access)).status,303);
+  assert.equal((await read('/aufgaben',access)).status,303);
+  for(const action of ['refresh','logout']){
+    const stale=await post(action,{},refresh,{'x-nemo-account':'owner'});
+    assert.equal(stale.status,409);
+    assert.equal(stale.headers.get('x-nemo-session'),'changed');
+    assert.deepEqual(stale.headers.getSetCookie(),[]);
+  }
+  const renewed=await post('refresh',{},refresh,extra);
+  assert.equal((await renewed.json()).account,account);
+  const next=await invite(),duplicate={...signup,username:row.username.toUpperCase(),invite:next.token};
+  assert.equal((await post('join',duplicate)).status,409);
+  assert.equal((await post('join',{...duplicate,username:'Clara'})).status,200);
+  const revoked=await invite();
+  assert.equal((await post('invites/revoke',{id:revoked.id},owner)).status,200);
+  assert.equal((await post('join',{...signup,invite:revoked.token})).status,410);
+  const expired=await invite();
+  env.DB.prepare('UPDATE auth_invites SET expires=0').run();
+  assert.equal((await post('join',{...signup,invite:expired.token})).status,410);
+  env.DB.prepare('UPDATE auth_sessions SET created=created-301').run();
+  assert.equal((await post('invites/create',{},owner)).status,403);
+  assert.equal((await post('invites/revoke',{id:expired.id},owner)).status,403);
+});
+
+test('Session switches to passkey only, protects the last key and creates an isolated account in Chromium',async t=>{
+  const {env,login,read,post}=authFixture(t);
+  const context=await browser.newContext({serviceWorkers:'block',viewport:{width:390,height:810}});
+  t.after(()=>context.close());
+  const page=await context.newPage(),errors=[],denied=[];
+  page.setDefaultTimeout(6500);
+  page.on('pageerror',e=>errors.push(e.message));
+  const cdp=await context.newCDPSession(page);
+  await cdp.send('WebAuthn.enable');
+  const {authenticatorId}=await cdp.send('WebAuthn.addVirtualAuthenticator',{options:{protocol:'ctap2',transport:'internal',
+    hasResidentKey:true,hasUserVerification:true,isUserVerified:true,automaticPresenceSimulation:true}});
+  await context.route('**/*',async route=>{
+    const req=route.request(),url=new URL(req.url());
+    if(url.origin!==base)return route.abort();
+    const response=await worker.fetch(new Request(url,{method:req.method(),headers:await req.allHeaders(),body:req.postDataBuffer()||undefined}),env);
+    if([403,409,500,503].includes(response.status))denied.push([url.pathname,response.status]);
+    const headers=Object.fromEntries(response.headers);
+    if(headers['set-cookie'])headers['set-cookie']=response.headers.getSetCookie().join('\n');
+    return route.fulfill({status:response.status,headers,body:Buffer.from(await response.arrayBuffer())});
+  });
+  const settings=async()=>{
+    await page.waitForSelector('#cfgb',{state:'attached'});
+    await page.click('#menu');
+    await page.click('#cfgb');
+    await page.click('#connection-tab');
+    await page.waitForSelector('#key-add:enabled');
+  };
+  const toggle=async locked=>{
+    await page.click('#password-change');
+    await page.click('#notice-dialog #notice-action');
+    await page.waitForFunction(value=>document.getElementById('password-mode').textContent.includes(value),
+      locked?'Passwort gesperrt':'Passwortanmeldung aktiv',{timeout:6000});
+  };
+  const logout=async()=>{
+    await page.click('#logout');
+    await page.waitForSelector('#passkey-login:enabled');
+  };
+  const [other]=cookies(await login());
+  await page.goto(base);
+  await page.waitForSelector('#signin:enabled');
+  await page.fill('#password',env.APP_PASSWORD);
+  await page.click('#signin');
+  await settings();
+  assert.ok(await page.isDisabled('#password-change'));
+  await page.click('#key-add');
+  await page.waitForSelector('#password-change:enabled');
+  await toggle(true);
+  assert.ok(await page.isDisabled('#key-list button'));
+  const cookie=(await context.cookies()).map(c=>c.name+'='+c.value).join('; ');
+  const key=env.DB.prepare('SELECT id FROM auth_keys').first();
+  assert.equal((await post('keys/remove',key,cookie)).status,409);
+  assert.equal((await post('password/finish',{disabled:false},cookie)).status,400);
+  assert.equal((await login()).status,401);
+  assert.equal((await read('/api/ping',other)).status,401);
+  await logout();
+  await page.click('#passkey-login');
+  await settings();
+  await toggle(false);
+  assert.equal((await login()).status,200);
+  await page.click('#invite-new');
+  await page.waitForSelector('#invite-link');
+  const link=await page.inputValue('#invite-link');
+  assert.match(link,/\/einladung#[-\w]{43}$/);
+  await page.click('#invite-list button');
+  await page.click('#notice-action');
+  await page.waitForSelector('#invite-link',{state:'hidden'});
+  await page.click('#invite-new');
+  await page.waitForSelector('#invite-link');
+  const url=await page.inputValue('#invite-link');
+  assert.notEqual(url,link);
+  await logout();
+  await cdp.send('WebAuthn.clearCredentials',{authenticatorId});
+  await page.evaluate(()=>localStorage.setItem('nc.cfg',JSON.stringify({sys:'Private Owner Note'})));
+  await page.goto(url);
+  await page.waitForSelector('#signin:enabled');
+  assert.equal(page.url(),base+'/einladung');
+  assert.equal(await page.isVisible('#passkey-login'),false);
+  assert.equal(await page.evaluate(()=>document.body.scrollWidth<=innerWidth),true);
+  const password='Ein eigenes langes Testpasswort';
+  await page.fill('#username','-test');
+  await page.click('#signin');
+  assert.match(await page.textContent('#notice'),/Benutzernamen/);
+  assert.ok(await page.isVisible('#username:focus'));
+  await page.fill('#username','Leonie');
+  await page.fill('#password',password);
+  await page.click('#signin');
+  await settings();
+  assert.equal(await page.textContent('#account-label'),'Leonie');
+  assert.equal(await page.isVisible('#account-invites'),false);
+  assert.equal(await page.inputValue('#sy'),'');
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('nc.cfg')).sys),'Private Owner Note');
+  assert.equal(await page.evaluate(()=>nemoMember&&nemoStorageName('nc')!=='nc'),true);
+  assert.equal(await page.evaluate(()=>document.querySelector('#connection-pane').scrollWidth<=document.querySelector('#connection-pane').clientWidth),true);
+  await page.click('#key-add');
+  await page.waitForSelector('#password-change:enabled');
+  await toggle(true);
+  assert.equal((await post('login',{username:'Leonie',password})).status,401);
+  assert.equal((await login()).status,200);
+  await logout();
+  await page.click('#passkey-login');
+  await settings();
+  assert.equal(await page.textContent('#account-label'),'Leonie');
+  await toggle(false);
+  await context.clearCookies({name:'__Host-nemo-access'});
+  await page.reload();
+  await settings();
+  assert.equal(await page.textContent('#account-label'),'Leonie');
+  await logout();
+  await page.fill('#username','Leonie');
+  await page.fill('#password',password);
+  await page.click('#signin');
+  await settings();
+  assert.equal(await page.textContent('#account-label'),'Leonie');
+  assert.deepEqual(errors,[]);
+  assert.deepEqual(denied,[]);
 });

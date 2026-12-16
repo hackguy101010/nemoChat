@@ -7,7 +7,7 @@ import customModels from './custom-models.client.js';
 import sharedTools from './office/shared-tools.client.js';
 import chatReply from './chat-reply.client.js';
 import { germanVoices, speechLimit } from './speech.js';
-import { signedIn } from './auth.js';
+import { accountSession } from './auth.js';
 import loginPage from './login.html';
 import sessionClient from './session.client.js';
 import passkeyBrowser from './node_modules/@simplewebauthn/browser/dist/bundle/index.umd.min.js';
@@ -102,7 +102,7 @@ function asset(path){
 }
 
 async function privatePage(req,env,content){
-  const active=await signedIn(req,env);
+  const active=content&&await accountSession(req,env);
   const headers={'content-type':'text/html; charset=utf-8','cache-control':'private, no-store',
     'x-content-type-options':'nosniff','referrer-policy':'no-referrer',
     'cross-origin-resource-policy':'same-origin',
@@ -110,10 +110,13 @@ async function privatePage(req,env,content){
     'content-security-policy':(content===chatHtml?"frame-ancestors 'none'":"frame-ancestors 'self'")+"; base-uri 'none'; object-src 'none'"};
   if(content===agentPage)headers['content-security-policy']="default-src 'none'; img-src data:; frame-src 'self'; worker-src 'self'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'self'; object-src 'none'; base-uri 'none'; form-action 'none'";
   if(!active)headers['content-security-policy']="default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
-  return new Response(active?content:loginPage,{headers});
+  if(active&&active.account!=='owner'&&content!==chatHtml)return Response.redirect(new URL('/',req.url).href,303);
+  const html=active?content.replace('<html lang="de">','<html lang="de" data-account="'+active.account+'">'):loginPage;
+  return new Response(html,{headers});
 }
 
 export function registerPages(app){
+  app.get('/einladung',c=>privatePage(c.req.raw,c.env,null));
   app.on('ALL',['/','/index.html'],c=>privatePage(c.req.raw,c.env,chatHtml));
   app.on('ALL',['/agent','/agent/'],c=>privatePage(c.req.raw,c.env,agentPage));
   app.on('ALL',['/aufgaben','/aufgaben/'],c=>privatePage(c.req.raw,c.env,plannerPage));

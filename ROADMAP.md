@@ -2,7 +2,13 @@
 
 ## Geplante Erweiterungen
 
-Stand 15. Dezember 2026 · Diese Übersicht enthält geplante Erweiterungen und bereits umgesetzte Punkte. Reihenfolge und Versionsnummern sind offen. Die [offenen Praxistests](OFFENE_ARBEITEN.md) bleiben separat erfasst.
+Stand 16. Dezember 2026 · Diese Übersicht enthält geplante Erweiterungen und bereits umgesetzte Punkte. Reihenfolge und Versionsnummern sind offen. Die [offenen Praxistests](OFFENE_ARBEITEN.md) bleiben separat erfasst.
+
+### Konten und Passkeys · v30.0
+
+- [x] Passwortanmeldung pro Konto mit einem bestätigten Passkey sperren oder wieder zulassen. Der letzte Passkey bleibt bei gesperrtem Passwort erhalten.
+- [x] Neue Konten ausschließlich über einmalige, widerrufbare Einladungslinks des Eigentümers erstellen. Gültigkeit 24 Stunden.
+- [x] Bestehende Daten beim bisherigen Konto belassen und Chats, Projekte, Dateien, Erinnerungen und eigene Modelle getrennter Konten unabhängig verwalten. [Bedienung und Zugriffsrechte](README.md#konten-und-passkeys--v300)
 
 ### Verbesserungen bestehender Funktionen
 
@@ -526,12 +532,12 @@ Die [Liste der offenen Praxistests](OFFENE_ARBEITEN.md) umfasst Bildanalyse, Cha
 
 ## Anmeldung und Passkeys · v22.0
 
-Nemo hat weiterhin einen gemeinsamen Zugang pro Installation. Jeder dafür registrierte Passkey öffnet denselben Datenbestand.
+Mit v22.0 gab es einen gemeinsamen Zugang pro Installation. Seit [v30.0](#konten-und-passkeys--v300) besitzt jedes Konto eigene Passkeys.
 
 1. Öffne Chat oder Aufgaben über HTTPS. Melde dich mit dem bisherigen App-Passwort an. Bei dieser Anmeldeart sendet der Browser es einmal im verschlüsselten HTTPS-Aufruf an den Worker. Spätere API-Aufrufe nutzen die Sitzung. Der frühere Zugang per Bearer-Passwort entfällt.
 2. Unter **Einstellungen → Verbindung** einen optionalen Gerätenamen eintragen und **Passkey hinzufügen** wählen. Die Einrichtung mit Geräte-PIN, Gesicht oder Fingerabdruck bestätigen. Für das Hinzufügen und Entfernen ist eine höchstens fünf Minuten alte Anmeldung erforderlich. Bei Bedarf abmelden und erneut anmelden.
 3. **Abmelden** beendet die Sitzung dieses Browsers, auch in weiteren geöffneten Nemo-Tabs. **Mit Passkey anmelden** verwendet die Gerätebestätigung ohne Übertragung des App-Passworts. Ein Passkey ist an die Website gebunden. Der private Schlüssel bleibt beim Passkey-Anbieter.
-4. Über **Entfernen** wird der Zugang für diesen Passkey gesperrt. Nemo beendet alle damit gestarteten Sitzungen. Den Eintrag im Passkey-Manager des Geräts kann man zusätzlich löschen. Für den Zugang bei Geräteverlust das App-Passwort sicher aufbewahren.
+4. Über **Entfernen** wird der Zugang für diesen Passkey gesperrt. Nemo beendet alle damit gestarteten Sitzungen. Den Eintrag im Passkey-Manager des Geräts kann man zusätzlich löschen. Bei gesperrtem Passwort einen zweiten Passkey als Reserve einrichten.
 
 ### Sitzungen und lokale Daten
 
@@ -543,7 +549,7 @@ Nemo hat weiterhin einen gemeinsamen Zugang pro Installation. Jeder dafür regis
 
 ### Cloudflare und Betrieb
 
-Die vorhandenen Bindungen `APP_PASSWORD` und `DB` sind erforderlich. Der Worker erstellt seine Tabellen mit dem Präfix `auth_` und erzeugt einmalig 32 zufällige Bytes pro D1-Datenbank. Daraus, aus dem Worker-Secret `APP_PASSWORD`, einem optionalen zusätzlichen `JWT_SECRET` und dem Ursprung der Installation leitet er über HKDF den Signierschlüssel ab. Der fertige Schlüssel wird weder ins Repository geschrieben noch an den Browser gesendet. Beim Ändern der Secrets oder Wechsel der Domain gelten frühere Sitzungen und Passkeys dort nicht mehr. Die Anmeldung mit dem aktuellen App-Passwort bleibt möglich. Passkeys anschließend neu einrichten.
+Die vorhandenen Bindungen `APP_PASSWORD` und `DB` sind erforderlich. Der Worker erstellt seine Tabellen mit dem Präfix `auth_` und erzeugt einmalig 32 zufällige Bytes pro D1-Datenbank. Daraus, aus dem Worker-Secret `APP_PASSWORD`, einem optionalen zusätzlichen `JWT_SECRET` und dem Ursprung der Installation leitet er über HKDF den Signierschlüssel ab. Der fertige Schlüssel wird weder ins Repository geschrieben noch an den Browser gesendet. Vor einem Wechsel von Domain oder Secrets den Zugang zu den betroffenen Konten sicherstellen. Änderungen können Sitzungen, Passkeys des Eigentümers und hinterlegte Modellschlüssel unbrauchbar machen. Eine Passwortsperre bleibt bestehen. Vor dem Umzug bei Bedarf mit Passkey das Passwort wieder zulassen und danach Passkeys neu einrichten.
 
 Der Worker prüft die Sitzung zentral vor den geschützten Routen. `auth.js` verarbeitet Anmeldung, Erneuerung und Passkeys. `session.client.js` übernimmt die Browserseite. [Wrangler](https://developers.cloudflare.com/workers/wrangler/) dient der lokalen Entwicklung, dem Build und der Veröffentlichung des Workers. Die Anwendungslogik läuft im Worker.
 

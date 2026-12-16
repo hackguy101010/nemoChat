@@ -1,5 +1,21 @@
 # Backend von Nemo Chat
 
+## Kontogrenzen ab v30.0
+
+Die Installation ergänzt bestehende Sitzungen in D1 um `principal` mit dem Vorgabewert `owner`. Bei der Prüfung müssen der signierte Kontobezeichner und die Sitzung übereinstimmen. Der Header `X-Nemo-Account` schützt vor Schreibzugriffen aus alten Tabs nach einem Kontowechsel. Er vergibt keine Rechte. Für alte Eigentümer-Tabs bleibt der fehlende Header kompatibel.
+
+`auth_members` enthält für jedes neue Konto eine UUID, einen eindeutigen Namen, einen zufälligen WebAuthn-Benutzerbezeichner sowie Salt und Passwortprüfwert. Der Worker verwendet PBKDF2 mit SHA-256 und 600 000 Iterationen. `auth_password_locks` sperrt die Passwortanmeldung pro Konto. Der Wechsel zwischen beiden Modi erfordert eine neue WebAuthn-Bestätigung für die Sitzung und die gewünschte Aktion. Abmelden und das Entfernen eines Passkeys widerrufen betroffene Sitzungen.
+
+Nur das Eigentümerkonto darf innerhalb von fünf Minuten nach der Anmeldung Links ausstellen oder widerrufen. Der Browser entfernt das Fragment von `/einladung#…` aus der Adresszeile und sendet den Wert erst beim Absenden des Formulars an `/api/auth/join`. D1 enthält nur den Hash des zufälligen Tokens. Das Anlegen des Kontos und das Einlösen der Einladung erfolgen in einer D1-Transaktion.
+
+In [api.js](api.js) bleiben neue Routen standardmäßig dem Eigentümer vorbehalten. Für freigegebene Routen erhalten Mitglieder eingeschränkte Bindungen und eigene Tabellen mit dem Präfix `member_<UUID ohne Bindestriche>_`. Neue Tabellennamen, Indexe und Trigger der freigegebenen Routen müssen in der Zuordnung berücksichtigt werden. Werte aus Anfragen bleiben gebundene Parameter. Eigene Modellschlüssel verwenden einen kontospezifischen Ableitungskontext. Der Browser verwendet für neue Konten separate Namen für lokalen Speicher und IndexedDB. Für Geräte mit mehreren Personen sind separate Browserprofile erforderlich, um den Zugriff auf lokale Kopien über die Browserwerkzeuge zu trennen.
+
+### Lokaler Umstieg von v29.10
+
+Für den Umstieg wurde der [Vorgänger v29.10](https://github.com/hackguy101010/nemoChat/commit/c1237c31e86a836f8d9f3e77f850dbb2803142f1) mit Wrangler gebaut. Ein Chromium-Test legte dort eine Sitzung, einen virtuellen Passkey, ein Modellprofil und einen Chat an. Nach dem Wechsel zum neuen Worker konnte der noch offene Tab seine Sitzung mit dem bisherigen Refresh-Cookie erneuern. Chat und Modellprofil blieben erhalten. Mit dem bisherigen Passkey ließ sich die Passwortanmeldung sperren und anschließend eine neue Sitzung starten.
+
+Ein weiterer Test wechselte im selben Browserprofil zwischen zwei eingeladenen Konten. Bei der Rückkehr zum ersten Konto erschien dessen Chat wieder. Weder der serverseitige Abgleich des zweiten Kontos noch seine Anfragen an das simulierte Modell enthielten die erste Unterhaltung. Beide Tests verwendeten eine lokale Datenbank und synthetische Zugangsdaten.
+
 ## Entscheidung für v22.1
 
 Nemo nutzt [Hono](https://developers.cloudflare.com/workers/framework-guides/web-apps/more-web-frameworks/hono/) 5.0.3 in der Standardvariante. Die Cloudflare-Installation behält ihren Worker, die D1-Datenbank und den Zeitplan. Anmeldung, Cookies, Passkeys und API-Adressen bleiben erhalten.
@@ -34,7 +50,7 @@ In einem lokalen Chromium-Test wurden unter v22.0 eine Sitzung und ein virtuelle
 
 1. Private Funktionen in [api.js](api.js) nach `api.use('*', …)` registrieren. Die Gruppe läuft unter `/api`. Ein Eintrag für `/projects` bedient also `/api/projects`. Die gemeinsame Prüfung läuft vor dem Lesen des Anfrageinhalts. So kann der Browser nach einer abgelaufenen Sitzung die Anfrage einmal wiederholen.
 2. [worker.js](worker.js) registriert die separaten Zugänge für Anmeldung, Gastfreigaben, SSH-Helfer und den GitHub-Rückruf. Jeder hat eigene Prüfungen. Der Worker behält außerdem seinen separaten `scheduled`-Handler. Bei neuen Ausnahmen die Zugriffsgrenzen ausdrücklich testen.
-3. [web.js](web.js) liefert Login, Chat, Aufgaben, Gastseite und öffentliche Dateien aus. Nur die beiden privaten Seiten durchlaufen die Seitensitzungsprüfung. Chat und Aufgaben dürfen nie in der öffentlichen Dateitabelle stehen.
+3. [web.js](web.js) liefert Login, Chat, Aufgaben, Gastseite und öffentliche Dateien aus. Chat, Aufgaben und Agent durchlaufen die Seitensitzungsprüfung. Sie dürfen nie in der öffentlichen Dateitabelle stehen.
 4. Über [die lokalen Tests](tests/README.md) das Verhalten mit und ohne Sitzung, bei fremder Herkunft sowie mit ungültigen Eingaben prüfen. Externe Dienste werden in den automatisierten Tests simuliert.
 
 ## Textantworten im Hintergrund ab v23.8

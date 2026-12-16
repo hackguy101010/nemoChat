@@ -4,7 +4,7 @@ const cloudAccess=(()=>{
   let database;
   function open(){
     return database??=new Promise((resolve,reject)=>{
-      const r=indexedDB.open('nemo-browser-access',1);
+      const r=indexedDB.open(nemoStorageName('nemo-browser-access'),1);
       r.onupgradeneeded=()=>r.result.createObjectStore('grants',{keyPath:'id'});
       r.onerror=()=>reject(r.error);
       r.onsuccess=()=>resolve(r.result);

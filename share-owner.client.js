@@ -2,7 +2,7 @@ const sharedChats=new Set();
 function showSharedBar() {
   $('#share-bar').hidden=!sharedChats.has(curId);
 }
-{
+if(!nemoMember){
   const sheet=$('#share-dialog'),panel=$('#shared-dialog'),preview=$('#share-preview'),status=$('#share-feedback'),
     title=$('#share-title'),ack=$('#share-checked'),create=$('#share-create'),link=$('#share-url');
   let session=null,clean=null,epoch=0,issued=null,expiryTimer;

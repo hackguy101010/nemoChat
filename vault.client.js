@@ -3,12 +3,12 @@ const passwordVault=(()=>{
   const dialog=$('#vault'),el=id=>dialog.querySelector('#vault-'+id);
   const encoder=new TextEncoder(),decoder=new TextDecoder();
   const idle=5*60*1000,grants=new Map();
-  const channel=window.BroadcastChannel?new BroadcastChannel('nemo-vault'):null;
+  const channel=window.BroadcastChannel?new BroadcastChannel(nemoStorageName('nemo-vault')):null;
   let database,session=null,view=null,timer,maskTimer;
 
   function openDatabase(){
     return database??=new Promise((resolve,reject)=>{
-      const request=indexedDB.open('nemo-vault',1);
+      const request=indexedDB.open(nemoStorageName('nemo-vault'),1);
       request.onupgradeneeded=()=>request.result.createObjectStore('vault');
       request.onsuccess=()=>resolve(request.result);
       request.onerror=()=>{database=null;reject(request.error)};

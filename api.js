@@ -2,7 +2,7 @@ import { forwardReply } from './chat-reply.js';
 import { synthesizeSpeech } from './speech.js';
 import { Hono } from 'hono';
 import { cloudBrowser } from './cloud-browser.js';
-import { ownerSessionId, unauthorized } from './auth.js';
+import { accountSession, changedAccount, modelEncryptionKey, unauthorized } from './auth.js';
 import { manageAccount } from './github-account.js';
 import { chatSshCommands } from './ssh-commands.js';
 import { manageSshResource } from './ssh-resource.js';
@@ -21,16 +21,43 @@ import { handleTaskPlans } from './task-plans.js';
 export const api=new Hono();
 const json=(data,status=200)=>Response.json(data,{status,headers:{'cache-control':'no-store'}});
 
-// Every route in this group, including future additions, requires the owner session.
+// New endpoints are owner-only unless explicitly reviewed for member use.
+const memberPaths=new Set(['ping','sync','chat','models','projects','project-files','memories','speech',
+  'search','places','outlook','learn','deepwiki','cloudflare-docs','image','browser-product','browser-wikipedia','browser-page']
+  .map(path=>'/api/'+path));
+function memberEnvironment(env,account){
+  // The account comes from the signed session. Use one private set of tables
+  // per invited account. All user inputs remain bound SQL parameters.
+  if(!/^[a-f0-9-]{36}$/.test(account))throw Error('Ungültiges Konto.');
+  const prefix='member_'+account.replaceAll('-','')+'_';
+  const names=/\b(chats|chats_upd|projects|project_files|project_file_parts|clear_project_files|memories|clear_project_memories|chat_models)\b/g;
+  const DB={
+    prepare(sql){
+      const scoped=sql.replace(names,word=>prefix+word);
+      if(scoped===sql)throw Error('Nicht zugeordnete Kontodaten.');
+      return env.DB.prepare(scoped);
+    },
+    batch:items=>env.DB.batch(items)
+  };
+  // Keep the owner's SSH, OAuth, task, agent and saved-reply bindings private.
+  return {DB,memberModelKey:()=>modelEncryptionKey(env,account),NVIDIA_API_KEY:env.NVIDIA_API_KEY,
+    AI:env.AI,TAVILY_API_KEY:env.TAVILY_API_KEY,BROWSER:env.BROWSER};
+}
+
 api.use('*',async (c,next)=>{
   const req=c.req.raw;
   if((req.headers.has('origin')&&req.headers.get('origin')!==new URL(req.url).origin)||
       ['cross-site','same-site'].includes(req.headers.get('sec-fetch-site'))){
     return json({error:'Unzulässige Anfrage.'},403);
   }
-  const sid=await ownerSessionId(req,c.env);
-  if(!sid)return unauthorized();
-  c.set('ownerSession',sid);
+  const session=await accountSession(req,c.env);
+  if(!session)return unauthorized();
+  if((req.headers.get('x-nemo-account')||'owner')!==session.account)return changedAccount();
+  if(session.account!=='owner'){
+    if(!memberPaths.has(new URL(req.url).pathname))return json({error:'Nur für das Eigentümerkonto verfügbar.'},403);
+    c.env=memberEnvironment(c.env,session.account);
+  }
+  c.set('ownerSession',session.id);
   await next();
 });
 
