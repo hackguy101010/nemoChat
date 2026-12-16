@@ -7730,6 +7730,17 @@ test('Agent project chat in Chromium uses the open project chat on a short follo
   assert.equal((await f.current()).permissions.projectChats,'ask');
 });
 
+test('Agent project chat keeps visible text and omits unfinished or ambiguous reasoning blocks',async t=>{
+  const f=await chatProjectFixture(t);
+  const msgs=['<THINK>Unsichtbar</THINK>Sichtbarer Text','<think >Unsichtbar','<thinker>Code</thinker>',
+    '<think>Unsichtbar</think>Unsichtbar</think>Nachtrag','<think>Unsichtbar</think><think >Unsichtbar'].map(content=>({role:'assistant',content}));
+  await f.db.prepare("UPDATE chats SET data=? WHERE id='current'").bind(JSON.stringify({title:'Notizen',projectId:f.id,msgs})).run();
+  await f.post(await preparedProjectAnswer(f),'advance');
+  const chat=f.calls.at(-1).context.sources.projectChats;
+  assert.deepEqual(chat.messages.map(m=>m.text),['Sichtbarer Text','<thinker>Code</thinker>']);
+  assert.doesNotMatch(JSON.stringify(f.calls),/Unsichtbar/);
+});
+
 test('Agent project chat checks project ID and timestamp, refuses changed sources and respects a block',async t=>{
   const f=await chatProjectFixture(t);
   const run=async ref=>{
@@ -8154,6 +8165,25 @@ test('Agent project answer continues from its hidden partial text after a timeou
   }
   assert.equal(state.entries.at(-1).body,'Erster Abschnitt und Ende.');
   assert.equal(f.calls.length,4);
+});
+
+test('Agent project answer drops a changed source before retrying options or contacting another model',async t=>{
+  for(const status of [400,410,503,524]){
+    let responses=0;
+    const f=await chatProjectFixture(t,async d=>{
+      if(d.planning)return {actions:[]};
+      responses++;
+      if(responses>1)return {text:'Stale answer'};
+      await f.db.prepare("UPDATE chats SET ts=ts+1 WHERE id='current'").run();
+      return new Response('private response',{status});
+    });
+    await f.post(await preparedProjectAnswer(f),'advance');
+    const ended=await f.current();
+    assert.equal(responses,1,'provider status '+status);
+    assert.equal(ended.job,null);
+    assert.match(ended.entries.at(-1).body,/geändert/);
+    assert.doesNotMatch(JSON.stringify(ended),/Stale answer|private response|renderScene/);
+  }
 });
 
 test('Agent project answer checks the source again after generation and never replays an expired tool',async t=>{

@@ -1,6 +1,10 @@
 # Offene Praxistests
 
-Stand v30.11 · 17. Dezember 2026
+Stand v30.12 · 17. Dezember 2026
+
+## Projektchat beim Modellwechsel · v30.12
+
+- [x] Geänderte Quelle während eines Modellaufrufs bei HTTP 400, 410, 503 und 524 geprüft. In allen vier Fällen blieb es bei einem Antwortaufruf. Verdeckte Textblöcke und reguläre Code-Tags geprüft.
 
 ## Verbindungsabbrüche im KI-Agenten · v30.11
 

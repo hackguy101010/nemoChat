@@ -100,14 +100,16 @@ export async function readProjectChat(db,id,job){
         AND coalesce(json_extract(m.value,'$.err'),'')='' AND json_extract(m.value,'$.delivery') IS NULL
         AND NOT coalesce(json_extract(m.value,'$.gen'),0) END
     ), visible AS (
-      SELECT pos,role,CASE WHEN instr(raw,'</think>')>0 THEN substr(raw,instr(raw,'</think>')+8) ELSE raw END AS body
+      SELECT pos,role,CASE WHEN instr(lower(raw),'</think>')>0 THEN substr(raw,instr(lower(raw),'</think>')+8) ELSE raw END AS body
       FROM messages
     ), ranked AS (
       SELECT *,CASE WHEN instr(body,char(96,96,96))>0 OR instr(body,'~~~')>0 OR instr(lower(body),'<html')>0 THEN
         CASE WHEN ?<>'' AND instr(lower(body),?)>0 THEN 4
              WHEN ? AND instr(lower(body),'<html')>0 THEN 3
              WHEN role='assistant' THEN 2 ELSE 1 END ELSE 0 END AS priority
-      FROM visible WHERE length(trim(body))>0 AND instr(lower(body),'<think>')=0
+      FROM visible WHERE length(trim(body))>0
+        AND lower(body) NOT GLOB ('*<think[> /'||char(9,10,12,13)||']*')
+        AND lower(body) NOT GLOB ('*</think[> /'||char(9,10,12,13)||']*')
         AND ltrim(body) NOT LIKE 'data:image/%'
     )
     SELECT pos,role,length(body) total,substr(body,1,64000) body,

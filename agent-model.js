@@ -166,7 +166,7 @@ export async function agentCompletion(env,job,messages,active){
       }else{
         const content=Array.isArray(message?.content)?message.content.filter(p=>p?.type==='text'&&typeof p.text==='string').map(p=>p.text).join(''):message?.content;
         if(typeof content!=='string')continue;
-        const piece=content.split('</think>').at(-1);
+        const piece=content.split(/<\/think\s*>/i).at(-1);
         if(!piece.trim()||/<think(?:\s|>)/i.test(piece)||/^\s*<tool_call/i.test(piece))continue;
         const raw=(partial?.text||'')+piece;
         if(raw.length>64000){

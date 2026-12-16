@@ -478,6 +478,10 @@ async function advance(env,row,now){
   if(!await save(db,row))return;
   const active=async()=>!!await db.prepare('SELECT 1 FROM agent_spaces WHERE id=? AND rev=?').bind(row.id,row.rev).first();
   const changedChat=async()=>j.chatVersion&&!await chatUnchanged(db,row.id,j.chatVersion);
+  // agentCompletion may send several requests within a single checkpoint
+  // (different options, replacement model). Recheck the approved source
+  // before each one, including retries in the same worker request.
+  const mayAnswer=async()=>await active()&&!await changedChat();
   const stopForChange=()=>{
     cancel(s);
     return save(db,row,{notify:true,entry:['notice','Projektchat geändert, verschoben oder gelöscht. Bitte starte den Auftrag mit dem aktuellen Stand erneut.']});
@@ -544,7 +548,7 @@ async function advance(env,row,now){
     let output,result;
     if(!skip){
       output=await agentCompletion(env,j,[{role:'system',content:prompt(j,!g&&s.remember)+(g?goalPrompt(g):'')},
-        {role:'user',content:JSON.stringify({date,context:material,goal:j.goal,step:j.step+1,limit:j.limit,next:j.next})}],active);
+        {role:'user',content:JSON.stringify({date,context:material,goal:j.goal,step:j.step+1,limit:j.limit,next:j.next})}],mayAnswer);
       if(await changedChat())return stopForChange();
       delete j.retrying;
       if(output.partial){
@@ -593,6 +597,7 @@ async function advance(env,row,now){
       delete j.image;delete j.places;
     }
   }catch(error){
+    if(j.chatVersion&&await changedChat())return stopForChange();
     if(error instanceof AgentModelError&&error.interrupted&&resumeAnswer(j,error.interrupted)){
       // Commit a new revision before the next request. No tool or planner rerun.
       j.running=false;j.due=now;
