@@ -1,5 +1,9 @@
 # Backend von Nemo Chat
 
+## Abmelden nach unterbrochener Erneuerung ab v30.13
+
+Wenn der Worker das Refresh-Token schon ersetzt hat und die Antwort verloren geht, kann der Browser noch das vorherige Cookie besitzen. `/api/auth/logout` ordnet dessen Prüfsumme über `auth_spent.sid` der Sitzung zu. Die Kontoprüfung gilt auch für diesen Fall. Beim Löschen prüft derselbe SQL-Befehl nochmals das Konto und berücksichtigt eine parallel erfolgte Erneuerung. Ein verbrauchtes Cookie erlaubt keine weitere Anmeldung. Die zeitliche Begrenzung der Sitzung und der Signierschlüssel bleiben unverändert.
+
 ## Modellzugang pro Einladung ab v30.6
 
 `auth_invites.model_access` speichert die Wahl des Eigentümers. `invites/create` akzeptiert genau `own` oder `shared`. Beim Einlösen kopiert der Worker den Wert im selben D1-Vorgang direkt aus der Einladung nach `auth_members.model_access`. Bereits vor dem Update erstellte Datensätze erhalten bei der Migration `shared`. Die Berechtigung wird für jede Sitzung serverseitig gelesen.

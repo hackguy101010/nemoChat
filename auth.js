@@ -354,10 +354,14 @@ export async function authApi(req,env,action){
     if(action==='logout'){
       const token=cookie(req,REFRESH);
       const digest=token?await fingerprint(ctx,token):'';
-      const target=digest&&await db.prepare('SELECT principal FROM auth_sessions WHERE token=?').bind(digest).first();
+      // A lost refresh response may leave only the previous cookie in the browser.
+      // It can revoke its own session, never sign in or cross an account boundary.
+      const matches='(token=? OR id=(SELECT sid FROM auth_spent WHERE token=?))';
+      const target=digest&&await db.prepare('SELECT principal FROM auth_sessions WHERE '+matches)
+        .bind(digest,digest).first();
       if(target&&target.principal!==expectedAccount(req))return changedAccount();
-      const revoked=await db.prepare('DELETE FROM auth_sessions WHERE (id=? OR token=?) AND principal=? RETURNING id')
-        .bind(session?.id||'',digest,expectedAccount(req)).all();
+      const revoked=await db.prepare('DELETE FROM auth_sessions WHERE (id=? OR '+matches+') AND principal=? RETURNING id')
+        .bind(session?.id||'',digest,digest,expectedAccount(req)).all();
       if(env.BROWSER?.closeSession)for(const {id} of revoked.results){
         const tabs=await db.prepare('DELETE FROM auth_browsers WHERE sid=? RETURNING session').bind(id).all();
         await Promise.allSettled(tabs.results.map(tab=>env.BROWSER.closeSession(tab.session)));

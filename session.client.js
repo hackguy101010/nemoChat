@@ -41,14 +41,21 @@ const nemoTheme=(()=>{
       if(event.newValue!==null&&retired.includes(event.key))discard(event.key);
     });
   }
-  // Runs before the chat or planner reads the old configuration.
-  try{
-    const cfg=JSON.parse(nemoStorage.getItem('nc.cfg'));
-    if(cfg&&Object.hasOwn(cfg,'pw')){
-      delete cfg.pw;
-      nemoStorage.setItem('nc.cfg',JSON.stringify(cfg));
-    }
-  }catch{try{nemoStorage.removeItem('nc.cfg')}catch{}}
+  // A legacy tab can write the password back after migration. Read the latest
+  // value instead of restoring an older snapshot from the storage event.
+  function removeLegacyPassword(){
+    try{
+      const cfg=JSON.parse(nemoStorage.getItem('nc.cfg'));
+      if(cfg&&Object.hasOwn(cfg,'pw')){
+        delete cfg.pw;
+        nemoStorage.setItem('nc.cfg',JSON.stringify(cfg));
+      }
+    }catch{try{nemoStorage.removeItem('nc.cfg')}catch{}}
+  }
+  removeLegacyPassword();
+  addEventListener('storage',event=>{
+    if(event.key===nemoStorageName('nc.cfg')&&event.newValue!==null)removeLegacyPassword();
+  });
 
   const channel=window.BroadcastChannel?new BroadcastChannel('nemo-session'):null;
   if(channel)channel.onmessage=event=>{

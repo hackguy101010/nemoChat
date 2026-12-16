@@ -3283,6 +3283,44 @@ test('Session rotates hashed refresh cookies, rejects replay and revokes outstan
   assert.equal((await read('/api/ping',independent)).status,401);
 });
 
+test('Session logout after a lost refresh response revokes the rotated cookie for that account only',async t=>{
+  const {login,post,read}=authFixture(t);
+  const [owner]=cookies(await login());
+  const invite=await (await post('invites/create',{modelAccess:'own'},owner)).json();
+  const join=await post('join',{username:'Lena',password:'Nur zum lokalen Test',invite:invite.token});
+  const account=(await join.clone().json()).account;
+  assert.ok(account);
+  const [,old]=cookies(join),headers={'x-nemo-account':account};
+  // The server completed rotation, but this browser still only has the previous refresh cookie.
+  const [access,next]=cookies(await post('refresh',{},old,headers));
+  assert.equal((await read('/api/ping',access,headers)).status,200);
+  const foreign=await post('logout',{},old);
+  assert.equal((await read('/api/ping',access,headers)).status,200);
+  assert.equal((await post('logout',{},old,headers)).status,200);
+  assert.equal((await read('/api/ping',access,headers)).status,401);
+  assert.equal(foreign.status,409);
+  assert.equal(foreign.headers.getSetCookie().length,0);
+  assert.equal((await post('refresh',{},next,headers)).status,401);
+  assert.equal((await read('/api/ping',owner)).status,200);
+});
+
+test('Session removes a password rewritten by an old tab while preserving newer settings',async t=>{
+  const context=await browser.newContext({serviceWorkers:'block'});
+  t.after(()=>context.close());
+  const {page}=await openChat(t,false,undefined,undefined,context);
+  const legacy=await context.newPage();
+  await legacy.route(base+'/legacy',r=>r.fulfill({contentType:'text/html',body:'<p>Alte Version</p>'}));
+  await legacy.goto(base+'/legacy');
+  await legacy.evaluate(()=>{
+    localStorage.setItem('nemo.other.nc.cfg','{"sentinel":true}');
+    localStorage.setItem('nc.cfg',JSON.stringify({pw:'alt',theme:'light'}));
+    localStorage.setItem('nc.cfg',JSON.stringify({pw:'alt',theme:'dark',think:'high'}));
+  });
+  await page.waitForFunction(()=>!Object.hasOwn(JSON.parse(localStorage.getItem('nc.cfg')),'pw'),null,{timeout:2500});
+  assert.deepEqual(await legacy.evaluate(()=>JSON.parse(localStorage.getItem('nc.cfg'))),{theme:'dark',think:'high'});
+  assert.equal(await legacy.evaluate(()=>localStorage.getItem('nemo.other.nc.cfg')),'{"sentinel":true}');
+});
+
 test('Session expires the access JWT after ten minutes and keeps the original refresh deadline',async t=>{
   const {login,post,read}=authFixture(t);
   t.mock.timers.enable({apis:['Date'],now:Date.now()});

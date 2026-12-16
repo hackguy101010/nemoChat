@@ -533,6 +533,17 @@ export default {
     await request('/api/chat-reply?id=invalid',400,{cookie:access});
     delete env.NVIDIA_API_KEY;
 
+    // A logout with the previous member cookie must also cover a lost rotation response.
+    const stale=joined.headers.getSetCookie()[1].split(';')[0];
+    const lost=await request('/api/auth/refresh',200,{cookie:stale,headers:guest.headers,body:{}});
+    const [accessAfterLoss,refreshAfterLoss]=lost.headers.getSetCookie().map(c=>c.split(';')[0]);
+    await request('/api/auth/logout',409,{cookie:stale,body:{}});
+    await request('/api/ping',200,{cookie:accessAfterLoss,headers:guest.headers});
+    await request('/api/auth/logout',200,{cookie:stale,headers:guest.headers,body:{}});
+    await request('/api/ping',401,{cookie:accessAfterLoss,headers:guest.headers});
+    await request('/api/auth/refresh',401,{cookie:refreshAfterLoss,headers:guest.headers,body:{}});
+    await request('/api/ping',200,{cookie:access});
+
     const renewed=await request('/api/auth/refresh',200,{cookie:refresh,body:{}});
     const newAccess=renewed.headers.getSetCookie()[0].split(';')[0];
     await request('/api/ping',200,{cookie:newAccess});

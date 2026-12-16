@@ -1,6 +1,11 @@
 # Offene Praxistests
 
-Stand v30.12 · 17. Dezember 2026
+Stand v30.13 · 17. Dezember 2026
+
+## Anmeldung und Abmeldung · v30.13
+
+- [x] In Chromium geprüft, dass ein altes Fenster das frühere Passwortfeld bei geöffnetem aktuellem Tab nicht dauerhaft zurückschreibt. Neuere Einstellungen und fremde Konten bleiben unverändert.
+- [x] Einen Verbindungsabbruch nach der Erneuerung simuliert. Abmelden mit dem bisherigen Cookie beendet auch die erneuerte Sitzung. Ein Konto kann keine fremde Sitzung beenden.
 
 ## Projektchat beim Modellwechsel · v30.12
 

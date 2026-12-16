@@ -23,6 +23,10 @@ Die Auswahl steht am erzeugten Link und in der Liste der offenen Einladungen. Is
 
 Die Dateien aus Chats bleiben mit ihrer Nachricht verknüpft. Verschiebst du einen Chat, wandern seine Einträge in die andere Projektübersicht. Löschst du ihn, verschwinden sie aus der Übersicht. Bei synchronisierten Anhängen und Python-Ausgaben kann auf einem anderen Gerät nur ein Textauszug oder Dateiname vorliegen. Lade wichtige Ergebnisse vor dem Löschen herunter. **Dateien hinzufügen** im Projekt speichert eine eigene Kopie für alle Projektchats. Das Öffnen der Übersicht ändert keine Freigaben für den KI-Agenten oder das Dateigedächtnis.
 
+## Anmeldung · v30.13
+
+Nach dem Update alle alten Nemo-Tabs einmal neu laden. Schreibt eine ältere Version das frühere Passwortfeld erneut in den lokalen Speicher, entfernt ein geöffneter aktueller Tab es aus den Einstellungen des betreffenden Kontos. Beim Abmelden erkennt Nemo auch das vorige Refresh-Cookie, falls die Verbindung während der Erneuerung abgebrochen ist.
+
 ## Konten und Passkeys · v30.0
 
 Dein bisheriger Zugang heißt **Nemo**. Lass bei der Passwortanmeldung den Benutzernamen leer oder gib Nemo ein. Vorhandene Chats, Projekte und Passkeys gehören weiter zu diesem Konto. Wer bisher das App-Passwort oder einen seiner Passkeys genutzt hat, hatte denselben Zugang. Prüfe deshalb die registrierten Geräte, bevor du andere Personen einlädst.
