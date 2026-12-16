@@ -1,7 +1,6 @@
 import agentPage from './agent.html';
 import goalControls from './agent-goals.client.js';
 import agentClient from './agent.client.js';
-import assistantClient from './assistant.client.js';
 import memoryClient from './memory.client.js';
 import customModels from './custom-models.client.js';
 import sharedTools from './office/shared-tools.client.js';
@@ -66,7 +65,6 @@ const chatHtml=chatPage
   .replace('/* PLUGINS */',()=>pluginClient)
   .replace('/* GOOGLE DRIVE */',()=>driveClient)
   .replace('/* PROJECT MEDIA */',()=>projectMedia)
-  .replace('/* PERSONAL ASSISTANT */',()=>assistantClient)
   .replace('/* MEMORY */',()=>memoryClient)
   .replace('/* CUSTOM MODELS */',()=>customModels)
   .replace('/* CHAT REPLY */',()=>chatReply)
@@ -78,7 +76,7 @@ const chatHtml=chatPage
     const {docPlugins,repositoryName,linkedRepository,validPlacePair,placeDistance,mapLength,pairDistanceLabel,placePairText,comparePlaces,searchChatWeb,requestImage,toolSearch,fetchOutlook,browserLinks,researchPages,browserEvidence,checkedBrowserPage,sharedMinimum,priceSource,browserTime,browserExcerpt,chatParts,runPublicTool}=NemoTools.createChatTools({
       nemoFetch:(...args)=>nemoFetch(...args),ph:(...args)=>ph(...args),loadCap,
       cleanProductText:${cleanProductText.toString()},productProblem:${productProblem.toString()},
-      okImg:url=>okImg(url),enabled:()=>cfg.tools!==false||!!activeGuidance?.assistant
+      okImg:url=>okImg(url),enabled:()=>cfg.tools!==false
     });
   `);
 

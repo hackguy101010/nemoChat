@@ -49,20 +49,11 @@ async function runChatTeam(args,c,a,upd,signal,guide,context,explicit=false){
   function checkpoint(){
     if(chats.includes(c)){touchChat(c);save()}
   }
-  if(guide.assistant)guide.observed=true;
   progress();checkpoint();
   const needsQuery=part=>explicit&&!a.sources?.length&&researchDirective.test(part.brief);
   const researchParts=new Set(parts.filter(needsQuery));
   const searchAvailable=researchParts.size||parts.some(p=>p.query)?loadCap():null;
   const searches=new Map();
-  // Parallel model calls must not race two owner prompts or share a one-time grant.
-  let approvals=Promise.resolve();
-  function search(query){
-    if(!guide.assistant)return searchChatWeb(query,signal);
-    const decision=approvals.then(()=>assistant.tool(guide,'web_search',{query}));
-    approvals=decision.catch(()=>false);
-    return decision.then(ok=>{if(!ok)throw Error('Keine Freigabe');return searchChatWeb(query,signal)});
-  }
   async function work(part){
     try{
       signal.throwIfAborted();
@@ -86,7 +77,7 @@ async function runChatTeam(args,c,a,upd,signal,guide,context,explicit=false){
         if(canSearch){
           part.state='research';progress();
           const key=part.query.toLowerCase();
-          if(!searches.has(key))searches.set(key,search(part.query));
+          if(!searches.has(key))searches.set(key,searchChatWeb(part.query,signal));
           try{
             const hits=await searches.get(key),sources=(a.sources??=[]);
             for(const hit of hits)if(!sources.some(source=>source.url===hit.url))sources.push(hit);
@@ -95,7 +86,6 @@ async function runChatTeam(args,c,a,upd,signal,guide,context,explicit=false){
         }else part.notice='Für diese Recherche ist keine Websuche eingerichtet.';
       }
       signal.throwIfAborted();
-      if(guide.assistant?.denied){part.state='stopped';return}
       part.state='writing';progress();
       const draft={role:'assistant',content:'',sources:[...(a.sources||[])]};
       if(part.notice)subGuide.subtask+='\nRecherchehinweis: '+part.notice;

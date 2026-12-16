@@ -38,7 +38,7 @@ Dein bisheriger Zugang heißt **Nemo**. Lass bei der Passwortanmeldung den Benut
 
 Für ein neues Konto brauchst du den vollständigen Link, einen eigenen Benutzernamen und ein Passwort mit 15 bis 256 Zeichen. Nach der Registrierung kannst du einen eigenen Passkey einrichten und das Passwort sperren. Es gibt keine öffentliche Registrierung.
 
-Eingeladene Personen haben eigene Chats, Projekte, Projektdateien, Erinnerungen, Modelle und Einstellungen. Der [Modellzugang](#modellzugang-pro-einladung--v306) hängt von der Einladung ab. SSH, Plugins, interaktive Cloud-Browser-Sitzungen, Freigabe und Hintergrundaufträge sowie KI-Agent und persönlicher Assistent bleiben beim Eigentümerkonto.
+Eingeladene Personen haben eigene Chats, Projekte, Projektdateien, Erinnerungen, Modelle und Einstellungen. Der [Modellzugang](#modellzugang-pro-einladung--v306) hängt von der Einladung ab. SSH, Plugins, interaktive Cloud-Browser-Sitzungen, Freigabe und Hintergrundaufträge sowie der KI-Agent bleiben beim Eigentümerkonto.
 
 **Auf gemeinsam genutzten Geräten** sollte jede Person ein eigenes Browserprofil verwenden. Nemo trennt die Daten in der Oberfläche und beim Serverabgleich. Das Abmelden löscht lokale Daten wie Chatkopien jedoch nicht aus dem Browserprofil.
 
@@ -49,12 +49,14 @@ Eingeladene Personen haben eigene Chats, Projekte, Projektdateien, Erinnerungen,
 **Der Tresor liegt verschlüsselt in diesem Browserprofil.** Nemo synchronisiert ihn nicht. Bewahre das Masterpasswort sicher auf. Gehen das Masterpasswort oder die Browserdaten verloren, kann Nemo die Einträge nicht wiederherstellen.
 
 1. Starte im Chat oder über **+** einen Cloud-Browser-Auftrag. Bei einem unterstützten Anmeldeformular wähle **Passwortmanager**. Nur Konten der genauen HTTPS-Website werden angeboten.
-2. Prüfe Konto, Website, Zweck und Empfänger. Wähle **Einmal zulassen**, **Für diesen Chat** oder **Ablehnen**. Ein anderer Chat, eine Abzweigung oder ein anderes Modell braucht eine eigene Freigabe. Der persönliche Assistent und der KI-Agent fragen für jeden Anmeldeschritt neu.
+2. Prüfe Konto, Website, Zweck und Empfänger. Wähle **Einmal zulassen**, **Für diesen Chat** oder **Ablehnen**. Ein anderer Chat, eine Abzweigung oder ein anderes Modell braucht eine eigene Freigabe. Der KI-Agent fragt für jeden Anmeldeschritt neu.
 3. Unter **Aktive Chatfreigaben** kannst du einzelne Freigaben widerrufen. **Sperren**, Neuladen und fünf Minuten ohne Bedienung des Tresors beenden alle Tresorfreigaben dieses Tabs. Beende eine bereits angemeldete Cloud-Browser-Sitzung bei Bedarf separat.
 
 Nur der ausgewählte Zugang geht bei der Anmeldung über Cloudflare an die Website. Das Masterpasswort bleibt lokal. Nemo hält die Anmeldefelder vom Modell fern. Nach der Anmeldung erhält der angezeigte Modellanbieter sichtbare Seiteninhalte für den Auftrag. Verwende nur vertrauenswürdige Websites.
 
 ## KI-Agent · v29.1
+
+Seit **v30.7** ist der KI-Agent der einzige eigenständige Modus für Aufträge. Den früheren Eintrag im Plus-Menü und den zugehörigen Einstellungsbereich gibt es nicht mehr. Die bisherigen Chats und die Freigaben des KI-Agenten bleiben erhalten. Die Werkzeuge des normalen Chats steuerst du weiter unter **Einstellungen → Tools**.
 
 Öffne **KI-Agent** in der Seitenleiste oder [direkt in Nemo](https://nemo-chat.hackguy-101010.workers.dev/#agent). Wähle **Persönlich** oder ein Projekt. Jeder Bereich hat einen eigenen Verlauf, eigene Freigaben und ein eigenes Gedächtnis. Ein Klick auf **Zum Chat** bringt dich zu deinem bisherigen Chatentwurf zurück.
 
@@ -139,7 +141,7 @@ Der Verlauf liegt in Cloudflare D1 und lässt sich seitenweise nachladen. Das Mo
 
 ### Was darf der KI-Agent?
 
-Alle zusätzlichen Zugriffe stehen zunächst auf **Nachfragen**. Du kannst sie einzeln sperren. Freigaben des KI-Agenten gelten auf deinen angemeldeten Geräten nur im ausgewählten Bereich. Die Rechte normaler Chats, des Assistenten im Chat und der Zeitpläne bleiben getrennt.
+Alle zusätzlichen Zugriffe stehen zunächst auf **Nachfragen**. Du kannst sie einzeln sperren. Freigaben des KI-Agenten gelten auf deinen angemeldeten Geräten nur im ausgewählten Bereich. Normale Chats und Zeitpläne behalten ihre eigenen Zugriffsrechte.
 
 | Auswahl | Gültigkeit im KI-Agenten |
 | --- | --- |
@@ -164,27 +166,6 @@ Probiere „Fasse meine Workshop-Mail aus Gmail zusammen“. Erst nach deiner Au
 Für Python bestätigst du den konkreten Code vor der Ausführung. Diagramme und Dateien kannst du direkt im Browser ansehen oder herunterladen. Die Textausgabe geht an den Agenten. Chat-Erinnerungen und das Dateigedächtnis brauchen zusätzlich den jeweiligen Schalter unter **Einstellungen → Tools**. Nenne bei Dateien den genauen Namen. Die **Kartenansicht** kann die letzte Karte des Bereichs erneut öffnen, etwa mit „Aktiviere auf der letzten Karte den Messmodus“.
 
 Bleib bei interaktiven Schritten im Agenten. Hat ein anderer Tab den Schritt schon begonnen, wird er dort fortgesetzt. Wurde dieser Tab geschlossen, kannst du den Auftrag stoppen und erneut senden. So lässt sich eine Aktion nicht versehentlich doppelt starten.
-
-## Persönlicher Assistent · v26.0
-
-Öffne **Plus → Persönlicher Assistent** oder **Einstellungen → Assistent**, aktiviere den ersten Schalter und wähle **Speichern**. Über dem Eingabefeld erscheint **Assistent · Freigaben**. Lass den Tab während der Bearbeitung offen. Der Modus ist zunächst aus.
-
-Probiere „Zeige mir Dresden auf der Karte“ oder „Öffne im Cloud-Browser https://de.wikipedia.org/“. Fordert Nemo einen Zugriff an, prüfe Ziel, Daten und Modell. **Ablehnen** oder Escape stoppt die angefragte Aktion.
-
-| Deine Wahl | Gültigkeit |
-| --- | --- |
-| Einmal freigeben | Nur für den angezeigten Zugriff. Ein Browserauftrag startet eine Sitzung. |
-| Für Assistent freigeben | Für dieses Ziel und Modell im aktuellen Chat dieses Tabs bis zum Chatwechsel, Beenden oder Neuladen. |
-| Für immer freigeben | Für dieses Ziel und Modell in diesem Browser, auch in weiteren Chats, bis zum Widerruf oder Löschen der Websitedaten. |
-
-Die Schalter unter **Ohne Rückfrage erlauben** gelten jeweils für eine **ganze Gruppe** beim angezeigten Modell. Lass sie zum Ausprobieren aus. Einzelne gespeicherte Ausnahmen siehst du unter **Aktive Freigaben**. Dort kannst du sie sofort widerrufen. **Nur beraten** beschränkt den Assistenten auf den laufenden Chat einschließlich seiner Anhänge. **Beenden** wechselt zurück zum normalen Chat mit deinen bisherigen Einstellungen unter **Tools**. Gespeicherte Dauerfreigaben bleiben erhalten.
-
-- **Lokale Dateien** · Schreibe „Liste die Dateien im lokalen Ordner“ und wähle einen Ordner im Systemdialog. Zum Lesen nenne eine Datei ausdrücklich, etwa „Lies Plan.md aus dem lokalen Ordner“. Prüfe die Vorschau. Erst eine weitere Bestätigung sendet sie über Cloudflare an das Modell. Die Ordnerauswahl endet spätestens beim Neuladen. Falls dein Browser keinen Ordnerdialog unterstützt, hänge einzelne Dateien über Plus an.
-- **Projekte** · Notiere in den Projektfakten eine Zeile wie `TODO: Angebote bis 20.12.2026 vergleichen`. Gib den Projektkontext für den Assistenten oder dauerhaft frei. Mit **Auftrag vorbereiten** übernimmst du den Vorschlag in den Entwurf und entscheidest selbst, ob du ihn sendest.
-- **Gedächtnis** · Aktiviere unter **Tools** das Langzeitgedächtnis und die Vorschläge. Nach der Freigabe berücksichtigt Nemo bei der lokalen Suche nach Vorschlägen auch frühere eigene Nachrichten. Du prüfst jeden Eintrag vor dem Speichern.
-- **Antwort prüfen** · Das Modell prüft Auftrag und Entwurf mit bis zu zwei zusätzlichen Anfragen. Das kann Zeit und API-Guthaben kosten. Die Prüfung führt keinen Code aus.
-
-Manuell gewählte Werkzeuge, die Aufgabenplanung und Gastchats erhalten keine Assistentenfreigaben. Die normale Verarbeitung des aktuellen Chatverlaufs durch das gewählte Modell bleibt bestehen. [Grenzen und Beispiele](ROADMAP.md#persönlicher-assistent--v260) · [Technische Schutzmaßnahmen](BACKEND.md#persönlicher-assistent-ab-v260)
 
 ## Aussehen · v25.6
 
@@ -219,7 +200,7 @@ Unter **Einstellungen → Tools** lassen sich zwei Funktionen getrennt einschalt
 - **Langzeitgedächtnis** einschalten. Schreibe „Merke dir: Ich bevorzuge kurze Antworten.“ oder klicke unter einer Nachricht auf **Merken**. Prüfe den Text, wähle alle privaten Chats oder ein Projekt und bestätige mit **Erinnerung speichern**. Über die Verwaltung kannst du Einträge suchen, bearbeiten und löschen.
 - **Erinnerungen vorschlagen** ist bei aktivem Langzeitgedächtnis voreingestellt. Schreibe zum Beispiel „Ich arbeite mit Linux. Wie installiere ich Git?“ Unter der Antwort kannst du den ersten Satz über **Vorschlag prüfen** bearbeiten und bestätigen oder über **Verwerfen** ausblenden. Die Erkennung läuft anhand typischer Formulierungen im Browser. Du kannst sie separat abschalten.
 - **Plus → Gedächtnis & Dateien → Aus Chats** durchsucht bei aktivem Langzeitgedächtnis deine bisherigen Nachrichten lokal nach möglichen Erinnerungen. Wähle einen Bereich und suche nach Text oder Chatname. Bei mehrfachen Treffern kannst du **Weitere Quellen** aufklappen. Prüfe den Vorschlag und wähle, wo er gelten soll.
-- **Ältere Chats im normalen Chat einbeziehen** unter **Einstellungen → Tools** ist zunächst aus. Bei aktivierten Vorschlägen kannst du damit Hinweise aus passenden früheren Chats im selben Bereich einblenden. Der persönliche Assistent nutzt weiterhin seine eigenen Freigaben. Der eigenständige KI-Agent hat ein separates Gedächtnis.
+- **Ältere Chats im normalen Chat einbeziehen** unter **Einstellungen → Tools** ist zunächst aus. Bei aktivierten Vorschlägen kannst du damit Hinweise aus passenden früheren Chats im selben Bereich einblenden. Der eigenständige KI-Agent hat ein separates Gedächtnis.
 - **Dateien aus allen Chats** einschalten. Suche nach Dateiname oder Chat, öffne die Vorschau oder hänge eine Datei erneut an. „Was steht in Notizen.txt?“ nutzt bei einem eindeutigen Namen den verfügbaren Textauszug. „Welche Dateien aus anderen Chats kennst du?“ fragt die Dateinamen ab. **Lokal behalten** speichert eine eigene Kopie in diesem Browser, auch wenn du den ursprünglichen Chat löschst.
 
 Erinnerungen liegen in Cloudflare D1. Das ausgewählte Modell erhält bei aktivierter Funktion gespeicherte Notizen und angeforderte Dateiinformationen über Cloudflare. Originaldateien und lokale Kopien stehen nur im jeweiligen Browser zur Verfügung. Beim Ausschalten bleiben die Daten erhalten. Bereits versandte Nachrichten und Antworten bleiben beim Löschen einer Erinnerung unverändert. [Details und Grenzen](ROADMAP.md#langzeitgedächtnis-und-dateien--v250)

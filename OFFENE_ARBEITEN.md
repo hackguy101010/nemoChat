@@ -1,6 +1,11 @@
 # Offene Praxistests
 
-Stand v30.6 · 16. Dezember 2026
+Stand v30.7 · 16. Dezember 2026
+
+## Chat und KI-Agent · v30.7
+
+- [x] In Chromium mit gespeicherten Freigaben des entfernten Modus neu geladen. Die Werkzeugschalter des Chats, die übrigen Plus-Einträge und die Tastaturbedienung der Einstellungen geprüft.
+- [x] Im KI-Agenten einen Browserauftrag gestartet und eine Eingabe abgelehnt. Die Testseite blieb unverändert. Die Freigaben aus dem Chat gelten weiterhin getrennt.
 
 ## Modellzugang pro Einladung · v30.6
 
@@ -85,16 +90,6 @@ Stand v30.6 · 16. Dezember 2026
 - [ ] Arbeitsnotizen nach mehreren Wochen auf ausgelassene und überholte Entscheidungen prüfen. Relevanz der älteren Fundstellen, Suchdauer und D1-Verbrauch bei langen Verläufen messen.
 - [ ] Auf Windows und Android Ordnerauswahl bzw. Dateiauswahl, lange Berechtigungsdialoge, Wechsel zwischen Geräten und Bedienung mit geöffneter Tastatur prüfen.
 - [ ] Vor neuen schreibenden Werkzeugen den Rechteumfang und die Bestätigung jeder folgenreichen Einzelaktion separat prüfen.
-
-## Persönlicher Assistent
-
-- [x] Mit lokalem Worker-Build und Chromium die drei Geltungsbereiche, Ablehnen, Escape, Wechsel des Chats, Neuladen und Widerruf geprüft. Werkzeug, Browser, SSH, Plugin, Team, Projekt, Gedächtnis, simulierte Ordnerauswahl und Zweitprüfung sind in den [Tests](tests/README.md) beschrieben.
-- [ ] Auf Windows und Android unter **Plus → Persönlicher Assistent** einschalten. In einem neuen Chat eine Kartensuche einmal erlauben, danach ablehnen. Mit dem zweiten Gerät prüfen, dass Freigaben lokal bleiben.
-- [ ] Im Cloud-Browser eine öffentliche Testseite öffnen. Vor einer Eingabe ablehnen. Danach **Beenden** wählen und die Liste der Freigaben prüfen. Keine echten Zugangsdaten für den Test verwenden.
-- [ ] Einen Testordner mit einer harmlosen Datei auswählen, die Vorschau ablehnen, dann erneut anfragen und bestätigen. Nach dem Neuladen prüfen, dass eine erneute Systemauswahl nötig ist. Auf Geräten ohne Ordnerauswahl den Dateianhang testen.
-- [ ] Im Projekt einen offenen Punkt und einen Zeitplan innerhalb von 24 Stunden anlegen. Den Vorschlag als Entwurf übernehmen und ohne Absenden ändern. Die Abgrenzung zu einem zweiten Projekt prüfen.
-- [ ] Zweitprüfung mit den tatsächlich genutzten Modellen auf Zeitbedarf, API-Verbrauch und Qualität prüfen. Prüfen, ob ein unverständliches Prüfresultat den ursprünglichen Entwurf erhält.
-- [ ] Vor unbeaufsichtigten Aufträgen oder Schreibrechten für neue Dienste serverseitige Berechtigungen und Widerruf für die jeweilige Aktion umsetzen und unabhängig prüfen.
 
 ## Aussehen
 

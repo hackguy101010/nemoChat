@@ -121,8 +121,7 @@ const memory=(()=>{
         }
       }
     }
-    return [...found.values()].filter(s=>(s.count>1||s.explicit)&&
-      (!auto||s.relevance||(!auto.regular&&s.count>1)))
+    return [...found.values()].filter(s=>(s.count>1||s.explicit)&&(!auto||s.relevance))
       .sort((a,b)=>b.relevance-a.relevance||b.count-a.count);
   }
   async function propose(chat,message,reply,items,access){
@@ -135,12 +134,12 @@ const memory=(()=>{
       return;
     }
     if(!access.older||sharedChats.has(chat.id)||excluded(message.content))return;
-    const [match]=await historyRows(items,project||'',null,{chat,message,regular:access.regular});
-    if(match)pending.set(reply,{...match,regular:access.regular});
+    const [match]=await historyRows(items,project||'',null,{chat,message});
+    if(match)pending.set(reply,match);
   }
   function proposal(reply){
     const s=pending.get(reply);
-    if(!s||!suggestionsOn()||s.source&&((s.regular&&!cfg.memoryAutoHistory)||!sourceValid(s))||skipped.has(s.id)||s.project!==(displayedChat()?.projectId||null)||
+    if(!s||!suggestionsOn()||s.source&&(!cfg.memoryAutoHistory||!sourceValid(s))||skipped.has(s.id)||s.project!==(displayedChat()?.projectId||null)||
        (s.project&&!projectById(s.project))||reply.err||reply.delivery||!reply.content?.trim())return;
     return s;
   }

@@ -99,27 +99,15 @@ Die Worker-Route nimmt die bestätigte Anmeldung als JSON und die Datei als bin�
 
 `vault.client.js` verwaltet eine eigene IndexedDB `nemo-vault` im Browserprofil. PBKDF2 mit SHA-256, 600 000 Iterationen und einem zufälligen 16-Byte-Salt leitet aus dem Masterpasswort einen nicht exportierbaren AES-GCM-Schlüssel mit 256 Bit ab. Der Schlüssel bleibt im Arbeitsspeicher. Jeder Schreibvorgang verschlüsselt die gesamte Liste einschließlich Website und Kontoname mit einem neuen 12-Byte-IV. Die Revision wird authentifiziert und innerhalb der Schreibtransaktion geprüft. Änderungen sperren andere geöffnete Tabs über BroadcastChannel.
 
-Freigaben im Tab verweisen auf eine Eintrags-ID für den jeweiligen Chat, Ursprung und Modell. Der Cloud-Browser prüft vor der Übergabe den aktuellen Auftrag und den ausgewählten Eintrag. Der persönliche Assistent und der KI-Agent überspringen alle gemerkten Anmeldungen. Alte globale Login-Regeln aus `nemo-browser-access` bleiben zum Löschen sichtbar und werden nicht mehr verwendet. Der Tresor hat keine eigene Serverroute. Nur die genehmigte Anmeldung verwendet den bestehenden Übertragungsweg über Cloudflare. Bei entsperrtem Tresor muss der Code der Nemo-Website und des Browsers vertrauenswürdig sein.
-
-## Persönlicher Assistent ab v26.0
-
-Der private Chat bindet `assistant.client.js` über `web.js` als Wrangler-Textmodul ein. Er verwendet die bestehenden APIs hinter der Sitzungsprüfung. Ein zusätzlicher Dienst, eine Datenbankmigration und neue Secrets sind für das Update nicht erforderlich.
-
-### Ausführung
-
-Der Browser hält den laufenden Auftrag, den Abbruchkanal und kurzlebige Freigaben nur im Speicher des Tabs. Ein Aufruf erhält einen festen Modellbezug und Chat- und Projektbezug. Die Assistenteneinstellungen liegen unter `nc.assistant.v1`, Dauerfreigaben unter `nc.assistant.grants.v1` im lokalen Browserprofil. Die Schlüssel enthalten Modell, Kategorie und Ziel. Bei freigegebenen Websites ist das Ziel der Ursprung. Die Gruppenfreigabe verwendet den reservierten Platzhalter `*`. Die Einträge enthalten weder Passwörter noch Argumente oder Dateiinhalte. Ordnerhandles bleiben im Arbeitsspeicher. Ein Widerruf signalisiert Abbruch. Bereits versandte Requests lassen sich damit nicht zurückholen.
-
-Die Entscheidung liegt an den Ausführungsstellen im privaten Client. Projektkontext, lokale Ordner, Gedächtnis, direkte Browseraufträge und explizite Teamaufträge werden vor ihrem jeweiligen Zugriff geprüft. `execTool` prüft die vom Modell vorgeschlagenen Aufrufe. Die aktive Werkzeugliste und eine separate Liste bekannter Assistentenaktionen begrenzen die Auswahl. Daten aus Werkzeugergebnissen lösen keine neue Werkzeugrunde aus. Aus derselben ersten Modellantwort sind bis zu fünf separat geprüfte öffentliche Aufrufe möglich. Persönliche Ergebnisse schließen die Kette. Für eine delegierte Websuche wird die Zustimmung einzeln und nacheinander abgefragt. Die Unteraufträge erhalten keine eigenen Programme, Konten oder Dateizugriffe.
-
-Der Assistent übermittelt seine Modellanfragen mit `X-Nemo-Assistant: 1`. Der Worker verlangt für solche Anfragen den eigenen Ursprung und JSON. Er lehnt mitgesendete Auftragskennungen für Hintergrundantworten und serverseitige Werkzeugmetadaten ab. Die private API weist zusätzlich Anfragen mit `Sec-Fetch-Site: same-site` oder `cross-site` zurück. Die Chatseite darf nicht eingebettet werden. Die Aufgabenansicht bleibt innerhalb der eigenen Website einbettbar.
-
-### Grenzen
-
-Die Freigaben steuern den Assistenten in der regulären Bedienoberfläche. Sie sind keine serverseitigen Benutzerrollen. Ein bereits kompromittierter angemeldeter Browser, fremder Code mit vollen Rechten der Website oder ein anderer Benutzer desselben geöffneten Profils kann bestehende Besitzerfunktionen aufrufen. Deshalb keine vertraulichen Browserprofile teilen. Fremde Inhalte können versuchen, das Modell zu beeinflussen. Überprüfe Ziele und übermittelte Daten und vergib Dauerfreigaben sparsam.
-
-Der Assistent startet keine geplanten Jobs. Zeitpläne und manuell beauftragte Hintergrundarbeiten laufen mit ihren bisherigen, separat gewählten Datenquellen. Für zukünftige unbeaufsichtigte Assistentenaufträge ist eine serverseitige Prüfung der konkreten Aktionen und ihres Widerrufs erforderlich.
+Freigaben im Tab verweisen auf eine Eintrags-ID für den jeweiligen Chat, Ursprung und Modell. Der Cloud-Browser prüft vor der Übergabe den aktuellen Auftrag und den ausgewählten Eintrag. Der KI-Agent überspringt alle gemerkten Anmeldungen. Alte globale Login-Regeln aus `nemo-browser-access` bleiben zum Löschen sichtbar und werden nicht mehr verwendet. Der Tresor hat keine eigene Serverroute. Nur die genehmigte Anmeldung verwendet den bestehenden Übertragungsweg über Cloudflare. Bei entsperrtem Tresor muss der Code der Nemo-Website und des Browsers vertrauenswürdig sein.
 
 ## Eigenständiger KI-Agent ab v27.0
+
+### Trennung vom normalen Chat ab v30.7
+
+Der Cloud-Browser des KI-Agenten markiert seine Modellanfragen mit `X-Nemo-Agent-Browser: 1`. Der Worker verlangt das Eigentümerkonto, dieselbe Herkunft und JSON. Er lehnt gespeicherte Antworten und mitgesendete Werkzeugmetadaten für diesen Aufruf ab. Die Prüfung dafür, ob eine Interaktion erlaubt ist, bleibt im geöffneten Browser des Agenten.
+
+Alte Tabs mit dem früheren Modus erhalten bei Modellanfragen einen Hinweis zum Neuladen. Beim Laden der Chatseite entfernt Nemo im aktuellen Konto ausschließlich die beiden lokalen Einträge des entfallenen Modus. Agentenverläufe, Berechtigungen, Chatdaten und die Nachrichtenrolle `assistant` bleiben erhalten.
 
 ### Seiten, Sitzung und Daten
 

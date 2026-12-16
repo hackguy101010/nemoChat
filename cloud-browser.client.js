@@ -10,14 +10,14 @@ const cloudWindow=(()=>{
   dialog.before(home);
   let current=null;
   function mount(){
-    if(!current?.resolve||current.agent?.standalone)return;
+    if(!current?.resolve||current.agent)return;
     const slot=$('#msgs [data-cloud-slot]');
     if(!slot||current.owner!==curId){finish();return}
     if(dialog.parentElement!==slot)slot.append(dialog);
     if(!dialog.open)dialog.show();
   }
   function follow(){
-    if(current?.resolve&&!current.agent?.standalone&&dialog.isConnected){
+    if(current?.resolve&&!current.agent&&dialog.isConnected){
       const list=$('#msgs');
       if(!current.scrolled||list.scrollHeight-list.clientHeight-list.scrollTop<240){
         list.scrollTop=list.scrollHeight;current.scrolled=true;
@@ -106,7 +106,7 @@ const cloudWindow=(()=>{
     el('provider').textContent='Mit Auftrag erhält das Modell sichtbaren Text und Bedienelemente. Empfänger ist '+
       current.recipient+'. Passwörter gehören nur ins Anmeldefeld.';
     el('send').textContent=resolve?'Für Antwort freigeben':'In Chatentwurf übernehmen';
-    if(agent?.standalone){sync();dialog.showModal();void navigate();return}
+    if(agent){sync();dialog.showModal();void navigate();return}
     if(resolve){
       dialog.classList.add('cb-inline');mount();
       if(current){sync();void navigate()}
@@ -292,7 +292,7 @@ const cloudWindow=(()=>{
     const purpose=['login','read'].includes(kind)?kind+'|'+s.model:kind;
     // Do not silently use a saved rule on a site reached by an unexpected redirect.
     const expected=site===s.site;
-    const vault=login?{site,chat:s.owner,model:s.model,agent:s.agent?.standalone?'KI-Agent':s.agent?'Persönlicher Assistent':null,recipient:s.recipient,signal}:null;
+    const vault=login?{site,chat:s.owner,model:s.model,agent:s.agent?'KI-Agent':null,recipient:s.recipient,signal}:null;
     if(vault&&!s.agent&&expected&&s.owner){
       const approval=await passwordVault.login(vault).catch(()=>null);
       if(current!==s||signal.aborted||s.frame!==frame||s.owner!==curId)return null;
@@ -496,7 +496,7 @@ const cloudWindow=(()=>{
     for(let attempt=0;attempt<2;attempt++){
       signal.throwIfAborted();
       const timeout=AbortSignal.timeout(attempt?40000:60000);
-      const request=()=>nemoFetch('/api/chat',{method:'POST',headers:s.agent?{...json,'x-nemo-assistant':'1'}:json,body:JSON.stringify(body),
+      const request=()=>nemoFetch('/api/chat',{method:'POST',headers:s.agent?{...json,'x-nemo-agent-browser':'1'}:json,body:JSON.stringify(body),
         signal:AbortSignal.any([signal,timeout])});
       let delay=0,problem='';
       try{
@@ -616,8 +616,7 @@ const cloudWindow=(()=>{
           if(type!=='fill'||!(target.privateField||personal(text)||result.private===true)){
             const detail=({fill:'Eingabe',enter:'Absenden',click:'Klick'})[type]+' · '+target.label+(type==='fill'?'\n'+text:'');
             const info=detail+(dest?'\n'+dest.href:'');
-            const approved=s.agent.standalone?await showNotice('KI-Agent · '+s.site,info,'Einmal erlauben'):
-              await assistant.confirmStep(s.agent,s.site,info);
+            const approved=await showNotice('KI-Agent · '+s.site,info,'Einmal erlauben');
             if(!active())return;
             if(!approved)return stop('Nicht freigegeben. Bitte selbst übernehmen.');
           }
@@ -638,7 +637,7 @@ const cloudWindow=(()=>{
     }catch(error){if(active())stop(error?.browserNotice||'Kein eindeutiger Schritt vom Modell. Du kannst die Seite selbst bedienen oder fortsetzen.')}
   }
   async function fromChat(c,a,guide,upd,sig){
-    if((!guide?.assistant&&cfg.cloudBrowser===false)||guide?.privateResult||guide?.quotedData||guide?.message?.mode!=='chat'||c.id!==curId)
+    if(cfg.cloudBrowser===false||guide?.privateResult||guide?.quotedData||guide?.message?.mode!=='chat'||c.id!==curId)
       return 'Cloud-Browser nicht verfügbar.';
     const site=cloudSite(guide.message);
     if(!site)return 'Bitte gib die Website an.';
@@ -647,7 +646,7 @@ const cloudWindow=(()=>{
     (a.steps??=[]).push(step);ph(a,'Cloud-Browser',new URL(site).hostname);
     sig.throwIfAborted();tick();
     const files=(guide.message.docs||[]).map(d=>d.localFile).filter(f=>f instanceof File);
-    const content=await new Promise(resolve=>open({message:guide.message.content,signal:sig,model:guide.model,resolve,files,site,agent:guide.assistant}));
+    const content=await new Promise(resolve=>open({message:guide.message.content,signal:sig,model:guide.model,resolve,files,site}));
     delete step.running;
     if(content?.limit){
       // Report the actual service notice. A model cannot infer the quota
@@ -663,7 +662,7 @@ const cloudWindow=(()=>{
   fromChat.agent=async(goal,signal)=>{
     const site=cloudSite({content:goal});
     if(!site)return 'Bitte gib eine eindeutige Website an.';
-    const content=await new Promise(resolve=>open({message:goal,signal,model:ULTRA,resolve,site,agent:{standalone:true}}));
+    const content=await new Promise(resolve=>open({message:goal,signal,model:ULTRA,resolve,site,agent:true}));
     return content?.limit||content;
   };
   fromChat.mount=mount;

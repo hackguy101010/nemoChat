@@ -85,13 +85,9 @@ Mit `node --test --test-name-pattern='SSH settings|Nemo dialogs' tests/browser.t
 
 Mit `node --test --test-name-pattern='Task planner|Project planner|Routing runs' tests/browser.test.mjs` werden der Zugriffsschalter im Dialog und auf der eigenen Aufgabenseite, die Migration der bisherigen Tabellen und die gesendeten Modellinhalte in der lokalen Worker-Laufzeit geprüft. Der Test deckt Hauptmodell, Subagenten, Quellenwechsel, Widerruf, nicht verfügbare Projekte und ältere Chatnachrichten ab.
 
-## Persönlicher Assistent · v26.0
+## Chat und KI-Agent · v30.7
 
-Mit `node --test --test-name-pattern='Personal assistant|Routing requires' tests/browser.test.mjs` werden der gebaute Worker und die private Oberfläche in Chromium getestet.
-
-Die Tests prüfen den Freigabedialog mit Escape und Ablehnen, einmalige, chatbezogene und dauerhafte Entscheidungen, Widerruf und Tabwechsel per simuliertem Storage-Ereignis, Beratungsmodus, getrennte Gruppen, unterbundene Hintergrundaufrufe und den geschützten API-Einstieg. Ein zweiter Chromium-Kontext bildet eine externe Website nach. Das Modell darf dort trotz dauerhafter Browserfreigabe keine abgelehnte Eingabe ausführen.
-
-Weitere Fälle prüfen die lokale Dateivorschau mit einem simulierten Ordnerhandle, frühere Erinnerungen ohne Übertragung alter Texte, lokale Projektvorschläge, Fristen, Subagenten, Plugin-Auswahl, SSH, Übernahme einer erneut geprüften Korrektur und den Erhalt eines Entwurfs bei fehlerhafter Prüfung. Die schmale Ansicht verwendet 320 Pixel Breite. Echte Betriebssystemdialoge, Cloudflare-Kontingente, angeschlossene Geräte und reale Modellantworten sind in diesen Tests nicht abgedeckt.
+Mit `node --test --test-name-pattern='Chat removes obsolete|Agent browser |Agent uses the supplied|Nemo dialogs keep the selected|Routing runs' tests/browser.test.mjs` prüfst du den Übergang vom alten Chatmodus, den Erhalt der Werkzeugschalter, die Navigation durch die fünf Tabs und die getrennten Browserfreigaben im KI-Agenten.
 
 ## Eigener KI-Agent · v27.2
 
@@ -106,7 +102,7 @@ Mit `node --test --test-name-pattern='Agent workspace|Routing runs|Routing requi
 
 ## Chatgedächtnis und Modellwahl · v27.1
 
-`node --test --test-name-pattern='Memory history|Personal assistant suggests earlier|Agent |Routing runs' tests/browser.test.mjs` prüft die Suche in Chatverläufen, Geltungsbereiche und Einwilligung sowie die Modellwahl, den Modellwechsel bei Ausfällen, die Weitergabe von Zwischenergebnissen, den Abbruch und die Anzeige des Ergebnisses im Agenten. Die Modellantworten kommen aus lokalen Testfällen. Die Live-Verfügbarkeit beim Anbieter ist in [OFFENE_ARBEITEN.md](../OFFENE_ARBEITEN.md) separat erfasst.
+`node --test --test-name-pattern='Memory history|Agent |Routing runs' tests/browser.test.mjs` prüft die Suche in Chatverläufen, Geltungsbereiche und Einwilligung sowie die Modellwahl, den Modellwechsel bei Ausfällen, die Weitergabe von Zwischenergebnissen, den Abbruch und die Anzeige des Ergebnisses im Agenten. Die Modellantworten kommen aus lokalen Testfällen. Die Live-Verfügbarkeit beim Anbieter ist in [OFFENE_ARBEITEN.md](../OFFENE_ARBEITEN.md) separat erfasst.
 
 ## Dauerhafte Agentenziele · v28.0
 

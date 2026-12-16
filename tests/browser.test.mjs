@@ -5971,136 +5971,48 @@ test('Appearance settings preview light and dark, cancel, save and follow system
   await page.emulateMedia({colorScheme:'dark'});await expectTheme('dark');
 });
 
-async function personalChat(t,{mobile=false,review=false,choose,advice=false}={}){
-  const rounds=[],headers=[];
-  const {page,queries,requests}=await openChat(t,mobile,(params,route)=>{
-    headers.push(route.request().headers());
-    rounds.push(params);
-    const decision=choose?choose(params):params.tools?['search_places',{query:'Dresden'}]:null;
-    const message=decision?{tool_calls:[{id:'one',type:'function',function:{name:decision[0],arguments:JSON.stringify(decision[1])}}]}:{content:'Entwurf fertig.'};
-    return route.fulfill(answer(message));
+test('Chat removes obsolete assistant preferences and keeps ordinary tools, settings and the KI-Agent',async t=>{
+  const rounds=[];
+  const {page,requests}=await openChat(t,false,(params,route)=>{
+    rounds.push({params,headers:route.request().headers()});
+    return route.fulfill(answer({content:'Normale Antwort'}));
   });
-  const settings=async()=>{await page.click('#toolsToggle');await page.click('#assistant-tool')};
-  await settings();await page.check('#assistant-enabled');
-  if(!review)await page.uncheck('#assistant-check');
-  if(advice)await page.check('#assistant-advice');
-  await page.click('#sv');await page.waitForSelector('#assistant-bar');
-  const send=async(text='Zeige Dresden auf der Karte')=>{
-    await page.fill('#t',text);await page.click('#sd');
-  };
-  const wait=async()=>{await page.waitForFunction(()=>!busy)};
-  return {page,rounds,headers,requests,queries,settings,send,wait};
-}
-
-test('Personal assistant asks before each one-time call and Escape denies without delivery',async t=>{
-  const {page,rounds,queries,send,wait,headers}=await personalChat(t,{mobile:true});
-  await send();
-  await page.waitForSelector('#assistant-deny:focus');
-  assert.match(await page.innerText('#assistant-detail'),/Dresden/);
-  assert.deepEqual(queries,[]);
-  assert.equal(headers[0]['x-nemo-reply'],undefined);
-  assert.equal(headers[0]['x-nemo-assistant'],'1');
-  assert.ok(!rounds[0].tools.some(r=>['run_python','ssh_program'].includes(r.function.name)));
-  await page.click('#assistant-once');await wait();
-  assert.deepEqual(queries,['Dresden']);assert.equal(rounds[1].tools,undefined);
-  await send();await page.waitForSelector('#assistant-ask[open]');
-  await page.keyboard.press('Escape');await wait();
-  assert.match(await page.innerText('#msgs'),/nicht freigegeben/);
-  assert.deepEqual(queries,['Dresden']);
-  assert.equal(await page.evaluate(()=>localStorage.getItem('nc.assistant.grants.v1')),null);
-});
-
-test('Personal assistant chat grants expire on chat change, persistent grants survive reload and can be revoked',async t=>{
-  const {page,queries,send,wait}=await personalChat(t);
-  await send();await page.click('#assistant-session');await wait();
-  await send();await wait();assert.equal(queries.length,2);
-  await page.click('#nw');await send();await page.click('#assistant-always');await wait();
-  await page.reload();await page.waitForSelector('#assistant-bar');
-  await send();await wait();assert.equal(queries.length,4);
-  await page.click('#assistant-manage');await page.click('#assistant-grants button');
-  await page.click('#cx');await send();await page.click('#assistant-deny');await wait();
-  assert.equal(queries.length,4);
-});
-
-test('Personal assistant controls public tools separately from browser, and never starts a declined cloud task',async t=>{
-  const {page,queries,send,wait,requests}=await personalChat(t);
-  await page.click('#assistant-manage');await page.check('#assistant-allow-tools');await page.click('#sv');
-  await send();await wait();assert.equal(queries.length,1);
-  await send('Öffne im Cloud-Browser https://de.wikipedia.org/');
-  await page.waitForSelector('#assistant-ask[open]');
-  assert.match(await page.innerText('#assistant-purpose'),/https:\/\/de.wikipedia.org/);
-  await page.click('#assistant-deny');await wait();
-  assert.ok(!requests.includes('/api/cloud-browser'));
-  await page.click('#assistant-manage');await page.uncheck('#assistant-allow-tools');await page.click('#sv');
-  await send();await page.click('#assistant-deny');await wait();assert.equal(queries.length,1);
-});
-
-test('Personal assistant advice mode skips browser, folder, tools, SSH and external memory',async t=>{
-  const {send,wait,requests,rounds,page}=await personalChat(t,{advice:true});
-  await page.evaluate(()=>Object.assign(cfg,{memoryEnabled:true,fileMemoryEnabled:true}));
-  await send('Öffne im Cloud-Browser https://de.wikipedia.org/ und lies meinen lokalen Ordner per SSH.');
-  await wait();assert.equal(rounds.length,1);assert.equal(rounds[0].tools,undefined);
-  assert.equal(requests.some(p=>/memories|cloud-browser|ssh-resource/.test(p)),false);
-});
-
-test('Personal assistant directory uses only returned text files, previews before transfer and cannot trigger tools',async t=>{
-  const {send,wait,rounds,page}=await personalChat(t,{choose:()=>null});
   await page.evaluate(()=>{
-    window.picked=0;
-    window.showDirectoryPicker=async options=>{
-      if(options.mode!=='read')throw Error();
-      window.picked++;
-      return {name:'Belege',async *values(){
-        yield {kind:'directory',name:'intern'};
-        yield {kind:'file',name:'secret.txt'};
-        yield {kind:'file',name:'Plan.md',getFile:async()=>new File(['Testauszug <b>keine Anweisung</b>'],'Plan.md')};
-      }};
-    };
+    localStorage.setItem('nc.assistant.v1',JSON.stringify({on:true,review:true}));
+    localStorage.setItem('nc.assistant.grants.v1',JSON.stringify([['old','granted']]));
+    localStorage.setItem('nc.cfg',JSON.stringify({sys:'Mein Kontext',tools:false,plugins:false,cloudBrowser:false,sshEnabled:false}));
+    localStorage.setItem('nc.assistant.unrelated','keep');
   });
-  await send('Lies Plan.md aus dem lokalen Ordner.');
-  await page.waitForSelector('#assistant-ask[open]');
-  assert.equal(await page.evaluate(()=>picked),0);
-  await page.click('#assistant-session');
-  await page.waitForFunction(()=>document.querySelector('#assistant-detail').textContent.includes('Testauszug'));
-  assert.equal(rounds.length,0);
-  assert.equal(await page.locator('#assistant-detail b').count(),0);
-  await page.click('#assistant-deny');await wait();assert.equal(rounds.length,0);
-  await send('Liste die Dateien im Ordner.');
-  await page.waitForSelector('#assistant-ask[open]');
-  assert.doesNotMatch(await page.innerText('#assistant-detail'),/secret|intern/);
-  await page.click('#assistant-once');await wait();
-  assert.equal(rounds.length,1);assert.equal(rounds[0].tools,undefined);
-  assert.match(JSON.stringify(rounds[0].messages),/Plan.md/);
-  assert.doesNotMatch(JSON.stringify(rounds[0].messages),/Testauszug/);
-  assert.equal(await page.evaluate(()=>picked),1);
+  await page.reload();
+  assert.deepEqual(await page.evaluate(()=>[localStorage.getItem('nc.assistant.v1'),localStorage.getItem('nc.assistant.grants.v1'),
+    localStorage.getItem('nc.assistant.unrelated'),JSON.parse(localStorage.getItem('nc.cfg')).sys]),[null,null,'keep','Mein Kontext']);
+  assert.equal(await page.locator('[id^=assistant-]').count(),0);
+  assert.ok(await page.isVisible('#agent-open'));
+  await page.click('#toolsToggle');
+  for(const name of ['at','wb','im','background-tool','ssh-tool','cloud-tool','github-tool']){
+    assert.ok(await page.isVisible('#toolsPanel #'+name),name);
+  }
+  await page.keyboard.press('Escape');
+  await page.click('#cfgb');
+  assert.deepEqual(await page.locator('#dg [role=tab]').evaluateAll(tabs=>tabs.map(t=>t.id)),
+    ['model-tab','connection-tab','voices-tab','appearance-tab','tools-tab']);
+  await page.press('#voices-tab','ArrowDown');
+  await page.waitForSelector('#tools-tab:focus');
+  assert.ok(!await page.isChecked('#tl'));
+  await page.click('#sv');
+  await page.fill('#t','Bitte prüfe https://demo.example.org/ im Cloud-Browser.');
+  await page.click('#sd');
+  await page.waitForFunction(()=>!busy);
+  assert.equal(rounds.length,1);
+  assert.equal(rounds[0].headers['x-nemo-assistant'],undefined);
+  assert.ok(!rounds[0].params.tools?.length);
+  assert.ok(!requests.includes('/api/cloud-browser'));
+  assert.match(await page.innerText('#msgs'),/Normale Antwort/);
 });
 
-test('Personal assistant checks a correction again without executing tools',async t=>{
-  const {page,send,wait}=await personalChat(t,{review:true,choose:()=>null});
-  let checks=0;
-  await page.route(base+'/api/chat',route=>{
-    const params=route.request().postDataJSON();
-    if(params.stream)return route.fallback();
-    assert.equal(params.tools,undefined);
-    checks++;
-    return route.fulfill(answer({content:JSON.stringify(checks===1?{ok:false,korrektur:'Geprüfter Text.'}:{ok:true})}));
-  });
-  await send('Entwirf eine Nachricht.');await wait();
-  assert.equal(checks,2);assert.match(await page.innerText('#msgs'),/Geprüfter Text\./);
-});
-
-test('Personal assistant declines plugin before opening a picker and renders untrusted arguments as text',async t=>{
-  const {page,send,wait,requests}=await personalChat(t,{choose:()=>['use_plugin',{plugin:'gmail',query:'<img src=x>'}]});
-  await send('Suche E-Mails in Gmail.');await page.waitForSelector('#assistant-ask[open]');
-  assert.equal(await page.locator('#assistant-detail img').count(),0);
-  assert.match(await page.innerText('#assistant-purpose'),/Gmail/);
-  await page.click('#assistant-deny');await wait();
-  assert.ok(!requests.includes('/api/gmail-config'));
-});
-
-test('Personal assistant server refuses foreign origins, saved replies and server tool metadata',async t=>{
+test('Agent browser server refuses foreign origins, saved replies and server tool metadata',async t=>{
   const {env,login,read}=authFixture(t),[cookie]=cookies(await login());
-  const headers={cookie,origin:base,'content-type':'application/json','x-nemo-assistant':'1'};
+  const headers={cookie,origin:base,'content-type':'application/json','x-nemo-agent-browser':'1'};
   const call=(extra,body={stream:true})=>worker.fetch(new Request(base+'/api/chat',{
     method:'POST',headers:{...headers,...extra},body:JSON.stringify(body)
   }),env);
@@ -6109,106 +6021,12 @@ test('Personal assistant server refuses foreign origins, saved replies and serve
   assert.equal((await call({origin:'null'})).status,403);
   assert.equal((await call({'x-nemo-reply':crypto.randomUUID()})).status,403);
   assert.equal((await call({},{stream:true,_nemoTools:{version:1}})).status,403);
+  assert.equal((await call({'x-nemo-agent-browser':'0'})).status,403);
+  delete headers['x-nemo-agent-browser'];
+  assert.equal((await call({'x-nemo-assistant':'1'})).status,403);
   const page=await read('/',cookie);
   assert.match(page.headers.get('content-security-policy'),/frame-ancestors 'none'/);
   assert.equal(page.headers.get('cross-origin-resource-policy'),'same-origin');
-});
-
-test('Personal assistant suggests earlier user preferences only after consent and keeps them local',async t=>{
-  const {page,send,wait,rounds}=await personalChat(t,{choose:()=>null});
-  await page.route(base+'/api/memories*',r=>r.fulfill({json:{items:[]}}));
-  await page.evaluate(()=>{
-    cfg.memoryEnabled=true;
-    chats.push({id:'older',title:'Technik',ts:20,msgs:[{role:'user',mode:'chat',content:'Ich nutze Linux unter KDE.'}]},
-      {id:'private',projectId:'other',title:'Anderes Projekt',ts:21,msgs:[{role:'user',mode:'chat',content:'Ich nutze Linux unter GNOME.'}]});
-  });
-  await send('Welche Linux-Version ist sinnvoll?');
-  await page.waitForSelector('#assistant-ask[open]');assert.equal(rounds.length,0);
-  await page.click('#assistant-once');await wait();
-  assert.match(await page.innerText('.memory-suggestion'),/Technik/);
-  assert.doesNotMatch(JSON.stringify(rounds),/KDE|GNOME/);
-  await page.click('[data-a=review-note]');
-  assert.equal(await page.inputValue('#memory-text'),'Ich nutze Linux unter KDE.');
-});
-
-test('Personal assistant project suggests a step, only fills a draft, and forgets access on revocation',async t=>{
-  const {page,send,wait,rounds}=await personalChat(t,{choose:()=>null});
-  const project={id:'one',revision:2,name:'Umzug',facts:'TODO: Kisten nummerieren bis 02.01.2027',shareHistory:false};
-  await page.route(base+'/api/projects*',r=>r.fulfill({json:{project,projects:[project]}}));
-  await page.route(base+'/api/project-files*',r=>r.fulfill({json:{files:[]}}));
-  await page.route(base+'/api/task-plans*',r=>r.fulfill({json:{results:[],plans:[
-    {enabled:true,projectId:'one',task:'Packliste prüfen',nextAt:Date.now()+3600000},
-    {enabled:true,projectId:'other',task:'Fremdes Projekt',nextAt:Date.now()+60000}
-  ]}}));
-  await page.evaluate(p=>{acceptProject(p);startProjectChat(p)},project);
-  await send('Was sind die Ziele?');await page.click('#assistant-deny');await wait();
-  assert.equal(rounds.length,0);assert.ok(!await page.isVisible('#assistant-project'));
-  await send('Was sind die Ziele?');await page.click('#assistant-session');await wait();
-  await page.waitForSelector('#assistant-project');
-  assert.match(JSON.stringify(rounds),/Kisten/);
-  await page.locator('#assistant-project').getByText(/Packliste prüfen/).waitFor();
-  assert.doesNotMatch(await page.innerText('#assistant-project'),/Fremdes Projekt/);
-  await page.click('#assistant-project button:first-of-type');
-  assert.match(await page.inputValue('#t'),/Kisten/);assert.equal(rounds.length,1);
-  await page.click('#assistant-manage');await page.click('#assistant-reset');await page.click('#cx');
-  await send('Weiter');await page.click('#assistant-deny');await wait();assert.equal(rounds.length,1);
-});
-
-test('Personal assistant prevents silent delegation, SSH reads and extra calls after a refusal',async t=>{
-  const {page,send,wait,rounds,requests}=await personalChat(t,{choose:p=>p.tools?['ssh_read',{action:'status'}]:null});
-  await send('Zeig per SSH den Systembericht.');
-  await page.waitForSelector('#assistant-ask[open]');assert.match(await page.innerText('#assistant-purpose'),/SSH/);
-  await page.click('#assistant-deny');await wait();
-  assert.ok(!requests.includes('/api/ssh-resource'));
-  await send('Erstelle eine ausführliche Übersicht zu den Kosten. Vergleiche die Auswirkungen auf den Zeitplan und die Finanzierung. Entwickle einen vollständigen Ablaufplan für das Projekt.');
-  await page.waitForSelector('#assistant-ask[open]');
-  assert.match(await page.innerText('#assistant-purpose'),/Subagenten/);
-  await page.click('#assistant-deny');await wait();
-  assert.equal(rounds.length,1);
-});
-
-test('Personal assistant stops an open approval after revocation from another tab',async t=>{
-  const {page,send,wait,queries}=await personalChat(t);
-  await send();await page.waitForSelector('#assistant-ask[open]');
-  await page.evaluate(()=>dispatchEvent(new StorageEvent('storage',{key:'nc.assistant.grants.v1'})));
-  await wait();assert.ok(!await page.isVisible('#assistant-ask'));
-  assert.equal(queries.length,0);
-});
-
-test('Personal assistant browser requires a fresh confirmation for a site interaction even with lasting access',async t=>{
-  const {page,send,wait}=await personalChat(t,{choose:()=>null});
-  const {remote,bind,runs}=await cloudFixture(t);await bind(page);
-  await page.route(base+'/api/chat',route=>{
-    const params=route.request().postDataJSON();
-    if(!params.messages[0].content.includes('Du steuerst den Cloud-Browser'))return route.fallback();
-    const field=JSON.parse(params.messages[1].content).seite.elements.find(e=>e.editable);
-    return route.fulfill(answer({content:JSON.stringify({action:'fill',id:field.id,text:'Mond'})}));
-  });
-  await send('Öffne im Cloud-Browser '+cloudStart.url+' und suche nach Mond.');
-  await page.click('#assistant-always');
-  await page.getByText('Browserschritt prüfen',{exact:true}).waitFor();
-  assert.ok(!await page.isVisible('#assistant-always'));
-  assert.equal(await remote.inputValue('input[type=search]'),'');
-  await page.click('#assistant-deny');
-  await page.waitForSelector('#cb-run:enabled');assert.equal(runs.length,1);
-  await page.click('#cb-end');await wait();
-  await send('Öffne im Cloud-Browser https://andere.example.org/');
-  await page.waitForSelector('#assistant-ask[open]');
-  assert.match(await page.innerText('#assistant-purpose'),/andere.example.org/);
-  await page.click('#assistant-deny');await wait();assert.equal(runs.length,1);
-});
-
-test('Personal assistant narrow view keeps decisions reachable, review failure preserves draft',async t=>{
-  const {page,send,wait}=await personalChat(t,{mobile:true,review:true});
-  await page.setViewportSize({width:320,height:530});
-  await page.click('#assistant-manage');
-  const fits=selector=>page.locator(selector).evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.getBoundingClientRect().right<=innerWidth);
-  assert.ok(await fits('#assistant-pane'));
-  await page.click('#cx');
-  await send();await page.waitForSelector('#assistant-ask[open]');
-  assert.ok(await fits('#assistant-ask .sheet-body'));
-  await page.click('#assistant-once');await wait();
-  assert.match(await page.innerText('#msgs'),/Entwurf fertig\.[\s\S]+Zweitprüfung nicht abgeschlossen/);
 });
 
 async function agentFixture(t,model=()=>({text:'Fertig',done:true})){
@@ -6657,6 +6475,38 @@ test('Agent uses the supplied site in its own Cloud browser without importing ch
   assert.equal(runs.length,1);
   assert.match(fixture.calls.at(-1).context.sources.cloud,/Termin am Montag/);
   assert.doesNotMatch(fixture.calls.at(-1).context.sources.cloud,/CF-session|private-link|base64|ignored.example/);
+});
+
+test('Agent browser still requires an independent decision before a site interaction',async t=>{
+  const fixture=await agentFixture(t,d=>d.planning?{actions:[{tool:'cloud'}]}:{text:'Ende'});
+  const {page}=await openChat(t);
+  await fixture.route(page);
+  const {bind,remote,runs}=await cloudFixture(t);await bind(page);
+  let headers;
+  await page.route(base+'/api/chat',route=>{
+    headers=route.request().headers();
+    const params=route.request().postDataJSON();
+    const field=JSON.parse(params.messages[1].content).seite.elements.find(e=>e.editable);
+    return route.fulfill(answer({content:JSON.stringify({action:'fill',id:field.id,text:'Mond'})}));
+  });
+  await page.click('#agent-open');
+  const frame=page.frameLocator('#agent-frame');
+  await frame.locator('#text').fill('Suche nach Mond auf '+cloudStart.url);
+  await frame.locator('#send').click();
+  await frame.locator('[data-scope=once]').click();
+  await page.waitForSelector('#notice-dialog[open]');
+  assert.equal(headers['x-nemo-agent-browser'],'1');
+  assert.equal(headers['x-nemo-reply'],undefined);
+  assert.match(await page.innerText('#notice-info'),/Mond/);
+  assert.equal(await remote.inputValue('input[type=search]'),'');
+  await page.click('#notice-cancel');
+  await page.waitForSelector('#cb-run:enabled');
+  assert.equal(runs.length,1);
+  assert.equal(await remote.inputValue('input[type=search]'),'');
+  await page.click('#cb-end');
+  await frame.locator('article.notice').waitFor();
+  assert.equal((await fixture.get()).job,null);
+  assert.equal(fixture.calls.length,1);
 });
 
 test('Agent can reopen its map for measurement and requires fresh confirmation for Python',async t=>{
