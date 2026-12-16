@@ -367,7 +367,29 @@ main{container-type:inline-size}
 #current-project{max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--accent);font-size:13px}
 #project-dialog{width:min(700px,94vw);max-height:90dvh;overflow:auto}
 #project-library{border-top:1px solid var(--line);margin-top:16px;padding-top:16px}
-#project-library ul{padding:0;list-style:none;margin:8px 0 18px}#project-library p:empty{display:none}
+.file-group{min-width:0;margin:12px 0 0;padding:14px;border:1px solid var(--line);border-radius:14px}
+.file-group h4,#chat-library .file-group h4{display:flex;align-items:center;gap:8px;margin:0;font-size:15px}
+.file-group h4 span{border-radius:12px;padding:2px 9px;background:var(--wash);color:var(--accent);font-size:13px}
+.file-group ul{padding:0;list-style:none;margin:8px 0 0}
+.file-group li:last-child{border-bottom:0}
+.file-group .gallery-open{justify-content:flex-start;padding:7px 4px;line-height:1.35}
+.file-group .gallery-open:hover{background:var(--wash)}
+.file-group small{font-weight:400;font-size:13px;margin-top:3px}
+#chat-library{width:min(640px,94vw)}
+#chat-library .sheet-body{gap:12px}
+#chat-library .file-group{margin:0}
+#chat-library-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--mute)}
+#chat-library-error{color:var(--err)}#chat-library-error:empty{display:none}
+#chat-library-project{overflow-wrap:anywhere;color:var(--accent)}
+#chat-library-project[hidden],#chat-files[hidden]{display:none}
+#chat-files{display:inline-flex;align-items:center;justify-content:center;flex:none;gap:6px;min-height:40px;border-radius:10px;font-size:14px}
+#chat-files:hover{background:var(--wash);color:var(--accent)}
+@container(max-width:720px){
+  #chat-files{width:36px;padding:0;min-height:38px}#chat-files span{display:none}
+  #top{gap:5px;padding-inline:8px}#current-project{max-width:22%;padding-inline:6px}
+}
+@container(max-width:450px){#top #chat-model{max-width:35%}}
+#project-library p:empty{display:none}
 #library-upload-status{white-space:pre-line}#project-library small.project-hint{display:block;margin:6px 0}
 .gallery-row{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:4px 0}
 .gallery-open{display:flex;align-items:center;gap:10px;text-align:left;min-width:0;flex:1;background:transparent;border-color:transparent}
@@ -926,12 +948,13 @@ html[data-member] :is(#agent-open,.task-link,#project-tasks,#share-chat,#backgro
   <div id="list"></div>
   <footer>
     <button id="cfgb" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-settings"/></svg>Einstellungen</button>
-    <span class="ver">v30.1</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
+    <span class="ver">v30.2</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
   </footer>
 </aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
 <main>
 <div id="top"><button id="menu" type="button" aria-label="Chatliste" aria-controls="side"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-bars"/></svg></button><h2 id="ttl">Neuer Chat</h2><button id="current-project" type="button" title="Projektübersicht öffnen" hidden></button>
+<button id="chat-files" type="button" aria-label="Chatdateien" title="Chatdateien" aria-haspopup="dialog" aria-controls="chat-library" hidden><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-clip"/></svg><span>Dateien</span></button>
 <button id="chat-model" type="button" class="choice-trigger" aria-haspopup="menu" aria-controls="choice-menu" aria-expanded="false"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-model"/></svg><span id="model-value"></span><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-down"/></svg></button>
 </div>
 <section id="chat-project-files" aria-label="Projektdateien" hidden>
@@ -1288,6 +1311,24 @@ html[data-member] :is(#agent-open,.task-link,#project-tasks,#share-chat,#backgro
     </div>
   </form>
 </dialog>
+<dialog id="chat-library" class="nemo-sheet" aria-labelledby="chat-library-title">
+  <div class="sheet-layout">
+    <div class="sheet-head"><h3 id="chat-library-title">Chatdateien</h3>
+      <button class="sheet-x" type="button" aria-label="Chatdateien schließen"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-x"/></svg></button>
+    </div>
+    <div class="sheet-body">
+      <strong id="chat-library-name"></strong>
+      <section class="file-group"><h4>Meine Dateien <span id="chat-own-count"></span></h4>
+        <ul id="chat-own-files" aria-label="Meine Dateien im Chat"></ul>
+      </section>
+      <section class="file-group"><h4>Von der KI erstellt <span id="chat-ai-count"></span></h4>
+        <ul id="chat-ai-files" aria-label="KI-Dateien im Chat"></ul>
+      </section>
+      <span role="alert" id="chat-library-error"></span>
+      <button type="button" id="chat-library-project" hidden></button>
+    </div>
+  </div>
+</dialog>
 <dialog id="project-dialog" aria-labelledby="project-heading">
 <form id="project-form">
   <h3 id="project-heading">Projekt</h3>
@@ -1314,13 +1355,18 @@ html[data-member] :is(#agent-open,.task-link,#project-tasks,#share-chat,#backgro
 </section>
 <section id="project-library" hidden aria-labelledby="library-heading">
   <h3 id="library-heading">Projektdateien</h3>
-  <p class="project-hint">Dateien hier stehen allen Projektchats zur Verfügung. Die Dateinamen erscheinen im Chat. Bei PDFs kann Nemo Text mit Seitenangaben und bis zu zwei Seitenbilder lesen. Frage nach einer bestimmten Seite, wenn du mehr dazu wissen möchtest.</p>
+  <section class="file-group"><h4>Meine Dateien <span id="project-own-count"></span></h4>
+  <p class="project-hint">Direkt hier hochgeladene Dateien stehen allen Projektchats zur Verfügung. Anhänge und KI-Dateien aus Chats bleiben mit ihrem Ursprungschat verknüpft.</p>
   <button type="button" id="project-upload">Dateien hinzufügen</button>
   <input type="file" id="project-file-input" multiple hidden>
   <small class="project-hint">Bis zu 32 Dateien pro Projekt, je 8 MiB und zusammen 32 MiB.</small>
   <p id="library-upload-status" role="status"></p><p id="library-status" role="status"></p>
   <ul id="shared-files" aria-label="Gemeinsame Projektdateien"></ul>
-  <h3>Aus den Projektchats</h3><ul id="project-chat-files" aria-label="Anhänge und erzeugte Dateien"></ul>
+  <ul id="project-chat-files" aria-label="Meine Anhänge aus den Projektchats"></ul>
+  </section>
+  <section class="file-group"><h4>Von der KI erstellt <span id="project-ai-count"></span></h4>
+    <ul id="project-ai-files" aria-label="KI-Dateien aus den Projektchats"></ul>
+  </section>
 </section>
 </dialog>
 <dialog id="ssh-dialog" aria-labelledby="ssh-heading">
@@ -2009,6 +2055,7 @@ function updateJobRow(message,run){
   const expanded=new Set([...row.querySelectorAll('[data-agent-part][open]')].map(el=>el.dataset.agentPart));
   const nearBottom=list.scrollHeight-list.scrollTop-list.clientHeight<100;
   row.outerHTML=view(message,index,index===chat.msgs.length-1,false);
+  if(run.state==='done')refreshFileGroups(chat);
   speechPlayer.sync();
   const replacement=list.children[index];
   for(const panel of replacement.querySelectorAll('[data-agent-part]')){
@@ -2254,6 +2301,7 @@ function side(){
     +'<button type="button" class="project-start" data-start-project="'+esc(p.id)+'" aria-label="Neuer Chat im Projekt '+esc(p.name)+'" title="Chat im Projekt starten">＋</button></div>'
     +groups.get(p.id).join('')+'</section>').join('')
     +(projects.length&&outside.length?'<p class="chat-section-label">Chats</p>':'')+outside.join('');
+  $('#chat-files').hidden=!cur();
   $('#ttl').textContent=cur()?.title||'Neuer Chat';
   const p=projectById(cur()?.projectId),badge=$('#current-project');
   badge.hidden=!p;badge.textContent=p?.name||'';
@@ -3167,6 +3215,7 @@ async function generateReply(source,mode,replacement=null,retrying=false){
   if(error)memory.discard(a);
   if(!replacement||!error||keptAttempt)touchChat(source,!replay);
   activeReply=null;activeConversation=null;activeGuidance=null;busy=false;ctl=null;setBtn();save();side();draw();
+  refreshFileGroups(source);
   assistant.finish(guide,a);
   if(!error&&!guide?.assistant&&chats.includes(source))void nameNewChat(source,guide?.model);
   return {error,keptAttempt};
@@ -5045,7 +5094,7 @@ async function runBlock(b,history,index){
   b.disabled=true;show({st:'Wird gestartet …'});
   const r=await runPy(code,st=>show({st}),history,index);
   collectPythonFiles(message,'block:'+k,r);
-  const chat=chats.find(c=>c.msgs===history);if(chat){touchChat(chat);save()}
+  const chat=chats.find(c=>c.msgs===history);if(chat){touchChat(chat);save();refreshFileGroups(chat)}
   show(!r.out&&!(r.imgs||[]).length&&!(r.files||[]).length&&!(r.html||[]).length&&!r.err?{st:'Fertig, keine Ausgabe.'}:{out:r.out,imgs:r.imgs,htmls:r.html,files:r.files,err:r.err});
   b.disabled=false}
 side();draw();setBtn();

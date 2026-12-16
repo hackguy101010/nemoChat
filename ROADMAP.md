@@ -12,6 +12,8 @@ Stand 16. Dezember 2026 · Diese Übersicht enthält geplante Erweiterungen und 
 
 ### Verbesserungen bestehender Funktionen
 
+- [x] **v30.2 · Chat- und Projektdateien.** Eigene Anhänge und KI-Ergebnisse getrennt zählen und anzeigen. Erzeugte Dateien aus früheren Nachrichten einschließlich Code, Bildern und Python-Ausgaben mit Ursprung, Vorschau und Download auflisten. [Bedienung](README.md#dateien-im-chat-und-projekt--v302)
+
 - [x] **v29.10 · Anmeldung und Verbindungsfehler.** Während die Sitzung erneuert wird, kannst du einzelne Anfragen abbrechen. Andere Anfragen laufen weiter. Bei Verbindungsproblemen unterscheiden die Hinweise zwischen einem Offline-Gerät, einem unerreichbaren Dienst und einer fehlenden Bestätigung des Abgleichs.
 
 - [x] **v29.9 · Einstellungen in mehreren Tabs.** Offene Tabs im selben Browserprofil übernehmen gespeicherte Änderungen an den Schaltern für Tools, Plugins, SSH, Cloud-Browser und Gedächtnis. Die Modellauswahl im bereits geöffneten Chat bleibt erhalten. Das Speichern einer Nachricht überschreibt keine Einstellungen aus einem anderen Tab.

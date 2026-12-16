@@ -1,6 +1,11 @@
 # Offene Praxistests
 
-Stand v30.1 · 16. Dezember 2026
+Stand v30.2 · 16. Dezember 2026
+
+## Chat- und Projektdateien · v30.2
+
+- [x] In Chromium geprüft, dass die beiden Bereiche auf Desktop und bei 320 Pixel Breite funktionieren. HTML-Download mit über 41.000 Zeichen, gleichnamige Dateien, Projektgrenzen, fertige Antworten bei offener Liste und erneutes Öffnen nach einem Neuladen geprüft.
+- [ ] Im bestehenden Snake-Projekt die HTML-Vorschau und den Download aus beiden Übersichten auf den eigenen Geräten prüfen. Bei einem zweiten Gerät die Kennzeichnung fehlender lokaler Originale kontrollieren.
 
 ## Konten und Passkeys · v30.0
 

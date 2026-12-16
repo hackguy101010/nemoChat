@@ -95,6 +95,7 @@ async function openChat(t,mobile=false,reply,timezoneId,context){
     return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
   });
   await page.addInitScript(()=>{
+    if(window!==window.top)return; // Only the chat page needs settings, never its sandboxed previews.
     if(!localStorage.getItem('nc.cfg'))localStorage.setItem('nc.cfg',JSON.stringify({pw:'test'}));
   });
   await page.goto(base);
@@ -7749,4 +7750,116 @@ test('Agent project chat is an explicit goal source and clips very long code wit
   assert.equal(data.limited,true);
   assert.match(data.messages[0].text,/^<html>.*gekürzt.*Ende<\/html>$/s);
   assert.ok(data.messages[0].text.length<=64000);
+});
+
+test('Chat and project files separate uploads from generated code, images and Python outputs',async t=>{
+  const {page}=await openChat(t);
+  const projects=[{id:'one',revision:1,name:'Snake 3d',facts:'',shareHistory:false}];
+  await page.route(base+'/api/projects',r=>r.fulfill({json:{projects}}));
+  const uploads=[];
+  await page.route(base+'/api/project-files**',r=>{
+    if(r.request().method()!=='GET')uploads.push(r.request().method());
+    return r.fulfill({json:{files:[{id:'a',name:'Regeln.txt',size:10,type:'text/plain'}]}});
+  });
+  const html='<html><body>Snake 3D<!--'+'x'.repeat(41000)+'--></body></html>\n';
+  await page.evaluate(({projects,html})=>{
+    acceptProject(projects[0]);
+    const file={name:'Ziele.txt',fileId:'original',text:'Mehr Punkte',type:'text/plain'};
+    const reply={role:'assistant',content:'<think>\n```js\ngeheim\n```\n</think>\n**snake.html**\n```html\n'+html+'```\n\n```javascript filename="game.js"\nconst game = 42;\n```',
+      images:['data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII='],
+      steps:[{id:'py',names:['Liste.csv']}]};
+    collectPythonFiles(reply,'py',{files:[{n:'Liste.csv',blob:new Blob(['A,B'],{type:'text/csv'})}]});
+    chats.push({id:'c',ts:42,projectId:'one',title:'Spiel',msgs:[{role:'user',content:'Bitte programmieren',docs:[file]},reply]},
+      {id:'other',ts:44,projectId:'one',title:'Version 2',msgs:[{role:'user',content:'Start',docs:[file,{...file,fileId:'second',name:'Design.txt'}]},
+        {role:'assistant',content:'```html snake.html\n<html>Version 2</html>\n```'}]},
+      {id:'outside',ts:48,title:'Privat',msgs:[{role:'assistant',content:'```js privat.js\nprivat\n```'}]});
+    switchChat('c');
+  },{projects,html});
+  await page.click('#chat-files');
+  assert.deepEqual(await page.locator('#chat-own-files strong').allTextContents(),['Ziele.txt']);
+  assert.deepEqual(await page.locator('#chat-ai-files strong').allTextContents(),['Erzeugtes Bild 1.png','Liste.csv','snake.html','game.js']);
+  assert.equal(await page.textContent('#chat-ai-count'),'4');
+  await page.locator('#chat-ai-files button').filter({hasText:'snake.html'}).click();
+  assert.equal(await page.frameLocator('#preview-content iframe').locator('body').innerText(),'Snake 3D');
+  const pending=page.waitForEvent('download');
+  await page.click('#preview-download');
+  const download=await pending;
+  assert.equal(download.suggestedFilename(),'snake.html');
+  assert.equal(readFileSync(await download.path(),'utf8'),html);
+  await page.click('#close-preview');
+  await page.click('#chat-library-project');
+  await page.waitForSelector('#shared-files strong');
+  assert.equal(await page.textContent('#project-own-count'),'3');
+  assert.equal(await page.textContent('#project-ai-count'),'5');
+  assert.equal(await page.textContent('#shared-files strong'),'Regeln.txt');
+  assert.deepEqual(await page.locator('#project-chat-files strong').allTextContents(),['Ziele.txt','Design.txt']);
+  assert.deepEqual(await page.locator('#project-ai-files strong').allTextContents(),['snake.html','Erzeugtes Bild 1.png','Liste.csv','snake.html','game.js']);
+  await page.locator('#project-ai-files button').filter({hasText:'Version 2'}).click();
+  assert.equal(await page.frameLocator('#preview-content iframe').locator('body').innerText(),'Version 2');
+  await page.click('#close-preview');
+  await page.locator('#project-ai-files button').filter({hasText:'game.js'}).click();
+  await page.waitForSelector('#preview-content pre');
+  assert.equal(await page.textContent('#preview-content pre'),'const game = 42;\n');
+  await page.click('#close-preview');
+  await page.click('#project-cancel');
+  await page.click('[data-id="outside"] .chat-name');
+  await page.click('#chat-files');
+  assert.equal(await page.textContent('#chat-ai-files strong'),'privat.js');
+  assert.equal(await page.textContent('#chat-own-count'),'0');
+  assert.ok(await page.isHidden('#chat-library-project'));
+  assert.deepEqual(uploads,[]);
+});
+
+test('Chat files fit a narrow screen and use only visible, complete assistant blocks',async t=>{
+  const {page}=await openChat(t,true);
+  await page.setViewportSize({width:320,height:680});
+  await page.evaluate(()=>{
+    acceptProject({id:'one',name:'Langes Projekt',revision:1,facts:'',shareHistory:false});
+    chats.push({id:'a',title:'Chat'.repeat(40),projectId:'one',ts:10,msgs:[
+      {role:'user',content:'```js\nkein Anhang\n```',docs:[{name:'Name'.repeat(24)+'.txt',text:'Auszug'}]},
+      {role:'assistant',content:'<!doctype html><html><body>Spiel</body></html>'},
+      {role:'assistant',content:'  ```\r\n<html>Test</html>\r\n  ```\r\n~~~python\nprint(12)\n~~~\n```js\nunvollständig'}]});
+    switchChat('a');
+  });
+  await page.tap('#chat-files');
+  assert.deepEqual(await page.locator('#chat-ai-files strong').allTextContents(),['Code-1.html','Code-2.py','index.html']);
+  for(const selector of ['#top','#chat-library','#chat-library .sheet-body','#chat-own-files','#chat-ai-files'])
+    assert.ok(await page.locator(selector).evaluate(el=>el.scrollWidth<=el.clientWidth+1),selector);
+  await page.tap('#chat-own-files button');
+  await page.waitForSelector('#preview-content pre');
+  assert.equal(await page.textContent('#preview-content pre'),'Auszug');
+  await page.tap('#close-preview');
+  await page.tap('#chat-library .sheet-x');
+  await page.evaluate(()=>{cur().msgs=[]});
+  await page.tap('#chat-files');
+  assert.equal(await page.textContent('#chat-ai-count'),'0');
+  assert.equal(await page.locator('#chat-library .gallery-open').count(),0);
+});
+
+test('Chat files update on reply completion and reopen from local chat storage',async t=>{
+  const answer='Hier ist dein Spiel.\n\n```html\n<!doctype html><html><body>Snake</body></html>\n```';
+  const reply=Promise.withResolvers();
+  const {page}=await openChat(t,false,async(params,route)=>{
+    await reply.promise;
+    return route.fulfill({contentType:'text/event-stream',body:'data: '+JSON.stringify({choices:[
+      {delta:{content:answer},finish_reason:'stop'}]})+'\n\ndata: [DONE]\n\n'});
+  });
+  await page.setInputFiles('#fi',{name:'Plan.txt',mimeType:'text/plain',buffer:Buffer.from('Spielregeln')});
+  await page.fill('#t','Erstelle das HTML-Spiel.');
+  await page.click('#sd');
+  await page.click('#chat-files');
+  assert.equal(await page.textContent('#chat-own-files strong'),'Plan.txt');
+  assert.equal(await page.textContent('#chat-ai-count'),'0');
+  reply.resolve();
+  await page.waitForSelector('#chat-ai-files strong');
+  assert.equal(await page.textContent('#chat-ai-files strong'),'Code-1.html');
+  await page.evaluate(()=>storageQueue);
+  await page.reload();
+  await page.locator('.chat-name').first().click();
+  await page.click('#chat-files');
+  assert.equal(await page.textContent('#chat-ai-files strong'),'Code-1.html');
+  await page.click('#chat-own-files button');
+  await page.waitForSelector('#preview-content pre');
+  assert.equal(await page.textContent('#preview-content pre'),'Spielregeln');
+  assert.equal(await page.getAttribute('#preview-download','download'),'Plan.txt');
 });

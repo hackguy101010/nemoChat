@@ -222,9 +222,37 @@ function collectPythonFiles(message,key,result){
   for(const [i,html] of (result.html||[]).entries())add('HTML-Ausgabe '+(i+1)+'.html',new Blob([html],{type:'text/html'}),true);
   if(outputs.length||!result.err)message.outputs=(message.outputs||[]).filter(f=>f.key!==key).concat(outputs);
 }
-function chatProjectFiles(project,allChats=false){
+const codeExtensions=new Map(Object.entries({
+  javascript:'js',typescript:'ts',python:'py',rust:'rs',ruby:'rb',csharp:'cs','c#':'cs','c++':'cpp',
+  markdown:'md',bash:'sh',shell:'sh',powershell:'ps1',text:'txt',plaintext:'txt',htm:'html',
+  ...Object.fromEntries('js jsx ts tsx mjs py rb rs html svg css scss php vue svelte java kt swift go c cpp h cs sh ps1 sql json xml yaml yml toml ini md txt csv tsv diff lua r dart'.split(' ').map(ext=>[ext,ext]))
+}));
+function* generatedCodeFiles(content){
+  // Read only finished blocks. A longer outer fence may contain literal shorter ones.
+  const filename=value=>value.match(/(?:^|[\s="`'*])([\p{L}\d_-][\p{L}\d_.-]{0,119}\.([a-z0-9]{1,10}))[`'"*:]*$/iu);
+  let number=0,opening=null;
+  for(const line of content.matchAll(/^[ \t]*(`{3,}|~{3,})([^\r\n]*)\r?$/gm)){
+    if(!opening){opening=line;continue}
+    if(line[1][0]!==opening[1][0]||line[1].length<opening[1].length||line[2].trim())continue;
+    const start=opening;opening=null;
+    const code=content.slice(start.index+start[0].length+1,line.index);
+    if(!code.trim())continue;
+    const info=start[2].trim(),language=info.split(/\s/)[0].toLowerCase();
+    const before=content.slice(Math.max(0,start.index-200),start.index).trimEnd().split('\n').at(-1);
+    const file=filename(info)||filename(before);
+    const inferred=/^\s*<(!doctype html|html\b)/i.test(code)?'html':/^\s*<svg\b/i.test(code)?'svg':'txt';
+    const ext=codeExtensions.get(language)||codeExtensions.get(file?.[2].toLowerCase())||inferred;
+    number++;
+    const name=file&&codeExtensions.get(file[2].toLowerCase())===ext?file[1]:'Code-'+number+'.'+ext;
+    yield {name,code,type:ext==='svg'?'image/svg+xml':ext==='html'?'text/html':'text/plain'};
+  }
+  if(!number&&/^\s*(?:<!doctype html[^>]*>\s*)?<html\b[\s\S]*<\/html>\s*$/i.test(content))
+    yield {name:'index.html',code:content,type:'text/html'};
+}
+function chatProjectFiles(project,allChats=false,chat=null){
   const entries=[],seen=new Set();
-  for(const c of chats.filter(c=>allChats||c.projectId===project).sort((a,b)=>(b.activity??b.ts)-(a.activity??a.ts))){
+  const sources=chat?[chat]:chats.filter(c=>allChats||c.projectId===project).sort((a,b)=>(b.activity??b.ts)-(a.activity??a.ts));
+  for(const c of sources){
     for(let index=c.msgs.length-1;index>=0;index--){
       const m=c.msgs[index];
       if(allChats&&m.cloudUpload)continue;
@@ -233,7 +261,8 @@ function chatProjectFiles(project,allChats=false){
         if(allChats&&!id)id=JSON.stringify([c.id,index,part++,kind,name]);
         if(id&&seen.has(id))return;
         if(id)seen.add(id);
-        entries.push({name,type,blob,image,text,passive,id,origin:c.title+' · '+kind});
+        const origin=allChats?c.title+' · '+kind:(chat?'':c.title+' · ')+kind+' · Nachricht '+(index+1);
+        entries.push({name,type,blob,image,text,passive,id,origin,ai:kind!=='Anhang'||m.role==='assistant'});
       };
       for(const d of m.docs||[])add(d.name,docKind(d),d.localFile,d.img,d.text,'Anhang',d.fileId);
       for(const [i,image] of (m.images||[]).entries())if(okImg(image)){
@@ -243,7 +272,14 @@ function chatProjectFiles(project,allChats=false){
       for(const step of m.steps||[])for(const name of step.names||[]){
         if(!(m.outputs||[]).some(f=>f.key===step.id&&f.name===name))add(name,mime(name),MEM[step.id]?.files?.find(f=>f.n===name)?.blob,null,null,'Python');
       }
-      if(m.role==='assistant')for(const match of split(m).c.matchAll(/^```(html?|svg)[ \t]*\r?\n([\s\S]*?)^```[ \t]*$/gim)){
+      if(m.role!=='assistant')continue;
+      if(!allChats){
+        for(const {name,code,type} of generatedCodeFiles(split(m).c))
+          add(name,type,new Blob([code],{type}),null,null,'Codeblock');
+        continue;
+      }
+      // Preserve the established scope, filenames and saved IDs of cross-chat memory.
+      for(const match of split(m).c.matchAll(/^```(html?|svg)[ \t]*\r?\n([\s\S]*?)^```[ \t]*$/gim)){
         const svg=match[1].toLowerCase()==='svg',type=svg?'image/svg+xml':'text/html';
         add(svg?'Grafik.svg':'HTML-Vorschau.html',type,new Blob([match[2]],{type}),null,null,'Codeblock');
       }
@@ -263,19 +299,27 @@ function galleryRow(entry,project){
   const available=!!(entry.remote||entry.blob||img),readable=!!entry.text&&(textualFile(entry.name,entry.type)||entry.type==='application/pdf');
   source.textContent=entry.origin+(available?'':readable?' · Textauszug':' · Original auf diesem Gerät nicht verfügbar');
   const caption=document.createElement('span');caption.append(label,source);button.append(caption);row.append(button);button.disabled=!available&&!readable;
-  const current=()=>projectDialog.open&&projectEdit?.id===project;
+  const dialog=project?projectDialog:$('#chat-library'),chatId=curId;
+  const current=()=>dialog.open&&(project?projectEdit?.id===project:curId===chatId);
   button.onclick=async()=>{
     button.disabled=true;const generation=galleryGeneration;
     try{
       const blob=entry.remote?await projectFileRequest(project,{id:entry.remote}):entry.blob;
       if(generation!==galleryGeneration||!current())return;
-      projectDialog.close();showPreview({...entry,blob,projectFile:entry.remote?{project,id:entry.remote}:null},$('#menu'));
+      dialog.close();showPreview({...entry,blob,projectFile:entry.remote?{project,id:entry.remote}:null},$('#menu'));
       preview.returnToProject=()=>{
-        if(projectEdit?.id===project&&projectById(project)&&!document.querySelector('dialog[open]')){
-          projectDialog.showModal();showProjectLibrary(projectEdit);$('#project-upload').focus();
+        if(document.querySelector('dialog[open]'))return;
+        if(!project){
+          if(curId===chatId)openChatLibrary();
+        }else if(projectEdit?.id===project&&projectById(project)){
+          projectDialog.showModal();showProjectLibrary(projectEdit);
+        }
+        if(dialog.open){
+          const buttons=dialog.querySelectorAll('.gallery-open');
+          (Array.from(buttons).find(b=>b.textContent===button.textContent)||dialog.querySelector('button'))?.focus();
         }
       };
-    }catch(error){if(current())$('#library-status').textContent=error.message}
+    }catch(error){if(current())$(project?'#library-status':'#chat-library-error').textContent=error.message}
     finally{button.disabled=false}
   };
   if(entry.remote){
@@ -291,18 +335,48 @@ function galleryRow(entry,project){
 }
 function renderGallery(list,entries,project,empty){
   list.replaceChildren();
-  if(!entries.length){const li=document.createElement('li');li.className='project-hint';li.textContent=empty;list.append(li)}
+  if(!entries.length&&empty){const li=document.createElement('li');li.className='project-hint';li.textContent=empty;list.append(li)}
   for(const f of entries)list.append(galleryRow(f,project));
+}
+function renderFileGroups(entries,project){
+  const prefix=project?'#project-':'#chat-',own=entries.filter(f=>!f.ai),ai=entries.filter(f=>f.ai);
+  $(prefix+'own-count').textContent=own.length;
+  $(prefix+'ai-count').textContent=ai.length;
+  renderGallery($(project?'#project-chat-files':'#chat-own-files'),own,project,project?'':'Noch keine Anhänge in diesem Chat.');
+  renderGallery($(prefix+'ai-files'),ai,project,project?'In diesem Projekt hat die KI noch keine Dateien erstellt.':'In diesem Chat hat die KI noch keine Dateien erstellt.');
+  return own.length;
+}
+function openChatLibrary(){
+  const chat=cur();if(!chat)return;
+  releaseGallery();
+  const dialog=$('#chat-library'),project=projectById(chat.projectId),link=$('#chat-library-project');
+  $('#chat-library-name').textContent=chat.title;$('#chat-library-error').textContent='';
+  renderFileGroups(chatProjectFiles(null,false,chat),null);
+  link.hidden=!project;
+  link.textContent=project?'Alle Projektdateien · '+project.name:'';
+  link.onclick=()=>{
+    const p=projectById(cur()?.projectId);
+    if(!p||curId!==chat.id||p.id!==project?.id)return;
+    dialog.close();openProject(p);
+    $('#project-upload').focus({preventScroll:true});
+    $('#project-library').scrollIntoView({block:'start'});
+  };
+  if(!dialog.open){dialog.showModal();dialog.querySelector('.sheet-body').scrollTop=0}
+}
+function refreshFileGroups(chat){
+  if($('#chat-library').open&&curId===chat.id)openChatLibrary();
+  if(chat.projectId&&projectDialog.open&&projectEdit?.id===chat.projectId)loadProjectLibrary(chat.projectId);
 }
 async function loadProjectLibrary(project){
   releaseGallery();const generation=galleryGeneration,shared=$('#shared-files'),status=$('#library-status');shared.replaceChildren();
-  renderGallery($('#project-chat-files'),chatProjectFiles(project),project,'Noch keine Dateien oder Bilder aus Projektchats.');
+  const own=renderFileGroups(chatProjectFiles(project),project);
   status.textContent='Projektdateien werden geladen …';
   try{
     const {files}=await projectFileRequest(project);
     if(generation!==galleryGeneration)return;
     const entries=files.map(f=>({remote:f.id,name:f.name,type:previewType(f.name,f.type),image:f.thumb,origin:'Projektdatei · '+Math.ceil(f.size/1024)+' KiB'}));
-    renderGallery(shared,entries,project,'Hier kannst du Dateien für alle Projektchats ablegen.');status.textContent='';
+    $('#project-own-count').textContent=own+entries.length;
+    renderGallery(shared,entries,project,own?'':'Noch keine eigenen Dateien in diesem Projekt.');status.textContent='';
   }catch(error){if(generation===galleryGeneration)status.textContent=error.message}
 }
 async function projectPlans(project,view,signal){
@@ -345,7 +419,12 @@ function showProjectLibrary(p){
 }
 function setupProjectLibrary(){
   const input=$('#project-file-input'),upload=$('#project-upload');upload.onclick=()=>input.click();
-  projectDialog.addEventListener('close',()=>{if(!projectDialog.open)releaseGallery()});
+  const chatDialog=$('#chat-library');
+  $('#chat-files').onclick=openChatLibrary;
+  for(const dialog of [projectDialog,chatDialog])dialog.addEventListener('close',()=>{
+    if(!dialog.open)for(const list of dialog.querySelectorAll('.file-group ul'))list.replaceChildren();
+    if(!projectDialog.open&&!chatDialog.open)releaseGallery();
+  });
   input.onchange=async()=>{
     const project=projectEdit?.id,files=[...input.files];input.value='';
     if(!project||!files.length||projectUploads.has(project))return;

@@ -2,6 +2,14 @@
 
 Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) enthält den aktuellen Stand, die Bedienung der einzelnen Funktionen und die nächsten Entwicklungsschritte. Die [Liste der offenen Praxistests](OFFENE_ARBEITEN.md) hält fest, was noch zu testen und weiterzuentwickeln ist.
 
+## Dateien im Chat und Projekt · v30.2
+
+Öffne oben im Chat **Dateien** (auf schmalen Bildschirmen die Büroklammer). **Meine Dateien** zeigt deine Anhänge. Unter **Von der KI erstellt** findest du generierte Bilder, Python-Ausgaben wie Tabellen und Diagramme sowie abgeschlossene Codeblöcke aus Antworten. Klicke auf einen Eintrag, um die Vorschau zu öffnen und die verfügbare Datei herunterzuladen. Ohne Dateinamen erhält ein Codeblock einen Namen wie `Code-1.html`.
+
+Über **Alle Projektdateien** oder den Projektnamen gelangst du zur Übersicht aller zugehörigen Chats. Dort stehen direkt im Projekt hochgeladene Dateien ebenfalls unter **Meine Dateien**. Chatname und Nachrichtennummer helfen bei gleichnamigen Ergebnissen. Die Übersicht berücksichtigt auch ältere gespeicherte Nachrichten.
+
+Die Dateien aus Chats bleiben mit ihrer Nachricht verknüpft. Verschiebst du einen Chat, wandern seine Einträge in die andere Projektübersicht. Löschst du ihn, verschwinden sie aus der Übersicht. Bei synchronisierten Anhängen und Python-Ausgaben kann auf einem anderen Gerät nur ein Textauszug oder Dateiname vorliegen. Lade wichtige Ergebnisse vor dem Löschen herunter. **Dateien hinzufügen** im Projekt speichert eine eigene Kopie für alle Projektchats. Das Öffnen der Übersicht ändert keine Freigaben für den KI-Agenten oder das Dateigedächtnis.
+
 ## Konten und Passkeys · v30.0
 
 Dein bisheriger Zugang heißt **Nemo**. Lass bei der Passwortanmeldung den Benutzernamen leer oder gib Nemo ein. Vorhandene Chats, Projekte und Passkeys gehören weiter zu diesem Konto. Wer bisher das App-Passwort oder einen seiner Passkeys genutzt hat, hatte denselben Zugang. Prüfe deshalb die registrierten Geräte, bevor du andere Personen einlädst.
