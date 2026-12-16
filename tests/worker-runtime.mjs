@@ -322,12 +322,13 @@ export default {
       const send=async(action,params={})=>(await request('/api/agent',200,{cookie:access,
         headers:{'x-nemo-agent':'1'},body:{id:projectA,rev:(await current()).rev,action,...params}})).json();
       const inputs=[];
+      let interrupted=false;
       try{
         env.NVIDIA_API_KEY='runtime-test';
         globalThis.fetch=async(_,init)=>{
           const data=JSON.parse(JSON.parse(init.body).messages[1].content);
           inputs.push(data);
-          if(inputs.length===2)return new Response('timeout',{status:524});
+          if(inputs.length===2||interrupted&&!data.planning)return new Response('timeout',{status:524});
           return Response.json({choices:[{message:{content:data.planning?'{"actions":[]}':'Quelle verarbeitet'}}]});
         };
         await send('send',{text:'siehst du es jetzt?',tool:'auto'});
@@ -351,6 +352,24 @@ export default {
         const final=await current();
         check(!final.job&&final.entries.at(-1).body==='Quelle verarbeitet','Could not finish saved answer');
         check(inputs.length===3&&JSON.stringify(inputs[2].context.sources.projectChats)===result,'Changed or repeated sources');
+        // A terminal notice can only be restarted by an explicit new request.
+        interrupted=true;
+        await send('send',{text:'Lies den Projektchat',tool:'auto'});
+        await send('advance');
+        await send('approve',{tool:'projectChats',scope:'once'});
+        await send('advance');
+        for(let i=0;i<3;i++)await send('advance');
+        const ended=await current();
+        check(!ended.job&&ended.retryChat?.title==='Alt','Missing retry after last timeout');
+        interrupted=false;
+        const restarted=await send('retryChat',{seq:ended.retryChat.seq});
+        check(restarted.job?.pending==='projectChats'&&!restarted.retryChat,'Old one-time grant reused');
+        const count=inputs.length;
+        await send('approve',{tool:'projectChats',scope:'once'});
+        await send('advance');
+        await send('advance');
+        check((await current()).entries.at(-1).body==='Quelle verarbeitet','Manual retry did not finish');
+        check(inputs.length===count+1&&inputs.at(-1).context.sources.projectChats.title==='Alt','Wrong retry source or extra model call');
         await send('clear');
       }finally{globalThis.fetch=original;delete env.NVIDIA_API_KEY}
     }

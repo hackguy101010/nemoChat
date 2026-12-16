@@ -125,7 +125,11 @@ Der Server prüft für den Auftrag alle benötigten Rechte vor dem ersten Zugrif
 
 Bei aktivierter Prüfung untersucht der Worker den Agentenkontext und gegebenenfalls freigegebene Projektinformationen. Gleicher Inhalt am selben UTC-Tag spart eine erneute automatische Modellanfrage. Ein Vorschlag pausiert weitere Prüfungen bis zur Bearbeitung. Ein Fehler bei einer Prüfung deaktiviert das Intervall. **Jetzt prüfen** erzwingt eine einzelne Prüfung. Prüfungen können weder die Websuche noch den Browser oder lokale Dateien anfordern.
 
-### Synchronisierter Projektchat · v30.8
+### Synchronisierter Projektchat · v30.9
+
+Bei einer abschließenden Zeitüberschreitung kann der Agent für den letzten Auftrag `retryChat` anbieten. Dazu müssen im Journal ein Nutzerauftrag und direkt danach eine Statusmeldung mit dem einzigen Werkzeug `projectChats` und einer Lesebestätigung stehen. Der Server prüft beim Klick erneut Bereich, Revision, Eintragsnummer und Freigabe. Er liest den Auftrag aus dem Journal. Der Neustart umgeht die Werkzeugplanung und lässt ausschließlich das Lesen des genannten Projektchats zu. Der alte Auftrag bleibt beendet.
+
+Alte Meldungen enthalten nur den Chattitel. Nach der Freigabe muss der geöffnete Chat zum Titel und Projekt passen oder der Titel im Projekt eindeutig sein. Bei fehlender oder mehrdeutiger Quelle stoppt der Auftrag vor der Modellanfrage. Einmalrechte des alten Auftrags werden nicht übernommen.
 
 Bei einer ausdrücklichen Frage nach der neuesten HTML-Datei durchsucht der Worker die ausgewählten Beiträge vor der Verteilung des Zeichenbudgets nach der höchsten passenden Nachrichtennummer. Enthält sie mehrere Codeblöcke, bleiben sie zusammen. Bei Versionsvergleichen oder ausdrücklich genannten Nachrichtennummern bleibt der breitere Kontext erhalten.
 

@@ -48,7 +48,14 @@
       body.className='plain';body.textContent=item.body;
     }
     if(item.tools)label.textContent+=' · '+item.tools.split(',').map(k=>labels[k]||k).join(', ');
-    el.append(label,body);
+    if(item.kind==='notice'&&item.tools==='projectChats'&&
+       (item.body.startsWith('Zeitlimit erreicht.')||state?.retryChat?.seq===item.seq)){
+      el.classList.add('ended');
+      label.textContent='Auftrag beendet · '+stamp(item.created)+' · '+labels.projectChats;
+      const details=document.createElement('details'),summary=document.createElement('summary');
+      summary.textContent='Zeitlimit bei der Antwort · Details';
+      details.append(summary,body);el.append(label,details);
+    }else el.append(label,body);
     if(item.hasImage){
       const button=document.createElement('button'),id=space;
       button.textContent='Bild anzeigen';
@@ -99,7 +106,30 @@
     $('space').disabled=writing||!!activeInput;
     $('save-memory').disabled=busy||!!state?.job;
     $('send').disabled=busy||!!state?.job||!$('text').value.trim();
+    const retry=$('retry-chat');
+    if(retry)retry.disabled=busy||!!state?.job||state?.permissions.projectChats==='block';
     document.querySelectorAll('[data-scope]').forEach(b=>b.disabled=busy);
+  }
+  function showRetry(){
+    const last=$('timeline').lastElementChild,retry=state.retryChat;
+    const previous=$('timeline').querySelector('.retry-chat');
+    if(previous&&(!retry||previous.parentNode!==last))previous.remove();
+    if(!retry||last?.dataset.seq!==String(retry.seq))return;
+    let panel=last.querySelector('.retry-chat');
+    if(!panel){
+      panel=document.createElement('div');panel.className='retry-chat';
+      const button=document.createElement('button');
+      button.id='retry-chat';button.type='button';button.className='primary';
+      button.textContent='Erneut versuchen';
+      button.onclick=()=>{
+        if(state?.retryChat?.seq===retry.seq&&!state.job)void mutate('retryChat',{seq:retry.seq});
+      };
+      panel.append(document.createElement('span'),button);
+      last.append(panel);
+    }
+    panel.firstChild.textContent=state.permissions.projectChats==='block'?
+      '„Projektchats lesen“ ist unter Freigaben gesperrt.':
+      'Der neue Versuch verwendet den aktuellen Stand von „'+retry.title+'“.';
   }
   function ack(){
     if(!visible()||!state?.unread||state.rev===seenRev)return;
@@ -132,6 +162,7 @@
     onSpeechResult(state,data);state=data;goalStatus();showChatSource();
     const j=state.job,k=j?.pending;
     syncTimeline(entries.filter(e=>!(e.kind==='suggestion'&&e===entries.at(-1)&&state.suggestion)));
+    showRetry();
     $('older').hidden=!more;
     $('intro').hidden=!!entries.length||!!j;
     $('stop').hidden=!j;
@@ -236,6 +267,9 @@
     let data;
     try{
       if(action==='send'&&extra.tool==='auto'&&space!=='personal'&&state.permissions.projectChats!=='block'&&parent!==window){
+        extra.chatRef=await parent.nemoAgentChatRef?.(window,space);
+      }
+      if(action==='retryChat'&&parent!==window&&parent.nemoAgentChatInfo?.(window,space)?.title===state.retryChat.title){
         extra.chatRef=await parent.nemoAgentChatRef?.(window,space);
       }
       data=await request('',{action,id:space,rev,...extra});

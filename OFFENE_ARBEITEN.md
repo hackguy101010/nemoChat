@@ -1,6 +1,11 @@
 # Offene Praxistests
 
-Stand v30.8 · 16. Dezember 2026
+Stand v30.9 · 16. Dezember 2026
+
+## Neustart nach einer Zeitüberschreitung · v30.9
+
+- [x] Alte Statusmeldung im mobilen Chromium nachgestellt. Aufruf ohne Klick, Entwurf, erneute Freigabe, konkurrierende Anfragen, andere Werkzeuge, gesperrte und gleichnamige Quellen geprüft.
+- [ ] Bei einer gespeicherten Zeitüberschreitung den Chattitel prüfen und mit „Erneut versuchen“ die Antwort eines echten Modells prüfen.
 
 ## Projektchat nach einer Unterbrechung · v30.8
 

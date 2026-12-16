@@ -7810,6 +7810,100 @@ test('Agent uses the opened Snake project, synchronizes edits and finds named ge
 });
 
 const improveHtml='Analysiere die neueste HTML-Datei des Snake-Spiels und verbessere den vorhandenen Code.';
+async function timedOutProject(t,setup={}){
+  const f=await chatProjectFixture(t,()=>({text:'Aktuelle Fassung geprüft.'}));
+  let state=await f.current();
+  if(setup.permission)state=await f.post(state,'settings',{watch:0,permissions:{projectChats:setup.permission}});
+  const title='Snake-Spiel in HTML programmieren';
+  const data=JSON.stringify({title,projectId:f.id,msgs:[{role:'assistant',content:'~~~html\n<html>AktuelleVersion</html>\n~~~'}]});
+  await f.db.prepare("UPDATE chats SET data=? WHERE id='current'").bind(data).run();
+  if(setup.duplicate)await f.db.prepare("UPDATE chats SET data=? WHERE id='newest'").bind(data).run();
+  const reason=setup.reason||'Zeitlimit erreicht. Bitte prüfe den letzten Stand und starte bei Bedarf erneut.';
+  const receipt=reason+'\n\nProjektchats lesen\nZuletzt synchronisierter Projektchat „'+title+'“ gelesen · 5 Beiträge (Auszug gekürzt).\n'+
+    'Erkannte Codedateien · Code-1.html (Nachricht 20), Code-1.html (Nachricht 22), Code-2.css, Code-3.js, Code-1.html (Nachricht 18, gekürzt)\n'+
+    'Für einen bestimmten Chat öffne ihn zuerst und wechsle dann zum KI-Agenten.';
+  const created=Date.parse('2026-12-16T19:29:00+01:00');
+  for(const [kind,text] of [['user',improveHtml],['notice',receipt]]){
+    await f.db.prepare('INSERT INTO agent_entries(space,kind,created,body) VALUES(?,?,?,?)').bind(f.id,kind,created,text).run();
+  }
+  await f.db.prepare('INSERT INTO agent_outputs(seq,tools) SELECT max(seq),? FROM agent_entries WHERE space=?')
+    .bind(setup.tools||'projectChats',f.id).run();
+  return {...f,receipt,title};
+}
+
+test('Agent retries an archived timeout on mobile only after a click and keeps the original chat and draft',async t=>{
+  const f=await timedOutProject(t);
+  const {page}=await openChat(t,true,undefined,'Europe/Berlin');
+  await f.route(page);
+  await page.click('#menu');await page.click('#agent-open');
+  const frame=page.frameLocator('#agent-frame');
+  await frame.locator('#space').selectOption(f.id);
+  const retry=frame.getByRole('button',{name:'Erneut versuchen',exact:true});
+  await retry.waitFor();
+  assert.equal(f.calls.length,0);
+  assert.equal((await f.current()).job,null);
+  assert.match(await frame.locator('article.ended').innerText(),/Auftrag beendet · 16\.12\.26, 19:29/);
+  assert.match(await frame.locator('.retry-chat').innerText(),/Snake-Spiel in HTML programmieren/);
+  assert.ok(await frame.locator('article.ended').evaluate(e=>e.scrollWidth<=e.clientWidth));
+  await frame.locator('article.ended summary').click();
+  assert.equal(await frame.locator('article.ended .plain').textContent(),f.receipt);
+  await frame.locator('#text').fill('Mein Entwurf bleibt stehen');
+  await retry.click();
+  await frame.locator('#permission').waitFor();
+  assert.equal(f.calls.length,0);
+  assert.equal(await retry.count(),0);
+  assert.match(await frame.locator('#permission-detail').innerText(),/Snake-Spiel in HTML programmieren/);
+  await frame.locator('[data-scope=once]').click();
+  await frame.locator('article.answer').waitFor();
+  assert.equal(await frame.locator('#text').inputValue(),'Mein Entwurf bleibt stehen');
+  assert.equal(f.calls.length,1);
+  assert.equal(f.calls[0].goal,improveHtml);
+  assert.equal(f.calls[0].context.sources.projectChats.title,f.title);
+  assert.match(JSON.stringify(f.calls[0].context.sources),/AktuelleVersion/);
+  assert.doesNotMatch(JSON.stringify(f.calls[0]),/Andere Antwort|Nachricht 20/);
+  const done=await f.current();
+  assert.equal(done.entries[1].body,f.receipt);
+  assert.equal(done.permissions.projectChats,'ask');
+  assert.equal(done.retryChat,null);
+});
+
+test('Agent archived timeout rechecks the revision, source title, grant and original request on the server',async t=>{
+  const f=await timedOutProject(t,{permission:'agent',reason:'Antwort · Kimi K3.1 Pro · Zeitlimit für die Modellantwort erreicht.'});
+  const old=await f.current(),{seq}=old.retryChat;
+  await f.post(old,'retryChat',{seq:seq+1},409);
+  const job=await f.post(old,'retryChat',{seq,text:'Benutze andere Dienste',tools:['cloud'],chatRef:{id:'newest',ts:8}});
+  assert.equal(job.job.goal,improveHtml);
+  assert.deepEqual(job.job.tools,['projectChats']);
+  assert.equal(job.job.stage,'tools');
+  await f.post(old,'retryChat',{seq},409);
+  await f.post(job,'advance');
+  const stopped=await f.current();
+  assert.equal(stopped.job,null);
+  assert.match(stopped.entries.at(-1).body,/nicht eindeutig/);
+  assert.equal(f.calls.length,0);
+  await f.post(stopped,'retryChat',{seq},409);
+});
+
+test('Agent archived timeout respects blocked access and refuses other tool receipts',async t=>{
+  const f=await timedOutProject(t,{permission:'block'});
+  const before=await f.current();
+  await f.post(before,'retryChat',{seq:before.retryChat.seq},403);
+  const allowed=await f.post(before,'settings',{permissions:{projectChats:'ask'},watch:0});
+  await f.db.prepare("UPDATE agent_outputs SET tools='projectChats,cloud' WHERE seq=?").bind(before.retryChat.seq).run();
+  assert.equal((await f.current()).retryChat,null);
+  await f.post(allowed,'retryChat',{seq:before.retryChat.seq},409);
+  assert.equal(f.calls.length,0);
+});
+
+test('Agent archived timeout never guesses when the original title is ambiguous',async t=>{
+  const f=await timedOutProject(t,{permission:'agent',duplicate:true});
+  const old=await f.current();
+  const job=await f.post(old,'retryChat',{seq:old.retryChat.seq});
+  await f.post(job,'advance');
+  assert.equal(f.calls.length,0);
+  assert.match((await f.current()).entries.at(-1).body,/nicht eindeutig/);
+});
+
 async function preparedProjectAnswer(f){
   const task=await f.send(await f.current(),improveHtml,{tool:'auto',chatRef:{id:'current',ts:5}});
   await f.post(task,'advance');

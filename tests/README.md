@@ -1,5 +1,7 @@
 # Nemo Chat lokal testen
 
+`node --test --test-name-pattern='Agent retries an archived|Agent archived timeout|Agent project answer|Routing runs' tests/browser.test.mjs` prüft den Neustart eines alten Projektchat-Auftrags nach einer Zeitüberschreitung. Die lokale Worker-Laufzeit simuliert eine Folge von HTTP-524-Antworten. Chromium prüft den bestehenden Verlauf mit dem alten Meldungstext, den Neustart per Klick und den Erhalt eines ungesendeten Entwurfs.
+
 Mit `node --test --test-name-pattern='Session preserves|Session switches|Routing runs' tests/browser.test.mjs` prüfst du beide Einladungsoptionen, die Migration alter Einladungen und die Trennung von NVIDIA-Schlüsseln in Chat und Vorlesefunktion. Die Tests verwenden lokale Testschlüssel und simulierte Dienstantworten.
 
 Benötigt werden Node.js ab 22.13 mit node:sqlite und npm. Im Projektordner einmal `npm install` und `npx playwright install chromium` ausführen. Alternativ kann `CHROMIUM_PATH` auf eine bereits installierte Chromium-Datei zeigen. Danach startet `npm test` die Tests.

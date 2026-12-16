@@ -20,6 +20,20 @@ export function isChatCheck(goal){
     /^hast du zugriff auf den (?:projekt)?chat$/.test(text);
 }
 
+// Earlier versions kept only a receipt when an answer timed out. Recover the
+// user's exact request from the adjacent journal entry, never from model text.
+export function chatRetry(entries){
+  const notice=entries.at(-1),request=entries.at(-2);
+  if(notice?.kind!=='notice'||notice.tools!=='projectChats'||request?.kind!=='user'||
+     !request.body.trim()||request.body.length>12000)return null;
+  const [reason,receipt]=notice.body.split('\n\n');
+  if(!reason.startsWith('Zeitlimit erreicht.')&&
+     !/^Antwort · .*(?:Zeitlimit|wiederholt unterbrochen|HTTP (?:408|504|524)\b)/.test(reason))return null;
+  const title=receipt?.match(/^Projektchats lesen\n(?:Geöffneter Projektchat|Zuletzt synchronisierter Projektchat|Projektchat aus dem Verlauf) „([^\r\n]{1,160})“ gelesen · \d+ Beitr/)?.[1];
+  if(title)return {seq:notice.seq,title,goal:request.body};
+  return null;
+}
+
 export function codeLabels(files=[],limit){
   return files.slice(0,limit).map(file=>{
     const duplicate=files.some(other=>other!==file&&other.name===file.name);
@@ -45,16 +59,16 @@ function latestHtml(rows,goal,named){
 }
 
 // Rendered only as a plain status, never as Markdown or model-generated text.
-export function chatReceipt(chat,selected){
+export function chatReceipt(chat,selected,retryTitle){
   if(chat.error)return chat.error;
-  const source=selected?'Geöffneter Projektchat':'Zuletzt synchronisierter Projektchat';
+  const source=selected?'Geöffneter Projektchat':retryTitle?'Projektchat aus dem Verlauf':'Zuletzt synchronisierter Projektchat';
   const files=chat.files||[];
   const names=codeLabels(files,5);
   return source+' „'+chat.title+'“ gelesen · '+chat.messages.length+
     (chat.messages.length===1?' Beitrag':' Beiträge')+(chat.limited?' (Auszug gekürzt)':'')+'.\n'+
     (names.length?'Erkannte Codedateien · '+names.join(', ')+(files.length>5?' …':''):
       'Im Auszug wurde keine abgeschlossene Codedatei erkannt.')+
-    (selected?'':'\nFür einen bestimmten Chat öffne ihn zuerst und wechsle dann zum KI-Agenten.');
+    (selected||retryTitle?'':'\nFür einen bestimmten Chat öffne ihn zuerst und wechsle dann zum KI-Agenten.');
 }
 
 export async function readProjectChat(db,id,job){
@@ -62,9 +76,12 @@ export async function readProjectChat(db,id,job){
   if(!await db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='chats'").first())return {error:missing};
   const ref=job.chatRef;
   // A stale selection must never silently open a different chat.
-  const row=await db.prepare(`SELECT id,ts,substr(json_extract(data,'$.title'),1,160) title
-    FROM chats WHERE `+eligible+` AND (? IS NULL OR id=?) ORDER BY ts DESC,id LIMIT 1`)
-    .bind(id,id,ref?.id??null,ref?.id??null).first();
+  const title=job.retryTitle||null;
+  const {results:matches}=await db.prepare(`SELECT id,ts,substr(json_extract(data,'$.title'),1,160) title
+    FROM chats WHERE `+eligible+` AND (? IS NULL OR id=?) AND (? IS NULL OR substr(json_extract(data,'$.title'),1,160)=?)
+    ORDER BY ts DESC,id LIMIT 2`).bind(id,id,ref?.id??null,ref?.id??null,title,title).all();
+  if(title&&matches.length!==1)return {error:'Der ursprüngliche Projektchat ist nicht eindeutig verfügbar. Öffne den gewünschten Chat und sende den Auftrag dort erneut an den KI-Agenten.'};
+  const [row]=matches;
   if(!row)return {error:missing};
   if(ref&&row.ts<ref.ts)return {error:outdated};
 

@@ -1,7 +1,7 @@
 import { nextRun, dueGoal, goalSpec, goalJob, pauseGoal, goalPrompt, finishRun } from './agent-goals.js';
 import { connectGoogle, connectionInfo, feeds, readFeed, connected } from './agent-feeds.js';
 import { catalog, keys, interactive, planTools, publicSources } from './agent-tools.js';
-import { readProjectChat, chatUnchanged, isChatCheck, chatReceipt, codeLabels } from './agent-project-chat.js';
+import { readProjectChat, chatUnchanged, isChatCheck, chatReceipt, codeLabels, chatRetry } from './agent-project-chat.js';
 import { validId } from './projects.js';
 import { articleUrl, readBrowserPage } from './browser-reader.js';
 import { search } from './task-model.js';
@@ -44,9 +44,12 @@ async function snapshot(db,row,env){
     target:j.actions?Object.values(j.actions.find(a=>a.key===pending(s))?.args||{}).filter(v=>v!==undefined&&v!=='').join(' · ').slice(0,6000):j.target,
     plannedModel:j.chatCheck?'':j.planning?'MiniMax M3.1 Flash':selection(j).primary.name,pending:pending(s),tools:j.tools,due:j.due}:null;
   const goals=s.goals.map(({fingerprint,...g})=>g);
+  const journal=await history(db,id);
+  const retry=id!=='personal'&&!j&&chatRetry(journal.entries);
   return json({id,rev,catalog,goals,connections:connectionInfo(env,row),permissions:s.permissions,folderUntil:s.folderUntil||0,watch:s.watch,
+    retryChat:retry?{seq:retry.seq,title:retry.title}:null,
     nextCheck:s.nextCheck,lastCheck:s.lastCheck,suggestion:s.suggestion,job,
-    pinned:s.pinned,notes:s.notes,remember:s.remember,unread:!!unread,...await history(db,id)});
+    pinned:s.pinned,notes:s.notes,remember:s.remember,unread:!!unread,...journal});
 }
 
 export async function handleAgent(req,env){
@@ -199,6 +202,22 @@ export async function handleAgent(req,env){
       if(scope==='once')s.folderUntil=now+10*60000;
       else s.permissions.folder=scope;
       break;
+    case 'retryChat': {
+      if(s.job||id==='personal')return stale();
+      if(s.permissions.projectChats==='block')return error('Projektchats lesen ist für diesen Agenten gesperrt. Prüfe die Freigaben.',403);
+      const retry=chatRetry((await history(db,id)).entries);
+      if(!retry||retry.seq!==input.seq)return stale();
+      const ref=input.chatRef;
+      if(ref&&(!str(ref.id,40)||!ref.id||!Number.isSafeInteger(ref.ts)||ref.ts<0))return error();
+      // Start a new job with the current permissions. Only the original source
+      // is eligible. No planner, other tools or expired grants carry over.
+      delete s.checkedChat;
+      s.suggestion='';
+      enqueue(s,{kind:'work',goal:retry.goal,limit:1,tools:['projectChats'],retryTitle:retry.title,
+        chatRef:ref?{id:ref.id,ts:ref.ts}:undefined,actions:[{key:'projectChats',args:{title:retry.title}}]},now);
+      entry=['user',retry.goal];
+      break;
+    }
     case 'send': {
       const {text,limit,tool,target,project,file}=input;
       if(s.job)return error('Der Agent hat noch einen Auftrag.',409);
@@ -393,7 +412,7 @@ function incomplete(j,reason){
       const data=j.data[key];
       if(!data)continue;
       let text='';
-      if(key==='projectChats'&&!data.error)text=chatReceipt(data,!!j.chatRef);
+      if(key==='projectChats'&&!data.error)text=chatReceipt(data,!!j.chatRef,j.retryTitle);
       else if(['weather','traffic','map'].includes(key)&&!data.error)text=data.text;
       else if(['search','wiki','price','browser','learn','deepwiki','cloudflare'].includes(key)){
         text=data.sources?.filter(s=>typeof s.url==='string'&&s.url.startsWith('https://'))
@@ -489,13 +508,13 @@ async function advance(env,row,now){
     // cannot consume a one-time grant a second time.
     if(j.kind==='work'&&j.actions?.length&&!j.data){
       j.data=await sources(env,row,active,now);
-      if(j.followChat){
+      if(j.followChat||j.retryTitle){
         const chat=j.data.projectChats;
         if(chat.error){
           s.job=null;
           return save(db,row,{notify:true,entry:['notice',chat.error]});
         }
-        if(chat.files.length)j.profile='code';
+        if(j.followChat&&chat.files.length)j.profile='code';
       }
       delete j.inputs;
       j.running=false;j.due=now;
