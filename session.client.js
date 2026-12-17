@@ -239,49 +239,57 @@ const nemoTheme=(()=>{
     const access=get('invite-access');
     const accessLabel=mode=>mode==='shared'?'Geteilter Zugang':'Eigene Schlüssel';
     access.onchange=clearInvite;
-    let revision=0,disabled=false,working=false,inviting=false,issued;
+    let revision=0,disabled=false,working=false,inviting=false,issued,inviteRead=0;
+    const retired=new Set();
     const visible=id=>id===revision&&dialog.open&&!pane.hidden;
     const date=seconds=>new Date(seconds*1000).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'});
     function clearInvite(){
       inviteLink.value='';get('invite-result').hidden=true;issued=null;invStatus.textContent='';
     }
     function close(){
-      revision++;clearInvite();name.value='';list.replaceChildren();get('invite-list').replaceChildren();
+      revision++;retired.clear();clearInvite();name.value='';list.replaceChildren();get('invite-list').replaceChildren();
       get('invite-own').checked=true;
       inviteBox.hidden=true;status.textContent='';
     }
     async function showInvites(id,fresh){
       if(nemoMember||!visible(id))return;
+      const ticket=++inviteRead;
       inviteBox.hidden=false;
       access.disabled=!fresh||inviting;
       get('invite-new').disabled=!fresh||inviting;
       if(!fresh)invStatus.textContent='Melde dich zum Verwalten von Einladungen erneut an.';
       try{
         const data=await manage('invites');
-        if(!visible(id)||!Array.isArray(data.invites))return;
+        if(!visible(id)||ticket!==inviteRead||!Array.isArray(data.invites))return;
         const holder=get('invite-list');holder.replaceChildren();
         if(issued&&!data.invites.some(i=>i.id===issued))clearInvite();
         for(const invite of data.invites){
           const row=document.createElement('div'),desc=document.createElement('span'),remove=document.createElement('button');
           const meta=document.createElement('small');
+          if(retired.has(invite.id))continue;
+          row.dataset.invite=invite.id;
           desc.textContent=accessLabel(invite.modelAccess);
           meta.textContent=invite.id.slice(0,6)+' · bis '+date(invite.expires);
           desc.append(meta);
           remove.type='button';remove.textContent='Widerrufen';remove.disabled=!fresh;
           remove.setAttribute('aria-label','Einladung '+invite.id.slice(0,6)+' widerrufen');
           remove.onclick=async()=>{
-            if(!visible(id)||!await confirmRemoval('Einladung widerrufen?','Mit diesem Link kann kein neues Konto mehr erstellt werden. Bestehende Konten bleiben erhalten.','Widerrufen')||!visible(id))return;
+            const info=accessLabel(invite.modelAccess)+' · '+meta.textContent+'. Der Link wird ungültig. Bestehende Konten bleiben erhalten.';
+            if(!visible(id)||!await confirmRemoval('Einladung widerrufen?',info,'Widerrufen')||!remove.isConnected||!visible(id))return;
             remove.disabled=true;
             try{
-              await manage('invites/revoke',{id:invite.id});
+              const result=await manage('invites/revoke',{id:invite.id});
               if(!visible(id))return;
               if(issued===invite.id)clearInvite();
-              row.remove();invStatus.textContent='Einladung widerrufen.';
+              // A simultaneous creation can replace the rows while revocation is pending.
+              retired.add(invite.id);
+              for(const item of holder.children)if(item.dataset.invite===invite.id){item.remove();break}
+              invStatus.textContent=result.revoked===false?'Die Einladung ist nicht mehr offen. Bereits erstellte Konten bleiben bestehen.':'Einladung widerrufen.';
             }catch(e){if(visible(id)){remove.disabled=false;invStatus.textContent=message(e)}}
           };
           row.append(desc,remove);holder.append(row);
         }
-      }catch(e){if(visible(id))invStatus.textContent=message(e)}
+      }catch(e){if(visible(id)&&ticket===inviteRead)invStatus.textContent=message(e)}
     }
     get('invite-new').onclick=async()=>{
       if(nemoMember||inviting)return;

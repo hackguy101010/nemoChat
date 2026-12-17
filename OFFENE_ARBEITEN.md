@@ -1,6 +1,10 @@
 # Offene Praxistests
 
-Stand v30.17 · 17. Dezember 2026
+Stand v30.18 · 17. Dezember 2026
+
+## Einladungen bei langsamer Verbindung · v30.18
+
+Auf dem Handy bei langsamer Verbindung direkt einen Link erstellen. In einem zweiten Fenster einlösen und im ersten widerrufen. Den Hinweis und den Zugang des erstellten Kontos prüfen.
 
 ## Ausgeschlossene Werkzeuge und Projektquellen · v30.17
 

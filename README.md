@@ -2,6 +2,10 @@
 
 Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) enthält den aktuellen Stand, die Bedienung der einzelnen Funktionen und die nächsten Entwicklungsschritte. Die [Liste der offenen Praxistests](OFFENE_ARBEITEN.md) hält fest, was noch zu testen und weiterzuentwickeln ist.
 
+## Einladungen bei langsamer Verbindung · v30.18
+
+Ein später eintreffender Listenstand lässt den neu erstellten Link sichtbar. Beim Widerruf zeigt Nemo die Kennung und den Modellzugang und meldet, wenn der Link bereits ungültig war.
+
 ## Modellzugang pro Einladung · v30.6
 
 Wähle als Eigentümer unter **Einstellungen → Verbindung → Einladungen** vor dem Erstellen des Links den Modellzugang für das neue Konto.

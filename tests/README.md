@@ -1,5 +1,9 @@
 # Nemo Chat lokal testen
 
+## Einladungen bei langsamer Verbindung · v30.18
+
+`Session keeps a new invitation` verzögert die erste Liste in Chromium. `Session migrates existing` prüft verbrauchte, widerrufene und abgelaufene Einladungen mit lokaler Datenbank.
+
 `node --test --test-name-pattern='Agent retries an archived|Agent archived timeout|Agent project answer|Routing runs' tests/browser.test.mjs` prüft den Neustart eines alten Projektchat-Auftrags nach einer Zeitüberschreitung. Die lokale Worker-Laufzeit simuliert eine Folge von HTTP-524-Antworten. Chromium prüft den bestehenden Verlauf mit dem alten Meldungstext, den Neustart per Klick und den Erhalt eines ungesendeten Entwurfs.
 
 Mit `node --test --test-name-pattern='Session preserves|Session switches|Routing runs' tests/browser.test.mjs` prüfst du beide Einladungsoptionen, die Migration alter Einladungen und die Trennung von NVIDIA-Schlüsseln in Chat und Vorlesefunktion. Die Tests verwenden lokale Testschlüssel und simulierte Dienstantworten.

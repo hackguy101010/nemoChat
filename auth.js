@@ -308,8 +308,8 @@ async function manageInvites(ctx,action,body,session){
   }
   if(now()-session.created>300)return fail('Bitte melde dich erneut an, um Einladungen zu erstellen oder zu widerrufen.',403);
   if(action==='invites/revoke'&&typeof body.id==='string'){
-    await db.prepare('DELETE FROM auth_invites WHERE id=?').bind(body.id).run();
-    return reply({ok:true});
+    const removed=await db.prepare('DELETE FROM auth_invites WHERE id=? AND expires>?').bind(body.id,now()).run();
+    return reply({ok:true,revoked:removed.meta.changes===1});
   }
   if(action!=='invites/create')return fail('Ungültige Einladung.');
   const {modelAccess}=body;

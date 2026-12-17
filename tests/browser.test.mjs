@@ -7704,10 +7704,14 @@ test('Session migrates existing owner sessions and enforces single-use invitatio
   assert.equal((await post('join',duplicate)).status,409);
   assert.equal((await post('join',{...duplicate,username:'Clara'})).status,200);
   const revoked=await invite();
-  assert.equal((await post('invites/revoke',{id:revoked.id},owner)).status,200);
+  const revoke=async id=>(await post('invites/revoke',{id},owner)).json();
+  assert.equal((await revoke(link.id)).revoked,false);
+  assert.equal((await revoke(revoked.id)).revoked,true);
+  assert.equal((await revoke(revoked.id)).revoked,false);
   assert.equal((await post('join',{...signup,invite:revoked.token})).status,410);
   const expired=await invite();
   env.DB.prepare('UPDATE auth_invites SET expires=0').run();
+  assert.equal((await revoke(expired.id)).revoked,false);
   assert.equal((await post('join',{...signup,invite:expired.token})).status,410);
   env.DB.prepare('UPDATE auth_sessions SET created=created-301').run();
   assert.equal((await post('invites/create',{},owner)).status,403);
@@ -8690,4 +8694,37 @@ test('Agent short follow-up respects deletion, changed permissions and personal 
   assert.equal(personal.job.planning,true);
   assert.deepEqual(personal.job.tools,[]);
   assert.equal(f.calls.length,0);
+});
+
+test('Session keeps a new invitation when an older list arrives late and explains a consumed link',async t=>{
+  const {page}=await openChat(t,true);
+  await page.route(base+'/api/auth/keys',r=>r.fulfill({json:{keys:[],fresh:true,account:'owner'}}));
+  const invite={id:crypto.randomUUID(),modelAccess:'own',expires:Math.floor(Date.now()/1000)+86400};
+  const token='a'.repeat(43);
+  const first=Promise.withResolvers();
+  let requests=0;
+  await page.route(base+'/api/auth/invites',r=>{
+    if(!requests++){first.resolve(r);return}
+    return r.fulfill({json:{invites:[invite]}});
+  });
+  await page.route(base+'/api/auth/invites/create',r=>r.fulfill({json:{...invite,token}}));
+  await page.route(base+'/api/auth/invites/revoke',r=>r.fulfill({json:{ok:true,revoked:false}}));
+  await page.click('#menu');
+  await page.click('#cfgb');
+  await page.click('#connection-tab');
+  await page.waitForSelector('#invite-new:enabled');
+  const delayed=await first.promise;
+  await page.click('#invite-new');
+  await page.waitForSelector('#invite-list button');
+  const done=page.waitForResponse(base+'/api/auth/invites');
+  await delayed.fulfill({json:{invites:[]}});
+  await (await done).finished();
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  assert.equal(await page.inputValue('#invite-link'),base+'/einladung#'+token);
+  await page.click('#invite-list button');
+  assert.match(await page.textContent('#notice-info'),new RegExp(invite.id.slice(0,6)));
+  await page.click('#notice-action');
+  await page.waitForSelector('#invite-link',{state:'hidden'});
+  assert.equal(await page.inputValue('#invite-link'),'');
+  assert.match(await page.textContent('#invite-status'),/nicht mehr offen/);
 });

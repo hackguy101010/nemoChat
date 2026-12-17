@@ -4,6 +4,10 @@
 
 Stand 17. Dezember 2026 · Diese Übersicht enthält geplante Erweiterungen und bereits umgesetzte Punkte. Reihenfolge und Versionsnummern sind offen. Die [offenen Praxistests](OFFENE_ARBEITEN.md) bleiben separat erfasst.
 
+### Wartung bestehender Funktionen
+
+- [x] **Einladungen bei langsamer Verbindung · v30.18.** Ein später eintreffender Listenstand lässt den neu erstellten Link sichtbar. Beim Widerruf zeigt Nemo die Kennung und den Modellzugang und meldet, wenn der Link bereits ungültig war.
+
 ### Chat und KI-Agent · v30.7
 
 - [x] Den persönlichen Assistenten aus dem Plus-Menü und den Einstellungen entfernen. Seine lokalen Freigaben verfallen beim Laden. Der [KI-Agent](README.md#ki-agent--v291) bleibt in der Seitenleiste erreichbar. Das Plus-Menü behält alle anderen Werkzeuge.

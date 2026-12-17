@@ -1,5 +1,9 @@
 # Backend von Nemo Chat
 
+## Einladungen bei langsamer Verbindung · v30.18
+
+`POST /api/auth/invites/revoke` löscht nur eine noch offene Einladung. Das zusätzliche Feld `revoked` ist bei abgelaufenen, bereits eingelösten oder zuvor entfernten Links falsch. Die Eigentümerprüfung und die Grenze von fünf Minuten gelten weiterhin.
+
 ## Abmelden nach unterbrochener Erneuerung ab v30.13
 
 Wenn der Worker das Refresh-Token schon ersetzt hat und die Antwort verloren geht, kann der Browser noch das vorherige Cookie besitzen. `/api/auth/logout` ordnet dessen Prüfsumme über `auth_spent.sid` der Sitzung zu. Die Kontoprüfung gilt auch für diesen Fall. Beim Löschen prüft derselbe SQL-Befehl nochmals das Konto und berücksichtigt eine parallel erfolgte Erneuerung. Ein verbrauchtes Cookie erlaubt keine weitere Anmeldung. Die zeitliche Begrenzung der Sitzung und der Signierschlüssel bleiben unverändert.
