@@ -49,7 +49,7 @@ if(!nemoMember){
     $('#share-count').textContent='Vorschau · '+texts+(texts===1?' Nachricht':' Nachrichten')+' · '+files.length+(files.length===1?' Datei':' Dateien');
     $('#share-cost').hidden=role()!=='edit';
     const tooBig=files.length>8||size>5*1024*1024;
-    create.disabled=s.busy||!title.value.trim()||!ack.checked||!selected.length||tooBig;
+    create.disabled=s.busy||$('#share-options').hidden||!title.value.trim()||!ack.checked||!selected.length||tooBig;
     if(tooBig) note('Wähle höchstens 8 Dateien mit zusammen 5 MiB aus.',true);
   }
   function add(s,caption,text,checked,fields={},disabled=false,image=null) {
@@ -114,6 +114,17 @@ if(!nemoMember){
     const data=await owner({action:'manage',chat:s.chat.id},s.ctl.signal);
     if(session===s)render(s,data);
   }
+  async function refreshAfterWrite(s,success) {
+    // The write is already confirmed. Keep the one-time URL available,
+    // but do not offer actions based on a stale preview or link list.
+    note(success);
+    try {await load(s)}catch{
+      if(session!==s)return;
+      ack.checked=false;
+      $('#share-options').hidden=true;
+      note(success+' Die Liste konnte nicht aktualisiert werden. Öffne „Chat teilen“ erneut.',true);
+    }
+  }
   async function run(s,fn) {
     if(!s||s!==session||s.busy)return;
     s.busy=true;update();note('Bitte warten …');
@@ -125,15 +136,19 @@ if(!nemoMember){
   }
   async function modify(s,action,id) {
     const deleting=action==='delete';
+    const item=s?.data.links.find(link=>link.id===id);
+    if(!deleting&&!item)return;
     if(!await confirmRemoval(deleting?'Gemeinsamen Verlauf löschen?':'Link widerrufen?',
       deleting?'Alle Links, gemeinsamen Beiträge und geteilten Dateikopien werden gelöscht. Dein privater Chat bleibt erhalten.':
-      'Alle Personen mit diesem Link verlieren den Zugriff. Bereits geladene Inhalte bleiben bei ihnen.',
+      'Link '+id.slice(0,6)+' · '+(item.role==='view'?'Nur ansehen':'Mitarbeiten')+
+      '. Alle Personen mit diesem Link verlieren den Zugriff. Bereits geladene Inhalte bleiben bei ihnen.',
       deleting?'Verlauf löschen':'Widerrufen',s.ctl.signal))return;
     await run(s,async()=>{
       await owner({action,link:id,chat:s.chat.id,room:s.data.room},s.ctl.signal);
       if(session!==s)return;
       if(deleting||issued?.id===id)clearLink();
-      await load(s);if(session===s)note(deleting?'Gemeinsamer Verlauf gelöscht.':'Link widerrufen.');
+      if(deleting){epoch++;sharedChats.delete(s.chat.id);showSharedBar()}
+      await refreshAfterWrite(s,deleting?'Gemeinsamer Verlauf gelöscht.':'Link widerrufen.');
     });
   }
   $('#share-chat').onclick=()=>{
@@ -178,9 +193,11 @@ if(!nemoMember){
       for(const row of rows)if(row.file)body.append('file',row.file,row.name);
     }
     run(s,async()=>{
-      clearLink();
+      ack.checked=false;
       const result=await owner(body,s.ctl.signal);
       if(s!==session)return;
+      clearLink();
+      epoch++;sharedChats.add(s.chat.id);showSharedBar();
       issued={id:result.id,expires:result.expires};
       $('#share-link-info').textContent=(request.role==='view'?'Nur ansehen':'Mitarbeiten')+
         ' · '+result.id.slice(0,6)+' · '+(result.expires?'bis '+date(result.expires):'Unbefristet');
@@ -189,8 +206,7 @@ if(!nemoMember){
       checkExpiry();
       sheet.querySelector('.sheet-body').scrollTop=0;
       link.focus();link.select();link.scrollLeft=0;
-      note((request.role==='view'?'Leselink':'Mitarbeitslink')+' · '+result.id.slice(0,6)+' erstellt.');
-      await load(s);
+      await refreshAfterWrite(s,(request.role==='view'?'Leselink':'Mitarbeitslink')+' · '+result.id.slice(0,6)+' erstellt.');
     });
   };
   $('#share-copy').onclick=async()=>{

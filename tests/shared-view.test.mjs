@@ -75,3 +75,57 @@ test('Shared view preserves keyboard focus during refresh and delayed sends',asy
   ]);
   assert.equal(await page.inputValue('#shared-input'),'');
 });
+
+test('Share manager preserves the last link on failure and retires stale controls after a write',async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:320,height:480}});
+  page.setDefaultTimeout(4500);
+  const html=readFileSync('chat.html','utf8');
+  const dialog=html.match(/<dialog id="share-dialog"[\s\S]*?<\/dialog>/)[0];
+  await page.setContent('<!doctype html><button id="share-chat">Teilen</button><button id="share-enter"></button>'+
+    '<div id="share-bar"></div><dialog id="shared-dialog"></dialog>'+dialog);
+  await page.evaluate(()=>{
+    window.$=s=>document.querySelector(s);
+    window.nemoMember=false;
+    window.curId='test';
+    window.editingChat={id:curId,title:'Test',msgs:[{role:'user',content:'Hallo'}]};
+    window.chats=[editingChat];
+    window.confirmRemoval=async(...args)=>{window.confirmed=args[1];return true};
+    const links=[];
+    window.shareRequest=async(_path,_auth,body)=>{
+      if(body.action==='index')return {chats:[]};
+      if(body.action==='manage'){
+        if(window.offline)throw Error('Offline');
+        return links.length?{room:'r',title:'Test',messages:[{author:'owner',text:'Hallo'}],files:[],links:[...links],rev:1}:{room:null,links:[]};
+      }
+      if(body instanceof FormData){
+        links.push({id:'abcdef',role:'view',created:Date.now(),expires:0});
+        return {id:'abcdef',token:'example',expires:0};
+      }
+      if(body.action==='issue')throw Error('Limit erreicht');
+      if(body.action==='revoke'){window.offline=true;return {ok:true}}
+      throw Error('Unerwartete Aktion');
+    };
+  });
+  await page.addScriptTag({path:'share-owner.client.js'});
+  await page.click('#share-chat');
+  await page.check('#share-checked');
+  await page.click('#share-create');
+  await page.waitForSelector('#share-links button');
+  const first=await page.inputValue('#share-url');
+  assert.match(first,/example$/);
+  await page.check('[name=share-role][value=edit]');
+  await page.check('#share-checked');
+  await page.click('#share-create');
+  await page.getByText(/Limit erreicht/).waitFor();
+  assert.equal(await page.inputValue('#share-url'),first);
+  assert.match(await page.innerText('#share-link-info'),/Nur ansehen/);
+  assert.ok(await page.isDisabled('#share-create'));
+  await page.click('#share-links button');
+  assert.match(await page.evaluate(()=>window.confirmed),/abcdef.*Nur ansehen/);
+  assert.equal(await page.inputValue('#share-url'),'');
+  assert.match(await page.innerText('#share-feedback'),/widerrufen.*aktualisiert/i);
+  assert.ok(await page.isHidden('#share-options'));
+  assert.ok(await page.isDisabled('#share-create'));
+});
