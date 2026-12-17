@@ -18,13 +18,18 @@
   function lock(value){
     for(const el of dialog.querySelectorAll('input,textarea,button:not(#gmail-close)'))el.disabled=value;
   }
+  function hasDraftChanges(){
+    return !draft.hidden&&done.hidden&&(
+      reply.value.trim()||wishes.value.trim()||to.value!==recipient(session.message)||!candidate.hidden
+    );
+  }
   function discardDraft(){
     return confirmRemoval('Entwurf verwerfen?','Deine ungespeicherte Antwort geht verloren.','Verwerfen');
   }
   async function close(){
     const current=session;
     if(session?.saving)return draftNote('Bitte warte auf die Bestätigung von Gmail.');
-    if(!draft.hidden&&done.hidden&&reply.value.trim()&&!await discardDraft())return;
+    if(hasDraftChanges()&&!await discardDraft())return;
     if(session!==current)return;
     session?.task?.finish();
     const old=session;session=null;resetDraft();
@@ -237,13 +242,19 @@
   };
   done.onclick=$('#gmail-discard').onclick=async()=>{
     const current=session;
-    if(done.hidden&&reply.value.trim()&&!await discardDraft())return;
+    if(hasDraftChanges()&&!await discardDraft())return;
     if(session!==current)return;
     session.review=null;resetDraft();detail.hidden=false;
     note(session.demo?'Beispielnachricht':'Textvorschau ohne Bilder und Anhänge');
     $('#gmail-compose').focus();
   };
+  function clearSuggestion(){
+    candidate.hidden=true;
+    suggestion.textContent='';
+  }
+  for(const field of [to,reply,wishes])field.addEventListener('input',clearSuggestion);
   $('#gmail-generate').onclick=async()=>{
+    clearSuggestion();
     const current=session,{subject,text}=current.message;
     lock(true);draftNote('KI-Vorschlag wird erstellt …');
     try{
@@ -265,11 +276,12 @@
       const content=NemoTools.visibleAnswer(choice?.message?.content).trim();
       if(!content||content.length>reply.maxLength||choice.finish_reason==='length')throw new Error();
       suggestion.textContent=content;candidate.hidden=false;draftNote('');
-      candidate.scrollIntoView({block:'nearest'});
+      suggestion.scrollTop=0;
+      suggestion.focus();
     }catch{if(session===current)draftNote('Kein vollständiger Vorschlag verfügbar. Dein Text bleibt erhalten.',true)}
     finally{if(session===current)lock(false)}
   };
-  $('#gmail-reject').onclick=()=>{suggestion.textContent='';candidate.hidden=true;reply.focus()};
+  $('#gmail-reject').onclick=()=>{clearSuggestion();reply.focus()};
   $('#gmail-use').onclick=()=>{reply.value=suggestion.textContent;$('#gmail-reject').click()};
   async function mailbox(current,token){
     const {emailAddress}=await get(current,'/profile',{fields:'emailAddress'},token);
@@ -296,6 +308,9 @@
         'Nur Text, ohne Anhänge. Google erlaubt mit der zusätzlichen Freigabe auch das Senden. Nemo speichert ausschließlich einen Entwurf. Zum Senden öffne Gmail.';
       save.textContent=current.demo?'Beispiel abschließen':'Als Entwurf in Gmail speichern';
       editor.hidden=true;review.hidden=false;draftNote('');dialog.scrollTop=0;
+      const body=$('#gmail-review-body');
+      body.scrollTop=0;body.focus({preventScroll:true});
+      if(body.getBoundingClientRect().top>=dialog.getBoundingClientRect().bottom)body.scrollIntoView({block:'nearest'});
     }catch(error){if(session===current)draftNote(error.message,true)}
     finally{if(session===current)lock(false)}
   };

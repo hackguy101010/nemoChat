@@ -153,6 +153,7 @@ dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);bor
 #gmail-draft input,#gmail-draft textarea{font-size:16px;margin-block:4px 10px}
 #gmail-draft .mail-paper{border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:12px;margin:10px 0}
 #gmail-draft .mail-text{white-space:pre-wrap;max-height:34dvh;overflow:auto;user-select:text}
+#gmail-draft .mail-text:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 #gmail-draft .mail-row{margin:10px 0}
 #gmail-draft details summary{cursor:pointer;color:var(--accent)}
 #gmail-draft small{display:block}
@@ -1214,7 +1215,7 @@ html[data-member] :is(#agent-open,.task-link,#project-tasks,#share-chat,#backgro
       <div class="mail-row"><button type="button" id="gmail-discard">← Zur Nachricht</button><h4>Antwortentwurf</h4></div>
       <details id="gmail-source">
         <summary>Originalnachricht anzeigen</summary>
-        <div class="mail-paper"><strong id="gmail-original-from"></strong><div id="gmail-original" class="mail-text" dir="auto"></div></div>
+        <div class="mail-paper"><strong id="gmail-original-from"></strong><div id="gmail-original" class="mail-text" tabindex="0" role="region" aria-label="Originalnachricht" dir="auto"></div></div>
       </details>
       <label>An<input id="gmail-to" type="email" autocomplete="off" maxlength="254" placeholder="Eine E-Mail-Adresse" required></label>
       <small id="gmail-reply-hint"></small>
@@ -1225,7 +1226,7 @@ html[data-member] :is(#agent-open,.task-link,#project-tasks,#share-chat,#backgro
       <div class="mail-row"><button type="button" id="gmail-generate">KI-Vorschlag</button><button type="button" class="p" id="gmail-check">Entwurf prüfen</button></div>
       <div id="gmail-candidate" class="mail-paper" hidden>
         <strong>Vorschlag der KI</strong>
-        <div id="gmail-suggestion" class="mail-text" dir="auto"></div>
+        <div id="gmail-suggestion" class="mail-text" tabindex="0" role="region" aria-label="Vorschlag der KI" dir="auto"></div>
         <div class="mail-row"><button type="button" id="gmail-use" class="p">Antwort ersetzen</button><button type="button" id="gmail-reject">Verwerfen</button></div>
       </div>
     </div>
@@ -1235,7 +1236,7 @@ html[data-member] :is(#agent-open,.task-link,#project-tasks,#share-chat,#backgro
         <p>Postfach · <strong id="gmail-account"></strong></p>
         <p>An · <strong id="gmail-recipient"></strong></p>
         <strong id="gmail-review-subject"></strong>
-        <hr><div id="gmail-review-body" class="mail-text" dir="auto"></div>
+        <hr><div id="gmail-review-body" class="mail-text" tabindex="0" role="region" aria-label="Antwortentwurf" dir="auto"></div>
       </div>
       <small id="gmail-review-note"></small>
       <div class="mail-row">
