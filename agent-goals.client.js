@@ -118,13 +118,29 @@
     $('zone').textContent='Zeitzone · '+zone;
   };
   function scheduleHint(text){
-    const lower=text.toLowerCase();
-    const day=['montag','dienstag','mittwoch','donnerstag','freitag','samstag','sonntag'].findIndex(d=>lower.includes('jeden '+d)||lower.includes(d+'s'));
-    const cadence=/alle (?:6|sechs) stunden/.test(lower)?'six':/stündlich|jede stunde/.test(lower)?'hourly':
-      /werktäglich|montag bis freitag|mo[–-]fr/.test(lower)?'weekdays':day!==-1||/wöchentlich|jede woche/.test(lower)?'weekly':
-      /täglich|jeden (?:tag|morgen|abend)/.test(lower)?'daily':'';
-    const match=lower.match(/(?:um +|\b)([01]?\d|2[0-3])(?::([0-5]\d)\b|\s*uhr\b)/);
-    return {cadence,day:Math.max(day,0),time:match?match[1].padStart(2,'0')+':'+(match[2]||'00'):'08:00'};
+    const lower=text.toLowerCase().replace(/\s+/g,' ');
+    // Match whole cadence words. "halbstündlich" is not hourly and
+    // "Sonntagszeitung" does not request a recurring Sunday appointment.
+    const positive=lower.replace(/\b(?:nicht|kein(?:e|en)?) (?:jeden? )?\S+/gu,'');
+    const weekly=/\b(?:wöchentlich(?:e[nrms]?)?|jede woche)\b/u.test(positive);
+    const days=['montag','dienstag','mittwoch','donnerstag','freitag','samstag','sonntag'];
+    const day=days.findIndex(d=>new RegExp('\\b(?:jeden '+d+'|'+d+'s'+(weekly?'|am '+d:'')+')\\b').test(positive));
+    const cadence=/\balle (?:6|sechs) stunden\b/u.test(positive)?'six':/\b(?:stündlich|jede stunde)\b/u.test(positive)?'hourly':
+      /\b(?:werktäglich|montag bis freitag|mo ?[–-] ?fr)\b/u.test(positive)?'weekdays':day!==-1||weekly?'weekly':
+      /\b(?:täglich(?:e[nrms]?)?|jeden (?:tag|morgen|abend))\b/u.test(positive)?'daily':'';
+    const evening=/\b(?:jeden abend|abends)\b/u.test(positive);
+    const times=[...positive.matchAll(/\b(um )?(\d{1,2})(?::(\d{2})\b| *uhr\b)/gu)];
+    const match=times.find(m=>m[1])||times[0];
+    let time=evening?'18:00':'08:00';
+    if(match){
+      let hour=Number(match[2]);
+      const minutes=match[3]||'00';
+      const before=positive.slice(0,match.index),after=positive.slice(match.index+match[0].length);
+      const atNight=/\b(?:jeden abend|abends|am abend) $/u.test(before)||/^ (?:abends|am abend)\b/u.test(after);
+      if(atNight&&!match[3]&&hour>=1&&hour<=11)hour+=12;
+      time=hour<=23&&Number(minutes)<60?String(hour).padStart(2,'0')+':'+minutes:'';
+    }
+    return {cadence,day:Math.max(day,0),time};
   }
   function editGoal(){
     if(!state||state.job)return;

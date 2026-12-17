@@ -7139,6 +7139,44 @@ test('Agent routines use separate Slack, Teams, Gmail and Drive read permissions
   assert.equal(material.context.sources.slackWatch[0].text,'Projektstart');
 });
 
+test('Agent schedule preview keeps the requested weekday and evening and refuses misleading intervals',async t=>{
+  const f=await agentFixture(t);
+  const {page}=await openChat(t,true);await f.route(page);
+  await page.goto(base+'/agent');
+  await page.waitForSelector('#intro');
+  for(const [text,day,time,cadence='weekly'] of [
+    ['Erstelle wöchentlich am Freitag um 17:45 ein Briefing.',4,'17:45'],
+    ['Prüfe jede Woche am Sonntag um 7 Uhr die Lage.',6,'07:00'],
+    ['Berichte jeden   Dienstag um 9 Uhr.',1,'09:00'],
+    ['Erstelle mittwochs um 09:20 einen Bericht.',2,'09:20'],
+    ['Erinnere mich jeden Abend um 8 Uhr.',0,'20:00','daily'],
+    ['Erstelle täglich um 7 Uhr den Wetterbericht für den Termin am Abend.',0,'07:00','daily'],
+    ['Erstelle täglich um 8 Uhr abends den Bericht.',0,'20:00','daily'],
+    ['Erstelle jeden Abend ein Briefing.',0,'18:00','daily'],
+    ['Prüfe das Wetter täglich um 25:90 Uhr.',0,'','daily'],
+    ['Prüfe 18:00 als Abfahrtszeit jeden Freitag um 10 Uhr.',4,'10:00']
+  ]){
+    await page.fill('#text',text);
+    await page.click('#send');
+    await page.waitForSelector('#editor');
+    assert.equal(await page.inputValue('#cadence'),cadence,text);
+    assert.equal(await page.locator('#weekday').evaluate(e=>e.selectedIndex),day,text);
+    assert.equal(await page.inputValue('#goal-time'),time,text);
+    assert.ok(!await page.isChecked('#immediate'));
+    await page.keyboard.press('Escape');
+    assert.equal(await page.inputValue('#text'),text);
+  }
+  for(const text of ['Prüfe halbstündlich die Preise.','Erstelle einen Bericht nicht täglich, nur jetzt.',
+    'Prüfe die Sonntagszeitung.','Erstelle alle zwei Wochen eine Zusammenfassung.']){
+    await page.fill('#text',text);
+    await page.click('#as-goal');
+    assert.ok(await page.isChecked('#immediate'),text);
+    await page.keyboard.press('Escape');
+  }
+  assert.equal((await f.get()).goals.length,0);
+  assert.equal(f.calls.length,0);
+});
+
 test('Agent routines schedule from chat only after review and shift one meeting after confirmation',async t=>{
   const f=await agentFixture(t);
   const {page}=await openChat(t,false,undefined,'Europe/Berlin');await f.route(page);

@@ -53,7 +53,9 @@ Stand 17. Dezember 2026 · Diese Übersicht enthält geplante Erweiterungen und 
 
 - [x] **v29.2 · Sichtbare Zugangsdaten.** Nemo verdeckt eingeblendete Passwörter und SSH-Codes nach 30 Sekunden und beim Wechsel in einen anderen Tab. Nach einem Anmeldefehler ist das Eingabefeld wieder verdeckt. Sperrt sich der Passwortmanager, schließt sich auch eine offene Löschbestätigung.
 
-### Eigenständiger KI-Agent · v30.27
+### Eigenständiger KI-Agent · v30.28
+
+- [x] **Zeitvorschläge für Ziele · v30.28.** Wochentag und Uhrzeit im vorhandenen Zieleditor prüfen. Wortteile wie „halbstündlich“ lösen keinen stündlichen Vorschlag mehr aus.
 
 - [x] **Projektwechsel im KI-Agenten · v30.27.** Veraltete Projektlisten ignorieren und laufende Statusabfragen beim Wechsel abbrechen. Den angezeigten Bereich sofort an die Auswahl anpassen.
 

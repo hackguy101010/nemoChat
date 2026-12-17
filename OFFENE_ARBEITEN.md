@@ -1,6 +1,10 @@
 # Offene Praxistests
 
-Stand v30.27 · 17. Dezember 2026
+Stand v30.28 · 17. Dezember 2026
+
+## Zeitvorschläge für Ziele · v30.28
+
+- [x] Wochentage, Abendzeiten, mehrere Uhrzeiten, Negationen und irreführende Wortteile geprüft. Die Vorschau allein speichert keinen Zeitplan.
 
 ## Projektwechsel im KI-Agenten · v30.27
 

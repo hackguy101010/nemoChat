@@ -70,6 +70,8 @@ Nur der ausgewählte Zugang geht bei der Anmeldung über Cloudflare an die Websi
 
 ## KI-Agent · v29.1
 
+**Zeitvorschläge für Ziele · v30.28.** „Wöchentlich am Freitag“ wählt Freitag aus. Für „jeden Abend“ ohne Uhrzeit schlägt Nemo 18 Uhr vor. Du kannst die Uhrzeit vor dem Speichern ändern. Eine ungültige Uhrzeit wie „25:90“ lässt das Feld leer.
+
 **Projektwechsel im KI-Agenten · v30.27.** Beim Wechsel bleibt dein Entwurf im jeweiligen Bereich. Eine verspätete Projektliste wechselt nicht von selbst zu „Persönlich“. Ist der Projektbereich tatsächlich nicht mehr verfügbar, meldet Nemo das.
 
 **Ausgeschlossene Werkzeuge und Projektquellen · v30.17.** Mit „ohne Tools“ überspringt Nemo die Werkzeugwahl für diesen Auftrag. Die Antwort nutzt weiterhin den normalen Agentenkontext. „Ohne Projektdateien“ schließt das Werkzeug für Projektfakten und Dateiauszüge aus. „Ohne Projektchats“ schließt das Lesen der Projektchats aus. Für dauerhafte Sperren verwende **Freigaben**.
