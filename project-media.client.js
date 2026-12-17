@@ -5,13 +5,23 @@ async function projectFileRequest(project,{id,view,method='GET',form,signal}={})
   return method==='GET'&&id&&view!=='thumb'?r.blob():r.json();
 }
 let stripProject=null,stripRequest=0,stripUpdated=0,stripLoading=false;
+let stripPreview=null;
+function cancelStripPreview(){
+  if(!stripPreview)return;
+  stripPreview.controller.abort();
+  stripPreview.button.disabled=false;
+  stripPreview=null;
+  $('#chat-project-status').textContent='';
+}
 function refreshChatFileStrip(project){
   if(project&&cur()?.projectId===project)syncChatFileStrip(project,true);
 }
 async function syncChatFileStrip(project,force=false){
   const area=$('#chat-project-files'),list=$('#chat-project-list'),status=$('#chat-project-status');
   const changed=project!==stripProject;
+  if(stripPreview&&stripPreview.chat!==curId)cancelStripPreview();
   if(!changed&&!force&&(stripLoading||Date.now()-stripUpdated<60000))return;
+  cancelStripPreview();
   const sequence=++stripRequest;
   stripProject=project;stripUpdated=Date.now();stripLoading=false;
   if(changed||!project){list.replaceChildren();status.textContent='';area.hidden=true}
@@ -25,14 +35,17 @@ async function syncChatFileStrip(project,force=false){
     for(const f of files){
       const button=document.createElement('button');button.type='button';button.textContent=f.name;button.title=f.name+' öffnen';
       button.onclick=async()=>{
-        const chat=curId;
+        if(!current())return;
+        cancelStripPreview();
+        const job=stripPreview={chat:curId,button,controller:new AbortController()};
+        const selected=()=>stripPreview===job&&current()&&job.chat===curId&&button.isConnected;
         button.disabled=true;status.textContent='Datei wird geladen …';
         try{
-          const blob=await projectFileRequest(project,{id:f.id});
-          if(!current()||chat!==curId||!button.isConnected)return;
+          const blob=await projectFileRequest(project,{id:f.id,signal:job.controller.signal});
+          if(!selected())return;
           status.textContent='';showPreview({name:f.name,type:previewType(f.name,f.type),blob,projectFile:{project,id:f.id}},button);
-        }catch(error){if(current()&&chat===curId)status.textContent=error.message}
-        finally{button.disabled=false;if(current()&&chat!==curId)status.textContent=''}
+        }catch(error){if(selected())status.textContent=error.message}
+        finally{if(stripPreview===job){stripPreview=null;button.disabled=false}}
       };
       list.append(button);
     }
