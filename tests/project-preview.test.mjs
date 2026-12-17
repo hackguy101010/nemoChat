@@ -94,3 +94,25 @@ test('Project library opens the latest selection and returns focus by file ID af
   await page.waitForSelector('#shared-files .gallery-open:focus',{timeout:2500});
   assert.ok(await rows.last().evaluate(el=>el===document.activeElement));
 });
+
+test('Chat, project and file memory list code only from visible answers',async t=>{
+  const page=await openStrip(t);
+  const {buildSync}=await import('esbuild');
+  const bundle=buildSync({entryPoints:['shared-tools.js'],write:false,bundle:true,format:'iife',globalName:'NemoTools'});
+  await page.addScriptTag({content:bundle.outputFiles[0].text});
+  const contents=await page.evaluate(async()=>{
+    window.split=m=>({c:m.content});
+    window.chatRuns=new WeakMap();
+    const block=word=>'\n```html\n<p>'+word+'</p>\n```\n';
+    const msgs=[
+      {role:'assistant',content:'<THINK>'+block('intern')+'</THINK>'+block('sichtbar')},
+      {role:'assistant',content:'<think >'+block('unfertig')},
+      {role:'assistant',content:'<think>'+block('intern')+'</think>'+block('fertig'),reasoning:'separat'}
+    ];
+    const chat={id:'a',projectId:'test',title:'Test',msgs};
+    window.chats=[chat];
+    const groups=[chatProjectFiles(null,false,chat),chatProjectFiles('test'),chatProjectFiles(null,true)];
+    return Promise.all(groups.map(group=>Promise.all(group.map(f=>f.blob.text()))));
+  });
+  for(const files of contents)assert.deepEqual(files,['<p>fertig</p>\n','<p>sichtbar</p>\n']);
+});

@@ -235,6 +235,11 @@ function collectPythonFiles(message,key,result){
   for(const [i,html] of (result.html||[]).entries())add('HTML-Ausgabe '+(i+1)+'.html',new Blob([html],{type:'text/html'}),true);
   if(outputs.length||!result.err)message.outputs=(message.outputs||[]).filter(f=>f.key!==key).concat(outputs);
 }
+// Shares, generated files and file memory must all use the same answer.
+function publishableAnswer(message){
+  const text=chatRuns.has(message)?split(message).c:message.content;
+  return NemoTools.visibleAnswer(text).trimStart();
+}
 function chatProjectFiles(project,allChats=false,chat=null){
   const entries=[],seen=new Set();
   const sources=chat?[chat]:chats.filter(c=>allChats||c.projectId===project).sort((a,b)=>(b.activity??b.ts)-(a.activity??a.ts));
@@ -259,13 +264,14 @@ function chatProjectFiles(project,allChats=false,chat=null){
         if(!(m.outputs||[]).some(f=>f.key===step.id&&f.name===name))add(name,mime(name),MEM[step.id]?.files?.find(f=>f.n===name)?.blob,null,null,'Python');
       }
       if(m.role!=='assistant')continue;
+      const answer=publishableAnswer(m);
       if(!allChats){
-        for(const {name,code,type} of NemoTools.generatedCodeFiles(split(m).c))
+        for(const {name,code,type} of NemoTools.generatedCodeFiles(answer))
           add(name,type,new Blob([code],{type}),null,null,'Codeblock');
         continue;
       }
       // Preserve the established scope, filenames and saved IDs of cross-chat memory.
-      for(const match of split(m).c.matchAll(/^```(html?|svg)[ \t]*\r?\n([\s\S]*?)^```[ \t]*$/gim)){
+      for(const match of answer.matchAll(/^```(html?|svg)[ \t]*\r?\n([\s\S]*?)^```[ \t]*$/gim)){
         const svg=match[1].toLowerCase()==='svg',type=svg?'image/svg+xml':'text/html';
         add(svg?'Grafik.svg':'HTML-Vorschau.html',type,new Blob([match[2]],{type}),null,null,'Codeblock');
       }
