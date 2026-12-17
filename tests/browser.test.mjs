@@ -6536,6 +6536,42 @@ test('Agent binds a decision to the displayed grant when another tab moves to th
   assert.equal(await page.inputValue('#text'),'Noch nicht senden');
 });
 
+test('Agent prevents silent clipping of long code, notes, goals and source addresses on paste',async t=>{
+  const f=await agentFixture(t);
+  const {page}=await openChat(t,true);await f.route(page);
+  await page.goto(base+'/agent');
+  await page.waitForSelector('#intro');
+  const paste=(selector,text,selection)=>page.locator(selector).evaluate((el,{text,selection})=>{
+    if(selection)el.setSelectionRange(...selection);
+    const data=new DataTransfer();
+    data.setData('text/plain',text);
+    return el.dispatchEvent(new ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData:data}));
+  },{text,selection});
+  await page.fill('#text','Hallo');
+  assert.equal(await paste('#text','a'.repeat(11995)+'🚲'),false);
+  assert.equal(await page.inputValue('#text'),'Hallo');
+  assert.match(await page.textContent('#error'),/11\.995/);
+  assert.equal(await paste('#text','a'.repeat(11997)+'\r\n🚲',[0,5]),true);
+  await page.fill('#text','Mein Entwurf');
+  assert.equal(await page.textContent('#error'),'');
+  await page.click('#memory');
+  await page.fill('#notes','Erhalten');
+  assert.equal(await paste('#notes','z'.repeat(6000)),false);
+  assert.match(await page.textContent('#notebook-error'),/5\.992/);
+  assert.equal(await page.inputValue('#notes'),'Erhalten');
+  await page.click('#notebook [data-close]');
+  await page.click('#as-goal');
+  assert.equal(await paste('#goal-text','x'.repeat(3001)),false);
+  assert.equal(await page.inputValue('#goal-text'),'Mein Entwurf');
+  await page.click('#add-source');
+  await page.selectOption('#source-list select','browser');
+  const url='https://example.org/'+'w'.repeat(2401);
+  assert.equal(await paste('#source-list input',url),false);
+  assert.equal(await page.inputValue('#source-list input'),'');
+  assert.doesNotMatch(await page.innerText('#editor'),/example.org/);
+  assert.equal(f.calls.length,0);
+});
+
 test('Agent keeps permission edits, notes and edited goals after transport errors without replaying submissions',async t=>{
   const f=await agentFixture(t);
   const {page}=await openChat(t,true);await f.route(page);

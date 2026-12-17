@@ -453,6 +453,31 @@
   $('menu').onclick=()=>post('menu');
   $('back').onclick=()=>{if(parent===window)location.href='/';else post('back')};
   document.addEventListener('pointerdown',()=>post('touch'));
+  // Browsers silently truncate pasted text at maxlength. A partial URL or
+  // code block can change the request, so preserve the entire draft instead.
+  function pasteFeedback(field){
+    if(field===$('text'))return $('error');
+    if(field===$('query'))return $('search-status');
+    return field.closest?.('dialog')?.querySelector('.error');
+  }
+  document.addEventListener('paste',event=>{
+    const field=event.target;
+    if(!field.matches?.('textarea[maxlength],input[type=text][maxlength]')||event.defaultPrevented||!event.clipboardData)return;
+    const feedback=pasteFeedback(field);
+    if(!feedback)return;
+    const text=event.clipboardData.getData('text/plain').replace(/\r\n?|\n/g,field.tagName==='TEXTAREA'?'\n':'');
+    const remaining=Math.max(0,field.maxLength-field.value.length+field.selectionEnd-field.selectionStart);
+    if(text.length<=remaining)return;
+    event.preventDefault();
+    feedback.dataset.pasteError=feedback.textContent='Text nicht eingefügt. Noch Platz für '+remaining.toLocaleString('de-DE')+' Zeichen.';
+    feedback.scrollIntoView({block:'nearest'});
+  });
+  document.addEventListener('input',event=>{
+    const feedback=pasteFeedback(event.target);
+    if(!feedback?.dataset.pasteError)return;
+    if(feedback.textContent===feedback.dataset.pasteError)feedback.textContent='';
+    delete feedback.dataset.pasteError;
+  });
   $('text').oninput=()=>{enable();$('text').style.height='auto';$('text').style.height=$('text').scrollHeight+'px'};
   $('text').onkeydown=e=>{
     if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!matchMedia('(pointer:coarse)').matches){e.preventDefault();$('send').click()}

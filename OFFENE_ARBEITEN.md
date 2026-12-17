@@ -1,6 +1,10 @@
 # Offene Praxistests
 
-Stand v30.35 · 17. Dezember 2026
+Stand v30.36 · 17. Dezember 2026
+
+## Lange Texte einfügen · v30.36
+
+- [x] Zu langen Code, markierten Text, Windows-Zeilenumbrüche, Emoji, Notizen, Ziele und eine zu lange Quellenadresse in Chromium geprüft. Die bisherigen Werte blieben erhalten. Keine Modellanfrage.
 
 ## Stopp und Vorschläge bei parallelen Änderungen · v30.35
 
