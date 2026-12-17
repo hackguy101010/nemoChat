@@ -28,12 +28,16 @@ async function put(req,db,project,id){
   let form;
   try{form=await new Response(new Blob(pieces),{headers:{'content-type':req.headers.get('content-type')||''}}).formData()}
   catch{return json({error:'Datei konnte nicht gelesen werden.'},400)}
-  const f=form.get('file'),thumb=form.get('thumb')||'',excerpt=form.get('excerpt')||'';
+  const f=form.get('file'),thumb=form.get('thumb')||'',raw=form.get('excerpt')||'';
+  // Multipart converts line breaks to CRLF. Count the original logical
+  // lines for the text excerpt, leaving the uploaded file bytes unchanged.
+  if(typeof raw!=='string'||raw.length>24000)return json({error:'Ungültige Dateivorschau.'},400);
+  const excerpt=raw.replace(/\r\n?/g,'\n');
   if(!(f instanceof Blob)||typeof f.name!=='string')return json({error:'Die Datei fehlt.'},400);
   const name=f.name.trim().normalize('NFC');
-  if(!name||name==='.'||name==='..'||name.length>180||/[\\/\x00-\x1f\x7f]/.test(name))return json({error:'Ungültiger Dateiname.'},400);
+  if(!name||/^\.+$/.test(name)||name.length>180||/[\\/\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/.test(name))return json({error:'Ungültiger Dateiname.'},400);
   if(f.size>8*MiB)return json({error:'Maximal 8 MiB je Datei.'},413);
-  if(typeof excerpt!=='string'||excerpt.length>12000||typeof thumb!=='string'||thumb.length>190000||
+  if(excerpt.length>12000||typeof thumb!=='string'||thumb.length>190000||
      (thumb&&!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(thumb)))return json({error:'Ungültige Dateivorschau.'},400);
   const bytes=new Uint8Array(await f.arrayBuffer()),digest=encode(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)));
   const existing=()=>db.prepare('SELECT id,name,digest FROM project_files WHERE project_id=? AND (id=? OR name=?)').bind(project,id,name).first();

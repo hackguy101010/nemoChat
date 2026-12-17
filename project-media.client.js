@@ -60,12 +60,13 @@ function textualFile(name,type){
 }
 async function uploadProjectFile(project,file){
   if(file.size>8*1024*1024)throw new Error('Maximal 8 MiB je Datei.');
-  const form=new FormData(),kind=previewType(file.name,file.type);form.append('file',file,file.name);
+  const form=new FormData(),kind=previewType(file.name,file.type);
+  const addExcerpt=text=>form.append('excerpt',NemoTools.textPrefix(text.replace(/\r\n?/g,'\n'),12000));form.append('file',file,file.name);
   if(kind.startsWith('image/')){
     const image=await shrink(file).catch(()=>null);if(image)form.append('thumb',image);
   }else if(kind==='application/pdf'){
-    const text=await pdfText(await file.arrayBuffer()).catch(()=>'');form.append('excerpt',text.slice(0,12000));
-  }else if(textualFile(file.name,file.type))form.append('excerpt',(await file.slice(0,48000).text()).slice(0,12000));
+    const text=await pdfText(await file.arrayBuffer()).catch(()=>'');addExcerpt(text);
+  }else if(textualFile(file.name,file.type))addExcerpt(await file.slice(0,48000).text());
   await projectFileRequest(project,{method:'PUT',id:crypto.randomUUID(),form});
 }
 const recentPdfs=new Map();
