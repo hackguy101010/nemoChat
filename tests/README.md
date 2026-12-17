@@ -1,5 +1,9 @@
 # Nemo Chat lokal testen
 
+## Freigaben bei Speicherfehlern · v30.25
+
+`Session reloads on`, `Session legacy cleanup` und `Tab settings` prüfen den Kontowechsel nach Erneuerung sowie simulierte Lese- und Schreibfehler im lokalen Speicher. Bei einem normalen Konflikt bleibt der Tab offen.
+
 ## Ziele auf dem Handy bearbeiten · v30.24
 
 `Agent routine editor` prüft bei 320 Pixeln Breite Fehlermeldung und Fokus, ausgeblendete Uhrzeit, getrennte Eingaben, gespeicherte Quelle und einen neuen leeren Dialog.

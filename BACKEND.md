@@ -1,5 +1,9 @@
 # Backend von Nemo Chat
 
+## Freigaben bei Speicherfehlern · v30.25
+
+Nach einer erfolgreichen Erneuerung prüft die Seite den einmaligen Wiederholungsversuch ebenfalls auf `409` mit `X-Nemo-Session: changed`. Nur die Antwort der Sitzungsprüfung löst beim Konflikt ein Neuladen aus. Es gibt keinen zweiten Wiederholungsversuch.
+
 ## Gestückelte Werkzeugaufrufe im Chat · v30.23
 
 `toolCollector` ordnet die Fragmente in Browser und Worker einer Modellrunde zu. Er prüft höchstens zwölf Positionen, stabile Kennungen, JSON-Objekte und den Abschlussgrund vor dem ersten Aufruf. Der Worker gibt persönliche Aktionen weiterhin nur an die geöffnete Seite ab.

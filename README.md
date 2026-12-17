@@ -2,6 +2,10 @@
 
 Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) enthält den aktuellen Stand, die Bedienung der einzelnen Funktionen und die nächsten Entwicklungsschritte. Die [Liste der offenen Praxistests](OFFENE_ARBEITEN.md) hält fest, was noch zu testen und weiterzuentwickeln ist.
 
+## Freigaben bei Speicherfehlern · v30.25
+
+Sind lokale Einstellungen beim Start nicht lesbar, bleiben automatische Werkzeuge, SSH, Cloud-Browser und Plugins aus. Beim erneuten Lesen behält der Tab seine Schalter. Ein fehlgeschlagener Leseversuch überschreibt keine Einstellungen.
+
 ## Ziele auf dem Handy bearbeiten · v30.24
 
 Beim Wechsel der Quelle bleibt die Eingabe je Dienst im geöffneten Dialog erhalten. Stündliche und sechsstündliche Ziele lassen sich auch mit zuvor geleertem Uhrzeitfeld speichern. Nur die ausgewählte Quelle wird übernommen.

@@ -8985,3 +8985,94 @@ test('Agent routine editor keeps separate source drafts and never requires a hid
   await select.selectOption('weather');
   assert.equal(await input.inputValue(),'');
 });
+
+test('Session reloads on an account change during the one retry, never on a service conflict',async t=>{
+  const {page}=await openChat(t);
+  let renewals=0,attempts=0;
+  await page.route(base+'/api/auth/refresh',r=>{
+    renewals++;
+    return r.fulfill({json:{ok:true}});
+  });
+  const path='/api/ping?change=account';
+  await page.route(base+path,r=>{
+    attempts++;
+    if(attempts===1)return r.fulfill({status:409,json:{error:'Konflikt'}});
+    if(attempts===2)return r.fulfill({status:401,headers:{'x-nemo-session':'expired'},json:{}});
+    return r.fulfill({status:409,headers:{'x-nemo-session':'changed'},json:{}});
+  });
+  const navigations=[];
+  page.on('framenavigated',frame=>{if(frame===page.mainFrame())navigations.push(frame.url())});
+  assert.equal(await page.evaluate(async p=>(await window.nemoFetch(p)).status,path),409);
+  assert.equal(renewals,0);
+  assert.deepEqual(navigations,[]);
+  const loaded=page.waitForEvent('load');
+  await page.evaluate(p=>{void window.nemoFetch(p)},path);
+  await loaded;
+  assert.equal(renewals,1);
+  assert.equal(attempts,3);
+  assert.deepEqual(navigations,[base+'/']);
+});
+
+test('Session legacy cleanup leaves valid preferences alone on a failed read or concurrent update',async t=>{
+  const {page}=await openChat(t);
+  const values=await page.evaluate(()=>{
+    const key='nc.cfg',raw=JSON.stringify({theme:'dark',think:'high'}),proto=Storage.prototype;
+    const {getItem,setItem}=proto;
+    const trigger=()=>window.dispatchEvent(new StorageEvent('storage',{key,newValue:'{}'}));
+    try{
+      localStorage.setItem(key,raw);
+      proto.getItem=function(k){
+        if(k===key){proto.getItem=getItem;throw new DOMException('unavailable','SecurityError')}
+        return getItem.call(this,k);
+      };
+      trigger();
+      const first=getItem.call(localStorage,key);
+      setItem.call(localStorage,key,JSON.stringify({pw:'old',theme:'light'}));
+      proto.setItem=function(k,v){
+        if(k===key){setItem.call(this,k,raw);throw new DOMException('full','QuotaExceededError')}
+        return setItem.call(this,k,v);
+      };
+      trigger();
+      return [first,getItem.call(localStorage,key)];
+    }finally{proto.getItem=getItem;proto.setItem=setItem}
+  });
+  for(const value of values)assert.deepEqual(JSON.parse(value),{theme:'dark',think:'high'});
+});
+
+test('Tab settings keep disabled tools and unrelated preferences if a read fails during refresh or save',async t=>{
+  const {page}=await openChat(t);
+  const stored={tools:false,sshEnabled:false,cloudBrowser:false,sys:'Privater Testentwurf'};
+  const flags=await page.evaluate(values=>{
+    localStorage.setItem('nc.cfg',JSON.stringify(values));
+    refreshToolPreferences();
+    const read=Storage.prototype.getItem;
+    try{
+      Storage.prototype.getItem=function(key){
+        if(key==='nc.cfg')throw new DOMException('unavailable','SecurityError');
+        return read.call(this,key);
+      };
+      refreshToolPreferences();
+      cfg.temp=.25;
+      savePreferences();
+      return [cfg.tools,cfg.sshEnabled,cfg.cloudBrowser];
+    }finally{Storage.prototype.getItem=read}
+  },stored);
+  assert.deepEqual(flags,[false,false,false]);
+  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('nc.cfg'))),stored);
+  await page.waitForSelector('#notice-dialog[open]');
+  assert.match(await page.innerText('#notice-heading'),/nicht gespeichert/);
+});
+
+test('Tab settings start conservatively when the existing record cannot be read',async t=>{
+  const {page}=await openChat(t);
+  await page.evaluate(()=>localStorage.setItem('nc.cfg',JSON.stringify({tools:false,sshEnabled:false,cloudBrowser:false,plugins:false})));
+  await page.addInitScript(()=>{
+    const read=Storage.prototype.getItem;
+    Storage.prototype.getItem=function(key){
+      if(key==='nc.cfg'&&document.documentElement?.dataset.account)throw new DOMException('unavailable','SecurityError');
+      return read.call(this,key);
+    };
+  });
+  await page.reload();
+  assert.deepEqual(await page.evaluate(()=>[cfg.tools,cfg.sshEnabled,cfg.cloudBrowser,cfg.plugins]),[false,false,false,false]);
+});

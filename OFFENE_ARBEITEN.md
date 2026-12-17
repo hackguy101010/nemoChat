@@ -1,6 +1,10 @@
 # Offene Praxistests
 
-Stand v30.24 · 17. Dezember 2026
+Stand v30.25 · 17. Dezember 2026
+
+## Freigaben bei Speicherfehlern · v30.25
+
+Im zweiten Tab das Konto wechseln und im ersten Tab eine ausstehende Chataktion beobachten. Der alte Tab muss den Kontowechsel erkennen. Die Schalter beider Konten unabhängig prüfen.
 
 ## Ziele auf dem Handy bearbeiten · v30.24
 

@@ -44,13 +44,18 @@ const nemoTheme=(()=>{
   // A legacy tab can write the password back after migration. Read the latest
   // value instead of restoring an older snapshot from the storage event.
   function removeLegacyPassword(){
-    try{
-      const cfg=JSON.parse(nemoStorage.getItem('nc.cfg'));
-      if(cfg&&Object.hasOwn(cfg,'pw')){
-        delete cfg.pw;
-        nemoStorage.setItem('nc.cfg',JSON.stringify(cfg));
-      }
-    }catch{try{nemoStorage.removeItem('nc.cfg')}catch{}}
+    let raw,cfg;
+    try{raw=nemoStorage.getItem('nc.cfg')}catch{return}
+    const unchanged=()=>{try{return nemoStorage.getItem('nc.cfg')===raw}catch{return false}};
+    // Keep a newer tab's preferences even when cleaning the old record fails.
+    const discard=()=>{try{if(unchanged())nemoStorage.removeItem('nc.cfg')}catch{}};
+    try{cfg=JSON.parse(raw)}catch{
+      if(/"pw"\s*:/.test(raw))discard();
+      return;
+    }
+    if(!cfg||!Object.hasOwn(cfg,'pw')||!unchanged())return;
+    delete cfg.pw;
+    try{nemoStorage.setItem('nc.cfg',JSON.stringify(cfg))}catch{discard()}
   }
   removeLegacyPassword();
   addEventListener('storage',event=>{
@@ -87,15 +92,19 @@ const nemoTheme=(()=>{
     finally{signal.removeEventListener('abort',cancel)}
   }
 
+  function checkAccount(response){
+    if(response.status===409&&response.headers.get('x-nemo-session')==='changed')location.reload();
+    return response;
+  }
+
   // Only retry a request rejected by our own middleware, before it reached a handler.
   async function withSession(send,signal){
     signal?.throwIfAborted();
-    const res=await send();
-    if(res.status===409&&res.headers.get('x-nemo-session')==='changed')location.reload();
+    const res=checkAccount(await send());
     if(res.status!==401||res.headers.get('x-nemo-session')!=='expired')return res;
     const renewed=await waitForRefresh(signal);
     signal?.throwIfAborted();
-    if(renewed.ok)return send();
+    if(renewed.ok)return checkAccount(await send());
     if(renewed.status===401||renewed.headers.get('x-nemo-session')==='changed')location.reload();
     return renewed.clone();
   }
@@ -114,7 +123,7 @@ const nemoTheme=(()=>{
   };
   async function auth(action,body,secure=false){
     const send=()=>post(action,body);
-    const res=await (secure?withSession(send):send());
+    const res=secure?await withSession(send):checkAccount(await send());
     const data=await res.json();
     if(!res.ok)throw Error(data.error||'Anmeldung fehlgeschlagen.');
     return data;

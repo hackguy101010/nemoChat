@@ -963,7 +963,7 @@ html[data-member] :is(#agent-open,.task-link,#project-tasks,#share-chat,#backgro
   <div id="list"></div>
   <footer>
     <button id="cfgb" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-settings"/></svg>Einstellungen</button>
-    <span class="ver">v30.24</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
+    <span class="ver">v30.25</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
   </footer>
 </aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
@@ -1850,7 +1850,20 @@ html[data-member] :is(#agent-open,.task-link,#project-tasks,#share-chat,#backgro
 <script>
 const $=s=>document.querySelector(s),L=nemoStorage;
 const ld=(k,d)=>{try{return JSON.parse(L.getItem(k))??d}catch{return d}};
-let chats=ld('nc.chats',[]),cfg={think:'medium',temp:1,sys:'',model:'',...ld('nc.cfg',{})},curId=null,busy=false,ctl=null,docs=[],selectedTool='chat';
+// Missing preferences are normal for a new account. An unreadable record is
+// different: never restore permissive defaults or overwrite it during a merge.
+function readPreferences(){
+  const raw=L.getItem('nc.cfg');
+  if(raw===null)return {};
+  const data=JSON.parse(raw);
+  if(!data||typeof data!=='object'||Array.isArray(data))throw Error('Einstellungen nicht lesbar.');
+  delete data.pw;
+  return data;
+}
+function initialPreferences(){
+  try{return readPreferences()}catch{return {tools:false,sshEnabled:false,cloudBrowser:false,plugins:false}}
+}
+let chats=ld('nc.chats',[]),cfg={think:'medium',temp:1,sys:'',model:'',...initialPreferences()},curId=null,busy=false,ctl=null,docs=[],selectedTool='chat';
 if(!Array.isArray(chats))chats=[];
 chats=chats.filter(c=>c?.id&&Array.isArray(c.msgs));
 const ULTRA='nvidia/nemotron-3-ultra-550b-a55b',VLM='nvidia/nemotron-3.5-super-vl-120b-a12b',KIMI='moonshotai/kimi-k3.1-pro';
@@ -1962,7 +1975,7 @@ const save=()=>{void storeChats();syncSoon()};
 // localStorage. Merge only the preferences deliberately changed in this tab.
 function savePreferences(explicitModel=false){
   try{
-    const stored={...ld('nc.cfg',{})},current=JSON.parse(JSON.stringify(cfg));
+    const stored=readPreferences(),current=JSON.parse(JSON.stringify(cfg));
     const modelFields=['model','chatProfile','customModel'];
     const defaults={theme:'system',waitSeconds:10};
     const writeModel=explicitModel||modelFields.some(k=>current[k]!==previousConfig[k]);
@@ -4115,7 +4128,8 @@ const toolPreferences=[
   ['memoryAutoHistory','memory-auto-history',false],['fileMemoryEnabled','file-memory-enabled',false]
 ];
 function refreshToolPreferences(){
-  const stored=ld('nc.cfg',{});
+  let stored;
+  try{stored=readPreferences()}catch{return}
   let changed=false;
   for(const [key,id,fallback] of toolPreferences){
     const value=nemoMember&&['sshEnabled','plugins','cloudBrowser'].includes(key)?false:stored[key]??fallback;
