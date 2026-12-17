@@ -328,7 +328,7 @@
     if(speaking||recognition||dialogue)return stopVoice();
     if(!Speech)return report(Error('Dein Browser bietet keine Spracherkennung an. Nutze das Mikrofon deiner Tastatur.'));
     window.speechSynthesis?.getVoices();
-    $('dialogue').disabled=!!state?.job||!!$('text').value.trim();
+    enable();
     $('voice').showModal();
   };
   $('listen').onclick=()=>{
@@ -352,7 +352,7 @@
   };
   function listenTurn(call){
     if(call!==dialogue)return;
-    if(!visible()||state?.job||writing||$('text').value.trim()||call.turns>=10||document.querySelector('dialog[open]'))return stopVoice();
+    if(!visible()||!state||state.job||writing||$('text').value.trim()||call.turns>=10||document.querySelector('dialog[open]'))return stopVoice();
     const r=recognition=new Speech();
     r.lang='de-DE';r.continuous=false;
     r.onresult=async e=>{
@@ -381,16 +381,26 @@
   });
   document.addEventListener('keydown',()=>{if(dialogue)stopVoice()});
   function onSpeechResult(previous,data){
-    if(dialogue?.key&&previous?.job?.key===dialogue.key&&!data.job){
-      const item=data.entries.at(-1);
-      if(visible()&&item?.kind==='answer')speak(item.body,dialogue);
-      else stopVoice();
+    const key=dialogue?.key||readNext?.job;
+    if(!key){
+      if(dialogue&&(recognition||speaking)&&data.job)stopVoice();
+      return;
     }
-    if(readNext?.job&&previous?.job?.key===readNext.job&&!data.job){
-      readNext=null;
-      const item=data.entries.at(-1);
-      if(visible()&&item?.kind==='answer')speak(item.body);
+    if(!visible()||previous?.id!==data.id||previous.job?.key!==key)return stopVoice();
+    if(data.job){
+      if(data.job.key!==key)stopVoice();
+      return;
     }
+    // Another tab can stop a request and finish an unrelated one between
+    // polls. Only play an uninterrupted sequence of steps and a single answer.
+    const last=previous.entries.at(-1)?.seq;
+    const index=data.entries.findIndex(entry=>entry.seq===last);
+    const item=data.entries.at(-1);
+    if(index<0||index>=data.entries.length-1||item.kind!=='answer'||
+       data.entries.slice(index+1,-1).some(entry=>entry.kind!=='step'))return stopVoice();
+    if(dialogue)delete dialogue.key;
+    readNext=null;
+    speak(item.body,dialogue);
   }
   function stopVoice(){dialogue=null;readNext=null;silence()}
   document.addEventListener('visibilitychange',()=>{if(!visible())stopVoice()});

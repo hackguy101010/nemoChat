@@ -70,6 +70,8 @@ Nur der ausgewählte Zugang geht bei der Anmeldung über Cloudflare an die Websi
 
 ## KI-Agent · v29.1
 
+**Vorlesen bei parallelen Agentenaufträgen · v30.32.** Das automatische Vorlesen ist an den laufenden Auftrag gebunden. Fehlt bei der Synchronisierung der eindeutige Anschluss an den bisherigen Verlauf, endet das Sprachgespräch. Manuelles Vorlesen bleibt möglich.
+
 **Kartenmessungen im Agenten · v30.31.** Die Aktion in der Karte fügt die angezeigte Messung als Text in deinen Entwurf ein. Wenn dafür zu wenig Platz ist, bleibt die Karte offen und dein Entwurf vollständig erhalten.
 
 **Google-Verbindungen im Agenten · v30.30.** Für „Ziele → Apps für den Hintergrund“ gilt jeweils nur der aktuelle Anmeldeversuch. Während Google antwortet, sind weitere Verbindungsaktionen gesperrt. Du kannst den Dialog weiterhin schließen.

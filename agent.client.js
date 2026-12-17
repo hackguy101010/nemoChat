@@ -127,6 +127,7 @@
     $('save-memory').disabled=busy||!!state?.job;
     $('save-goal').disabled=$('send-once').disabled=busy||!!state?.job;
     $('send').disabled=busy||!!state?.job||!$('text').value.trim();
+    $('dialogue').disabled=busy||!!state?.job||!!$('text').value.trim();
     const retry=$('retry-chat');
     if(retry)retry.disabled=busy||!!state?.job||state?.permissions.projectChats==='block';
     document.querySelectorAll('[data-scope]').forEach(b=>b.disabled=busy);

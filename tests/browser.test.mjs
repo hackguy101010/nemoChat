@@ -7470,6 +7470,41 @@ test('Agent shows the grant and the beginning of a long reply on a small phone',
   await inView('article.answer h2');
 });
 
+test('Agent voice never reads another tab’s answer or reopens the microphone after an interrupted request',async t=>{
+  const f=await agentFixture(t,()=>({text:'Private Antwort aus dem zweiten Tab',done:true}));
+  const {page}=await openChat(t,true);await f.route(page);
+  await page.addInitScript(()=>{
+    window.recordings=0;window.readings=[];
+    window.SpeechRecognition=class{
+      start(){
+        if(++window.recordings===1)setTimeout(()=>this.onresult({results:[[{transcript:'Hallo'}]]}),10);
+      }
+      abort(){}
+    };
+    window.SpeechSynthesisUtterance=class{constructor(text){this.text=text}};
+    Object.defineProperty(window,'speechSynthesis',{value:{
+      getVoices:()=>[{localService:true,lang:'de-DE'}],
+      speak:u=>{window.readings.push(u.text);u.onend()},cancel(){}
+    }});
+  });
+  await page.route(base+'/api/agent*',async route=>{
+    const r=route.request();
+    if(r.method()!=='POST'||r.postDataJSON().action!=='advance')return route.fallback();
+    const first=await f.get();
+    const stopped=await f.post(first,'stop',{key:first.job.key});
+    const other=await f.send(stopped,'Andere Frage');
+    await f.post(other,'advance');
+    await route.fulfill({json:{ok:true}});
+  });
+  await page.goto(base+'/agent');
+  await page.locator('#intro').waitFor();
+  await page.click('#talk');await page.click('#dialogue');
+  await page.getByText('Private Antwort aus dem zweiten Tab').waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.readings),[]);
+  assert.equal(await page.evaluate(()=>window.recordings),1);
+  assert.equal(await page.textContent('#talk'),'Sprechen');
+});
+
 test('Agent voice sends no tool prompts and ends listening after interruption',async t=>{
   const f=await agentFixture(t,()=>({text:'Testantwort',done:true}));
   const {page}=await openChat(t);await f.route(page);
@@ -7478,6 +7513,7 @@ test('Agent voice sends no tool prompts and ends listening after interruption',a
     window.SpeechRecognition=class{
       start(){
         window.heard++;
+        window.currentRecording=this;
         if(window.heard===1)setTimeout(()=>this.onresult({results:[[{transcript:'Hallo'}]]}),30);
       }
       abort(){window.aborted=true}
@@ -7497,6 +7533,11 @@ test('Agent voice sends no tool prompts and ends listening after interruption',a
   await agent.waitForFunction(()=>window.heard===2);
   assert.equal(await agent.evaluate(()=>window.readText),'Testantwort');
   assert.equal(f.calls.length,1);assert.deepEqual(f.calls[0].context.sources,{});
+  await agent.evaluate(()=>window.currentRecording.onresult({results:[[{transcript:'Zweite Runde'}]]}));
+  await agent.waitForFunction(()=>window.heard===3);
+  assert.equal(f.calls.length,2);
+  assert.equal(f.calls[1].goal,'Zweite Runde');
+  assert.deepEqual(f.calls[1].context.sources,{});
   await frame.locator('#talk').click();
   assert.equal(await frame.locator('#talk').textContent(),'Sprechen');
 });

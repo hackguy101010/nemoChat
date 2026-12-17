@@ -1,6 +1,10 @@
 # Offene Praxistests
 
-Stand v30.31 · 17. Dezember 2026
+Stand v30.32 · 17. Dezember 2026
+
+## Vorlesen bei parallelen Agentenaufträgen · v30.32
+
+- [x] Zweiten Tab mit Abbruch und neuer fertiger Antwort zwischen zwei Abfragen simuliert. Die fremde Antwort blieb stumm und die Aufnahme aus. Zwei reguläre Gesprächsrunden mit lokaler Teststimme, lange Ausgabe und Stopp geprüft.
 
 ## Kartenmessungen im Agenten · v30.31
 

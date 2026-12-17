@@ -52,7 +52,7 @@ function documentationResults(reply, provider) {
 }
 
 async function withMcpClient(endpoint, signal, run) {
-  const client = new Client({ name: 'nemo-chat', version: '30.31' });
+  const client = new Client({ name: 'nemo-chat', version: '30.32' });
   const transport = new StreamableHTTPClientTransport(endpoint, {
     requestInit: { redirect: 'error' },
     fetch: (url, init) => fetch(url, init?.method === 'DELETE' ? { ...init, signal: AbortSignal.timeout(2000) } : init)
