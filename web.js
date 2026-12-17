@@ -73,7 +73,7 @@ const chatHtml=chatPage
   .replace('/* BROWSER RESEARCH */',()=>browserResearch)
   .replace('/* SHARED TOOLS */',()=>`
     ${sharedTools}
-    const {docPlugins,repositoryName,linkedRepository,validPlacePair,placeDistance,mapLength,pairDistanceLabel,placePairText,comparePlaces,searchChatWeb,requestImage,toolSearch,fetchOutlook,browserLinks,researchPages,browserEvidence,checkedBrowserPage,sharedMinimum,priceSource,browserTime,browserExcerpt,chatParts,runPublicTool}=NemoTools.createChatTools({
+    const {toolCollector,docPlugins,repositoryName,linkedRepository,validPlacePair,placeDistance,mapLength,pairDistanceLabel,placePairText,comparePlaces,searchChatWeb,requestImage,toolSearch,fetchOutlook,browserLinks,researchPages,browserEvidence,checkedBrowserPage,sharedMinimum,priceSource,browserTime,browserExcerpt,chatParts,runPublicTool}=NemoTools.createChatTools({
       nemoFetch:(...args)=>nemoFetch(...args),ph:(...args)=>ph(...args),loadCap,
       cleanProductText:${cleanProductText.toString()},productProblem:${productProblem.toString()},
       okImg:url=>okImg(url),enabled:()=>cfg.tools!==false

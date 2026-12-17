@@ -1,6 +1,54 @@
 // One implementation for the page and the Worker. Keep all dependencies
 // explicit because the page embeds this function without a module loader.
 export function createChatTools({nemoFetch,ph,loadCap,cleanProductText,productProblem,okImg,enabled}){
+// A full model turn owns one collector. Fragments must describe the same
+// protocol and stable calls. Do not start a batch until its finish reason.
+const maxCalls=12;
+function toolCollector(){
+  const calls=[];
+  let format;
+  function invalid(){throw Error('Ungültiger Werkzeugaufruf. Es wurde nichts ausgeführt.')}
+  function add(delta){
+    const legacy=delta.function_call!=null;
+    const parts=delta.tool_calls??[];
+    if(!Array.isArray(parts)||parts.length>maxCalls||legacy&&parts.length)invalid();
+    if(!legacy&&!parts.length)return;
+    if(format!==undefined&&format!==legacy)invalid();
+    format=legacy;
+    let last;
+    for(const [pos,part] of (legacy?[{function:delta.function_call}]:parts).entries()){
+      if(!part||typeof part!=='object'||part.type!=null&&part.type!=='function')invalid();
+      const index=part.index??pos,id=part.id??'',name=part.function?.name??'',args=part.function?.arguments??'';
+      if(!Number.isInteger(index)||index<0||index>=maxCalls||
+        typeof id!=='string'||typeof name!=='string'||typeof args!=='string')invalid();
+      if(!id&&!name&&!args)continue;
+      const call=calls[index]??={id:'',type:'function',function:{name:'',arguments:''}};
+      if(id&&call.id&&id!==call.id)invalid();
+      if(id)call.id=id;
+      call.function.name+=name;call.function.arguments+=args;
+      if(call.id.length>4096||call.function.name.length>128||call.function.arguments.length>64000)invalid();
+      last=call;
+    }
+    return last;
+  }
+  function finish(reason){
+    if(calls.length&&!['tool_calls','stop','function_call'].includes(reason))
+      throw Error('Der Werkzeugaufruf kam unvollständig an und wurde nicht ausgeführt.');
+    const ids=new Map();
+    for(const call of calls){
+      if(!call?.function.name)invalid();
+      let args;
+      try{args=JSON.parse(call.function.arguments||'{}')}catch{invalid()}
+      if(!args||typeof args!=='object'||Array.isArray(args))invalid();
+      const prior=ids.get(call.id);
+      if(prior&&(prior.name!==call.function.name||prior.arguments!==call.function.arguments))invalid();
+      if(!call.id||prior)call.id='call_'+crypto.randomUUID();
+      ids.set(call.id,call.function);
+    }
+  }
+  return {calls,add,finish};
+}
+
 const docPlugins = {
   deepwiki: { label: 'DeepWiki', tool: 'ask_deepwiki', path: '/api/deepwiki', topics: 'Aufbau und Funktionen des verlinkten öffentlichen GitHub-Repositories anhand seines DeepWiki' },
   learn: { label: 'Microsoft Learn', tool: 'search_microsoft_learn', path: '/api/learn', topics: 'Windows, Azure, Microsoft 365 oder .NET' },
@@ -311,7 +359,7 @@ async function runPublicTool(t,args,a,upd,sig,guide){
   if(t.function.name==='generate_image')return toolImage(String(args.prompt||''),a,upd,sig);
   return 'Unbekanntes Werkzeug.';
 }
-return {docPlugins,repositoryName,linkedRepository,validPlacePair,placeDistance,mapLength,pairDistanceLabel,placePairText,comparePlaces,searchChatWeb,requestImage,toolSearch,fetchOutlook,browserLinks,researchPages,browserEvidence,checkedBrowserPage,sharedMinimum,priceSource,browserTime,browserExcerpt,chatParts,runPublicTool};
+return {toolCollector,maxCalls,docPlugins,repositoryName,linkedRepository,validPlacePair,placeDistance,mapLength,pairDistanceLabel,placePairText,comparePlaces,searchChatWeb,requestImage,toolSearch,fetchOutlook,browserLinks,researchPages,browserEvidence,checkedBrowserPage,sharedMinimum,priceSource,browserTime,browserExcerpt,chatParts,runPublicTool};
 }
 
 // The gallery and the project agent must agree on names and on which blocks are complete.

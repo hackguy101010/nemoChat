@@ -1,5 +1,9 @@
 # Nemo Chat lokal testen
 
+## Gestückelte Werkzeugaufrufe im Chat · v30.23
+
+`Chat tool fragments` und `Durable tools assemble` prüfen vollständige und unterbrochene Datenpakete, Lücken, wechselnde Kennungen, nicht angebotene Werkzeuge und gemischte Formate. Die Testdienste zählen die tatsächlichen Ausführungen.
+
 ## Ausgeschlossene Dienste im Agenten · v30.22
 
 `Agent narrows standing` prüft neun Aufträge mit widersprechenden Modellvorschlägen, darunter die kombinierte Wetter- und Verkehrsfunktion. `Agent honors explicit` prüft sechs Varianten für einen reinen Textauftrag.

@@ -963,7 +963,7 @@ html[data-member] :is(#agent-open,.task-link,#project-tasks,#share-chat,#backgro
   <div id="list"></div>
   <footer>
     <button id="cfgb" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-settings"/></svg>Einstellungen</button>
-    <span class="ver">v30.22</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
+    <span class="ver">v30.23</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
   </footer>
 </aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
@@ -2842,14 +2842,14 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null,continuing=fal
     if(invalid(r)&&mode==='decide'){await r.body?.cancel();return {decision:true,calls:[]}}
     if(!r.ok)throw Object.assign(new Error(await modelErrorText(r)),{status:r.status});
     a.model=mdl||ULTRA;
-    const calls=[],activity=new OutputActivity();let text='',roundReasoning='',finish='',complete=false;
+    const collector=toolCollector(),{calls}=collector,activity=new OutputActivity();let text='',roundReasoning='',finish='',complete=false;
     const join=continuing?continuationReader(anchor):null;
     const replay=guide?.replay?replayReader(a):null;
     const result=()=>{
       if(mode==='decide')return {decision:true,calls:parseToolDecision(text,names,guide?.sshCatalog),text:''};
       if(guide?.replay&&calls.length)throw new Error('Das Modell hat ein Werkzeug angefordert. Es wurde nach dem Schließen nicht ausgeführt. Bitte wähle „Neu generieren“.');
       const offered=mode==='native'?calls.filter(call=>call&&names.has(call.function.name)):[];
-      if(calls.length&&!offered.length&&!text.trim())throw new Error('Das Modell hat ein nicht verfügbares Werkzeug angefordert.');
+      if(calls.length!==offered.length)throw new Error('Das Modell hat ein nicht verfügbares Werkzeug angefordert.');
       return {calls:offered,text,...(kimi&&roundReasoning?{reasoning_content:roundReasoning}:{})};
     };
     const serverTools=a.delivery&&r.headers.get('x-nemo-tools')==='1';
@@ -2867,8 +2867,7 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null,continuing=fal
       if(finish==='error')throw new Error('Der Modelldienst hat die Ausgabe mit einem Fehler beendet.');
       if(finish==='content_filter')throw new Error('Der Inhaltsfilter des Modelldienstes hat die Ausgabe beendet.');
       const dl=choice.delta??choice.message??{},rs=dl.reasoning_content??dl.reasoning;
-      const fragments=dl.tool_calls||[];
-      const hasTool=fragments.some(part=>part.id||part.function?.name||part.function?.arguments);
+      const tool=collector.add(dl),hasTool=!!tool;
       if(rs)timing.reasoning=true;
       if(dl.content?.trim()||hasTool)timing.hasOutput=true;
       if(rs||dl.content||hasTool)progress();
@@ -2884,15 +2883,6 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null,continuing=fal
           if(content)a.content+=content;
         }
         if(rs||content)checkpointReply(a);
-        let tool;
-        for(const [position,delta] of fragments.entries()){
-          if(!delta.id&&!delta.function?.name&&!delta.function?.arguments)continue;
-          const index=delta.index??position;
-          tool=calls[index]??(calls[index]={id:'',type:'function',function:{name:'',arguments:''}});
-          if(delta.id)tool.id=delta.id;
-          if(delta.function?.name)tool.function.name+=delta.function.name;
-          if(delta.function?.arguments)tool.function.arguments+=delta.function.arguments;
-        }
         const phase=content?activity.read(prefix+text):'';
         if(tool)ph(a,preparingTool.get(tool.function.name)||'Bereitet Werkzeugaufruf vor …');
         else if(phase)ph(a,phase);
@@ -2903,7 +2893,7 @@ async function stream(c,a,upd,sig,extra=[],final=false,guide=null,continuing=fal
     }
     signal.throwIfAborted();
     if(replay?.short())throw new Error('Der Server hat nur einen Teil der gespeicherten Ausgabe geliefert.');
-    if(calls.length&&(finish==='length'||!complete))throw new Error('Der Werkzeugaufruf kam unvollständig an und wurde nicht ausgeführt.');
+    collector.finish(finish);
     if(timing.reasoning&&!timing.hasOutput){
       const reason=finish==='length'?' hat das Ausgabelimit beim Denken erreicht.':' hat nur Denktext geliefert.';
       throw Object.assign(new Error(label+reason+' Antworttext und Werkzeugaufruf fehlen.'),{reasoningOnly:true});

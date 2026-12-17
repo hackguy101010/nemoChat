@@ -1,6 +1,10 @@
 # Offene Praxistests
 
-Stand v30.22 · 17. Dezember 2026
+Stand v30.23 · 17. Dezember 2026
+
+## Gestückelte Werkzeugaufrufe im Chat · v30.23
+
+Eine Ortsanfrage im Chat und eine mit Hintergrundverarbeitung prüfen. Nach einem Verbindungsabbruch kontrollieren, dass kein Aufruf doppelt erfolgt.
 
 ## Ausgeschlossene Dienste im Agenten · v30.22
 

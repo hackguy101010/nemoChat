@@ -7,7 +7,6 @@ import { toolRoutes } from './tool-routes.js';
 const supported=new Set(['web_search','search_places','compare_places','get_outlook',
   'search_microsoft_learn','search_cloudflare_docs','ask_deepwiki','search_wikipedia',
   'read_linked_pages','compare_product_prices','generate_image','delegate_work']);
-const maxCalls=12;
 const encoder=new TextEncoder();
 const packet=data=>({bytes:encoder.encode('data: '+JSON.stringify(data)+'\n\n'),checkpoint:!!data.nemo});
 const choice=(delta,finish_reason=null)=>packet({choices:[{delta,finish_reason}]});
@@ -36,18 +35,6 @@ async function* events(response){
   if(pending.trim().startsWith('data:')){
     const data=pending.trim().slice(5).trim();
     yield data==='[DONE]'?{done:true}:JSON.parse(data);
-  }
-}
-
-function collect(calls,parts){
-  for(const [pos,delta] of (parts||[]).entries()){
-    const i=delta.index??pos;
-    if(!Number.isInteger(i)||i<0||i>=maxCalls)throw Error('Ungültiger Werkzeugaufruf.');
-    const call=calls[i]??={id:'',type:'function',function:{name:'',arguments:''}};
-    if(delta.id)call.id=delta.id;
-    if(delta.function?.name)call.function.name+=delta.function.name;
-    if(delta.function?.arguments)call.function.arguments+=delta.function.arguments;
-    if(call.function.arguments.length>64000)throw Error('Werkzeugdaten zu groß.');
   }
 }
 
@@ -98,11 +85,11 @@ export async function* toolStream(first,body,context,env,generate,signal){
   let response=first,count=0,duplicates=0;
   for(;;){
     let text='',reasoning='',finish='';
-    const calls=[];
+    const collector=tools.toolCollector(),{calls}=collector;
     for await(const event of events(response)){
       signal.throwIfAborted();
       if(event.error){yield packet({error:event.error});return}
-      if(event.done){if(calls.length)return;finish='stop';break}
+      if(event.done){if(!calls.length)finish='stop';break}
       const item=event.choices?.[0];
       if(!item)continue;
       const delta=item.delta??item.message??{};
@@ -111,13 +98,13 @@ export async function* toolStream(first,body,context,env,generate,signal){
         text+=content;reasoning+=rs;
         yield choice({content,reasoning_content:rs});
       }
-      collect(calls,delta.tool_calls);
+      try{collector.add(delta)}
+      catch{yield packet({error:'Ungültiger Werkzeugaufruf. Es wurde nichts ausgeführt.'});return}
       if(item.finish_reason){finish=item.finish_reason;break}
     }
-    if(!finish)return; // A truncated stream must never start a tool.
-    if(calls.length&&!['tool_calls','stop','function_call'].includes(finish)){
-      yield packet({error:'Der Werkzeugaufruf kam unvollständig an und wurde nicht ausgeführt.'});return;
-    }
+    try{collector.finish(finish)}
+    catch(e){yield packet({error:e.message});return}
+    if(!finish)return;
     if(!calls.length){
       yield choice({},finish);
       return;
@@ -132,12 +119,11 @@ export async function* toolStream(first,body,context,env,generate,signal){
       yield choice({tool_calls:calls},'tool_calls');
       return;
     }
-    if(count+calls.length>maxCalls){yield packet({error:'Werkzeuglimit erreicht.'});return}
+    if(count+calls.length>tools.maxCalls){yield packet({error:'Werkzeuglimit erreicht.'});return}
     const results=[];
     if(text||reasoning)yield choice({content:text?'\n\n':'',reasoning_content:reasoning?'\n\n':''});
     for(const call of calls){
       signal.throwIfAborted();
-      call.id||='call_'+crypto.randomUUID();
       const {name,arguments:raw}=call.function;
       const start=a.steps.length,offset=a.sources.length,images=a.images.length;
       let content;
@@ -169,7 +155,7 @@ export async function* toolStream(first,body,context,env,generate,signal){
       offered.delete('cloud_browser');offered.delete('use_plugin');offered.delete('ssh_read');
       body.tools=body.tools.filter(t=>offered.has(t.function.name));
     }
-    if(count>=maxCalls||duplicates>=2){
+    if(count>=tools.maxCalls||duplicates>=2){
       delete body.tools;delete body.tool_choice;
       body.messages.push({role:'user',content:'Schließe jetzt mit den vorhandenen Ergebnissen ab.'});
     }

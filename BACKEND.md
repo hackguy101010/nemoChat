@@ -1,5 +1,9 @@
 # Backend von Nemo Chat
 
+## Gestückelte Werkzeugaufrufe im Chat · v30.23
+
+`toolCollector` ordnet die Fragmente in Browser und Worker einer Modellrunde zu. Er prüft höchstens zwölf Positionen, stabile Kennungen, JSON-Objekte und den Abschlussgrund vor dem ersten Aufruf. Der Worker gibt persönliche Aktionen weiterhin nur an die geöffnete Seite ab.
+
 ## Ausgeschlossene Dienste im Agenten · v30.22
 
 Nemo filtert Dienstnamen aus der automatischen Planung und prüft die normalisierten Vorschläge erneut. Eine sprachliche Einschränkung gilt nur für den Auftrag. Für eine verbindliche Sperre bleibt **Freigaben → Sperren** maßgeblich.

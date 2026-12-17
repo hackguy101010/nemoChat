@@ -8867,3 +8867,76 @@ test('Agent narrows standing permissions per request even when planning returns 
   assert.deepEqual(f.queries,[]);
   for(const key of Object.keys(permissions))assert.equal((await f.get()).permissions[key],'always');
 });
+
+function toolPackets(chunks,finish='tool_calls'){
+  const choices=chunks.map(delta=>({delta}));
+  if(finish)choices.push({delta:{},finish_reason:finish});
+  return {contentType:'text/event-stream',body:choices.map(c=>'data: '+JSON.stringify({choices:[c]})+'\n\n').join('')+'data: [DONE]\n\n'};
+}
+
+test('Chat tool fragments keep a single call ID through the response in Chromium',async t=>{
+  const rounds=[];
+  const {page,queries}=await openChat(t,false,(params,route)=>{
+    rounds.push(params);
+    return route.fulfill(rounds.length===1?toolPackets([
+      {function_call:{name:'search_places',arguments:'{"query":"Semper'}},
+      {function_call:{arguments:'oper Dresden"}'}}
+    ],'function_call'):answer({content:'Ort geladen.'}));
+  });
+  await page.fill('#t','Zeige die Semperoper Dresden auf der Karte.');
+  await page.click('#sd');
+  await page.getByText('Ort geladen.',{exact:true}).waitFor();
+  assert.deepEqual(queries,['Semperoper Dresden']);
+  const pair=rounds[1].messages.slice(-2);
+  assert.match(pair[0].tool_calls[0].id,/^call_/);
+  assert.equal(pair[1].tool_call_id,pair[0].tool_calls[0].id);
+});
+
+test('Chat tool fragments never execute an incomplete or inconsistent batch on the device',async t=>{
+  const first={index:0,id:'left',function:{name:'search_places',arguments:'{"query":"Semperoper Dresden"}'}};
+  const part=(...tool_calls)=>({tool_calls});
+  const cases=[
+    toolPackets([part(first)],null),
+    toolPackets([part(first,{...first,index:2,id:'other'})]),
+    toolPackets([part(first,{index:1,id:'other',function:{name:'search_places',arguments:'{'}})]),
+    toolPackets([part(first,{index:1,id:'other',function:{name:'unknown',arguments:'{}'}})]),
+    toolPackets([part(first),part({index:0,id:'changed'})]),
+    toolPackets([part(first,{...first,index:12,id:'other'})]),
+    toolPackets([part(first),{function_call:first.function}],'function_call')
+  ];
+  let count=0;
+  const {page,queries}=await openChat(t,false,(params,route)=>route.fulfill(cases[count++]||answer({content:'Ende'})));
+  for(let i=0;i<cases.length;i++){
+    await page.fill('#t','Prüfe die Karte '+i);
+    await page.click('#sd');
+    await page.waitForFunction(n=>document.querySelectorAll('.w.a .err').length===n,i+1);
+    assert.deepEqual(queries,[]);
+    assert.equal(count,i+1);
+  }
+});
+
+test('Durable tools assemble one legacy streaming call, reject mixed fragments and keep permissions',async()=>{
+  let generated=0;
+  const start={name:'generate_image',arguments:'{"prompt":"Mo'};
+  const rest={arguments:'nd"}'};
+  const valid=[{function_call:start},{function_call:rest}];
+  for(const [chunks,finish,expected] of [
+    [valid,'function_call',1],[valid,null,0],
+    [[{tool_calls:[{index:0,id:'one',function:start}]},{tool_calls:[{index:0,id:'two',function:rest}]}],'tool_calls',0],
+    [[{function_call:start},{tool_calls:[{index:0,function:{...start,arguments:'{"prompt":"Mond"}'}}]}],'tool_calls',0],
+    [[{function_call:{name:'run_python',arguments:'{}'}}],'function_call',0]
+  ]){
+    const fixture=await replyFixture({AI:{run:async()=>{generated++;return {image:'iVBORw0KGgo='}}}});
+    await postReply(fixture,{_nemoTools:{version:1},tools:[{type:'function',function:{name:'generate_image'}}],messages:[],stream:true});
+    const before=generated;
+    const packet=toolPackets(chunks,finish);
+    let rounds=0;
+    fixture.generate=async()=>{
+      if(!rounds++)return new Response(packet.body,{headers:{'content-type':packet.contentType}});
+      return Response.json({choices:[{message:{content:'Fertig'},finish_reason:'stop'}]});
+    };
+    await fixture.alarm();
+    assert.equal(generated-before,expected);
+    assert.equal(rounds,expected+1);
+  }
+});
