@@ -1,5 +1,20 @@
 # Nemo Chat lokal testen
 
+## Wartung auf Basis von v30.26
+
+Mit `npm test` laufen die folgenden Regressionstests zusammen mit den bisherigen Browser- und Worker-Tests. Für eine einzelne Datei genügt z. B. `node --test tests/shared-view.test.mjs`.
+
+| Bereich | Testdatei | Geprüftes Verhalten |
+| --- | --- | --- |
+| Geteilter Chat | `shared-view.test.mjs` | Tastaturfokus, niedrige Fenster ab 320 × 240, fehlgeschlagene Aktualisierung nach dem Senden, Widerruf und Linkanzeige bei Fehlern |
+| Freigegebene Anhänge | `share-attachments.test.mjs` | Mehrdeutige Dateinamen vor dem Speichern ablehnen |
+| Projektdateien | `project-preview.test.mjs`, `project-upload.test.mjs` | Verspätete Antworten, Chatwechsel, Fokus bei gleichen Dateinamen, Codeblöcke, Zeilenumbrüche und Größenlimit für Auszüge |
+| Modelltexte | `visible-answer.test.mjs`, `browser.test.mjs` | Unvollständige Denkblöcke bei Aufgaben und beim Teilen ausschließen |
+| Textanhänge | `attachment-excerpt.test.mjs` | UTF-8 an Blockgrenzen, Leerraum und gekürzte Emoji-Texte |
+| Entwürfe | `gmail-editor.test.mjs`, `memory-editor.test.mjs` | Veraltete Vorschläge, Tastaturbedienung und überlappende Speichervorgänge |
+
+Die Tests verwenden Beispieldaten und lokale Dienste. Auf echten Geräten bleiben die Bildschirmtastatur im Querformat, der Wechsel zwischen zwei Tabs bei langsamer Verbindung und der Ablauf mit einem verbundenen Gmail-Testkonto zu prüfen.
+
 ## Lokale Dateivorschau im Agenten · v30.26
 
 `Agent local picker` simuliert Ordnerwechsel, Abbruch, verspätete Fehler und Lesevorgänge, Richtungszeichen im Dateinamen, Binärdaten und ein Emoji an der Schnittstelle. Nur der bestätigte Auszug erreicht das Testmodell.
