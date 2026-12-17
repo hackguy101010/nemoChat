@@ -1,5 +1,9 @@
 # Backend von Nemo Chat
 
+## Werkzeugwahl bei abweichenden Modellantworten · v30.20
+
+Der Agent verarbeitet `function_call` und Vorschlagslisten ausschließlich in der Planungsphase. `planTools` prüft die normalisierten Vorschläge. Eine Antwort mit einem Aufrufsignal in der Ergebnisphase wird nicht als Text übernommen. Es werden keine zusätzlichen Werkzeuge registriert.
+
 ## Einladungen bei langsamer Verbindung · v30.18
 
 `POST /api/auth/invites/revoke` löscht nur eine noch offene Einladung. Das zusätzliche Feld `revoked` ist bei abgelaufenen, bereits eingelösten oder zuvor entfernten Links falsch. Die Eigentümerprüfung und die Grenze von fünf Minuten gelten weiterhin.

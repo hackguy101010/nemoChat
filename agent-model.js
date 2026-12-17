@@ -69,6 +69,23 @@ export function resumeAnswer(job,failed){
   return true;
 }
 
+// Normalize transport formats only. Tool names, arguments, exclusions and
+// permissions are still checked by the same planner as for an actions array.
+function toolPlan(value){
+  if(Array.isArray(value)){
+    return value.every(item=>typeof (item?.function?.name??item?.tool??item?.name)==='string')?{actions:value}:null;
+  }
+  if(!value||typeof value!=='object')return null;
+  const forms=['actions','tool_calls','function_call','tool'].filter(key=>value[key]!=null);
+  if(forms.length!==1)return null;
+  if(Array.isArray(value.actions))return value;
+  if(Array.isArray(value.tool_calls))return {actions:value.tool_calls};
+  if(typeof value.function_call?.name==='string'&&value.function_call.arguments!=null)
+    return {actions:[{function:value.function_call}]};
+  if(typeof value.tool==='string')return {actions:value.tool==='none'?[]:[value]};
+  return null;
+}
+
 // Only the planning pass may return proposed calls. Normal output, including
 // data from an external tool, is never fed back into the planner.
 function decode(raw,check,final,planning){
@@ -80,12 +97,7 @@ function decode(raw,check,final,planning){
     if(final&&!planning&&!check&&raw&&!/^(?:\{|<tool_call|\[\s*[{"])/i.test(text))return {text:raw,done:true};
     return null;
   }
-  if(planning){
-    if(Array.isArray(result?.actions))return result;
-    if(Array.isArray(result?.tool_calls))return {actions:result.tool_calls};
-    if(result&&typeof result.tool==='string')return {actions:result.tool==='none'?[]:[result]};
-    return null;
-  }
+  if(planning)return toolPlan(result);
   if(check)return result?.suggestion===null||typeof result?.suggestion==='string'&&result.suggestion.length<=900?result:null;
   if(typeof result?.text==='string'&&result.text.trim())return result;
   if(final&&typeof result?.answer==='string'&&result.answer.trim())return {text:result.answer,done:true};
@@ -159,10 +171,12 @@ export async function agentCompletion(env,job,messages,active){
       const truncated=choice?.finish_reason==='length';
       if(truncated)last=new AgentModelError(model,'Die Modellantwort hat das Längenlimit erreicht.');
       if(truncated&&!work)continue;
-      if(!job.planning&&(message?.tool_calls?.length||message?.function_call||choice?.finish_reason==='tool_calls'))continue;
+      const hasCalls=message?.tool_calls?.length||message?.function_call!=null||
+        ['tool_calls','function_call'].includes(choice?.finish_reason);
       let result;
-      if(job.planning&&Array.isArray(message?.tool_calls)&&message.tool_calls.length){
-        result={actions:message.tool_calls};
+      if(hasCalls){
+        if(!job.planning)continue;
+        result=toolPlan({tool_calls:message?.tool_calls?.length?message.tool_calls:null,function_call:message?.function_call});
       }else{
         const content=Array.isArray(message?.content)?message.content.filter(p=>p?.type==='text'&&typeof p.text==='string').map(p=>p.text).join(''):message?.content;
         if(typeof content!=='string')continue;

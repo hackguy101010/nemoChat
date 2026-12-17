@@ -1,6 +1,10 @@
 # Offene Praxistests
 
-Stand v30.19 · 17. Dezember 2026
+Stand v30.20 · 17. Dezember 2026
+
+## Werkzeugwahl bei abweichenden Modellantworten · v30.20
+
+Den Tagesausflug Dresden–Leipzig und eine einfache Websuche mit jeweils einmaliger Freigabe prüfen. Bei einem Fehler nur die angezeigte Phase und Dienstmeldung ohne private Inhalte festhalten.
 
 ## Kalendervorschau im KI-Agenten · v30.19
 

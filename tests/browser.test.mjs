@@ -8755,3 +8755,55 @@ test('Session keeps a new invitation when an older list arrives late and explain
   assert.equal(await page.inputValue('#invite-link'),'');
   assert.match(await page.textContent('#invite-status'),/nicht mehr offen/);
 });
+
+test('Agent normalizes single and array tool proposals only in planning, with the same scope checks',async t=>{
+  const single={name:'web_search',arguments:JSON.stringify({query:'Museen Dresden'})};
+  const formats=[
+    {content:null,function_call:single},
+    {content:JSON.stringify({function_call:single})},
+    {content:JSON.stringify([{function:single},{tool:'gmail'},{tool:'web_search',query:'Duplikat'}])},
+    {content:JSON.stringify([ {tool:'search',query:'Museen Dresden'} ])}
+  ];
+  let format;
+  const f=await agentFixture(t,d=>d.planning?Response.json({choices:[{
+    finish_reason:format.function_call?'function_call':'stop',message:format
+  }]}):{text:'Fertig',done:true});
+  await f.post(await f.get(),'settings',{permissions:{gmail:'block'},watch:0});
+  for(format of formats){
+    await f.post(await f.send(await f.get(),'Suche Museen in Dresden.',{tool:'auto'}),'advance');
+    const proposed=await f.get();
+    assert.deepEqual(proposed.job?.tools,['search']);
+    assert.equal(proposed.job.pending,'search');
+    assert.equal(proposed.job.target,'Museen Dresden');
+    assert.deepEqual(f.queries,[]);
+    if(format!==formats.at(-1))await f.post(proposed,'deny');
+    else{
+      await f.post(await f.post(proposed,'approve',{tool:'search',scope:'once'}),'advance');
+      await f.post(await f.get(),'advance');
+    }
+  }
+  assert.equal(f.calls.filter(c=>c.planning).length,formats.length);
+  assert.deepEqual(f.queries,['Museen Dresden']);
+  assert.equal((await f.get()).permissions.gmail,'block');
+});
+
+test('Agent rejects incomplete, contradictory and late function calls without disclosing their arguments',async t=>{
+  const call={name:'web_search',arguments:'{"query":"never-in-reply"}'};
+  let response;
+  const f=await agentFixture(t,d=>Response.json({choices:[response]}));
+  await f.post(await f.get(),'settings',{permissions:{search:'always'},watch:0});
+  for(response of [
+    {finish_reason:'length',message:{function_call:call}},
+    {finish_reason:'function_call',message:{content:'{"actions":[]}',function_call:call,tool_calls:[{function:call}]}},
+    {finish_reason:'function_call',message:{function_call:{...call,arguments:'{'}}}
+  ]){
+    await f.post(await f.send(await f.get(),'Suche Museen',{tool:'auto'}),'advance');
+    assert.equal((await f.get()).job,null);
+  }
+  response={finish_reason:'function_call',message:{content:'{"text":"never-in-reply","done":true}'}};
+  await f.post(await f.send(await f.get(),'Nur eine Antwort.'),'advance');
+  const result=await f.get();
+  assert.equal(result.job,null);
+  assert.doesNotMatch(JSON.stringify(result.entries),/never-in-reply/);
+  assert.deepEqual(f.queries,[]);
+});
