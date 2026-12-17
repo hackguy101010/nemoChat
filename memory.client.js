@@ -185,7 +185,15 @@ const memory=(()=>{
     status.textContent=field.value.length>1000?'Bitte auf 1.000 Zeichen kürzen.':'';
     field.focus();
   }
+  let saving=null;
+  function setSaving(request){
+    saving=request;
+    field.readOnly=!!request;
+    scope.disabled=el('save').disabled=el('cancel').disabled=!!request;
+    editor.setAttribute('aria-busy',String(!!request));
+  }
   function doneEditing(){
+    setSaving(null);
     editing=null;commandText=null;reviewing=null;field.value='';
     showSource(null);
     el('history-filter').hidden=tab!=='history';
@@ -356,20 +364,24 @@ const memory=(()=>{
     const text=field.value.trim(),project=scope.value||null;
     if(!text||text.length>1000){status.textContent='Gib 1 bis 1.000 Zeichen ein.';return}
     if(el('save').disabled)return;
-    const current=ticket,draft=commandText,source=reviewing;
+    const request={},draft=commandText,source=reviewing;
     if(source&&!sourceValid(source)){status.textContent='Die Quelle hat sich geändert. Öffne die Suche erneut.';return}
-    el('save').disabled=true;status.textContent='Speichere …';
+    setSaving(request);status.textContent='Speichere …';
     try{
       await notes('','PUT',{text,project,id:editing?.id||crypto.randomUUID(),revision:editing?.revision||0});
       const last=pending.get(displayedChat()?.msgs.at(-1));
       if(source)dismiss(source);
       else if(last&&key(last.text)===key(text)&&(!project||project===last.project))dismiss(last);
-      if(!dialog.open||current!==ticket)return;
+      if(!dialog.open||saving!==request)return;
       if(draft&&$('#t').value===draft){$('#t').value='';grow();setBtn()}
       doneEditing();search.value='';
       await load('Erinnerung gespeichert.');
-    }catch(e){if(ticket===current)status.textContent=e.message}
-    finally{el('save').disabled=false}
+    }catch(e){
+      if(dialog.open&&saving===request){
+        status.textContent=e.message;
+        if(document.activeElement===document.body)field.focus();
+      }
+    }finally{if(saving===request)setSaving(null)}
   };
   el('new').onclick=()=>edit();
   el('cancel').onclick=()=>{doneEditing();render()};
@@ -382,7 +394,7 @@ const memory=(()=>{
   search.oninput=()=>{limit=20;render()};
   $('#memory-tool').onclick=()=>open();
   el('manage').onclick=()=>open();
-  dialog.onclose=()=>{ticket++;rows=[];list.replaceChildren();search.value='';doneEditing()};
+  dialog.onclose=()=>{if(dialog.open)return;ticket++;rows=[];list.replaceChildren();search.value='';doneEditing()};
   syncControls();
 
   function mentions(q,key){
