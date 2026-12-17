@@ -1,6 +1,10 @@
 # Offene Praxistests
 
-Stand v30.29 · 17. Dezember 2026
+Stand v30.30 · 17. Dezember 2026
+
+## Google-Verbindungen im Agenten · v30.30
+
+- [x] Mobil mit simuliertem Google-Dialog geprüft. Veraltete Anmeldecodes werden verworfen. Ein Abbruch gibt die Schaltflächen wieder frei. Nach einer Änderung in einem zweiten Tab kann ein alter Trennen-Knopf die aktuelle Verbindung nicht löschen.
 
 ## Suche im Agentenverlauf · v30.29
 

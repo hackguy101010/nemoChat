@@ -233,31 +233,46 @@
   };
 
   function showAccounts(){
-    const list=$('accounts'),c=state.connections;
+    const list=$('accounts'),{id,rev,connections:c}=state;
     $('app-note').textContent='';list.replaceChildren();
+    // The account list belongs to one opening of this dialog and one
+    // revision. Reopening the same workspace must not revive an old popup.
+    const current=box=>$('apps').open&&box.isConnected&&!window.frameElement?.hidden&&space===id&&rev===state?.rev;
+    const busy=()=>{
+      const buttons=[...list.querySelectorAll('button:enabled')];
+      for(const b of buttons)b.disabled=true;
+      return ()=>{for(const b of buttons)b.disabled=false};
+    };
     for(const k of [...Object.keys(c.scopes),'slackWatch','teamsWatch']){
       const box=node('div','','goalbox'),ready=c.ready.includes(k);
       box.append(node('strong',labels[k]),node('small',details[k]));
       if(c.stored.includes(k)){
         const disconnect=button('Verbindung trennen',async()=>{
-          if(await mutate('disconnect',{key:k}))showAccounts();
+          if(!current(box)||writing)return;
+          const restore=busy();
+          try{await mutate('disconnect',{key:k},rev)}finally{restore()}
         });
         disconnect.disabled=!!state.job&&!state.job.tools.includes(k);box.append(disconnect);
       }else if(c.scopes[k]&&c.google&&parent!==window){
         const b=button('Google verbinden',async()=>{
-          const id=space,rev=state.rev;
-          b.disabled=true;
+          if(!current(box)||writing)return;
+          const restore=busy();
+          $('app-note').textContent='';
           try{
             await parent.loadGoogleLogin();
-            if(!$('apps').open||space!==id||rev!==state.rev)return;
+            if(!current(box))return;
             const oauth=parent.google.accounts.oauth2;
             const code=await new Promise((resolve,reject)=>{
               oauth.initCodeClient({client_id:c.google,scope:c.scopes[k],include_granted_scopes:false,ux_mode:'popup',select_account:true,
                 callback:r=>r.code?resolve(r.code):reject(Error()),error_callback:reject}).requestCode();
             });
-            if($('apps').open&&space===id&&rev===state.rev&&await mutate('connect',{key:k,code},rev))showAccounts();
-          }catch{$('app-note').textContent='Verbindung abgebrochen oder nicht verfügbar.'}
-          finally{b.disabled=false}
+            if(current(box))await mutate('connect',{key:k,code},rev);
+          }catch{
+            if(current(box)){
+              $('app-note').textContent='Verbindung abgebrochen oder nicht verfügbar.';
+              $('app-note').scrollIntoView({block:'nearest'});
+            }
+          }finally{restore()}
         });
         b.disabled=!!state.job||state.permissions[k]==='block';box.append(b);
       }else box.append(node('small',ready?'In Cloudflare eingerichtet.':parent===window?'Öffne den Agenten in der Seitenleiste.':'Noch nicht in Cloudflare eingerichtet.'));

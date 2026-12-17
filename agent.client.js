@@ -218,7 +218,12 @@
     for(const [key,[name,detail]] of Object.entries(data.catalog)){
       labels[key]=name;details[key]=detail;
     }
+    const updateApps=$('apps').open&&state?.rev!==data.rev;
     onSpeechResult(state,data);state=data;goalStatus();showChatSource();
+    if(updateApps){
+      showAccounts();
+      if(!writing)$('app-note').textContent='Der Stand hat sich geändert. Bitte prüfe die Verbindungen erneut.';
+    }
     const j=state.job,k=j?.pending;
     syncTimeline(entries.filter(e=>!(e.kind==='suggestion'&&e===entries.at(-1)&&state.suggestion)));
     showRetry();
@@ -663,7 +668,7 @@
   /* GOAL CONTROLS */
   window.addEventListener('message',e=>{
     if(e.origin!==location.origin||e.source!==parent)return;
-    if(e.data==='agent-hidden'){stopVoice();return}
+    if(e.data==='agent-hidden'){stopVoice();$('apps').close();return}
     if(validSpace(e.data?.agentSpace))changeSpace(e.data.agentSpace);
     else if(e.data!=='agent-refresh')return;
     showChatSource();void spaces();void refresh();

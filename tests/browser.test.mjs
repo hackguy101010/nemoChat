@@ -7080,6 +7080,51 @@ test('Agent routines schedule by local weekday, silence revoked checks and clean
   assert.deepEqual((await get()).goals,[]);
 });
 
+test('Agent binds background Google connections to the current dialog and displayed revision',async t=>{
+  const f=await agentFixture(t);
+  f.env.AGENT_GOOGLE_CLIENT_ID='local.apps.googleusercontent.com';
+  f.env.AGENT_GOOGLE_CLIENT_SECRET='local-test';
+  const codes=[];
+  t.mock.method(globalThis,'fetch',async(url,init)=>{
+    assert.equal(url,'https://oauth2.googleapis.com/token');
+    codes.push(init.body.get('code'));
+    return Response.json({refresh_token:'local-token',scope:'https://www.googleapis.com/auth/gmail.readonly'});
+  });
+  const {page}=await openChat(t,true);await f.route(page);
+  await page.evaluate(()=>{
+    window.popups=[];
+    window.google={accounts:{oauth2:{initCodeClient:options=>({requestCode:()=>popups.push(options)})}}};
+  });
+  await page.click('#menu');await page.click('#agent-open');
+  const frame=page.frameLocator('#agent-frame'),el=id=>frame.locator('#'+id);
+  const first=el('accounts').getByRole('button',{name:'Google verbinden'}).first();
+  const disconnect=el('accounts').getByRole('button',{name:'Verbindung trennen'});
+  await el('goals').click();await el('accounts-open').click();
+  await first.click();await page.waitForFunction(()=>popups.length===1);
+  assert.equal(await el('accounts').locator('button:enabled').count(),0);
+  await el('apps').locator('[data-close]').click();await el('accounts-open').click();
+  await page.evaluate(()=>popups[0].callback({code:'stale'}));
+  await first.click();await page.waitForFunction(()=>popups.length===2);
+  await page.evaluate(()=>popups[1].error_callback({type:'popup_closed'}));
+  await el('app-note').filter({hasText:'abgebrochen'}).waitFor();
+  await first.click();await page.waitForFunction(()=>popups.length===3);
+  await page.evaluate(()=>popups[2].callback({code:'current'}));
+  await disconnect.waitFor();
+  assert.deepEqual(codes,['current']);
+  const doc=page.frames().find(frame=>frame.url()===base+'/agent');
+  const staleButton=await disconnect.elementHandle();
+  await f.post(await f.get(),'memory',{notes:'Geändert',pinned:'',remember:false});
+  await page.evaluate(()=>document.querySelector('#agent-frame').contentWindow.postMessage('agent-refresh',location.origin));
+  await el('app-note').filter({hasText:'Stand hat sich geändert'}).waitFor();
+  await staleButton.evaluate(b=>b.click());
+  await doc.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve())));
+  assert.deepEqual((await f.get()).connections.stored,['gmailWatch']);
+  await disconnect.click();
+  await disconnect.waitFor({state:'hidden'});
+  assert.deepEqual((await f.get()).connections.stored,[]);
+  assert.deepEqual(codes,['current']);
+});
+
 test('Agent routines keep Google offline credentials encrypted, detect calendar conflicts and disconnect per area',async t=>{
   const {get,post,env,project}=await agentFixture(t);
   env.AGENT_GOOGLE_CLIENT_ID='local.apps.googleusercontent.com';
