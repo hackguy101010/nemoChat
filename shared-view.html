@@ -57,6 +57,13 @@
   #shared-stream article{margin:6px 0;padding:6px 10px}
   #shared-log>div{padding-block:4px}
 }
+@media(max-height:280px){
+  #shared-surface header{padding-block:max(2px,env(safe-area-inset-top)) 2px}
+  #shared-surface footer{padding-top:2px}
+  #shared-surface form{margin-top:2px}
+  #shared-surface textarea{min-height:44px;padding-block:6px;line-height:1.3}
+  #shared-surface button[type=submit]{height:44px}
+}
 #shared-dialog #shared-surface{height:min(820px,89dvh)}
 </style>
 <section id="shared-surface" aria-label="Gemeinsamer Chat">

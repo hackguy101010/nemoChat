@@ -38,6 +38,9 @@ test('Shared view reserves room for the conversation and keeps controls reachabl
       fits:document.body.scrollWidth<=innerWidth&&document.body.scrollHeight<=innerHeight
     }));
     assert.ok(layout.fits&&layout.log>=80,JSON.stringify({width,height,...layout}));
+    await page.locator('#shared-surface footer').evaluate(el=>el.scrollTop=0);
+    const bottom=await page.locator('#shared-compose button').evaluate(el=>el.getBoundingClientRect().bottom);
+    assert.ok(bottom<=height-1,JSON.stringify({height,bottom}));
     await page.focus('#shared-input');
     await page.keyboard.press('Tab');
     assert.ok(await page.locator('#shared-compose button').evaluate(b=>{
