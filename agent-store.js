@@ -74,7 +74,7 @@ function terms(body,limit){
 export async function save(db,row,{entry,clear=false,notify=false,resetPush=false}={}){
   const {id,rev,state:s}=row, token=crypto.randomUUID();
   const due=dueTime(s);
-  const attention=!!(s.job?.due===null||s.goals?.some(g=>['question','permission','error'].includes(g.status)));
+  const attention=!!(s.job?.due===null||s.goals?.some(g=>g.issue&&entry?.[1]?.includes(g.issue)||['question','permission','error'].includes(g.status)));
   const sendAt=notify?pushAt(s,attention,Date.now()+10000):null;
   if(sendAt!==null&&!attention&&s.control?.gap)s.lastPush=sendAt;
   const unread=Number(notify||(!clear&&!!row.unread));

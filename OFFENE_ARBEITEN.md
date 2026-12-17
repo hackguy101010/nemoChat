@@ -1,6 +1,6 @@
 # Offene Praxistests
 
-Stand v31.1 · 17. Dezember 2026
+Stand v31.2 · 17. Dezember 2026
 
 ## v31.0 · Agentensteuerung
 
@@ -9,6 +9,10 @@ Lokal mit simulierten Diensten geprüft. Offen sind die Zustellung von Gerätehi
 ## v31.1 · Langzeitgedächtnis und Projektarbeit
 
 Die lokale Prüfung nutzt simulierte Modellantworten. Offen bleibt die Qualität der selbst eingeschätzten Meilensteinabschlüsse und der Zusammenführung in längeren realen Projektläufen.
+
+## v31.2 · Öffentliche Builds und Kalendergäste
+
+Offen bleiben Tests an einem echten Repository mit externem Check-Anbieter und die Zustellung von Google-Kalenderbenachrichtigungen. Die Coding-Übergabe ist lokal, bis der Coding-Tab angebunden ist.
 
 ## Übergabe für KI-Agenten
 

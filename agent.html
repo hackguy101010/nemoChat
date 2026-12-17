@@ -314,6 +314,9 @@ dialog .actions{justify-content:flex-end}
   <small>Verbindliche Zugriffsbeschränkungen legst du unter „Freigaben“ fest.</small>
   <label><input id="ctl-private" type="checkbox"> Nur lokales Modell zulassen</label>
   <small>Es ist kein lokales Modell verbunden. Diese Sperre stoppt neue Modellaufträge, deaktiviert Prüfungen und pausiert Zeitpläne. Der Bereich bleibt in der Cloud gespeichert.</small>
+  <label><input id="ctl-restrict" type="checkbox"> Kalendergäste einschränken</label>
+  <label class="stack">Erlaubte E-Mail-Adressen<textarea id="ctl-recipients" rows="2" maxlength="2000" placeholder="Eine Adresse pro Zeile"></textarea></label>
+  <small>Bis zu 30 Adressen. Wenn die Einschränkung aktiv und die Liste leer ist, lassen sich nur Termine ohne weitere Gäste verschieben. Jede Änderung braucht deine Bestätigung.</small>
   <strong>Tageslimits · UTC</strong>
   <div class="row"><label class="stack">Modellanfragen<input id="ctl-calls" type="number" min="0" max="5000" required></label><label class="stack">Budget in Cent<input id="ctl-cents" type="number" min="0" max="100000" required></label></div>
   <small id="price-note"></small>
@@ -325,6 +328,14 @@ dialog .actions{justify-content:flex-end}
   <label class="stack">Zeitzone<input id="ctl-zone" maxlength="90" required></label></div>
   <div class="error" role="alert"></div>
   <div class="actions"><button data-close>Abbrechen</button><button class="primary" id="save-control">Speichern</button></div>
+</dialog>
+<dialog id="handoff" aria-labelledby="handoff-title">
+  <div class="between"><h2 id="handoff-title">Coding-Übergabe</h2><button data-close>Schließen</button></div>
+  <small>Prüfe den Auftrag. Entferne persönliche Daten und Geheimnisse vor der Weitergabe. Angaben aus Quellen und Modellantworten können Fehler enthalten.</small>
+  <label>Auftrag und Prüfplan<textarea id="handoff-body" rows="12" maxlength="18000"></textarea></label>
+  <div class="error" role="status"></div>
+  <small>Bis der Coding-Tab verfügbar ist, kannst du den Text lokal übernehmen. Der Export erteilt keine Rechte und veröffentlicht keine Änderungen.</small>
+  <div class="actions"><button id="copy-handoff">Kopieren</button><button class="primary" id="download-handoff">Als Text speichern</button></div>
 </dialog>
 <dialog id="routine" aria-labelledby="routine-title">
   <div class="between"><h2 id="routine-title">Ziele & Routinen</h2><button data-close>Schließen</button></div>

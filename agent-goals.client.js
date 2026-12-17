@@ -3,7 +3,7 @@
   const modes={work:'Projektarbeit',alert:'Beobachtung',brief:'Briefing'};
   const cadenceNames={daily:'Täglich',weekly:'Wöchentlich',weekdays:'Mo–Fr',six:'Alle 6 Stunden',hourly:'Stündlich'};
   const zone=Intl.DateTimeFormat().resolvedOptions().timeZone||'Europe/Berlin';
-  const needTarget={search:'Suchbegriff für Tavily',price:'Produkt und Modell',browser:'Direkter HTTPS-Link zu Wikipedia, MDN, Learn, Geizhals oder Idealo',weather:'Ort',traffic:'Strecke oder Straße',wiki:'Thema',gmailWatch:'Gmail-Filter, z. B. is:unread newer_than:2d',driveWatch:'Datei-ID aus dem Google-Link'};
+  const needTarget={repoWatch:'Öffentliches Repository · Inhaber/Name',search:'Suchbegriff für Tavily',price:'Produkt und Modell',browser:'Direkter HTTPS-Link zu Wikipedia, MDN, Learn, Geizhals oder Idealo',weather:'Ort',traffic:'Strecke oder Straße',wiki:'Thema',gmailWatch:'Gmail-Filter, z. B. is:unread newer_than:2d',driveWatch:'Datei-ID aus dem Google-Link'};
   function node(tag,text,cls){
     const e=document.createElement(tag);e.textContent=text;
     if(cls)e.className=cls;
@@ -52,6 +52,12 @@
         box.append(prog,plan);
       }
       for(const src of g.sources)box.append(node('small',[labels[src.key],src.target,src.parts?.map(p=>p.role).join(', ')].filter(Boolean).join(' · ')));
+      if(g.build){
+        const b=g.build;
+        box.append(node('small',b.repo+' · '+b.head.slice(0,8)+' · '+stamp(b.at)));
+        if(!b.checks.length)box.append(node('small',b.available?'Keine Checks gemeldet.':'Checks nicht abrufbar.'));
+        for(const c of b.checks)box.append(node('small',c.name+' · '+(c.conclusion||c.status)));
+      }
       if(g.checkpoint){
         const d=node('details','');d.append(node('summary','Arbeitsstand · '+g.runs+' Läufe'),node('p',g.checkpoint,'plain'));box.append(d);
       }
@@ -68,6 +74,7 @@
       }
       if(g.status==='active'&&(!state.job||active))controls.append(button('Pausieren',()=>changeGoal(g,'pause')));
       if(active)controls.append(button('Zum Auftrag',()=>$('routine').close()));
+      controls.append(button('Coding-Übergabe',()=>prepareHandoff(g)));
       const remove=button('Entfernen',()=>{
         remove.replaceWith(button('Ziel endgültig entfernen',()=>changeGoal(g,'remove'),'danger'),button('Abbrechen',listGoals));
       },'danger');
@@ -87,9 +94,9 @@
     const group=node('div','','stack'),line=node('div','','row'),sel=node('select',''),target=node('input',''),hint=node('small','');
     target.type='text';sel.setAttribute('aria-label','Quelle');sel.className='grow';
     const used=[...list.querySelectorAll('.row select')].map(e=>e.value);
-    const keys=['search','price','browser','weather','traffic','wiki','project','projectChats','team',...state.connections.ready];
+    const keys=['search','price','browser','weather','traffic','wiki','project','projectChats','team','repoWatch',...state.connections.ready];
     for(const key of keys){
-      if(state.permissions[key]==='block'||['project','projectChats'].includes(key)&&space==='personal')continue;
+      if(!labels[key]||state.permissions[key]==='block'||['project','projectChats'].includes(key)&&space==='personal')continue;
       sel.add(new Option(labels[key],key));
     }
     const first=Array.from(sel.options).find(o=>!used.includes(o.value));
@@ -528,7 +535,7 @@
       'Neu · '+moveStamp.format(start)+' – '+moveStamp.format(end)+' ('+zone+')','Google informiert · '+(event.guests.join(', ')||'keine Gäste'),
       overlaps.length?'Überschneidung mit '+overlaps.join(', '):''].filter(Boolean).join('\n');
     $('move-note').textContent='Die Prüfung berücksichtigt nur die geladenen Termine im Hauptkalender (maximal 100 in 31 Tagen).';
-    moveSession.review={index,start};$('move-apply').hidden=false;
+    moveSession.review={index,start,rev:state.rev};$('move-apply').hidden=false;
   };
   $('move-apply').onclick=async()=>{
     const session=moveSession,review=session?.review;
@@ -540,7 +547,7 @@
     clearMoveData();$('move-load').disabled=true;
     $('move-note').textContent='Google wird aktualisiert …';
     try{
-      await data.apply(review.index,review.start);
+      await data.apply(review.index,review.start,{id:session.space,rev:review.rev});
       if(session===moveSession)$('move-note').textContent='Google hat den neuen Termin bestätigt.';
     }catch(e){
       if(session===moveSession)$('move-note').textContent=e.name==='Error'?e.message:'Bestätigung fehlt. Prüfe den Termin in Google Kalender.';

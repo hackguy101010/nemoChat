@@ -1,6 +1,8 @@
+import { validRepository } from './docs-mcp.js';
 // Read-only sources for explicitly configured recurring goals. Normal chat
 // pickers and interactive accounts never supply credentials to this module.
 export const feeds={
+  repoWatch:['GitHub-Builds','Nur öffentlich. Bis zu drei Commits, zwölf Checks und vier Fehlerhinweise zu einem festen Repository. Keine Kontoanmeldung. Auszüge gehen an NVIDIA.'],
   calendarWatch:['Kalender im Hintergrund','Hauptkalender · nächste 7 Tage, bis zu 60 Termine mit Titel und Zeiten.'],
   gmailWatch:['Gmail im Hintergrund','Bis zu 6 Treffer zum festgelegten Filter mit Betreff, Absender und Textvorschau.'],
   driveWatch:['Drive im Hintergrund','Eine festgelegte Google-Datei (Docs, Sheets oder Slides) als Textauszug.'],
@@ -14,6 +16,7 @@ const encode=v=>btoa(String.fromCharCode(...new Uint8Array(v)));
 const decode=v=>Uint8Array.from(atob(v),c=>c.charCodeAt(0));
 const configured=env=>!!(env.AGENT_GOOGLE_CLIENT_ID&&env.AGENT_GOOGLE_CLIENT_SECRET&&env.APP_PASSWORD);
 export function connected(env,row,key){
+  if(key==='repoWatch')return true;
   if(key==='slackWatch')return !!(env.AGENT_SLACK_TOKEN&&/^[CG][A-Z0-9]{5,30}$/.test(env.AGENT_SLACK_CHANNEL||''));
   if(key==='teamsWatch')return !!(env.AGENT_TEAMS_TOKEN&&/^[a-f0-9-]{36}$/i.test(env.AGENT_TEAMS_TEAM||'')&&
     /^19:[\w.-]+@thread\.[\w.-]+$/.test(env.AGENT_TEAMS_CHANNEL||''));
@@ -22,7 +25,7 @@ export function connected(env,row,key){
 export function connectionInfo(env,row){
   return {google:configured(env)?env.AGENT_GOOGLE_CLIENT_ID:null,scopes,
     stored:Object.keys(row.state.connections||{}),
-    ready:Object.keys(feeds).filter(key=>connected(env,row,key))};
+    ready:Object.keys(feeds).filter(key=>key!=='repoWatch'&&connected(env,row,key))};
 }
 async function secret(env,space,key,iv){
   const raw=await crypto.subtle.digest('SHA-256',utf8.encode(JSON.stringify(['agent-google',env.AGENT_GOOGLE_CLIENT_ID,
@@ -76,6 +79,7 @@ export function calendarData(items){
 
 export async function readFeed(env,row,{key,args},active,now){
   if(!connected(env,row,key)||!await active())throw Error();
+  if(key==='repoWatch')return repoStatus(args.query,active);
   const token=key==='slackWatch'?env.AGENT_SLACK_TOKEN:key==='teamsWatch'?env.AGENT_TEAMS_TOKEN:await access(env,row,key);
   const get=async(url,text=false)=>{
     if(!await active())throw Error();
@@ -125,4 +129,45 @@ export async function readFeed(env,row,{key,args},active,now){
     return data.value.slice(0,10).map(m=>({time:m.createdDateTime,text:clip(m.body?.content,1100)}));
   }
   throw Error();
+}
+// Public metadata only. Never reuse chat credentials, follow URLs from
+// responses or accept a branch, target or URL chosen by the model.
+async function repoStatus(repo,active){
+  if(!validRepository(repo))throw Error();
+  const base='https://api.github.com/repos/'+repo;
+  const get=async(path,optional=false)=>{
+    if(!await active())throw Error();
+    const res=await fetch(base+path,{headers:{accept:'application/vnd.github+json','user-agent':'Nemo-Chat'},
+      signal:AbortSignal.timeout(15000),redirect:'error'});
+    if(optional&&[403,404].includes(res.status)){await res.body?.cancel();return null}
+    if(!res.ok||!res.body)throw Error();
+    const reader=res.body.getReader(),decoder=new TextDecoder();
+    let data='',size=0;
+    for(;;){
+      const {value,done}=await reader.read();
+      if(done)break;
+      size+=value.byteLength;
+      if(size>600000){void reader.cancel();throw Error()}
+      data+=decoder.decode(value,{stream:true});
+    }
+    return JSON.parse(data+decoder.decode());
+  };
+  const id=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v);
+  const recent=await get('/commits?per_page=3');
+  if(!Array.isArray(recent)||!id(recent[0]?.sha))throw Error();
+  const head=recent[0].sha;
+  const commits=recent.filter(c=>id(c.sha)).slice(0,3).map(c=>({sha:c.sha,title:clip(c.commit?.message?.split('\n')[0],200)}));
+  const result=await get('/commits/'+head+'/check-runs?per_page=12',true);
+  const checks=[];
+  for(const r of result?.check_runs?.slice(0,12)||[]){
+    if(r.head_sha!==head)continue;
+    const c={name:clip(r.name,100),status:clip(r.status,30),conclusion:clip(r.conclusion,30),title:clip(r.output?.title,160)};
+    if(r.conclusion==='failure'&&r.output?.annotations_count&&Number.isSafeInteger(r.id)&&r.id>0&&
+      !checks.some(x=>x.errors)){
+      const errors=await get('/check-runs/'+r.id+'/annotations?per_page=4',true);
+      c.errors=(errors||[]).slice(0,4).map(e=>({path:clip(e.path,180),line:e.start_line,description:clip(e.message,300)}));
+    }
+    checks.push(c);
+  }
+  return {repo,head,commits,checks,available:!!result};
 }

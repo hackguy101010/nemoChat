@@ -9768,3 +9768,75 @@ test('Agent records and milestone editor keep mobile drafts and show a useful re
   const s=await f.get();assert.equal(s.pinned,'Entwurf');assert.equal(s.goals[0].milestones.length,2);
   assert.equal(s.goals[0].sources[0].parts[0].role,'Frontend');
 });
+
+test('Agent build watch requires an explicit fixed public repository and reports failures and recovery',async t=>{
+  const f=await agentFixture(t);
+  const sha='a'.repeat(40),queries=[],inputs=[];
+  let failed=true;
+  t.mock.method(globalThis,'fetch',async(url,init)=>{
+    if(url==='https://integrate.api.nvidia.com/v1/chat/completions'){
+      const d=JSON.parse(JSON.parse(init.body).messages[1].content);inputs.push(d);
+      return Response.json({choices:[{message:{content:JSON.stringify({text:'Bericht',checkpoint:'Stand',changed:false})}}]});
+    }
+    assert.equal(new Headers(init.headers).get('authorization'),null);
+    assert.equal(init.redirect,'error');queries.push(url);
+    const root='https://api.github.com/repos/example/nemo/';
+    if(url===root+'commits?per_page=3')return Response.json([{sha,commit:{message:'Version\nintern'}}]);
+    if(url===root+'commits/'+sha+'/check-runs?per_page=12')return Response.json({check_runs:[
+      {head_sha:sha,id:8,name:'Build',status:'completed',conclusion:failed?'failure':'success',output:{annotations_count:1}},
+      {head_sha:'b'.repeat(40),id:9,name:'Anderer Commit',conclusion:'failure'}]});
+    assert.equal(url,root+'check-runs/8/annotations?per_page=4');
+    return Response.json([{message:'Test fehlgeschlagen',path:'a.js',start_line:7,details_url:'https://invalid.example'}]);
+  });
+  const goal=target=>routineSpec({mode:'alert',sources:[{key:'repoWatch',target}]});
+  let s=await f.get();
+  for(const name of ['../foo','https://github.com/x/y','a/..','a/b?c','a/b#ref'])
+    await f.post(s,'goalCreate',{goal:goal(name)},400);
+  s=await f.post(s,'goalCreate',{goal:goal('example/nemo')});
+  assert.equal(s.job.pending,'repoWatch');assert.deepEqual(queries,[]);
+  await f.post(await f.post(s,'approve',{tool:'repoWatch',scope:'always'}),'advance');
+  s=await f.get();assert.equal(s.goals[0].build.head,sha);
+  assert.match(s.entries.at(-1).body,/Build prüfen/);
+  assert.equal(inputs[0].context.sources.repoWatch.checks[0].errors[0].line,7);
+  assert.doesNotMatch(JSON.stringify(inputs),/intern|invalid.example|Anderer Commit/);
+  await f.tick(s.goals[0].next);
+  s=await f.get();assert.equal(inputs.length,1);
+  failed=false;
+  await f.tick(s.goals[0].next);
+  s=await f.get();assert.match(s.entries.at(-1).body,/Checks erfolgreich/);
+  assert.equal(s.permissions.github,'ask');
+  s=await f.post(s,'settings',{permissions:{repoWatch:'block'},watch:0});
+  assert.equal(s.goals[0].status,'paused');
+});
+
+test('Agent calendar review enforces the latest recipient restrictions independently of chat',async t=>{
+  const f=await agentFixture(t);
+  const hash=async e=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(e))))).join('.');
+  let s=await f.get();
+  const control={...s.control,restrict:true,recipients:'Team@example.org'};
+  await f.post(s,'control',{control:{...control,recipients:'*'}},400);
+  s=await f.post(s,'control',{control});
+  const guests=[await hash('team@example.org')];
+  assert.ok((await f.post(s,'calendarReview',{guests})).ok);
+  await f.post(s,'calendarReview',{guests:[...guests,await hash('other@example.org')]},403);
+  const next=await f.post(s,'settings',{permissions:{calendar:'block'},watch:0});
+  await f.post(s,'calendarReview',{guests},409);
+  await f.post(next,'calendarReview',{guests},403);
+  assert.doesNotMatch(JSON.stringify(next.entries),/example.org/);
+});
+
+test('Agent coding handoff exports only a reviewed local text file for the selected goal',async t=>{
+  const f=await agentFixture(t);
+  let s=await f.get();s=await f.post(s,'memory',{notes:'Privater Text',pinned:'',remember:true});
+  s=await f.post(s,'goalCreate',{goal:routineSpec({now:false,text:'App testen',milestones:['Layout prüfen']})});
+  const {page}=await openChat(t,true);await f.route(page);
+  await page.setViewportSize({width:320,height:680});await page.tap('#menu');await page.tap('#agent-open');
+  const frame=page.frameLocator('#agent-frame'),el=id=>frame.locator('#'+id);
+  await el('goals').click();await frame.getByRole('button',{name:'Coding-Übergabe'}).click();
+  assert.match(await el('handoff-body').inputValue(),/Layout prüfen/);
+  assert.doesNotMatch(await el('handoff-body').inputValue(),/Privater Text/);
+  await el('handoff-body').fill('Geprüfter Auftrag');
+  const [file]=await Promise.all([page.waitForEvent('download'),el('download-handoff').click()]);
+  assert.equal(readFileSync(await file.path(),'utf8'),'Geprüfter Auftrag');
+  assert.equal((await f.get()).rev,s.rev);assert.deepEqual(f.calls,[]);
+});

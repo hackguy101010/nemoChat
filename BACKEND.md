@@ -1,5 +1,11 @@
 # Backend von Nemo Chat
 
+## Repository-Quelle und Empfänger · v31.2
+
+`repoWatch` wird nur über ein explizit eingerichtetes Ziel angesprochen. Der Worker liest öffentlich über die feste GitHub-API ohne Anmeldedaten oder Weiterleitungen. Er vergleicht den letzten Stand des Standardbranches mit bis zu zwölf Checks dieses Commits. Aus einem fehlgeschlagenen Check kommen bis zu vier Anmerkungen hinzu. Auszüge sind unzuverlässige Quelldaten für NVIDIA. Ein fehlendes Ergebnis belegt keinen erfolgreichen Build. Bei Rate-Limits kann die Quelle vorübergehend ausfallen.
+
+Vor dem bestätigten Google-PATCH prüft der Worker Bereich, Revision, Kalenderrecht und optional die Empfängerliste. Der Browser übermittelt dafür nur SHA-256-Prüfwerte der normalisierten Gastadressen. Der Worker protokolliert die Prüfwerte nicht. Die manuell hinterlegte Liste selbst liegt in den Bereichseinstellungen. Google-Zugriff und Ereignis-ID bleiben im Browser.
+
 ## Einträge, Meilensteine und Spezialisten · v31.1
 
 `agent-records.js` validiert Belege gegen den aktuellen Bereich. Das Modell darf keine Karten ändern. Mit eingeschaltetem Gedächtnis erhält es bis zu sechs passende aktuelle Einträge. Thematisch widersprüchliche Karten und Einträge ab 90 Tagen bleiben bis zur Prüfung aus dieser Auswahl ausgeschlossen. Verlauf und Arbeitsnotiz bleiben eigene Quellen. Der Suchindex erweitert einige deutsche Begriffe mit festen Wortgruppen. Eine umfassende semantische Widerspruchserkennung gibt es nicht.

@@ -48,7 +48,7 @@ async function snapshot(db,row,env){
   const goals=s.goals.map(({fingerprint,...g})=>g);
   const journal=await history(db,id);
   const retry=id!=='personal'&&!j&&chatRetry(journal.entries);
-  return json({id,rev,catalog,goals,specialists:Object.keys(specialists),control:s.control||defaults(),usage:await usage(db,id,Date.now()),price:tariff(env),
+  return json({id,rev,catalog,goals,specialists:Object.keys(specialists),control:{...defaults(),...s.control},usage:await usage(db,id,Date.now()),price:tariff(env),
     connections:connectionInfo(env,row),permissions:s.permissions,folderUntil:s.folderUntil||0,watch:s.watch,
     retryChat:retry?{seq:retry.seq,title:retry.title}:null,
     nextCheck:s.nextCheck,lastCheck:s.lastCheck,suggestion:s.suggestion,job,
@@ -113,9 +113,18 @@ export async function handleAgent(req,env){
   if(s.control?.private&&['send','retryChat','check','approve','claim','input','connect','goalCreate','folder'].includes(action))
     return error('Die Modellsperre ist aktiv. Öffne Übersicht → Steuerung.',403);
   switch(action){
+    case 'calendarReview': {
+      if(s.permissions.calendar==='block'||!Array.isArray(input.guests)||input.guests.length>100||
+        input.guests.some(v=>!str(v,128)))return error('Kalenderfreigabe prüfen.',403);
+      if(s.control?.restrict){
+        const allowed=new Set(await Promise.all(s.control.recipients.split('\n').filter(Boolean).map(digest)));
+        if(input.guests.some(v=>!allowed.has(v)))return error('Mindestens ein Gast fehlt in der Empfängerliste dieses Bereichs.',403);
+      }
+      return json({ok:true});
+    }
     case 'control': {
       const value=policy(input.control);
-      if(!value)return error('Prüfe Stufe, Zuständigkeit, Grenzen und Ruhezeit.');
+      if(!value)return error('Prüfe Stufe, Zuständigkeit, Gäste, Grenzen und Ruhezeit.');
       if(value.cents&&!tariff(env))return error('Die Preisobergrenze ist nicht eingerichtet.');
       if(s.job)return error('Stoppe zuerst den laufenden Auftrag oder warte auf seinen Abschluss.',409);
       const old=mode(s);
@@ -563,6 +572,10 @@ async function advance(env,row,now){
     readingHistory=false;
     j.data??=await sources(env,row,active,now);
     if(await changedChat())return stopForChange();
+    if(g&&j.data.repoWatch){
+      const {head,repo,checks,available}=j.data.repoWatch;
+      g.build={head,repo,available,checks:checks.map(({name,status,conclusion})=>({name,status,conclusion})),at:now};
+    }
     if(g?.mode==='alert'){
       const hash=await digest(j.data);
       if(hash===g.fingerprint&&!g.answer){
@@ -630,6 +643,15 @@ async function advance(env,row,now){
         j.previous=body;j.next=result.next.trim();j.running=false;j.due=now+30000;
       }else{
         if(g){
+          const failed=g.build?.checks.filter(c=>['failure','timed_out','action_required','startup_failure'].includes(c.conclusion));
+          if(failed?.length&&g.mode==='alert'){
+            const headline='Build prüfen · '+g.build.repo+' · '+g.build.head.slice(0,8)+'\n'+failed.map(c=>c.name+' · '+c.conclusion).join('\n');
+            const changed=g.issue!==headline;
+            g.issue=headline;
+            if(changed)result={...result,changed:true,checkpoint:headline.slice(0,2400),text:headline+'\n\n'+result.text};
+          }else if(g.issue&&g.build?.checks.length&&g.build.checks.every(c=>c.conclusion==='success')){
+            g.issue='';result={...result,changed:true,checkpoint:'Checks erfolgreich · '+g.build.head,text:'Alle gemeldeten Checks erfolgreich · '+g.build.head.slice(0,8)+'\n\n'+result.text};
+          }
           entry=finishRun(g,j,result,now);
           if(mode(s)<2&&g.status==='active'){g.status='paused';g.next=null}
           g.fingerprint=j.fingerprint||'';

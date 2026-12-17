@@ -1,3 +1,4 @@
+import { validRepository } from './docs-mcp.js';
 import { mode } from './agent-control.js';
 import { nextOccurrence } from './task-clock.js';
 import { articleUrl } from './browser-reader.js';
@@ -47,6 +48,8 @@ export function goalSpec(env,row,p,now){
     if(Object.hasOwn(feeds,key)&&!connected(env,row,key))return;
     if(key==='browser'){
       if(!articleUrl(target))return;
+    }else if(key==='repoWatch'){
+      if(!validRepository(target))return;
     }else if(key==='driveWatch'){
       if(!/^[a-zA-Z0-9_-]{10,160}$/.test(target))return;
     }else if(['project','projectChats','team','calendarWatch','slackWatch','teamsWatch'].includes(key)){

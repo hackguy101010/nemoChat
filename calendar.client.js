@@ -244,12 +244,22 @@ window.nemoMoveOptions=async(source,clientId,signal)=>{
     owner:e.organizer.email,guests:(e.attendees||[]).filter(p=>!p.self).map(p=>p.email||p.displayName||'Gast')})),
     conflicts:(index,start,end)=>busy.filter(b=>b.event!==items[index]&&b.start<end&&b.end>start)
       .map(b=>b.event.summary||'Ohne Titel'),
-    apply:async(index,start)=>{
+    apply:async(index,start,scope)=>{
       const event=items[index];
       if(!present()||!navigator.userActivation.isActive||used||!event||!Number.isFinite(start)||start<=Date.now())
         throw Error('Bitte neu laden und einen zukünftigen Termin bestätigen.');
       const end=start+Date.parse(event.end.dateTime)-Date.parse(event.start.dateTime);
       used=true;
+      // Hash exact normalized guest addresses locally. Calendar details, the
+      // OAuth credential and event IDs never go to the agent.
+      const guests=await Promise.all((event.attendees||[]).filter(p=>!p.self).map(async p=>{
+        const data=new TextEncoder().encode(JSON.stringify((p.email||'').trim().toLowerCase()));
+        return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data))).join('.');
+      }));
+      const receipt=await nemoFetch('/api/agent',{method:'POST',headers:{'content-type':'application/json','x-nemo-agent':'1'},
+        body:JSON.stringify({action:'calendarReview',id:scope.id,rev:scope.rev,guests}),signal:AbortSignal.any([signal,AbortSignal.timeout(12000)])});
+      const resultCheck=await receipt.json();
+      if(!receipt.ok||resultCheck.ok!==true||!present())throw Error(resultCheck.error||'Freigaben haben sich geändert. Bitte erneut prüfen.');
       const result=await fetch(url+'/'+encodeURIComponent(event.id)+'?sendUpdates=all',{method:'PATCH',redirect:'error',
         headers:{...headers,'If-Match':event.etag,'content-type':'application/json'},
         body:JSON.stringify({start:{dateTime:new Date(start).toISOString()},end:{dateTime:new Date(end).toISOString()}}),

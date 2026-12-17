@@ -1,5 +1,9 @@
 # Nemo Chat lokal testen
 
+## Build-Überwachung und Übergabe · v31.2
+
+`Agent build watch` simuliert eine Folge aus Fehler, gleichem Stand und erfolgreichem Build. `Agent calendar review` prüft falsche Adressen, veraltete Freigaben und Sperren. `Agent coding handoff` prüft auf einem schmalen Bildschirm den lokalen Export ohne private Notizen.
+
 ## Langzeitgedächtnis und Projektarbeit · v31.1
 
 `Agent records` und `Agent milestones` prüfen Quellengrenzen, Alterung, Abweichungen, Löschung, Wortgruppen, ausgeschaltetes Gedächtnis, Entwürfe auf 320 Pixeln, getrennte Teilaufträge, Tagesverbrauch, Rückfragen und das Fortsetzen in einem späteren Cron-Lauf.

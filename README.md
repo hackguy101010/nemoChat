@@ -4,6 +4,12 @@ Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) e
 
 **Für die nächste Projektübergabe** stehen die [noch offenen Praxistests für den KI-Agenten](OFFENE_ARBEITEN.md#übergabe-für-ki-agenten) am Anfang der Prüfliste.
 
+## Builds, Übergabe und Kalender · v31.2
+
+Wähle unter **Ziele → Neues Ziel → Änderungen beobachten** die Quelle **GitHub-Builds** und gib ein öffentliches Repository wie `hackguy101010/nemoChat` an. Die getrennte Freigabe erlaubt das Lesen von Commit-Titeln, Checks und kurzen Fehlerhinweisen. Für einen Wochenbericht wähle **Briefing erstellen** mit wöchentlichem Rhythmus. Der Dialog **Coding-Übergabe** am Ziel stellt einen bearbeitbaren Auftrag zum Kopieren und lokalen Speichern bereit.
+
+In **Übersicht → Steuerung** kannst du erlaubte Kalendergäste eintragen und die Beschränkung aktivieren. Dann ist eine Terminänderung nur zulässig, wenn alle weiteren Gäste auf der Liste stehen. Jede Verschiebung erfordert weiter deine Bestätigung.
+
 ## Gedächtnis und Projektarbeit · v31.1
 
 Unter **Gedächtnis → Langzeitgedächtnis** kannst du Angaben mit einer Nachricht als Quelle festhalten. Der Überblick und die ausführliche Zusammenfassung entstehen direkt im Browser. Unter **Zur Prüfung** findest du Einträge ab 90 Tagen und abweichende Werte zur gleichen Kategorie und Überschrift. Korrigiere sie, bestätige sie durch erneutes Speichern oder vergiss sie. Löschen entfernt den Eintrag. Der bisherige Gesprächsverlauf bleibt erhalten.
