@@ -119,6 +119,7 @@ dialog .actions{justify-content:flex-end}
 #move-detail:not(:empty){border-left:3px solid var(--accent);padding:10px 12px;background:var(--tint);border-radius:6px}
 #move-note{font-size:14px;color:var(--muted)}
 #move-time{display:block;width:100%;margin-top:5px;font-size:16px;font-weight:400}
+#file-info:empty{display:none}
 .preview{max-height:35vh;overflow:auto;font-size:14px}
 #permission p,#suggestion-text{white-space:pre-wrap}
 #error{max-height:15vh;overflow:auto;width:100%;font-size:14px}
@@ -347,9 +348,10 @@ dialog .actions{justify-content:flex-end}
   <small>Nur du wählst die Datei aus. Mit „Auszug senden“ geht die Vorschau an Cloudflare und NVIDIA.</small>
   <div class="row" id="picker"><button id="pick-folder">Ordner wählen</button><button id="pick-file">Datei wählen</button><input id="file" type="file" hidden accept=".txt,.md,.csv,.tsv,.json,.log"></div>
   <select aria-label="Datei im Ordner" id="files" hidden></select>
-  <div id="excerpt" class="preview plain" hidden></div>
+  <small id="file-info" role="status"></small>
+  <div id="excerpt" class="preview plain" tabindex="0" aria-label="Vorschau des Auszugs" role="region" hidden></div>
   <div id="file-status" class="error" role="alert"></div>
-  <button id="attach" class="primary" hidden>Auszug senden</button>
+  <button id="attach" class="primary" aria-describedby="file-info" hidden>Auszug senden</button>
 </dialog>
 <dialog id="confirm" aria-labelledby="confirm-title">
   <h2 id="confirm-title">„<bdi id="confirm-scope"></bdi>“ zurücksetzen?</h2>

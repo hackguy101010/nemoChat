@@ -517,58 +517,76 @@
   $('more-results').onclick=()=>find(true);
   function clearPreview(){
     pickerVersion++;preview=null;
-    $('file-status').textContent='';$('excerpt').textContent='';
+    $('file-status').textContent='';$('file-info').textContent='';$('excerpt').textContent='';
     $('excerpt').hidden=$('attach').hidden=true;
   }
+  function resetPicker(){
+    clearPreview();handles=[];$('files').replaceChildren();$('files').hidden=true;
+    // A native picker may finish after a switch or cancellation. Retire its input too.
+    const input=$('file');
+    input.value='';input.replaceWith(input.cloneNode(false));
+  }
+  const currentPick=version=>$('local').open&&version===pickerVersion;
   function pickLocal(signal){
     return new Promise(resolve=>{
       let value;
       const close=()=>$('local').close();
       signal.addEventListener('abort',close,{once:true});
       $('pick-folder').hidden=!window.showDirectoryPicker;
-      $('attach').onclick=()=>{value=preview?.text;close()};
+      $('attach').onclick=()=>{
+        if(signal.aborted||!preview||!$('local').open)return;
+        value=preview.text;close();
+      };
       $('local').onclose=()=>{
         signal.removeEventListener('abort',close);
-        clearPreview();handles=[];$('files').replaceChildren();$('files').hidden=true;$('file').value='';
-        resolve(value);
+        resetPicker();$('attach').onclick=null;
+        resolve(signal.aborted?undefined:value);
       };
       $('local').showModal();
     });
   }
-  const supported=name=>/^[^.\x00-\x1f][^\x00-\x1f]{0,148}\.(txt|md|csv|tsv|json|log)$/i.test(name)&&
+  const supported=name=>!/[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/u.test(name)&&/^[^.\x00-\x1f][^\x00-\x1f]{0,148}\.(txt|md|csv|tsv|json|log)$/i.test(name)&&
     !/(passw|secret|token|credential|private.?key|\.env|api.?key)/i.test(name);
   async function loadFile(getFile){
     clearPreview();
     const version=pickerVersion;
     try{
       const file=await getFile();
+      if(!currentPick(version))return;
       if(!supported(file.name)||file.size>256000)throw Error();
-      const text=(await file.text()).slice(0,8000);
-      if(!text.trim()||text.includes('\0'))throw Error();
-      if(version!==pickerVersion)return;
+      const raw=await file.text();
+      if(!currentPick(version))return;
+      const text=raw.slice(0,8000).replace(/[\ud800-\udbff]$/,'');
+      if(!text.trim()||raw.includes('\0'))throw Error();
+      $('file-info').textContent=text.length<raw.length?'Vorschau gekürzt. Nur der sichtbare Auszug wird gesendet.':'';
       preview={name:file.name,text:file.name+'\n'+text};
       $('excerpt').textContent=preview.text;$('excerpt').hidden=$('attach').hidden=false;
-    }catch{if(version===pickerVersion)$('file-status').textContent='Wähle eine unkritische Textdatei bis 256 KB (.txt, .md, .csv, .tsv, .log, .json).'}
+    }catch{if(currentPick(version))$('file-status').textContent='Wähle eine unkritische Textdatei bis 256 KB (.txt, .md, .csv, .tsv, .log, .json).'}
   }
-  $('pick-file').onclick=()=>{$('file').value='';$('file').click()};
-  $('file').onchange=()=>{if($('file').files[0])void loadFile(()=>$('file').files[0])};
+  $('pick-file').onclick=()=>{resetPicker();$('file').click()};
+  $('picker').addEventListener('change',event=>{
+    if(event.target!==$('file')||!$('local').open)return;
+    const file=event.target.files[0];
+    if(file)void loadFile(()=>file);
+  });
   $('pick-folder').onclick=async()=>{
-    clearPreview();
+    resetPicker();
     const version=pickerVersion;
     try{
       const dir=await window.showDirectoryPicker({mode:'read'});
+      if(!currentPick(version))return;
       const list=[];
       let count=0;
       for await(const h of dir.values()){
-        if(version!==pickerVersion||++count>300||list.length>=80)break;
+        if(!currentPick(version)||++count>300||list.length>=80)break;
         if(h.kind==='file'&&supported(h.name))list.push(h);
       }
-      if(version!==pickerVersion)return;
+      if(!currentPick(version))return;
       handles=list;
       $('files').replaceChildren(new Option('Datei auswählen …',''),...list.map((h,i)=>new Option(h.name,String(i))));
       $('files').hidden=!list.length;
       if(!list.length)$('file-status').textContent='Keine geeigneten Textdateien gefunden.';
-    }catch(e){if(e.name!=='AbortError')$('file-status').textContent='Ordner nicht verfügbar. Wähle eine einzelne Datei.'}
+    }catch(e){if(currentPick(version)&&e.name!=='AbortError')$('file-status').textContent='Ordner nicht verfügbar. Wähle eine einzelne Datei.'}
   };
   $('files').onchange=()=>{
     const handle=handles[$('files').value];

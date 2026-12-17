@@ -9076,3 +9076,68 @@ test('Tab settings start conservatively when the existing record cannot be read'
   await page.reload();
   assert.deepEqual(await page.evaluate(()=>[cfg.tools,cfg.sshEnabled,cfg.cloudBrowser,cfg.plugins]),[false,false,false,false]);
 });
+
+test('Agent local picker retires old folder choices before a new selection and ignores late reads',async t=>{
+  const f=await agentFixture(t,d=>d.planning?{actions:[{tool:'folder'}]}:{text:'Bestätigt.'});
+  const {page}=await openChat(t,true);await f.route(page);
+  await page.addInitScript(()=>{
+    let count=0;
+    window.readNames=[];
+    window.showDirectoryPicker=async({mode})=>{
+      if(mode!=='read')throw Error('read only');
+      count++;
+      if(count===2)throw new DOMException('cancelled','AbortError');
+      if(count===3)return new Promise((_,reject)=>{window.rejectFolder=()=>reject(Error('late'))});
+      return {async *values(){
+        yield {kind:'file',name:'secret.txt'};
+        yield {kind:'file',name:'Daten\u202etxt.md'};
+        yield {kind:'file',name:'Alt.md',getFile:async()=>new File(['Altbestand'],'Alt.md')};
+        yield {kind:'file',name:'Langsam.md',getFile:()=>new Promise(resolve=>{
+          window.deliverLate=()=>resolve({name:'Langsam.md',size:10,text:async()=>{
+            window.readNames.push('Langsam.md');return 'Später Text';
+          }});
+        })};
+      }};
+    };
+  });
+  await page.tap('#menu');await page.tap('#agent-open');
+  const frame=page.frameLocator('#agent-frame'),el=id=>frame.locator('#'+id);
+  await el('intro').waitFor();
+  await el('text').fill('Lies die lokale Datei');
+  await el('send').click();
+  await frame.locator('[data-scope=once]').click();
+  await el('pick-folder').click();
+  await el('files').selectOption({label:'Alt.md'});
+  await el('excerpt').waitFor();
+  assert.doesNotMatch(await el('files').innerText(),/secret|Daten/);
+  await el('pick-folder').click();
+  assert.ok(await el('attach').isHidden());
+  assert.ok(await el('files').isHidden());
+  assert.equal(await el('files').locator('option').count(),0);
+  await el('pick-folder').click();
+  const chooser=page.waitForEvent('filechooser');
+  await el('pick-file').click();
+  await (await chooser).setFiles({name:'Neu.txt',mimeType:'text/plain',buffer:Buffer.from('Neuer Inhalt')});
+  await el('excerpt').waitFor();
+  await el('local').evaluate(()=>window.rejectFolder());
+  assert.equal(await el('file-status').innerText(),'');
+  await el('file').setInputFiles({name:'Lang.txt',mimeType:'text/plain',buffer:Buffer.from('x'.repeat(7999)+'🌐Ende')});
+  await el('file-info').waitFor();
+  assert.match(await el('file-info').innerText(),/gekürzt/);
+  assert.equal(await el('excerpt').textContent(),'Lang.txt\n'+'x'.repeat(7999));
+  await el('file').setInputFiles({name:'Binär.txt',mimeType:'text/plain',buffer:Buffer.from('x'.repeat(8100)+'\0')});
+  await el('file-status').waitFor();
+  assert.ok(await el('attach').isHidden());
+  await el('pick-folder').click();
+  await el('files').selectOption({label:'Langsam.md'});
+  await el('files').selectOption({label:'Alt.md'});
+  await el('excerpt').waitFor();
+  await el('local').evaluate(()=>window.deliverLate());
+  assert.deepEqual(await el('local').evaluate(()=>window.readNames),[]);
+  assert.equal(f.calls.length,1);
+  await el('attach').click();
+  await frame.locator('article.answer').waitFor();
+  assert.equal(f.calls.at(-1).context.sources.folder,'Alt.md\nAltbestand');
+  assert.doesNotMatch(JSON.stringify(f.calls),/Neuer Inhalt|Später Text|secret/);
+  assert.equal((await f.get()).permissions.folder,'ask');
+});

@@ -1,5 +1,9 @@
 # Nemo Chat lokal testen
 
+## Lokale Dateivorschau im Agenten · v30.26
+
+`Agent local picker` simuliert Ordnerwechsel, Abbruch, verspätete Fehler und Lesevorgänge, Richtungszeichen im Dateinamen, Binärdaten und ein Emoji an der Schnittstelle. Nur der bestätigte Auszug erreicht das Testmodell.
+
 ## Freigaben bei Speicherfehlern · v30.25
 
 `Session reloads on`, `Session legacy cleanup` und `Tab settings` prüfen den Kontowechsel nach Erneuerung sowie simulierte Lese- und Schreibfehler im lokalen Speicher. Bei einem normalen Konflikt bleibt der Tab offen.

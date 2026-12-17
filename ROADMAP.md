@@ -6,6 +6,7 @@ Stand 17. Dezember 2026 · Diese Übersicht enthält geplante Erweiterungen und 
 
 ### Wartung bestehender Funktionen
 
+- [x] **Lokale Dateivorschau im Agenten · v30.26.** Beim Wechsel zur nächsten Auswahl entfernt Nemo die vorherige Ordnerliste und Vorschau. Die Vorschau kennzeichnet gekürzten Text und lässt sich mit der Tastatur lesen.
 - [x] **Freigaben bei Speicherfehlern · v30.25.** Sind lokale Einstellungen beim Start nicht lesbar, bleiben automatische Werkzeuge, SSH, Cloud-Browser und Plugins aus. Beim erneuten Lesen behält der Tab seine Schalter. Ein fehlgeschlagener Leseversuch überschreibt keine Einstellungen.
 - [x] **Ziele auf dem Handy bearbeiten · v30.24.** Beim Wechsel der Quelle bleibt die Eingabe je Dienst im geöffneten Dialog erhalten. Stündliche und sechsstündliche Ziele lassen sich auch mit zuvor geleertem Uhrzeitfeld speichern. Nur die ausgewählte Quelle wird übernommen.
 - [x] **Gestückelte Werkzeugaufrufe im Chat · v30.23.** Der normale Chat und die Hintergrundverarbeitung setzen gestückelte Aufrufe einheitlich zusammen. Fehlt der Abschluss oder wechseln Kennungen innerhalb eines Aufrufs, wird die betroffene Gruppe verworfen.

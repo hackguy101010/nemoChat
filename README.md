@@ -2,37 +2,15 @@
 
 Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) enthält den aktuellen Stand, die Bedienung der einzelnen Funktionen und die nächsten Entwicklungsschritte. Die [Liste der offenen Praxistests](OFFENE_ARBEITEN.md) hält fest, was noch zu testen und weiterzuentwickeln ist.
 
-## Freigaben bei Speicherfehlern · v30.25
+## Hinweise zur Bedienung · v30.18 bis v30.26
 
-Sind lokale Einstellungen beim Start nicht lesbar, bleiben automatische Werkzeuge, SSH, Cloud-Browser und Plugins aus. Beim erneuten Lesen behält der Tab seine Schalter. Ein fehlgeschlagener Leseversuch überschreibt keine Einstellungen.
+- **Chat.** Modell und Projekt sind auf kleinen Bildschirmen besser lesbar. Den Denkaufwand kannst du nur bei Modellen mit entsprechender Auswahl einstellen.
+- **Werkzeuge.** Browser und Worker prüfen gestückelte Aufrufe vor der Ausführung. Im Agenten gelten auch für einzelne Modellvorschläge die eigenen Freigaben. Hinweise wie „ohne Websuche“ gelten für einen Auftrag. Für eine dauerhafte Sperre nutze die Freigaben.
+- **Lokale Dateien.** Eine neue Auswahl verwirft die alte Vorschau. Prüfe den sichtbaren Auszug vor dem Senden. Nemo weist auf Kürzungen hin.
+- **Ziele und Kalender.** Quelleneingaben bleiben im offenen Dialog getrennt. Stündliche Ziele brauchen keine Uhrzeit. Vor Terminänderungen zeigt Nemo den Zeitversatz und Überschneidungen mit geladenen Belegungen an.
+- **Konten und Einstellungen.** Die Einladungsliste schützt neu erstellte Links vor verspäteten Antworten. Beim Widerruf siehst du, ob der Link noch offen war. Sind gespeicherte Einstellungen beim Start nicht lesbar, bleiben automatische Werkzeuge, SSH, Cloud-Browser und Plugins aus.
 
-## Ziele auf dem Handy bearbeiten · v30.24
-
-Beim Wechsel der Quelle bleibt die Eingabe je Dienst im geöffneten Dialog erhalten. Stündliche und sechsstündliche Ziele lassen sich auch mit zuvor geleertem Uhrzeitfeld speichern. Nur die ausgewählte Quelle wird übernommen.
-
-## Gestückelte Werkzeugaufrufe im Chat · v30.23
-
-Der normale Chat und die Hintergrundverarbeitung setzen gestückelte Aufrufe einheitlich zusammen. Fehlt der Abschluss oder wechseln Kennungen innerhalb eines Aufrufs, wird die betroffene Gruppe verworfen.
-
-## Ausgeschlossene Dienste im Agenten · v30.22
-
-Bei automatischer Werkzeugwahl berücksichtigt der Agent ausdrückliche Einschränkungen wie „Wetter ohne Verkehr und ohne Websuche“ auch bei einer Dauerfreigabe. Die Einstellung selbst bleibt erhalten.
-
-## Chatkopf und Modellhinweise · v30.21
-
-Auf schmalen Handys steht im Projektchat mehr Platz für Titel, Projekt und Modell zur Verfügung. Der leere Chat zeigt den Hinweis zum Denkaufwand nur bei sichtbarer Auswahl.
-
-## Werkzeugwahl bei abweichenden Modellantworten · v30.20
-
-Der KI-Agent versteht auch einzeln zurückgegebene Funktionsaufrufe und Listen von Vorschlägen. Dafür gelten dieselben Freigaben wie bisher. Widersprüchliche Aufrufe werden verworfen.
-
-## Kalendervorschau im KI-Agenten · v30.19
-
-Die Vorschau zeigt Zeitverschiebungen und prüft Überschneidungen auch mit geladenen Serien und ganztägigen Terminen. Nach Änderungen an der Auswahl ist eine neue Bestätigung erforderlich.
-
-## Einladungen bei langsamer Verbindung · v30.18
-
-Ein später eintreffender Listenstand lässt den neu erstellten Link sichtbar. Beim Widerruf zeigt Nemo die Kennung und den Modellzugang und meldet, wenn der Link bereits ungültig war.
+Die [Wartungsübersicht](ROADMAP.md#wartung-bestehender-funktionen) enthält die Änderungen je Version. Ergänzend gibt es [lokale Tests](tests/README.md) und [offene Praxistests](OFFENE_ARBEITEN.md).
 
 ## Modellzugang pro Einladung · v30.6
 

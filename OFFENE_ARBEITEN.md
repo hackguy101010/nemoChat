@@ -1,6 +1,10 @@
 # Offene Praxistests
 
-Stand v30.25 · 17. Dezember 2026
+Stand v30.26 · 17. Dezember 2026
+
+## Lokale Dateivorschau im Agenten · v30.26
+
+Auf dem Desktop einen Ordner wählen, dann die Auswahl eines anderen Ordners abbrechen. Auf dem Handy eine lange Textdatei öffnen. Die Vorschau und den Kürzungshinweis prüfen, anschließend abbrechen.
 
 ## Freigaben bei Speicherfehlern · v30.25
 
