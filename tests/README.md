@@ -1,5 +1,9 @@
 # Nemo Chat lokal testen
 
+## Ausgeschlossene Dienste im Agenten · v30.22
+
+`Agent narrows standing` prüft neun Aufträge mit widersprechenden Modellvorschlägen, darunter die kombinierte Wetter- und Verkehrsfunktion. `Agent honors explicit` prüft sechs Varianten für einen reinen Textauftrag.
+
 ## Chatkopf und Modellhinweise · v30.21
 
 `Model picker shows` prüft die Modellhinweise beim Wechsel und den Platz für Projekt, Modell, Titel und Senden bei 320, 390, 736 und 1280 Pixeln Breite.

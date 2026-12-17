@@ -2,6 +2,10 @@
 
 Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) enthält den aktuellen Stand, die Bedienung der einzelnen Funktionen und die nächsten Entwicklungsschritte. Die [Liste der offenen Praxistests](OFFENE_ARBEITEN.md) hält fest, was noch zu testen und weiterzuentwickeln ist.
 
+## Ausgeschlossene Dienste im Agenten · v30.22
+
+Bei automatischer Werkzeugwahl berücksichtigt der Agent ausdrückliche Einschränkungen wie „Wetter ohne Verkehr und ohne Websuche“ auch bei einer Dauerfreigabe. Die Einstellung selbst bleibt erhalten.
+
 ## Chatkopf und Modellhinweise · v30.21
 
 Auf schmalen Handys steht im Projektchat mehr Platz für Titel, Projekt und Modell zur Verfügung. Der leere Chat zeigt den Hinweis zum Denkaufwand nur bei sichtbarer Auswahl.

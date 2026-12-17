@@ -1,6 +1,10 @@
 # Offene Praxistests
 
-Stand v30.21 · 17. Dezember 2026
+Stand v30.22 · 17. Dezember 2026
+
+## Ausgeschlossene Dienste im Agenten · v30.22
+
+Im persönlichen Agenten „Wetter in Dresden ohne Verkehr und ohne Websuche“ prüfen. Nur Wetter freigeben. Die Freigaben eines Projektagenten und des normalen Chats anschließend vergleichen.
 
 ## Chatkopf und Modellhinweise · v30.21
 

@@ -125,14 +125,54 @@ function proposals(actions){
   }
   return out;
 }
+// Apply explicit service exclusions to canonical keys, including aliases and
+// combined weather/traffic proposals. Never turn prose into a new grant.
+const serviceNames=[
+  [/\b(?:web[- ]?suche|web[- ]?search|internetsuche|webrecherche|tavily)\b/iu,['search']],
+  [/\b(?:internet|online[- ]?recherche|webzugriff)\b/iu,['search','browser','cloud','wiki','price','learn','deepwiki','cloudflare','map','mapView','traffic','weather']],
+  [/\b(?:cloud[- ]?)?browser\b/iu,['cloud','browser']],
+  [/\b(?:wikipedia|wiki)\b/iu,['wiki']],
+  [/\b(?:preisvergleich|preissuche)\b/iu,['price']],
+  [/\b(?:karten?|map|maps|kartenansicht)\b/iu,['map','mapView']],
+  [/\b(?:wetter|wettervorhersage|weather)\b/iu,['weather']],
+  [/\b(?:verkehr|verkehrslage|verkehrsdaten|traffic)\b/iu,['traffic']],
+  [/\b(?:kalender|kalenderzugriff|calendar)\b/iu,['calendar']],
+  [/\b(?:gmail|e-?mails?|mails?)\b/iu,['gmail']],
+  [/\b(?:drive|google[- ]?drive)\b/iu,['drive']],
+  [/\b(?:github|deepwiki)\b/iu,['github','deepwiki']],
+  [/\b(?:chat[- ]?)?(?:erinnerungen|gedächtnis|memory)\b/iu,['memory']],
+  [/\b(?:ordner\w*|folder\w*)\b/iu,['folder']],
+  [/\b(?:dateien|dateizugriff|dateigedächtnis|files)\b/iu,['files','folder','project']],
+  [/\bssh\b/iu,['ssh']],
+  [/\bpython\b/iu,['python']],
+  [/\b(?:subagenten|teilagenten)\b/iu,['team']],
+  [/\b(?:bilderzeugung|bildgenerierung)\b/iu,['image']]
+];
+function deniedServices(goal){
+  const denied=new Set();
+  // Bound each phrase and stop before a new positive instruction.
+  const parts=goal.split(/[.!?;,\n]|\b(?:aber|sondern|but|instead|(?:und|and)\s+(?:nutze|verwende|lies|zeige?|prüfe|suche|use|show|öffne))\b/iu);
+  for(const part of parts){
+    const negative=part.matchAll(/\b(?:ohne|kein(?:e[nrsm]?|erlei)?|weder|nicht auf|verzichte auf|ignoriere|without|no|do not use|don't use)\s+(.{1,72})/giu);
+    const phrases=Array.from(negative,m=>m[1]);
+    const end=part.match(/(.{1,50}?)\s+(?:bitte\s+)?(?:nicht\s+(?:verwenden|benutzen|nutzen|aufrufen|einsetzen|lesen|abfragen|öffnen)|weglassen|ausschließen)\b/iu);
+    if(end)phrases.push(end[1]);
+    for(const text of phrases)for(const [pattern,names] of serviceNames){
+      if(pattern.test(text))for(const name of names)denied.add(name);
+    }
+  }
+  return denied;
+}
+
 // Standing permissions are a ceiling. A narrower request still wins over
 // planner proposals and deterministic shortcuts for this single job.
 function exclusions(goal){
-  const all=/\b(?:ohne|kein(?:e|erlei)?|no|without|do not use|don't use)\s+(?:jegliche\s+|any\s+)?(?:tools?|werkzeuge?|tool[- ]?aufrufe?|tool calls?)\b|\b(?:tools?|werkzeuge?|tool[- ]?aufrufe?)\s+(?:bitte\s+)?nicht\s+(?:verwenden|benutzen|nutzen|aufrufen|einsetzen)\b/iu.test(goal);
+  const all=/\b(?:ohne|kein(?:e|erlei)?|no|without|do not use|don't use)\s+(?:jegliche\s+|any\s+)?(?:tools?|werkzeuge?|tool[- ]?aufrufe?|tool[- ]?calls?)\b|\b(?:tools?|werkzeuge?|tool[- ]?aufrufe?|tool[- ]?calls?)\s+(?:bitte\s+)?nicht\s+(?:verwenden|benutzen|nutzen|aufrufen|einsetzen)\b/iu.test(goal);
   const clauses=goal.replace(/,\s*(?=(?:aber|sondern|lies|nutze|verwende|prüfe|nimm|greif\w*)\b)/giu,';');
   const chat=/\b(?:ohne|kein\w*|nicht|ignoriere)\b[^.!?;\n]{0,45}\b(?:projekt[- ]?)?chat\w*|\b(?:projekt[- ]?)?chat\w*\s+(?:bitte\s+)?nicht\b|\b(?:projekt[- ]?)?chat\w*[^.!?;\n]{0,30}\bnicht (?:lesen|verwenden|benutzen|nutzen|einbeziehen)\b/iu.test(clauses);
   const project=/\b(?:ohne|kein\w*|nicht|ignoriere)\b[^.!?;\n]{0,40}\bprojekt[- ]?(?:datei\w*|kontext|fakten|daten)\b|\bprojekt[- ]?(?:datei\w*|kontext|fakten|daten)\s+(?:bitte\s+)?nicht\b/iu.test(clauses);
-  return {all,chat,project};
+  const denied=all?new Set():deniedServices(goal);
+  return {all,chat,project:project||denied.has('project'),denied};
 }
 
 export async function planTools(env,row,active){
@@ -142,7 +182,7 @@ export async function planTools(env,row,active){
     j.actions=[];j.tools=[];j.planning=false;
     return;
   }
-  const possible=keys.filter(k=>!Object.hasOwn(feeds,k)&&permissions[k]!=='block'&&
+  const possible=keys.filter(k=>!Object.hasOwn(feeds,k)&&permissions[k]!=='block'&&!skip.denied.has(k)&&
     (k!=='project'||row.id!=='personal'&&!skip.project)&&
     (k!=='projectChats'||row.id!=='personal'&&!skip.chat));
   const system=`Wähle die passenden Werkzeuge für Nemos KI-Agenten. Plane nur für den aktuellen Nutzerauftrag. Antworte ausschließlich als JSON:
@@ -202,7 +242,8 @@ search, wiki, price, learn, cloudflare, deepwiki brauchen query. map, traffic un
     actions.push({key,args});
     if(actions.length===5)break;
   }
-  if(result.actions.some(a=>a?.tool!=='none')&&!actions.length)j.noValidTool=true;
+  const excludedOnly=proposed.length>0&&proposed.every(a=>skip.denied.has(a.tool));
+  if(!actions.length&&!excludedOnly&&result.actions.some(a=>a?.tool!=='none'))j.noValidTool=true;
   j.actions=actions;j.tools=actions.map(a=>a.key);
   j.limit=[1,3,6,12].includes(result.limit)?result.limit:1;
   j.planning=false;

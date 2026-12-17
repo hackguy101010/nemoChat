@@ -1,5 +1,9 @@
 # Backend von Nemo Chat
 
+## Ausgeschlossene Dienste im Agenten · v30.22
+
+Nemo filtert Dienstnamen aus der automatischen Planung und prüft die normalisierten Vorschläge erneut. Eine sprachliche Einschränkung gilt nur für den Auftrag. Für eine verbindliche Sperre bleibt **Freigaben → Sperren** maßgeblich.
+
 ## Werkzeugwahl bei abweichenden Modellantworten · v30.20
 
 Der Agent verarbeitet `function_call` und Vorschlagslisten ausschließlich in der Planungsphase. `planTools` prüft die normalisierten Vorschläge. Eine Antwort mit einem Aufrufsignal in der Ergebnisphase wird nicht als Text übernommen. Es werden keine zusätzlichen Werkzeuge registriert.

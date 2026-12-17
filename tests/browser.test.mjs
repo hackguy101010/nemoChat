@@ -8442,7 +8442,8 @@ test('Agent honors explicit no-tool requests even with standing permissions and 
   const permissions={projectChats:'always',project:'agent',search:'always'};
   await f.post(await f.current(),'settings',{permissions,watch:0});
   for(const text of ['Analysiere den Code ohne Tools.','Keine Werkzeuge verwenden, bitte. Lies nur meine Nachricht.',
-    'Antworte zu diesem Projektchat. Keine Tool-Aufrufe!','Do not use tools. Review the project.']){
+    'Antworte zu diesem Projektchat. Keine Tool-Aufrufe!','Do not use tools. Review the project.',
+    'Bitte ohne Toolcalls antworten.','Tool-Calls bitte nicht nutzen.']){
     const row=await f.send(await f.current(),text,{tool:'auto',chatRef:{id:'current',ts:5}});
     if(row.job.planning)await f.post(row,'advance');
     const current=await f.current();
@@ -8450,7 +8451,7 @@ test('Agent honors explicit no-tool requests even with standing permissions and 
     await f.post(current,'advance');
     assert.deepEqual(f.calls.at(-1).context.sources,{});
   }
-  assert.equal(f.calls.length,4);
+  assert.equal(f.calls.length,6);
   assert.deepEqual(f.queries,[]);
   assert.equal((await f.current()).permissions.projectChats,'always');
 });
@@ -8832,4 +8833,37 @@ test('Model picker shows the active model and a matching empty state across phon
     assert.ok((await page.locator('#top').boundingBox()).height<=(width<450?110:70));
     assert.ok((await page.locator('#sd').boundingBox()).y<height);
   }
+});
+
+test('Agent narrows standing permissions per request even when planning returns excluded tools',async t=>{
+  let actions;
+  const f=await agentFixture(t,d=>d.planning?{actions}:{text:'Fertig',done:true});
+  const permissions={search:'always',weather:'always',traffic:'always',calendar:'always',drive:'always',gmail:'always',
+    folder:'always',files:'always',memory:'always',map:'always',python:'always',ssh:'always'};
+  await f.post(await f.get(),'settings',{permissions,watch:0});
+  const lookup={tool:'web_search',query:'Museen Dresden'};
+  for(const [text,proposals,expected] of [
+    ['Wetter in Dresden ohne Verkehr und ohne Websuche.',[{tool:'get_outlook',kind:'both',place:'Dresden'},lookup],['weather']],
+    ['Suche Museen. Greife nicht auf meinen Kalender oder Gmail zu.',[{tool:'calendar'},{tool:'gmail'},lookup],['search']],
+    ['Ohne Google Drive, aber nutze meinen Kalender.',[{tool:'drive'},{tool:'calendar'}],['calendar']],
+    ['Zeige Dresden auf der Karte. Keine lokalen Dateien oder Ordner verwenden.',[{tool:'files'},{tool:'folder'},{tool:'map',place:'Dresden'}],['map']],
+    ['Suche Museen. Chat-Erinnerungen bitte nicht nutzen.',[{tool:'memory'},lookup],['search']],
+    ['Erkläre die Befehle ohne SSH oder Python.',[{tool:'ssh',action:'status'},{tool:'python',code:'print(1)'}],[]],
+    ['Bitte keine Websuche.',[lookup],[]],
+    ['Without web search, show Dresden on a map.',[lookup,{tool:'map',place:'Dresden'}],['map']],
+    ['Gmail nicht verwenden. Nutze die Websuche.',[{tool:'gmail'},lookup],['search']]
+  ]){
+    actions=proposals;
+    await f.post(await f.send(await f.get(),text,{tool:'auto'}),'advance');
+    const row=await f.get();
+    assert.deepEqual(row.job?.tools,expected,text);
+    assert.deepEqual(row.job.pending,null);
+    if(expected.length)await f.post(row,'stop');
+    else{
+      await f.post(row,'advance');
+      assert.deepEqual(f.calls.at(-1).context.sources,{});
+    }
+  }
+  assert.deepEqual(f.queries,[]);
+  for(const key of Object.keys(permissions))assert.equal((await f.get()).permissions[key],'always');
 });
