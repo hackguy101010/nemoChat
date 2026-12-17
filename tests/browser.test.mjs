@@ -2856,6 +2856,24 @@ test('Chat sharing isolates visitors, files, password, model permissions and rev
   assert.equal(db.prepare('SELECT count(*) n FROM share_parts').get().n,0);
 });
 
+test('Chat sharing keeps incomplete reasoning out of published messages and model replies',async t=>{
+  const {db,owner,guest}=sharingFixture(t);
+  const publish=content=>owner({chat:'privacy',action:'create',hours:1,role:'edit',title:'Vorschau',
+    messages:[{role:'user',content:'Was ist <think>?'},{role:'assistant',content}]},201);
+  const a=await publish('<THINK>Intern</THINK>Antwort mit <thinker>');
+  const read=()=>guest(a.token,{action:'read'});
+  assert.deepEqual((await read()).messages.map(m=>m.text),['Was ist <think>?','Antwort mit <thinker>']);
+  let content='<think >Intern';
+  t.mock.method(globalThis,'fetch',async()=>Response.json({choices:[{message:{content}}]}));
+  const turn={action:'send',text:'Antwort?',ai:true,rev:1};
+  await guest(a.token,turn,502);
+  assert.equal((await read()).rev,1);
+  db.exec('UPDATE share_rooms SET next_send=0');
+  content='Intern</THINK>Fertig';
+  await guest(a.token,turn);
+  assert.equal((await read()).messages.at(-1).text,'Fertig');
+});
+
 test('Chat sharing sends only visible text to Nemo, checks quota and rejects revoked in-flight writes',async t=>{
   const {db,owner,guest,create}=sharingFixture(t);
   const a=await create('eins','edit'),b=await create('zwei','edit');
@@ -2921,13 +2939,17 @@ test('Chat sharing on mobile previews the selection and connects owner, reader a
   await page.evaluate(()=>{
     localStorage.setItem('nc.chats',JSON.stringify([{id:'active',title:'Plan für Dresden',ts:42,projectId:'privat',msgs:[
       {role:'user',content:'Ein privater Satz',docs:[{name:'Foto.png',img:'data:image/png;base64,QUJD'}]},
-      {role:'assistant',content:'Hallo Dresden',reasoning:'Nicht freigeben',steps:[{kind:'ssh',label:'privat'}]}
+      {role:'assistant',content:'Hallo Dresden',reasoning:'Nicht freigeben',steps:[{kind:'ssh',label:'privat'}]},
+      {role:'assistant',content:'<think >Nicht freigeben'},
+      {role:'assistant',content:'Nicht freigeben</THINK>Fertige Antwort'}
     ]}]));
   });
   await page.reload();
   await page.tap('#menu');await page.tap('.chat-options');await page.tap('#share-chat');
   await page.waitForSelector('#share-options:visible');
   assert.equal(await page.isDisabled('#share-create'),true);
+  assert.doesNotMatch(await page.innerText('#share-preview'),/Nicht freigeben/);
+  assert.match(await page.innerText('#share-preview'),/Fertige Antwort/);
   assert.equal(await page.isChecked('#share-preview label:nth-child(2) input'),false);
   await page.uncheck('#share-preview label:first-child input');
   await page.check('#share-preview label:nth-child(2) input');

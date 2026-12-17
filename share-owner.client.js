@@ -64,7 +64,8 @@ if(!nemoMember){
     for(const m of s.chat.msgs) {
       if(!['assistant','user'].includes(m.role))continue;
       // Use only final visible text. Do not copy raw documents, internal reasoning, steps, sources or prompts.
-      const user=m.role==='user',content=user?m.content:split(m).c.split('</think>').at(-1).replace(/<think>[\s\S]*/gi,'');
+      const user=m.role==='user';
+      const content=user?m.content:NemoTools.visibleAnswer(chatRuns.has(m)?split(m).c:m.content).trimStart();
       if(content?.trim())add(s,user?'Du':'Nemo',content,true,{message:{role:m.role,content}});
       for(const d of [...(m.docs||[]),...(m.outputs||[]),...(m.images||[]).map((img,i)=>({name:'Bild-'+(i+1)+(img.startsWith('data:image/jpeg')?'.jpg':'.png'),img}))]){
         let file=d.localFile instanceof Blob?d.localFile:null;

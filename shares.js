@@ -1,3 +1,4 @@
+import { visibleAnswer } from './shared-tools.js';
 import { MODEL, postChat } from './providers.js';
 
 const json = (body,status=200) => Response.json(body,{status,headers:{'cache-control':'private, no-store','x-content-type-options':'nosniff'}});
@@ -64,7 +65,9 @@ async function issue(db,b,attachments,env) {
     const messages=[];
     for(const m of b.messages) {
       if (!['user','assistant'].includes(m?.role) || typeof m.content!=='string' || !m.content.trim()) return fail('Ungültige Nachricht.');
-      messages.push({author:m.role==='user'?'owner':'ai',text:m.content});
+      const text=m.role==='user'?m.content:visibleAnswer(m.content);
+      if(!text.trim())return fail('Prüfe die ausgewählten Antworten erneut.');
+      messages.push({author:m.role==='user'?'owner':'ai',text});
     }
     const content=JSON.stringify(messages);
     if (bytes(content)>600000) return fail('Die Auswahl ist zu groß. Wähle weniger Nachrichten.',413);
@@ -124,8 +127,7 @@ async function respond(env,history,signal) {
   const response=await postChat(env,{model:MODEL,messages,stream:false,max_tokens:1600,chat_template_kwargs:{enable_thinking:false}},signal);
   if (!response.ok) throw Error();
   const result=(await response.json()).choices?.[0]?.message?.content;
-  if (typeof result!=='string') throw Error();
-  const text=result.split('</think>').at(-1).replace(/<think>[\s\S]*/gi,'').trim();
+  const text=visibleAnswer(result).trim();
   if (!text || text.length>24000) throw Error();
   return text;
 }

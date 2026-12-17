@@ -1,3 +1,22 @@
+// Model output only. Some providers omit the opening tag. Never publish
+// ambiguous or unfinished reasoning, even if a separate reasoning field exists.
+export function visibleAnswer(value){
+  if(typeof value!=='string')return '';
+  let start=0,open=false;
+  for(const tag of value.matchAll(/<\/?think(?=[\s/>]|$)/gi)){
+    if(tag[0][1]!=='/'){
+      if(open)return '';
+      open=true;
+    }else{
+      const end=/^<\/think\s*>/i.exec(value.slice(tag.index));
+      if(!end)return '';
+      start=tag.index+end[0].length;
+      open=false;
+    }
+  }
+  return open?'':value.slice(start);
+}
+
 // One implementation for the page and the Worker. Keep all dependencies
 // explicit because the page embeds this function without a module loader.
 export function createChatTools({nemoFetch,ph,loadCap,cleanProductText,productProblem,okImg,enabled}){
