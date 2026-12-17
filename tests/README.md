@@ -1,5 +1,9 @@
 # Nemo Chat lokal testen
 
+## Agentensteuerung · v31.0
+
+Die Tests unter `Agent ` prüfen die Budgetreservierung bei einem Modellwechsel, die Sperre externer Aufträge, getrennte Bereiche, einen proaktiven Entwurf ohne Werkzeuge, die Zeitumstellung in Berlin und den Wechsel von 320 Pixeln zum Desktop. `Routing runs` prüft außerdem zeitversetzte Aufrufe mit workerd und D1.
+
 ## KI-Agent und Kontentrennung · v30.28 bis v30.37
 
 Mit `node --test --test-name-pattern='Agent |Session |Chat removes obsolete' tests/browser.test.mjs` prüfst du den Agenten und die Sitzung mit lokalen Testdaten. Die vollständige Testsuite läuft mit `npm test`.

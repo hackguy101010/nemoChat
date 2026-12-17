@@ -1,5 +1,11 @@
 # Backend von Nemo Chat
 
+## Steuerung und Kosten · v31.0
+
+Die Tabelle `agent_usage` hält nur den letzten UTC-Tag pro Agentenbereich. Modellversuche einschließlich Planung, paralleler Beiträge und Ersatzanfragen werden vor dem Versand in einem revisionsgebundenen D1-Upsert reserviert. Die Uhrzeit der Reservierung zählt, auch bei verspäteten Cron-Läufen. Ein Zurücksetzen des Verlaufs löscht die Zähler nicht. Der nächste UTC-Tag beginnt mit der ersten neuen Reservierung.
+
+Optional legt `AGENT_CENTS_PER_CALL` eine ganzzahlige Preisobergrenze in Cent pro Modellversuch fest. Nur dann kann ein Cent-Limit aktiviert werden. Diese Kalkulation ist kein Abrechnungsdienst und deckt externe Werkzeuge nicht ab. Kostenobergrenze beim Anbieter prüfen. Ist die Konfiguration später nicht verfügbar, blockiert ein gesetztes Cent-Limit weitere Anfragen. Als verbindliche Begrenzung ohne Preisangabe dient die Anfragenzahl. Textregeln sind Modellhinweise, Werkzeugrechte bleiben getrennt. Ruhezeit und Filter wirken auf Gerätehinweise, Ergebnisse bleiben im Agenten lesbar.
+
 ## Freigaben bei Speicherfehlern · v30.25
 
 Nach einer erfolgreichen Erneuerung prüft die Seite den einmaligen Wiederholungsversuch ebenfalls auf `409` mit `X-Nemo-Session: changed`. Nur die Antwort der Sitzungsprüfung löst beim Konflikt ein Neuladen aus. Es gibt keinen zweiten Wiederholungsversuch.

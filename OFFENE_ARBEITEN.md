@@ -1,6 +1,10 @@
 # Offene Praxistests
 
-Stand v30.37 · 17. Dezember 2026
+Stand v31.0 · 17. Dezember 2026
+
+## v31.0 · Agentensteuerung
+
+Lokal mit simulierten Diensten geprüft. Offen sind die Zustellung von Gerätehinweisen nach einer Ruhezeit auf echten Geräten und ein Abgleich einer konfigurierten Preisobergrenze mit dem Anbietertarif.
 
 ## Übergabe für KI-Agenten
 

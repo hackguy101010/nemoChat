@@ -4,6 +4,12 @@ Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) e
 
 **Für die nächste Projektübergabe** stehen die [noch offenen Praxistests für den KI-Agenten](OFFENE_ARBEITEN.md#übergabe-für-ki-agenten) am Anfang der Prüfliste.
 
+## KI-Agent steuern · v31.0
+
+Öffne in der Statuszeile die **Übersicht** (auf kleinen Bildschirmen das Kachelsymbol). Dort siehst du Aufgaben, Freigaben, Rückfragen, Termine und die Modellanfragen des jeweiligen Bereichs. Unter **Steuerung** kannst du ein Tageslimit, deine Zuständigkeiten, Ruhezeiten und die Art der Gerätehinweise festlegen.
+
+Bestehende Bereiche beginnen auf Stufe 3 mit unveränderten Freigaben. Stufe 0 beendet automatische Prüfungen, Stufen 0 und 1 pausieren Zeitpläne. Reaktiviere sie später einzeln. Stufe 2 erzeugt bei geplanten Läufen Entwürfe. Stufe 4 darf bei einer neuen Empfehlung aus einer automatischen Prüfung einmal täglich einen zusätzlichen Textentwurf für die festgelegte Zuständigkeit erstellen. Aktiviere dafür auch die Hintergrundprüfung. Die Modellsperre hält Aufträge an, solange kein lokales Modell bereitsteht. Die Daten bleiben im Cloud-Bereich.
+
 ## Hinweise zur Bedienung · v30.18 bis v30.26
 
 - **Chat.** Modell und Projekt sind auf kleinen Bildschirmen besser lesbar. Den Denkaufwand kannst du nur bei Modellen mit entsprechender Auswahl einstellen.

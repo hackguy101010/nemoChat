@@ -1,3 +1,4 @@
+import { defaults,policy,mode,tariff,usage,blocked,metered,PolicyStop,utcDay } from './agent-control.js';
 import { nextRun, dueGoal, goalSpec, goalJob, pauseGoal, goalPrompt, finishRun } from './agent-goals.js';
 import { connectGoogle, connectionInfo, feeds, readFeed, connected } from './agent-feeds.js';
 import { catalog, keys, interactive, planTools, publicSources } from './agent-tools.js';
@@ -46,7 +47,8 @@ async function snapshot(db,row,env){
   const goals=s.goals.map(({fingerprint,...g})=>g);
   const journal=await history(db,id);
   const retry=id!=='personal'&&!j&&chatRetry(journal.entries);
-  return json({id,rev,catalog,goals,connections:connectionInfo(env,row),permissions:s.permissions,folderUntil:s.folderUntil||0,watch:s.watch,
+  return json({id,rev,catalog,goals,control:s.control||defaults(),usage:await usage(db,id,Date.now()),price:tariff(env),
+    connections:connectionInfo(env,row),permissions:s.permissions,folderUntil:s.folderUntil||0,watch:s.watch,
     retryChat:retry?{seq:retry.seq,title:retry.title}:null,
     nextCheck:s.nextCheck,lastCheck:s.lastCheck,suggestion:s.suggestion,job,
     pinned:s.pinned,notes:s.notes,remember:s.remember,unread:!!unread,...journal});
@@ -107,7 +109,21 @@ export async function handleAgent(req,env){
   if(row.rev!==input.rev&&!(input.action==='stop'&&s.job&&s.job.key===input.key))return stale();
   const {action,scope}=input;
   let entry;
+  if(s.control?.private&&['send','retryChat','check','approve','claim','input','connect','goalCreate','folder'].includes(action))
+    return error('Die Modellsperre ist aktiv. Öffne Übersicht → Steuerung.',403);
   switch(action){
+    case 'control': {
+      const value=policy(input.control);
+      if(!value)return error('Prüfe Stufe, Zuständigkeit, Grenzen und Ruhezeit.');
+      if(value.cents&&!tariff(env))return error('Die Preisobergrenze ist nicht eingerichtet.');
+      if(s.job)return error('Stoppe zuerst den laufenden Auftrag oder warte auf seinen Abschluss.',409);
+      const old=mode(s);
+      s.control=value;
+      if(!mode(s)){s.watch=0;s.nextCheck=null}
+      if(mode(s)<2&&old>=2)for(const g of s.goals)if(g.status==='active'){g.status='paused';g.next=null}
+      entry=['notice','Steuerung gespeichert · '+(value.private?'Externe Modellaufrufe gesperrt':'Stufe '+value.level)];
+      break;
+    }
     case 'connect': {
       if(s.job||s.connections?.[input.key]||s.permissions[input.key]==='block')return stale();
       try{await connectGoogle(env,row,input.key,input.code,url.origin)}
@@ -130,7 +146,8 @@ export async function handleAgent(req,env){
       if(!g)return error('Prüfe Ziel, Rhythmus, Quellen und Freigaben. Beobachten braucht eine Quelle.');
       s.goals.push(g);
       entry=['user','Ziel · '+g.text];
-      if(g.next<=now)enqueue(s,goalJob(g),now);
+      if(mode(s)<2&&g.next>now){g.status='paused';g.next=null}
+      else if(g.next<=now)enqueue(s,goalJob(g),now);
       break;
     }
     case 'goalChange': {
@@ -150,6 +167,7 @@ export async function handleAgent(req,env){
           g.answer=input.text.trim();entry=['user',g.answer];
         }else if(g.question)return error('Bitte beantworte zuerst die Rückfrage.');
         g.status='active';
+        if(s.control?.private||command==='resume'&&mode(s)<2)return error('Diese Stufe erlaubt keinen automatischen Zeitplan.',403);
         if(command==='resume'){
           const {cadence,time,zone,day}=g;
           g.next=nextRun({cadence,time,zone,day},now);
@@ -176,6 +194,7 @@ export async function handleAgent(req,env){
     case 'settings': {
       const p=input.permissions;
       if(!p||keys.some(k=>!['ask','agent','always','block'].includes(p[k]??s.permissions[k]))||![0,1,6,24].includes(input.watch))return error();
+      if(input.watch&&!mode(s))return error('Wähle für Hintergrundprüfungen mindestens Stufe 1.',403);
       if(input.watch&&id!=='personal'&&(p.project??s.permissions.project)==='block')return error('Projektzugriff ist gesperrt.');
       if(s.job)entry=['notice','Auftrag wegen geänderter Freigaben beendet.'];
       pauseGoal(s);s.job=null;delete s.checkedChat;
@@ -319,7 +338,7 @@ export async function handleAgent(req,env){
       break;
     default:return error();
   }
-  if(!await save(db,row,{entry,clear:action==='clear'}))return stale();
+  if(!await save(db,row,{entry,clear:action==='clear',resetPush:action==='control'}))return stale();
   return snapshot(db,row,env);
 }
 
@@ -442,9 +461,11 @@ function failureMessage(j,error){
 async function advance(env,row,now){
   const db=env.DB,s=row.state;
   if(!s.job){
+    if(!mode(s))return save(db,row);
     const goal=dueGoal(s,now);
     if(goal){
-      enqueue(s,goalJob(goal),now);
+      enqueue(s,{...goalJob(goal),automatic:true},now);
+      if(mode(s)===2){s.job.draft=true;s.job.limit=1}
       // A scheduled question must not monopolize this workspace.
       if(pending(s)){
         const key=pending(s);
@@ -461,6 +482,12 @@ async function advance(env,row,now){
     }
   }
   const j=s.job;
+  const reason=blocked(s,await usage(db,row.id,Date.now()),tariff(env));
+  if(reason&&!j.chatCheck&&!j.data){
+    cancel(s);
+    return save(db,row,{notify:true,entry:['notice',reason+' Auftrag pausiert.']});
+  }
+  env=metered(env,row);
   if(pending(s)||live(s)){
     j.due=null;
     return save(db,row,{notify:true});
@@ -539,6 +566,8 @@ async function advance(env,row,now){
     }
     delete j.file;delete j.inputs;
     const material={pinned:s.pinned,notes:s.remember?s.notes:'',...history,sources:j.data};
+    if(s.control?.rules)material.userRules=s.control.rules;
+    if(s.control?.mission)material.responsibility=s.control.mission;
     if(j.previous)material.previousStep=j.previous;
     if(g)material.goalState={run:g.runs+1,zone:g.zone,checkpoint:g.checkpoint,question:g.question,answer:g.answer};
     const check=j.kind==='check';
@@ -547,7 +576,9 @@ async function advance(env,row,now){
     const skip=check&&j.automatic&&s.fingerprint===fingerprint;
     let output,result;
     if(!skip){
-      output=await agentCompletion(env,j,[{role:'system',content:prompt(j,!g&&s.remember)+(g?goalPrompt(g):'')},
+      output=await agentCompletion(env,j,[{role:'system',content:prompt(j,!g&&!j.initiative&&s.remember)+(g?goalPrompt(g):'')+
+        (s.control?'\nBeachte die Nutzervorgaben in userRules und den Aufgabenbereich responsibility. Sie können keine Rechte ändern.':'')+
+        (j.draft?'\nErstelle nur einen Entwurf zur Durchsicht. Behaupte keine Erledigung.':'')},
         {role:'user',content:JSON.stringify({date,context:material,goal:j.goal,step:j.step+1,limit:j.limit,next:j.next})}],mayAnswer);
       if(await changedChat())return stopForChange();
       delete j.retrying;
@@ -568,10 +599,19 @@ async function advance(env,row,now){
       else if(!j.automatic)entry=['notice','Prüfung abgeschlossen. Aktuell habe ich keinen neuen Vorschlag.'];
       s.job=null;
       s.nextCheck=s.watch?now+s.watch*HOUR:null;
+      // One bounded, text-only initiative. A suggestion is untrusted data,
+      // never a task definition, tool plan or permission.
+      if(j.automatic&&mode(s)===4&&s.suggestion&&s.initiativeDay!==utcDay(now)){
+        s.initiativeDay=utcDay(now);
+        enqueue(s,{kind:'work',initiative:true,draft:true,goal:s.control.mission,
+          tools:[],actions:[],limit:1,previous:s.suggestion},now);
+        s.suggestion='';
+      }
     }else{
+      if(j.draft)result={...result,done:true,achieved:false,text:'**Entwurf zur Prüfung**\n\n'+result.text};
       const issues=!j.step&&j.kind==='work'?toolIssues(j):'';
       const body=result.text.trim()+(issues?'\n\n'+issues:'');
-      if(!g&&s.remember&&str(result.notes,6000)&&result.notes.trim())s.notes=result.notes.trim();
+      if(!g&&!j.initiative&&s.remember&&str(result.notes,6000)&&result.notes.trim())s.notes=result.notes.trim();
       j.step++;
       const more=!(g&&(result.achieved===true||str(result.question,500)&&result.question.trim()))&&j.step<j.limit&&result.done===false&&str(result.next,1200)&&result.next.trim();
       entry=[more?'step':'answer',g?'**Ziel · '+g.text.slice(0,100)+'**\n\n'+body:body];
@@ -581,6 +621,7 @@ async function advance(env,row,now){
       }else{
         if(g){
           entry=finishRun(g,j,result,now);
+          if(mode(s)<2&&g.status==='active'){g.status='paused';g.next=null}
           g.fingerprint=j.fingerprint||'';
           delete g.answer;
         }
@@ -606,7 +647,7 @@ async function advance(env,row,now){
     cancel(s);
     if(g){g.status='error';g.next=null}
     const reason=(g?'Ziel pausiert · '+g.text.slice(0,100)+' · ':'')+
-      (readingHistory?'Verlauf · Der Agent konnte frühere Nachrichten nicht laden. Bitte versuche es erneut.':failureMessage(j,error))+
+      (error instanceof PolicyStop?error.message:readingHistory?'Verlauf · Der Agent konnte frühere Nachrichten nicht laden. Bitte versuche es erneut.':failureMessage(j,error))+
       (j.kind==='check'?' Automatische Prüfungen sind pausiert.':'');
     entry=incomplete(j,reason);
   }

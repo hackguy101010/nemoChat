@@ -212,6 +212,26 @@ dialog .actions{justify-content:flex-end}
  #reading:has(#permission:not([hidden])){display:block;flex:1;overflow:auto;overscroll-behavior:contain}
  main:has(#permission:not([hidden])){overflow:visible}
 }
+
+#overview{display:flex;align-items:center;gap:7px}
+#overview svg{display:none}
+#metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#metrics>div{background:var(--bg);border:1px solid var(--edge);padding:12px;border-radius:12px}
+#metrics strong{display:block;font-size:19px}
+#summary,#control{grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
+#summary small,#control small{color:var(--muted)}
+#control input:not([type=checkbox]),#control select{width:100%;font-size:16px}
+#control label{min-width:0}
+#control .row label{flex:1 1 105px}
+#control .stack{gap:5px}
+@media(max-width:620px){
+ #overview span+span{display:none}
+ #overview svg{display:block}
+ #bar #overview{padding:7px}
+ #summary,#control{padding:15px}
+ #metrics>div{padding:9px}
+ #control textarea{font-size:16px}
+}
 </style>
 </head>
 <body>
@@ -223,7 +243,7 @@ dialog .actions{justify-content:flex-end}
   <div class="row"><button id="memory">Gedächtnis</button><button id="settings">Freigaben</button><button id="back">Zum Chat</button></div>
 </header>
 <div id="bar" class="row">
-  <span id="dot"></span><span class="grow" id="status" role="status">Verbinde …</span>
+  <button id="overview" aria-label="Übersicht" aria-haspopup="dialog" title="Übersicht und Steuerung"><span id="dot"></span><span>Übersicht</span><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><path d="M1 1h6v6H1zM9 1h6v4H9zM1 9h6v6H1zM9 7h6v8H9z"/></svg></button><span class="grow" id="status" role="status">Verbinde …</span>
   <button id="goals" aria-haspopup="dialog">Ziele</button><button id="check">Jetzt prüfen</button><button id="stop" class="danger" hidden>Stopp</button>
 </div>
 <div id="reading">
@@ -265,6 +285,38 @@ dialog .actions{justify-content:flex-end}
   </div>
 </footer>
 </div>
+<dialog id="summary" aria-labelledby="summary-title">
+  <div class="between"><h2 id="summary-title">Übersicht</h2><button data-close>Schließen</button></div>
+  <div id="scope-name" class="accent"></div>
+  <div id="metrics"></div>
+  <div id="summary-state"></div><small id="summary-next"></small>
+  <div class="row"><button id="open-control" class="primary">Steuerung</button><button data-jump="goals">Ziele</button><button data-jump="settings">Freigaben</button><button data-jump="memory">Gedächtnis</button></div>
+  <button id="review-request" hidden>Aktuelle Anfrage ansehen</button>
+  <div id="summary-goals" class="stack"></div>
+  <strong>Letzte Aktivität</strong><div id="recent-events" class="stack"></div>
+</dialog>
+<dialog id="control" aria-labelledby="control-title">
+  <div class="between"><h2 id="control-title">Steuerung</h2><button data-close>Schließen</button></div>
+  <label class="stack">Autonomie<select id="ctl-level"><option value="0">0 · Manuell</option><option value="1">1 · Vorschläge</option><option value="2">2 · Entwürfe</option><option value="3">3 · Selbstständig</option><option value="4">4 · Proaktiv</option></select></label>
+  <small id="level-note"></small>
+  <small>Jede Stufe behält die separaten Freigaben. Zeitpläne und Prüfungen aktivierst du unter „Ziele“ und „Freigaben“.</small>
+  <label class="stack">Zuständigkeit<textarea id="ctl-mission" rows="2" maxlength="600" placeholder="Welche Aufgaben soll Nemo hier übernehmen?"></textarea></label>
+  <label class="stack">Anweisungen für Antworten<textarea id="ctl-rules" rows="2" maxlength="1600" placeholder="Zum Beispiel Entscheidungen begründen"></textarea></label>
+  <small>Verbindliche Zugriffsbeschränkungen legst du unter „Freigaben“ fest.</small>
+  <label><input id="ctl-private" type="checkbox"> Nur lokales Modell zulassen</label>
+  <small>Es ist kein lokales Modell verbunden. Diese Sperre stoppt neue Modellaufträge, deaktiviert Prüfungen und pausiert Zeitpläne. Der Bereich bleibt in der Cloud gespeichert.</small>
+  <strong>Tageslimits · UTC</strong>
+  <div class="row"><label class="stack">Modellanfragen<input id="ctl-calls" type="number" min="0" max="5000" required></label><label class="stack">Budget in Cent<input id="ctl-cents" type="number" min="0" max="100000" required></label></div>
+  <small id="price-note"></small>
+  <strong>Gerätehinweise</strong>
+  <label class="stack">Auswahl<select id="ctl-alerts"><option value="all">Alle Hinweise</option><option value="important">Nur Handlungsbedarf</option><option value="none">Nur im Agenten anzeigen</option></select></label>
+  <label class="stack">Mindestabstand für normale Hinweise<select id="ctl-gap"><option value="0">Keiner</option><option value="1">1 Stunde</option><option value="6">6 Stunden</option><option value="24">1 Tag</option></select></label>
+  <label><input type="checkbox" id="ctl-quiet"> Ruhezeit für alle Hinweise</label>
+  <div id="quiet-fields" class="stack"><div class="row"><label class="stack">Von<input type="time" id="ctl-from" required></label><label class="stack">Bis<input type="time" id="ctl-until" required></label></div>
+  <label class="stack">Zeitzone<input id="ctl-zone" maxlength="90" required></label></div>
+  <div class="error" role="alert"></div>
+  <div class="actions"><button data-close>Abbrechen</button><button class="primary" id="save-control">Speichern</button></div>
+</dialog>
 <dialog id="routine" aria-labelledby="routine-title">
   <div class="between"><h2 id="routine-title">Ziele & Routinen</h2><button data-close>Schließen</button></div>
   <div class="between"><small id="routine-space"></small><button class="primary" id="new-goal">Neues Ziel</button></div>

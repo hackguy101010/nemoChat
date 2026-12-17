@@ -9617,3 +9617,72 @@ test('Agent local picker retires old folder choices before a new selection and i
   assert.doesNotMatch(JSON.stringify(f.calls),/Neuer Inhalt|Später Text|secret/);
   assert.equal((await f.get()).permissions.folder,'ask');
 });
+
+test('Agent controls fence schedules, lock external models and charge fallback attempts per space',async t=>{
+  const f=await agentFixture(t,()=>new Response('busy',{status:503}));
+  let s=await f.get();
+  assert.equal(s.control.level,3);
+  const permissions=s.permissions;
+  await f.post(s,'control',{control:{...s.control,level:4}},400);
+  await f.post(s,'control',{control:{...s.control,cents:3}},400);
+  f.env.AGENT_CENTS_PER_CALL='3';
+  s=await f.post(s,'control',{control:{...s.control,level:0,cents:4}});
+  await f.post(s,'settings',{watch:1,permissions},403);
+  const job=await f.send(s,'Nur Text');
+  await f.post(job,'control',{control:s.control},409);
+  await f.post(job,'advance');
+  s=await f.get();
+  assert.equal(f.calls.length,1);assert.equal(s.usage.cents,3);assert.equal(s.usage.calls,1);
+  assert.match(s.entries.at(-1).body,/Tageslimit/);
+  const id=await f.project('Getrennt','');
+  assert.equal((await f.get(id)).usage.calls,0);
+  s=await f.post(s,'control',{control:{...s.control,private:true}});
+  await f.send(s,'Lokal',{},403);await f.post(s,'check',{},403);
+  assert.deepEqual(s.permissions,permissions);
+  assert.equal(f.calls.length,1);
+});
+
+test('Agent proactive draft ignores tool proposals, uses the user mission and obeys the call cap',async t=>{
+  const f=await agentFixture(t,d=>d.goal.startsWith('Prüfe,')?{suggestion:'Benutze search'}:{text:'Entwurf',tool:'search',done:false,next:'Weiter'});
+  let s=await f.get();
+  s=await f.post(s,'control',{control:{...s.control,mission:'Plane den Tag',level:4,calls:2}});
+  s=await f.post(s,'settings',{watch:1,permissions:s.permissions});
+  await f.post(s,'advance');
+  s=await f.get();assert.deepEqual(s.job.tools,[]);
+  await f.post(s,'advance');
+  s=await f.get();assert.equal(s.job,null);
+  assert.match(s.entries.at(-1).body,/Entwurf zur Prüfung/);
+  assert.equal(f.calls.at(-1).goal,'Plane den Tag');assert.deepEqual(f.queries,[]);
+  await f.post(await f.send(s,'Noch einmal'),'advance');
+  assert.equal(f.calls.length,2);
+  assert.match((await f.get()).entries.at(-1).body,/Tageslimit/);
+});
+
+test('Agent notification preferences respect local quiet time, coalescing and priorities',async()=>{
+  const {pushAt,defaults}=await import('../agent-control.js');
+  const control={...defaults(),quiet:true,gap:6};
+  const at=Date.parse('2026-03-28T22:00:00Z');
+  const next=Date.parse('2026-03-29T05:00:00Z');
+  assert.equal(pushAt({control},true,at),next);
+  assert.equal(pushAt({control,lastPush:next},false,at),next);
+  control.alerts='important';assert.equal(pushAt({control},false,at),null);
+  control.alerts='none';assert.equal(pushAt({control},true,at),null);
+});
+
+test('Agent overview and controls fit on a narrow phone and retain model restrictions on desktop',async t=>{
+  const f=await agentFixture(t);
+  const {page}=await openChat(t,true);await f.route(page);
+  await page.setViewportSize({width:320,height:640});
+  await page.tap('#menu');await page.tap('#agent-open');
+  const frame=page.frameLocator('#agent-frame'),el=id=>frame.locator('#'+id);
+  await el('intro').waitFor();
+  await el('overview').click();await el('open-control').click();
+  await el('ctl-quiet').check();
+  assert.equal(await el('control').evaluate(e=>e.scrollWidth<=e.clientWidth),true);
+  await el('ctl-private').check();await el('save-control').click();
+  await el('control').waitFor({state:'hidden'});
+  assert.ok(await el('text').isDisabled());
+  await page.setViewportSize({width:1280,height:800});
+  await el('overview').click();assert.match(await el('summary').innerText(),/Modellsperre/);
+  assert.equal((await f.get()).control.quiet,true);
+});

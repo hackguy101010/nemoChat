@@ -129,7 +129,7 @@
   }
   function enable(){
     const busy=writing||!state;
-    for(const id of ['settings','memory','stop','deny','check','dismiss','adopt','apply','end','erase'])$(id).disabled=busy;
+    for(const id of ['overview','settings','memory','stop','deny','check','dismiss','adopt','apply','end','erase'])$(id).disabled=busy;
     $('as-goal').disabled=busy||!!state?.job;
     $('goals').disabled=busy;
     $('space').disabled=writing||!!activeInput;
@@ -137,8 +137,11 @@
     $('save-goal').disabled=$('send-once').disabled=busy||!!state?.job;
     $('send').disabled=busy||!!state?.job||!$('text').value.trim();
     $('dialogue').disabled=busy||!!state?.job||!!$('text').value.trim();
+    const locked=state?.control?.private;
+    if(locked)for(const id of ['as-goal','check','adopt','dialogue','send','save-goal','send-once'])$(id).disabled=true;
+    $('text').disabled=!!locked;
     const retry=$('retry-chat');
-    if(retry)retry.disabled=busy||!!state?.job||state?.permissions.projectChats==='block';
+    if(retry)retry.disabled=locked||busy||!!state?.job||state?.permissions.projectChats==='block';
     document.querySelectorAll('[data-scope]').forEach(b=>b.disabled=busy);
   }
   function showRetry(){
@@ -254,7 +257,8 @@
     }
     const updateApps=$('apps').open&&state?.rev!==data.rev;
     bindJobActions(data);
-    onSpeechResult(state,data);state=data;goalStatus();showChatSource();
+    if(data.control?.private)stopVoice();else onSpeechResult(state,data);
+    state=data;goalStatus();showChatSource();
     if(updateApps){
       showAccounts();
       if(!writing)$('app-note').textContent='Der Stand hat sich geändert. Bitte prüfe die Verbindungen erneut.';
@@ -272,6 +276,8 @@
     $('status').textContent=k?'Freigabe erforderlich':j?.live?'Wartet auf '+labels[j.live]:j?progress+(j.running?' läuft …':' eingeplant'):
       state.suggestion?'Ein Vorschlag wartet':nextGoal&&(!state.watch||nextGoal.next<state.nextCheck)?
       'Nächster Ziellauf · '+stamp(nextGoal.next):state.watch?'Nächste Prüfung · '+stamp(state.nextCheck):'Bereit · Hintergrundprüfungen aus';
+    if(data.control?.private)$('status').textContent='Modellsperre aktiv';
+    if($('summary').open)renderOverview();
     $('job').hidden=!j||!!k;
     $('job').textContent=j?.live?labels[j.live]+' · '+(j.claimed&&!activeInput?
       'Schon in einem Tab begonnen. Wenn dieser geschlossen wurde, stoppe den Auftrag und sende ihn erneut.':
@@ -312,10 +318,11 @@
     if(busyRead||writing||!visible())return;
     const read=busyRead=new AbortController(),gen=generation;
     try{
-      const data=await request('?space='+space+'&rev='+(state?.rev||''),undefined,read.signal);
+      const newDay=state?.usage&&state.usage.day!==new Date().toISOString().slice(0,10);
+      const data=await request('?space='+space+'&rev='+(newDay?'':state?.rev||''),undefined,read.signal);
       if(gen!==generation)return;
       if(!data.unchanged&&data.id!==space)throw Error('Der Arbeitsbereich stimmt nicht überein. Bitte öffne ihn erneut.');
-      if(!data.unchanged)render(data);
+      if(!data.unchanged)render(data,!!newDay);
       else {connected();ack()}
       if(state)void kick(state);
       lastPoll=Date.now();
@@ -389,12 +396,12 @@
     }
   }
   function lockEditor(form,action){
-    if(!['options','notebook','editor'].includes(form))return;
+    if(!['options','notebook','editor','control'].includes(form))return;
     const dialog=$(form);
     // Saving closes the dialog on success. Never let edits made after
     // submission appear to have been saved along with the submitted values.
     const fields=[...dialog.querySelectorAll('input:enabled,textarea:enabled,select:enabled,button:enabled:not([data-close])')];
-    const submit=$({settings:'apply',end:'end',memory:'save-memory',goalCreate:'save-goal',send:'send-once'}[action]);
+    const submit=$({control:'save-control',settings:'apply',end:'end',memory:'save-memory',goalCreate:'save-goal',send:'send-once'}[action]);
     const label=submit.textContent;
     const cancel=[...dialog.querySelectorAll('[data-close]')].find(button=>button.textContent==='Abbrechen');
     for(const field of fields)field.disabled=true;
@@ -410,8 +417,9 @@
   }
   async function mutate(action,extra={},rev=state?.rev){
     if(writing||!state)return false;
+    if(state.control?.private&&['send','retryChat','goalCreate','check'].includes(action))return false;
     const form=action==='send'&&$('editor').open?'editor':{
-      memory:'notebook',settings:'options',end:'options',goalCreate:'editor',goalChange:'routine',
+      control:'control',memory:'notebook',settings:'options',end:'options',goalCreate:'editor',goalChange:'routine',
       clear:'confirm',connect:'apps',disconnect:'apps'
     }[action];
     const feedback=form&&$(form).querySelector('.error');
@@ -525,6 +533,7 @@
     dialogRev=state.rev;
     $('options-error').textContent='';
     $('interval').value=String(state.watch);
+    $('interval').disabled=!!state.control?.private||state.control?.level===0;
     $('last-check').textContent=state.lastCheck?'Zuletzt geprüft · '+stamp(state.lastCheck):'Noch keine Prüfung abgeschlossen.';
     $('apply').textContent=state.job?'Auftrag stoppen und speichern':'Speichern';
     const option=$('space').selectedOptions[0];

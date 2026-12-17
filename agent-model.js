@@ -1,3 +1,4 @@
+import { PolicyStop } from './agent-control.js';
 import { MODEL, postChat } from './providers.js';
 
 // Only built-in text models served through the existing NVIDIA connection.
@@ -139,12 +140,14 @@ export async function agentCompletion(env,job,messages,active){
     last=new AgentModelError(model,'Das Modell hat kein lesbares Ergebnis geliefert.');
     failed.push(model.id);
     try{
+      await env.reserveAgentCall?.();
       let r=await postChat(env,body,signal);
       if([400,422].includes(r.status)&&(body.chat_template_kwargs||body.reasoning_effort)){
         await r.body?.cancel();
         delete body.chat_template_kwargs;
         delete body.reasoning_effort;
         if(!await active())throw Error('Auftrag beendet');
+        await env.reserveAgentCall?.();
         r=await postChat(env,body,signal);
       }
       if(!r.ok){
@@ -202,7 +205,7 @@ export async function agentCompletion(env,job,messages,active){
         return {result,model:model.name,id:model.id,reason};
       }
     }catch(error){
-      if(error instanceof AgentModelError)throw error;
+      if(error instanceof AgentModelError||error instanceof PolicyStop)throw error;
       if(signal.aborted||['TimeoutError','AbortError'].includes(error.name)){
         last=new AgentModelError(model,'Zeitlimit für die Modellantwort erreicht.');
         last.transient=true;

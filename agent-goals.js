@@ -1,3 +1,4 @@
+import { mode } from './agent-control.js';
 import { nextOccurrence } from './task-clock.js';
 import { articleUrl } from './browser-reader.js';
 import { connected, feeds } from './agent-feeds.js';
@@ -63,12 +64,14 @@ export function pauseGoal(s,reason='paused'){
 
 export function dueTime(s){
   if(s.job)return s.job.due;
-  const times=(s.goals||[]).filter(g=>g.status==='active').map(g=>g.next);
+  if(!mode(s))return null;
+  const times=(mode(s)>=2?s.goals||[]:[]).filter(g=>g.status==='active').map(g=>g.next);
   if(s.watch&&!s.suggestion)times.push(s.nextCheck);
   return times.length?Math.min(...times):null;
 }
 
 export function dueGoal(s,now){
+  if(mode(s)<2)return null;
   const g=(s.goals||[]).filter(g=>g.status==='active'&&g.next<=now).sort((a,b)=>a.next-b.next)[0];
   return g&&(!s.watch||s.suggestion||g.next<=s.nextCheck)?g:null;
 }
