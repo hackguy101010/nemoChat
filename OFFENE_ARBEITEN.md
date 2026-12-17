@@ -1,6 +1,10 @@
 # Offene Praxistests
 
-Stand v30.28 · 17. Dezember 2026
+Stand v30.29 · 17. Dezember 2026
+
+## Suche im Agentenverlauf · v30.29
+
+- [x] Mit zwölf Einträgen in Chromium bei 320 × 570 geprüft. Eine verspätete Antwort wird ignoriert, nach HTTP 503 bleiben die ersten zehn Treffer erhalten. Der nächste Klick ergänzt genau die zwei fehlenden Einträge. Keine Modellanfrage.
 
 ## Zeitvorschläge für Ziele · v30.28
 

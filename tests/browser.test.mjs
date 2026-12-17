@@ -6677,6 +6677,57 @@ test('Agent groups each permission once with a single scroll area and keeps cont
   await visible();
 });
 
+test('Agent history discards stale searches, keeps loaded pages on retry and matches uppercase German text',async t=>{
+  const f=await agentFixture(t);
+  await f.get();
+  for(let i=0;i<12;i++)await f.env.DB.prepare("INSERT INTO agent_entries(space,kind,created,body) VALUES('personal','user',?,?)")
+    .bind(Date.now(),'GRÜẞE '+i+' '+('Test '.repeat(60))).run();
+  const {page}=await openChat(t,true);
+  await page.setViewportSize({width:320,height:570});
+  await f.route(page);
+  const cursors=[],delayed=Promise.withResolvers(),release=Promise.withResolvers();
+  await page.route(base+'/api/agent*',async route=>{
+    const req=route.request(),data=req.method()==='POST'&&req.postDataJSON();
+    if(data?.action==='find'){
+      assert.equal(req.url(),base+'/api/agent');
+      if(data.query==='alt'){
+        delayed.resolve();await release.promise;
+        return route.fulfill({json:{entries:[{seq:100,kind:'user',body:'Veraltet',created:Date.now()}],more:true}});
+      }
+      cursors.push(data.before);
+      if(cursors.length===2)return route.fulfill({status:503,body:'private data'});
+    }
+    return route.fallback();
+  });
+  await page.goto(base+'/agent');
+  await page.click('#memory');await page.click('#archive');
+  await page.fill('#query','alt');await page.press('#query','Enter');await delayed.promise;
+  await page.fill('#query','grüße');await page.click('#find');
+  const hits=page.locator('#found article');
+  await hits.nth(9).waitFor();
+  const read=page.waitForResponse(r=>r.request().method()==='POST'&&r.request().postDataJSON().query==='alt');
+  release.resolve();await (await read).finished();
+  await page.click('#more-results');
+  await page.locator('#search-status').filter({hasText:'503'}).waitFor();
+  assert.equal(await hits.count(),10);
+  assert.doesNotMatch(await page.innerText('#history'),/private data|Veraltet/);
+  await page.click('#more-results');await hits.nth(11).waitFor();
+  assert.deepEqual(cursors,[Number.MAX_SAFE_INTEGER,3,3]);
+  assert.equal(new Set(await hits.allTextContents()).size,12);
+  assert.equal(await page.innerText('#search-status'),'12 Treffer');
+  assert.equal(await page.isHidden('#more-results'),true);
+  assert.equal(await page.locator('#found').evaluate(el=>el.clientHeight>100&&el.scrollHeight>el.clientHeight),true);
+  assert.equal(await page.locator('#history').evaluate(el=>el.scrollWidth<=el.clientWidth&&el.scrollHeight<=el.clientHeight+1),true);
+  await page.fill('#query','');
+  assert.equal(await hits.count(),0);assert.equal(await page.isDisabled('#find'),true);
+  await page.fill('#query','anderer Suchtext');await page.press('#query','Enter');
+  await page.getByText('Keine Treffer in diesem Bereich.').waitFor();
+  await page.click('#history [data-close]');await page.click('#archive');
+  assert.equal(await page.inputValue('#query'),'');
+  assert.equal(await page.textContent('#search-status'),'');
+  assert.equal(f.calls.length,0);
+});
+
 test('Agent workspace in Chromium keeps the chat draft, checks grants, recalls notes and fits mobile',async t=>{
   const fixture=await agentFixture(t,data=>data.planning?{actions:[data.goal==='Stadt finden'?{tool:'search',query:'Dresden'}:{tool:'folder'}]}:
     data.goal.startsWith('Prüfe,')?{suggestion:'Formuliere die Einladung.'}:

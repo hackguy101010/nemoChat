@@ -112,7 +112,7 @@ export async function history(db,id,before=Number.MAX_SAFE_INTEGER){
 // Explicit archive searches stay on D1. Never put search text into the URL.
 export async function findEntries(db,id,query,before){
   const {results}=await db.prepare(`SELECT seq,kind,created,body,model,reason,tools,places,image IS NOT NULL AS hasImage FROM agent_entries LEFT JOIN agent_entry_models USING(seq) LEFT JOIN agent_outputs USING(seq) WHERE space=? AND seq<?
-    AND instr(lower(replace(replace(replace(body,'Ä','ä'),'Ö','ö'),'Ü','ü')),?)>0
+    AND instr(lower(replace(replace(replace(replace(body,'Ä','ä'),'Ö','ö'),'Ü','ü'),'ẞ','ß')),?)>0
     ORDER BY seq DESC LIMIT 11`).bind(id,before,query.toLowerCase()).all();
   return {entries:results.slice(0,10),more:results.length>10};
 }

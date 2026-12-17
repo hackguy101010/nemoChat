@@ -206,6 +206,7 @@
     connected();
     const log=$('scroll'),near=log.scrollHeight-log.scrollTop-log.clientHeight<110;
     const same=state?.id===data.id,last=entries.at(-1)?.seq;
+    if(same&&entries.length&&!data.entries.length&&$('history').open)clearSearch();
     const newGrant=data.job?.pending&&(!same||state.rev!==data.rev||state.job?.key!==data.job.key||state.job?.pending!==data.job.pending);
     if(same&&entries.length&&data.entries.some(e=>e.seq===entries.at(-1)?.seq)){
       entries=[...entries.filter(e=>e.seq<data.entries[0].seq),...data.entries];
@@ -508,30 +509,42 @@
   };
 
   let searchBefore,searchId=0;
+  function clearSearch(){
+    searchId++;
+    $('found').replaceChildren();$('more-results').hidden=true;
+    $('search-status').textContent='';
+    $('find').disabled=!$('query').value.trim();
+  }
   $('archive').onclick=()=>{
+    $('query').value='';clearSearch();
     $('history').showModal();$('query').focus();
   };
   $('history').onclose=()=>{
-    searchId++;$('query').value='';$('found').replaceChildren();$('more-results').hidden=true;
+    if(!$('history').open){$('query').value='';clearSearch()}
   };
   async function find(append){
-    const query=$('query').value.trim(),attempt=++searchId;
+    const query=$('query').value.trim(),id=space;
+    if(!query||$('find').disabled||!state)return;
+    const attempt=++searchId,current=()=>searchId===attempt&&space===id&&$('history').open;
     if(!append){searchBefore=Number.MAX_SAFE_INTEGER;$('found').replaceChildren()}
-    $('more-results').hidden=true;
-    if(!query)return;
+    $('find').disabled=$('more-results').hidden=true;
+    $('search-status').textContent='Suche läuft …';
     try{
-      const data=await request('',{action:'find',query,id:space,rev:state.rev,before:searchBefore});
-      if(searchId!==attempt)return;
-      if(!data.entries.length)$('found').textContent='Keine Treffer in diesem Bereich.';
-      for(const entry of data.entries){
-        $('found').append(article(entry));
-        searchBefore=entry.seq;
-      }
+      const data=await request('',{action:'find',query,id,rev:state.rev,before:searchBefore});
+      if(!current())return;
+      $('found').append(...data.entries.map(article));
+      if(data.entries.length)searchBefore=data.entries.at(-1).seq;
+      const count=$('found').childElementCount;
+      $('search-status').textContent=count?count+' Treffer'+(data.more?' geladen':''):'Keine Treffer in diesem Bereich.';
       $('more-results').hidden=!data.more;
-    }catch(e){if(searchId===attempt)$('found').textContent=e.message}
+    }catch(e){
+      if(!current())return;
+      $('search-status').textContent=e.message;
+      $('more-results').hidden=!append;
+    }finally{if(current())$('find').disabled=false}
   }
-  $('query').oninput=()=>{searchId++;$('more-results').hidden=true};
-  $('query').onkeydown=e=>{if(e.key==='Enter')void find(false)};
+  $('query').oninput=clearSearch;
+  $('query').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)void find(false)};
   $('find').onclick=()=>find(false);
   $('more-results').onclick=()=>find(true);
   function clearPreview(){

@@ -116,6 +116,12 @@ dialog label{font-size:14px;font-weight:600}dialog select,dialog textarea{font-w
 dialog small{display:block}
 dialog h2{margin-bottom:2px}
 dialog .actions{justify-content:flex-end}
+#history[open]{display:flex;flex-direction:column}
+#history>*{flex-shrink:0}
+#search-status:empty,#found:empty{display:none}
+@media(min-height:460px){
+  #history #found:not(:empty){overflow:auto;overscroll-behavior:contain;flex-shrink:1;min-height:110px}
+}
 #move-detail:not(:empty){border-left:3px solid var(--accent);padding:10px 12px;background:var(--tint);border-radius:6px}
 #move-note{font-size:14px;color:var(--muted)}
 #move-time{display:block;width:100%;margin-top:5px;font-size:16px;font-weight:400}
@@ -338,9 +344,10 @@ dialog .actions{justify-content:flex-end}
 </dialog>
 <dialog id="history" aria-labelledby="history-title">
   <div class="between"><h2 id="history-title">Verlauf durchsuchen</h2><button data-close>Schließen</button></div>
-  <div class="row"><input type="text" id="query" class="grow" maxlength="120" placeholder="Wort oder Satz" aria-label="Suchtext"><button id="find" class="primary">Suchen</button></div>
+  <div class="row"><input type="text" id="query" class="grow" maxlength="120" placeholder="Wort oder Satz" aria-label="Suchtext" autocomplete="off" enterkeyhint="search"><button id="find" class="primary" disabled>Suchen</button></div>
   <small>Nur in diesem Agentenverlauf. Die Suche geht an Cloudflare und bleibt vom Modell getrennt.</small>
-  <div id="found" role="status"></div>
+  <small id="search-status" role="status"></small>
+  <div id="found" role="region" aria-label="Suchtreffer" tabindex="0"></div>
   <button id="more-results" hidden>Weitere Treffer</button>
 </dialog>
 <dialog id="local" aria-labelledby="folder-title">

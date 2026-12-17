@@ -70,6 +70,8 @@ Nur der ausgewählte Zugang geht bei der Anmeldung über Cloudflare an die Websi
 
 ## KI-Agent · v29.1
 
+**Suche im Agentenverlauf · v30.29.** Unter „Gedächtnis → Verlauf durchsuchen“ bleibt das Suchfeld auf hohen Bildschirmen beim Scrollen sichtbar. Die Trefferzahl wird separat vorgelesen. Schließen verwirft Suchtext und Treffer.
+
 **Zeitvorschläge für Ziele · v30.28.** „Wöchentlich am Freitag“ wählt Freitag aus. Für „jeden Abend“ ohne Uhrzeit schlägt Nemo 18 Uhr vor. Du kannst die Uhrzeit vor dem Speichern ändern. Eine ungültige Uhrzeit wie „25:90“ lässt das Feld leer.
 
 **Projektwechsel im KI-Agenten · v30.27.** Beim Wechsel bleibt dein Entwurf im jeweiligen Bereich. Eine verspätete Projektliste wechselt nicht von selbst zu „Persönlich“. Ist der Projektbereich tatsächlich nicht mehr verfügbar, meldet Nemo das.
