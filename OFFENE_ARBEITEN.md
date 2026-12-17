@@ -1,6 +1,12 @@
 # Offene Praxistests
 
-Stand v30.36 · 17. Dezember 2026
+Stand v30.37 · 17. Dezember 2026
+
+## Speichern bei langsamer Verbindung · v30.37
+
+- [x] Schnelle Folge von 30 Einstellungsänderungen aus einer älteren Version geprüft. Nur den letzten Stand bereinigen. Ein zweiter Test verwendet zwei Chromium-Tabs.
+
+- [x] Mit verzögerten HTTP-503-Antworten für Notizen, Freigaben, neue Ziele und einmalige Aufträge geprüft. Die Werte blieben erhalten und die vorher bearbeitbaren Felder wurden wieder freigegeben.
 
 ## Lange Texte einfügen · v30.36
 

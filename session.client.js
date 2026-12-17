@@ -62,14 +62,29 @@ const nemoTheme=(()=>{
       if(/"pw"\s*:/.test(raw))discard();
       return;
     }
-    if(!cfg||!Object.hasOwn(cfg,'pw')||!unchanged())return;
+    if(!cfg||!Object.hasOwn(cfg,'pw'))return;
     delete cfg.pw;
-    try{nemoStorage.setItem('nc.cfg',JSON.stringify(cfg))}catch{discard()}
+    try{
+      const clean=JSON.stringify(cfg);
+      if(unchanged())nemoStorage.setItem('nc.cfg',clean);
+    }catch{discard()}
   }
   removeLegacyPassword();
+  // Old clients sometimes save several versions in one interaction. Reading
+  // and rewriting each event can race the following write in another tab.
+  // Group those events and read the latest value once. Don't keep an event
+  // (which may contain a password) or postpone cleanup on every new write.
+  let cleanupTimer;
+  function flushCleanup(){
+    if(cleanupTimer===undefined)return;
+    clearTimeout(cleanupTimer);cleanupTimer=undefined;
+    removeLegacyPassword();
+  }
   addEventListener('storage',event=>{
-    if(event.key===nemoStorageName('nc.cfg')&&event.newValue!==null)removeLegacyPassword();
+    if(event.key===nemoStorageName('nc.cfg')&&event.newValue!==null&&cleanupTimer===undefined)
+      cleanupTimer=setTimeout(flushCleanup,40);
   });
+  addEventListener('pagehide',flushCleanup);
 
   const channel=window.BroadcastChannel?new BroadcastChannel('nemo-session'):null;
   if(channel)channel.onmessage=event=>{

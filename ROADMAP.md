@@ -6,6 +6,8 @@ Stand 17. Dezember 2026 · Diese Übersicht enthält geplante Erweiterungen und 
 
 ### Wartung bestehender Funktionen
 
+- [x] **Ältere Tabs · v30.37.** Schnelle Schreibvorgänge für Einstellungen gemeinsam verarbeiten, damit beim Entfernen eines früheren Passwortfelds die neueren Einstellungen bewahrt werden.
+
 - [x] **Lokale Dateivorschau im Agenten · v30.26.** Beim Wechsel zur nächsten Auswahl entfernt Nemo die vorherige Ordnerliste und Vorschau. Die Vorschau kennzeichnet gekürzten Text und lässt sich mit der Tastatur lesen.
 - [x] **Freigaben bei Speicherfehlern · v30.25.** Sind lokale Einstellungen beim Start nicht lesbar, bleiben automatische Werkzeuge, SSH, Cloud-Browser und Plugins aus. Beim erneuten Lesen behält der Tab seine Schalter. Ein fehlgeschlagener Leseversuch überschreibt keine Einstellungen.
 - [x] **Ziele auf dem Handy bearbeiten · v30.24.** Beim Wechsel der Quelle bleibt die Eingabe je Dienst im geöffneten Dialog erhalten. Stündliche und sechsstündliche Ziele lassen sich auch mit zuvor geleertem Uhrzeitfeld speichern. Nur die ausgewählte Quelle wird übernommen.
@@ -53,7 +55,9 @@ Stand 17. Dezember 2026 · Diese Übersicht enthält geplante Erweiterungen und 
 
 - [x] **v29.2 · Sichtbare Zugangsdaten.** Nemo verdeckt eingeblendete Passwörter und SSH-Codes nach 30 Sekunden und beim Wechsel in einen anderen Tab. Nach einem Anmeldefehler ist das Eingabefeld wieder verdeckt. Sperrt sich der Passwortmanager, schließt sich auch eine offene Löschbestätigung.
 
-### Eigenständiger KI-Agent · v30.36
+### Eigenständiger KI-Agent · v30.37
+
+- [x] **Speichern bei langsamer Verbindung · v30.37.** Freigaben, Gedächtnis und Zieleditor zeigen den laufenden Speichervorgang an. Bereits übermittelte Eingaben lassen sich bis zur Antwort nicht mehr versehentlich überschreiben.
 
 - [x] **Lange Texte einfügen · v30.36.** Zu große Textblöcke werden im Agenten nicht mehr unbemerkt am Zeichenlimit abgeschnitten. Der Hinweis berücksichtigt die Auswahl und enthält keine Ausschnitte der Zwischenablage.
 

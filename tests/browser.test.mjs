@@ -6572,6 +6572,52 @@ test('Agent prevents silent clipping of long code, notes, goals and source addre
   assert.equal(f.calls.length,0);
 });
 
+test('Agent protects submitted fields during a slow save and unlocks only editable controls after an error',async t=>{
+  const f=await agentFixture(t);
+  const {page}=await openChat(t,true);await f.route(page);
+  let submitted,resume;
+  await page.route(base+'/api/agent*',async route=>{
+    const req=route.request(),action=req.method()==='POST'&&req.postDataJSON().action;
+    if(['memory','settings','goalCreate','send'].includes(action)){
+      submitted.resolve();
+      await resume.promise;
+      return route.fulfill({status:503,body:'Unavailable'});
+    }
+    return route.fallback();
+  });
+  await page.goto(base+'/agent');
+  await page.waitForSelector('#intro');
+  const save=async(dialog,submit,fields)=>{
+    submitted=Promise.withResolvers();resume=Promise.withResolvers();
+    const label=await page.textContent(submit);
+    await page.click(submit);await submitted.promise;
+    await page.waitForSelector(dialog+'[aria-busy=true]');
+    assert.match(await page.textContent(submit),/Wird/);
+    for(const field of fields)assert.ok(await page.isDisabled(field),field);
+    assert.ok(await page.locator(dialog+' [data-close]').first().isEnabled());
+    resume.resolve();
+    await page.locator(dialog+' .error').filter({hasText:'503'}).waitFor();
+    assert.equal(await page.getAttribute(dialog,'aria-busy'),null);
+    assert.equal(await page.textContent(submit),label);
+    for(const field of fields)assert.ok(await page.isEnabled(field),field);
+  };
+  await page.click('#memory');await page.fill('#notes','Erhalten');
+  await save('#notebook','#save-memory',['#notes','#pinned','#remember','#archive']);
+  assert.equal(await page.inputValue('#notes'),'Erhalten');
+  await page.keyboard.press('Escape');
+  await page.click('#settings');
+  await save('#options','#apply',['#interval','#right-search','#clear','#end']);
+  await page.keyboard.press('Escape');
+  await page.fill('#text','Mein Ziel');await page.click('#as-goal');
+  await page.click('#add-source');await page.fill('#source-list input','Leipzig');
+  const fields=['#goal-text','#cadence','#source-list input','#source-list select','#add-source'];
+  await save('#editor','#save-goal',fields);
+  await save('#editor','#send-once',fields);
+  assert.equal(await page.inputValue('#source-list input'),'Leipzig');
+  assert.equal((await f.get()).goals.length,0);
+  assert.equal(f.calls.length,0);
+});
+
 test('Agent keeps permission edits, notes and edited goals after transport errors without replaying submissions',async t=>{
   const f=await agentFixture(t);
   const {page}=await openChat(t,true);await f.route(page);
@@ -9420,28 +9466,53 @@ test('Session reloads on an account change during the one retry, never on a serv
 
 test('Session legacy cleanup leaves valid preferences alone on a failed read or concurrent update',async t=>{
   const {page}=await openChat(t);
-  const values=await page.evaluate(()=>{
+  const values=await page.evaluate(async()=>{
     const key='nc.cfg',raw=JSON.stringify({theme:'dark',think:'high'}),proto=Storage.prototype;
     const {getItem,setItem}=proto;
-    const trigger=()=>window.dispatchEvent(new StorageEvent('storage',{key,newValue:'{}'}));
+    const trigger=async()=>{
+      window.dispatchEvent(new StorageEvent('storage',{key,newValue:'{}'}));
+      await new Promise(resolve=>setTimeout(resolve,80));
+    };
     try{
       localStorage.setItem(key,raw);
       proto.getItem=function(k){
         if(k===key){proto.getItem=getItem;throw new DOMException('unavailable','SecurityError')}
         return getItem.call(this,k);
       };
-      trigger();
+      await trigger();
       const first=getItem.call(localStorage,key);
       setItem.call(localStorage,key,JSON.stringify({pw:'old',theme:'light'}));
       proto.setItem=function(k,v){
         if(k===key){setItem.call(this,k,raw);throw new DOMException('full','QuotaExceededError')}
         return setItem.call(this,k,v);
       };
-      trigger();
+      await trigger();
       return [first,getItem.call(localStorage,key)];
     }finally{proto.getItem=getItem;proto.setItem=setItem}
   });
   for(const value of values)assert.deepEqual(JSON.parse(value),{theme:'dark',think:'high'});
+});
+
+test('Session batches legacy settings writes without restoring older preferences or retaining the password',async t=>{
+  const {page}=await openChat(t);
+  const result=await page.evaluate(async()=>{
+    const key='nc.cfg',proto=Storage.prototype,write=proto.setItem;
+    let cleanWrites=0;
+    try{
+      proto.setItem=function(name,value){
+        if(name===key)cleanWrites++;
+        return write.call(this,name,value);
+      };
+      for(let i=0;i<30;i++){
+        const newValue=JSON.stringify({pw:'alt',theme:i===29?'dark':'light',i});
+        write.call(localStorage,key,newValue);
+        window.dispatchEvent(new StorageEvent('storage',{key,newValue}));
+      }
+      await new Promise(resolve=>setTimeout(resolve,80));
+      return {cleanWrites,cfg:JSON.parse(localStorage.getItem(key))};
+    }finally{proto.setItem=write}
+  });
+  assert.deepEqual(result,{cleanWrites:1,cfg:{theme:'dark',i:29}});
 });
 
 test('Tab settings keep disabled tools and unrelated preferences if a read fails during refresh or save',async t=>{

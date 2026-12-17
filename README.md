@@ -70,6 +70,10 @@ Nur der ausgewählte Zugang geht bei der Anmeldung über Cloudflare an die Websi
 
 ## KI-Agent · v29.1
 
+**Speichern bei langsamer Verbindung · v30.37.** Während Nemo speichert oder ein Ziel einmalig sendet, bleiben die Felder im Dialog gesperrt. Schließen bleibt möglich. Bei einem Fehler kannst du im offenen Dialog weiterarbeiten.
+
+Wenn ein älterer Tab die Einstellungen mehrfach direkt hintereinander speichert, entfernt Nemo ein veraltetes Passwortfeld gesammelt aus dem zuletzt gespeicherten Stand.
+
 **Lange Texte einfügen · v30.36.** Wenn eingefügter Text den verfügbaren Platz überschreitet, bleibt die Eingabe unverändert. Nemo zeigt an, wie viele Zeichen du noch einfügen kannst. Das gilt auch für Arbeitsnotizen und Quellen bei Zielen.
 
 **Stopp und Vorschläge bei parallelen Änderungen · v30.35.** Wenn ein zweiter Tab den Auftrag oder Vorschlag ersetzt, wirken die bisherigen Schaltflächen nur auf den zuvor angezeigten Stand.

@@ -388,6 +388,26 @@
       activeInput=null;writing=false;enable();void refresh();
     }
   }
+  function lockEditor(form,action){
+    if(!['options','notebook','editor'].includes(form))return;
+    const dialog=$(form);
+    // Saving closes the dialog on success. Never let edits made after
+    // submission appear to have been saved along with the submitted values.
+    const fields=[...dialog.querySelectorAll('input:enabled,textarea:enabled,select:enabled,button:enabled:not([data-close])')];
+    const submit=$({settings:'apply',end:'end',memory:'save-memory',goalCreate:'save-goal',send:'send-once'}[action]);
+    const label=submit.textContent;
+    const cancel=[...dialog.querySelectorAll('[data-close]')].find(button=>button.textContent==='Abbrechen');
+    for(const field of fields)field.disabled=true;
+    dialog.setAttribute('aria-busy','true');
+    submit.textContent=action==='send'?'Wird gesendet …':action==='end'?'Wird beendet …':'Wird gespeichert …';
+    if(cancel)cancel.textContent='Schließen';
+    return ()=>{
+      for(const field of fields)field.disabled=false;
+      dialog.removeAttribute('aria-busy');
+      submit.textContent=label;
+      if(cancel)cancel.textContent='Abbrechen';
+    };
+  }
   async function mutate(action,extra={},rev=state?.rev){
     if(writing||!state)return false;
     const form=action==='send'&&$('editor').open?'editor':{
@@ -396,6 +416,7 @@
     }[action];
     const feedback=form&&$(form).querySelector('.error');
     if(feedback)feedback.textContent='';
+    const unlock=lockEditor(form,action);
     writing=true;invalidateRead();enable();report();
     let data;
     try{
@@ -415,7 +436,7 @@
           'Der Stand hat sich geändert. Kopiere bei Bedarf deinen Entwurf und öffne den Dialog erneut.':e.message;
         feedback.scrollIntoView({block:'nearest'});
       }else report(e);
-    }finally{writing=false;enable()}
+    }finally{unlock?.();writing=false;enable()}
     if(data){void kick(data);post('seen')}
     else void refresh();
     return !!data;

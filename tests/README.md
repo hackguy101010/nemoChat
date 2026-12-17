@@ -1,5 +1,15 @@
 # Nemo Chat lokal testen
 
+## KI-Agent und Kontentrennung · v30.28 bis v30.37
+
+Mit `node --test --test-name-pattern='Agent |Session |Chat removes obsolete' tests/browser.test.mjs` prüfst du den Agenten und die Sitzung mit lokalen Testdaten. Die vollständige Testsuite läuft mit `npm test`.
+
+- Zwei Tabs simulieren unter anderem verspätete Freigaben, geänderte Vorschläge und eine fremde Antwort im Sprachmodus. Google-Anmeldungen und Sprachdienste sind simuliert.
+- Die Tests für den früheren Assistenten prüfen die exakten lokalen Schlüssel, getrennte Konten, alte Tabs, einen blockierten Löschversuch und normale Chatantworten mit der Rolle `assistant`.
+- Für die Bedienung werden unter anderem längere Entwürfe auf kleinen Bildschirmen, Zeitangaben, Kartendistanzen, die Suche im Verlauf, zu lange Texte und verzögerte Speichervorgänge geprüft. Während eines simulierten Fehlers bleiben die Eingaben im offenen Dialog erhalten.
+
+Für einen zusätzlichen Gerätetest mit einem Testkonto kannst du eine Notiz bei langsamer Verbindung speichern. Achte auf den Speicherhinweis und prüfe nach einem Verbindungsfehler, ob der Text im offenen Dialog weiter bearbeitbar ist.
+
 ## Projektwechsel im KI-Agenten · v30.27
 
 Mit `node --test --test-name-pattern='Agent switches projects immediately|Agent ignores a delayed project list|Agent keeps the selected project' tests/browser.test.mjs` prüfst du eine langsame Statusabfrage, verspätete Projektlisten und den Wechsel nach einer bestätigten Archivierung. Die Tests verwenden getrennte Entwürfe im persönlichen Bereich und im Projekt.

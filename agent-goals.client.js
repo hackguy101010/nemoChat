@@ -143,7 +143,7 @@
     return {cadence,day:Math.max(day,0),time};
   }
   function editGoal(){
-    if(!state||state.job)return;
+    if(writing||!state||state.job)return;
     dialogRev=state.rev;
     const text=$('text').value;
     $('goal-text').value=text;
