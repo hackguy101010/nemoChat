@@ -1,6 +1,10 @@
 # Offene Praxistests
 
-Stand v30.23 · 17. Dezember 2026
+Stand v30.24 · 17. Dezember 2026
+
+## Ziele auf dem Handy bearbeiten · v30.24
+
+Einen Wochenplan mit leerem Zeitfeld auf „Alle 6 Stunden“ umstellen. Zwischen Wetter und Websuche wechseln und kontrollieren, dass die Eingaben getrennt bleiben. Einen neuen Dialog auf leere Eingabefelder prüfen.
 
 ## Gestückelte Werkzeugaufrufe im Chat · v30.23
 

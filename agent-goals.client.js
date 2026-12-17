@@ -86,9 +86,13 @@
     const first=Array.from(sel.options).find(o=>!used.includes(o.value));
     if(!first){$('editor-error').textContent='Keine weitere Quelle freigegeben.';return}
     sel.value=first.value;
+    // Drafts belong to this row and this service. Only the displayed target is submitted.
+    const targets=new Map();
+    let previous;
     sel.onchange=()=>{
-      const k=sel.value;
-      target.hidden=!needTarget[k];target.placeholder=needTarget[k]||'';target.value='';
+      if(previous&&needTarget[previous])targets.set(previous,target.value);
+      const k=previous=sel.value;
+      target.hidden=!needTarget[k];target.placeholder=needTarget[k]||'';target.value=targets.get(k)||'';
       target.setAttribute('aria-label',needTarget[k]||'Ziel');
       target.maxLength=k==='browser'?2400:['weather','traffic'].includes(k)?100:400;
       hint.textContent=(k==='projectChats'?'Bei jedem Lauf den zuletzt synchronisierten Chat dieses Projekts als Auszug lesen.':details[k])+' · '+({ask:'Nachfragen',agent:'Für Agenten',always:'Immer'})[state.permissions[k]];
@@ -106,8 +110,10 @@
       brief:'Du erhältst zu jedem Termin einen neuen Bericht.'
     }[$('goal-mode').value];
   };
+  const intervalGoal=()=>['hourly','six'].includes($('cadence').value);
   $('cadence').onchange=()=>{
-    $('time-label').hidden=['hourly','six'].includes($('cadence').value);
+    $('editor-error').textContent='';
+    $('time-label').hidden=intervalGoal();
     $('weekday-label').hidden=$('cadence').value!=='weekly';
     $('zone').textContent='Zeitzone · '+zone;
   };
@@ -132,27 +138,38 @@
     $('source-list').replaceChildren();$('source-help').hidden=false;$('editor-error').textContent='';$('add-source').disabled=false;
     $('cadence').onchange();$('goal-mode').onchange();$('editor').showModal();
   }
+  $('editor').onclose=()=>{
+    if($('editor').open)return;
+    $('source-list').replaceChildren();$('goal-text').value='';
+  };
   $('make-goal').onclick=$('as-goal').onclick=$('new-goal').onclick=editGoal;
   $('send-once').onclick=async()=>{
     const text=$('goal-text').value.trim();
-    if(!text)return;
+    if(!text){$('editor-error').textContent='Gib zuerst eine Nachricht ein.';$('goal-text').focus();return}
     if(await mutate('send',{text,tool:'auto'},dialogRev)){
       if($('text').value.trim()===text){$('text').value='';$('text').oninput()}
       $('editor').close();$('routine').close();
     }
   };
   $('save-goal').onclick=async()=>{
-    const sources=Array.from($('source-list').children,group=>({key:group.querySelector('select').value,target:group.querySelector('input').value.trim()}));
+    const groups=Array.from($('source-list').children);
+    const sources=groups.map(group=>({key:group.querySelector('select').value,target:group.querySelector('input').value.trim()}));
     const goal={text:$('goal-text').value.trim(),mode:$('goal-mode').value,cadence:$('cadence').value,
-      time:$('goal-time').value,day:$('weekday').selectedIndex,zone,now:$('immediate').checked,sources};
-    let problem='';
-    if(!goal.text||goal.text.length>3000)problem='Das Ziel braucht 1 bis 3.000 Zeichen.';
-    else if(!goal.time)problem='Gib die Uhrzeit an.';
-    else if(goal.mode==='alert'&&!sources.length)problem='Füge eine Quelle für die Beobachtung hinzu.';
-    else if(new Set(sources.map(v=>v.key)).size<sources.length)problem='Jede Quelle lässt sich einmal pro Ziel wählen.';
-    else if(sources.some(v=>needTarget[v.key]&&!v.target))problem='Gib das Ziel für jede Quelle ein.';
-    $('editor-error').textContent=problem;
-    if(problem)return;
+      time:intervalGoal()?'08:00':$('goal-time').value,day:$('weekday').selectedIndex,zone,now:$('immediate').checked,sources};
+    const problem=(field,message)=>{
+      $('editor-error').textContent=message;
+      field.focus();
+    };
+    if(!goal.text||goal.text.length>3000)return problem($('goal-text'),'Das Ziel braucht 1 bis 3.000 Zeichen.');
+    if(!goal.time)return problem($('goal-time'),'Gib die Uhrzeit an.');
+    if(goal.mode==='alert'&&!sources.length)return problem($('add-source'),'Füge eine Quelle für die Beobachtung hinzu.');
+    const seen=new Set();
+    for(const [index,{key,target}] of sources.entries()){
+      if(seen.has(key))return problem(groups[index].querySelector('select'),'Jede Quelle lässt sich einmal pro Ziel wählen.');
+      if(needTarget[key]&&!target)return problem(groups[index].querySelector('input'),'Gib das Ziel für '+labels[key]+' ein.');
+      seen.add(key);
+    }
+    $('editor-error').textContent='';
     if(await mutate('goalCreate',{goal},dialogRev)){
       if($('text').value.trim()===goal.text){$('text').value='';$('text').oninput()}
       $('editor').close();$('routine').close();

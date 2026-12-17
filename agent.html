@@ -147,6 +147,15 @@ dialog .actions{justify-content:flex-end}
 @media(max-width:530px){#schedule>label:first-child{flex-basis:100%}}
 #source-list .row{flex-wrap:nowrap}
 #source-list input{font-size:14px}
+#source-list>.stack{background:var(--bg);border-radius:12px;padding:12px}
+#source-list small,#once-note{color:var(--muted)}
+@media(max-width:530px){
+  #editor input,#editor select,#editor textarea{font-size:16px}
+  #source-list .row{flex-wrap:wrap}
+  #source-list select{flex-basis:100%}
+  #source-list .row button{margin-left:auto}
+  #editor .actions button{flex:1 1 100%;min-height:44px}
+}
 #goals-note{max-width:38ch;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
 #presence{display:flex;align-items:center;gap:6px;color:var(--accent);font-size:13px}
 #presence button{padding:4px 8px;min-height:32px}
@@ -267,7 +276,8 @@ dialog .actions{justify-content:flex-end}
   <div id="source-list"></div>
   <small>Nur die gewählten Quellen werden neu abgerufen. Suchbegriffe gehen bei jedem Lauf an den jeweiligen Dienst. Der Bereichsverlauf und Ergebnisse gehen an NVIDIA. Freigaben gelten wie im Agentenchat. Wiederholungen können Kontingent verbrauchen.</small>
   <div id="editor-error" class="error" role="alert"></div>
-  <div class="actions"><button id="send-once">Nur einmal im Chat</button><button id="save-goal" class="primary">Ziel einrichten</button></div>
+  <small id="once-note">„Nur einmal im Chat“ sendet nur den Aufgabentext. Der Agent wählt Werkzeuge nach den geltenden Freigaben. Der Zeitplan und die Quellen oben gelten nur für das Ziel.</small>
+  <div class="actions"><button id="send-once" aria-describedby="once-note">Nur einmal im Chat</button><button id="save-goal" class="primary">Ziel einrichten</button></div>
 </dialog>
 <dialog id="apps" aria-labelledby="apps-title">
   <div class="between"><h2 id="apps-title">Apps im Hintergrund</h2><button data-close>Schließen</button></div>

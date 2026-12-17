@@ -8940,3 +8940,48 @@ test('Durable tools assemble one legacy streaming call, reject mixed fragments a
     assert.equal(rounds,expected+1);
   }
 });
+
+test('Agent routine editor keeps separate source drafts and never requires a hidden clock',async t=>{
+  const f=await agentFixture(t);
+  const {page}=await openChat(t,true);await f.route(page);
+  await page.setViewportSize({width:320,height:568});
+  await page.tap('#menu');await page.tap('#agent-open');
+  const frame=page.frameLocator('#agent-frame'),el=id=>frame.locator('#'+id);
+  await el('intro').waitFor();
+  await el('text').fill('Prüfe die Veranstaltung jeden Freitag um 10 Uhr.');
+  await el('send').click();
+  await el('editor').waitFor();
+  assert.equal(await el('goal-time').inputValue(),'10:00');
+  await el('goal-time').fill('');
+  await el('save-goal').click();
+  assert.match(await el('editor-error').innerText(),/Uhrzeit/);
+  assert.equal((await f.get()).goals.length,0);
+  await el('cadence').selectOption('hourly');
+  assert.ok(await el('goal-time').isHidden());
+  assert.equal(await el('editor-error').innerText(),'');
+  await el('add-source').click();
+  const select=frame.locator('#source-list select'),input=frame.locator('#source-list input');
+  await el('save-goal').click();
+  assert.ok(await input.evaluate(e=>document.activeElement===e));
+  assert.ok(await el('editor').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+  await input.fill('Veranstaltung');
+  await select.selectOption('weather');
+  assert.equal(await input.inputValue(),'');
+  await input.fill('Berlin');
+  await select.selectOption('search');
+  assert.equal(await input.inputValue(),'Veranstaltung');
+  await select.selectOption('weather');
+  assert.equal(await input.inputValue(),'Berlin');
+  await el('save-goal').click();
+  await el('editor').waitFor({state:'hidden'});
+  const row=await f.get();
+  assert.equal(row.goals[0].cadence,'hourly');
+  assert.deepEqual(row.goals[0].sources,[{key:'weather',target:'Berlin'}]);
+  assert.equal(row.job,null);
+  assert.equal(f.calls.length,0);
+  assert.deepEqual(f.queries,[]);
+  await el('as-goal').click();await el('add-source').click();
+  assert.equal(await input.inputValue(),'');
+  await select.selectOption('weather');
+  assert.equal(await input.inputValue(),'');
+});

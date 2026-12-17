@@ -6,6 +6,7 @@ Stand 17. Dezember 2026 · Diese Übersicht enthält geplante Erweiterungen und 
 
 ### Wartung bestehender Funktionen
 
+- [x] **Ziele auf dem Handy bearbeiten · v30.24.** Beim Wechsel der Quelle bleibt die Eingabe je Dienst im geöffneten Dialog erhalten. Stündliche und sechsstündliche Ziele lassen sich auch mit zuvor geleertem Uhrzeitfeld speichern. Nur die ausgewählte Quelle wird übernommen.
 - [x] **Gestückelte Werkzeugaufrufe im Chat · v30.23.** Der normale Chat und die Hintergrundverarbeitung setzen gestückelte Aufrufe einheitlich zusammen. Fehlt der Abschluss oder wechseln Kennungen innerhalb eines Aufrufs, wird die betroffene Gruppe verworfen.
 - [x] **Ausgeschlossene Dienste im Agenten · v30.22.** Bei automatischer Werkzeugwahl berücksichtigt der Agent ausdrückliche Einschränkungen wie „Wetter ohne Verkehr und ohne Websuche“ auch bei einer Dauerfreigabe. Die Einstellung selbst bleibt erhalten.
 - [x] **Chatkopf und Modellhinweise · v30.21.** Auf schmalen Handys steht im Projektchat mehr Platz für Titel, Projekt und Modell zur Verfügung. Der leere Chat zeigt den Hinweis zum Denkaufwand nur bei sichtbarer Auswahl.

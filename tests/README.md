@@ -1,5 +1,9 @@
 # Nemo Chat lokal testen
 
+## Ziele auf dem Handy bearbeiten · v30.24
+
+`Agent routine editor` prüft bei 320 Pixeln Breite Fehlermeldung und Fokus, ausgeblendete Uhrzeit, getrennte Eingaben, gespeicherte Quelle und einen neuen leeren Dialog.
+
 ## Gestückelte Werkzeugaufrufe im Chat · v30.23
 
 `Chat tool fragments` und `Durable tools assemble` prüfen vollständige und unterbrochene Datenpakete, Lücken, wechselnde Kennungen, nicht angebotene Werkzeuge und gemischte Formate. Die Testdienste zählen die tatsächlichen Ausführungen.
