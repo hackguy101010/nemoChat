@@ -4320,17 +4320,17 @@ async function attachFiles(files,fromClipboard=false){
           }
           destination.push({name,type:kind,...(image||{visionError:true,text:'[Bilddatei ohne Modellvorschau: '+name+'. Kein Bildinhalt verfügbar. Bitte um PNG oder JPEG.]'}),fileId:crypto.randomUUID(),localFile:f});
         }else{
-          let value;
+          let value,cut=false;
           if(kind==='application/pdf'){
             try{value=await pdfText(await f.arrayBuffer())}catch{}
             if(!value?.trim())value='[PDF-Anhang ohne auslesbaren Text: '+name+']';
           }else if(/^(audio|video)\//.test(kind)||officeMimes.has(kind)||BIN.test(name)){
             value='[Binärdatei, '+Math.ceil(f.size/1024)+' KB: nur für Python-Code lesbar]';
           }else{
-            value=(await f.text()).trim();
+            ({text:value,cut}=await NemoTools.attachmentExcerpt(f,CAP));
             if(!value){await showNotice('Datei anhängen',name+': Kein Text gefunden.');continue;}
           }
-          destination.push({name,type:kind,text:value.slice(0,CAP),cut:value.length>CAP,fileId:crypto.randomUUID(),localFile:f});
+          destination.push({name,type:kind,text:NemoTools.textPrefix(value,CAP),cut:cut||value.length>CAP,fileId:crypto.randomUUID(),localFile:f});
         }
         chips();
       }catch(error){await showNotice('Datei anhängen',f.name+': '+error.message)}

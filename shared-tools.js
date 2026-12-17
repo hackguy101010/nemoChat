@@ -17,6 +17,29 @@ export function visibleAnswer(value){
   return open?'':value.slice(start);
 }
 
+// Keep the existing UTF-16 budget without splitting an emoji at its boundary.
+export function textPrefix(text,limit){
+  return text.slice(0,limit).replace(/[\uD800-\uDBFF]$/,'');
+}
+
+// Match file.text().trim() while keeping only the excerpt and one decoded
+// chunk. Trailing whitespace by itself does not make an attachment truncated.
+export async function attachmentExcerpt(file,limit){
+  const chunkSize=65536,decoder=new TextDecoder();
+  let text='';
+  for(let offset=0;offset<file.size;offset+=chunkSize){
+    const end=Math.min(offset+chunkSize,file.size);
+    const bytes=await file.slice(offset,end).arrayBuffer();
+    let chunk=decoder.decode(bytes,{stream:end<file.size});
+    if(!text)chunk=chunk.trimStart();
+    const remaining=limit-text.length;
+    text+=chunk.slice(0,remaining);
+    if(chunk.length>remaining&&/\S/.test(chunk.slice(remaining)))
+      return {text:textPrefix(text,limit),cut:true};
+  }
+  return {text:text.trimEnd(),cut:false};
+}
+
 // One implementation for the page and the Worker. Keep all dependencies
 // explicit because the page embeds this function without a module loader.
 export function createChatTools({nemoFetch,ph,loadCap,cleanProductText,productProblem,okImg,enabled}){

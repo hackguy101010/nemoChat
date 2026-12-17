@@ -445,7 +445,7 @@ const memory=(()=>{
           let text='';
           if(textualFile(f.name,f.type)&&f.blob instanceof Blob)text=await f.blob.slice(0,24000).text();
           else if(textualFile(f.name,f.type)||f.type==='application/pdf')text=f.text||'';
-          extracts.push(text?{name:f.name,excerpt:text.slice(0,6000)}:{name:f.name,info:'Kein Text verfügbar. Zum Auswerten erneut anhängen.'});
+          extracts.push(text?{name:f.name,excerpt:NemoTools.textPrefix(text,6000)}:{name:f.name,info:'Kein Text verfügbar. Zum Auswerten erneut anhängen.'});
         }
         if(extracts.length){result.files=extracts;info.push('Dateien · '+extracts.map(f=>f.name).join(', '))}
         else if(askNames){
