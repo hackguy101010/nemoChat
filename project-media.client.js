@@ -274,8 +274,13 @@ function chatProjectFiles(project,allChats=false,chat=null){
   return entries;
 }
 const galleryURLs=new Set(),projectUploads=new Set();
-let galleryGeneration=0;
-function releaseGallery(){galleryGeneration++;for(const url of galleryURLs)URL.revokeObjectURL(url);galleryURLs.clear()}
+let galleryGeneration=0,galleryPreview=null;
+function releaseGallery(){
+  galleryGeneration++;
+  galleryPreview?.abort();galleryPreview=null;
+  for(const url of galleryURLs)URL.revokeObjectURL(url);
+  galleryURLs.clear();
+}
 function galleryRow(entry,project){
   const row=document.createElement('li'),button=document.createElement('button'),label=document.createElement('strong'),source=document.createElement('small');
   row.className='gallery-row';button.type='button';button.className='gallery-open';label.textContent=entry.name;
@@ -288,27 +293,38 @@ function galleryRow(entry,project){
   const dialog=project?projectDialog:$('#chat-library'),chatId=curId;
   const current=()=>dialog.open&&(project?projectEdit?.id===project:curId===chatId);
   button.onclick=async()=>{
-    button.disabled=true;const generation=galleryGeneration;
+    galleryPreview?.abort();
+    const request=galleryPreview=new AbortController();
+    button.disabled=true;
     try{
-      const blob=entry.remote?await projectFileRequest(project,{id:entry.remote}):entry.blob;
-      if(generation!==galleryGeneration||!current())return;
+      const blob=entry.remote?await projectFileRequest(project,{id:entry.remote,signal:request.signal}):entry.blob;
+      if(request.signal.aborted||!current())return;
       dialog.close();showPreview({...entry,blob,projectFile:entry.remote?{project,id:entry.remote}:null},$('#menu'));
-      preview.returnToProject=()=>{
+      preview.returnToProject=async()=>{
         if(document.querySelector('dialog[open]'))return;
         if(!project){
           if(curId===chatId)openChatLibrary();
         }else if(projectEdit?.id===project&&projectById(project)){
-          projectDialog.showModal();showProjectLibrary(projectEdit);
+          projectDialog.showModal();
+          const focus=document.activeElement,loading=showProjectLibrary(projectEdit);
+          if(entry.remote){
+            const generation=galleryGeneration;
+            await loading;
+            if(generation!==galleryGeneration||!current()||document.activeElement!==focus)return;
+          }
         }
         if(dialog.open){
           const buttons=dialog.querySelectorAll('.gallery-open');
-          (Array.from(buttons).find(b=>b.textContent===button.textContent)||dialog.querySelector('button'))?.focus();
+          const target=Array.from(buttons).find(b=>entry.remote?
+            b.dataset.projectFile===entry.remote:b.textContent===button.textContent);
+          (target||dialog.querySelector('button'))?.focus();
         }
       };
-    }catch(error){if(current())$(project?'#library-status':'#chat-library-error').textContent=error.message}
-    finally{button.disabled=false}
+    }catch(error){if(!request.signal.aborted&&current())$(project?'#library-status':'#chat-library-error').textContent=error.message}
+    finally{button.disabled=false;if(galleryPreview===request)galleryPreview=null}
   };
   if(entry.remote){
+    button.dataset.projectFile=entry.remote;
     const remove=document.createElement('button');remove.type='button';remove.textContent='Entfernen';remove.setAttribute('aria-label',entry.name+' aus den Projektdateien entfernen');row.append(remove);
     remove.onclick=async()=>{
       if(!await confirmRemoval('Projektdatei entfernen?','„'+entry.name+'“ aus den gemeinsamen Projektdateien entfernen?','Entfernen')||!current())return;
@@ -401,7 +417,7 @@ function showProjectLibrary(p){
   showProjectPlans(p?.id);
   releaseGallery();$('#project-library').hidden=!p;$('#library-upload-status').textContent='';
   $('#project-upload').disabled=!!p&&projectUploads.has(p.id);
-  if(p)loadProjectLibrary(p.id);
+  if(p)return loadProjectLibrary(p.id);
 }
 function setupProjectLibrary(){
   const input=$('#project-file-input'),upload=$('#project-upload');upload.onclick=()=>input.click();

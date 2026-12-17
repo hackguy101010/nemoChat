@@ -57,3 +57,40 @@ test('Switching chats in one project cancels a preview even after returning',asy
   assert.deepEqual(await page.evaluate(()=>previews),[]);
   assert.equal(await page.innerText('#chat-project-status'),'');
 });
+
+test('Project library opens the latest selection and returns focus by file ID after reload',async t=>{
+  const page=await openStrip(t);
+  await page.evaluate(()=>{
+    document.body.insertAdjacentHTML('beforeend','<dialog id="project"><button id="project-upload">Upload</button>'+
+      '<section id="project-library"><p id="library-upload-status"></p><p id="library-status"></p>'+
+      '<span id="project-own-count"></span><span id="project-ai-count"></span>'+
+      '<ul id="project-chat-files"></ul><ul id="project-ai-files"></ul><ul id="shared-files"></ul></section></dialog>');
+    window.projectDialog=$('#project');
+    window.projectEdit={id:'test'};
+    window.projectById=()=>projectEdit;
+    window.chats=[];
+    window.okImg=()=>false;
+    window.nemoMember=true;
+    window.showPreview=file=>{
+      window.preview={};previews.push(file.projectFile.id);
+    };
+    const request=nemoFetch;
+    window.nemoFetch=async (url,options)=>{
+      if(url.includes('id='))return request(url,options);
+      return Response.json({files:['A','B'].map(id=>({id,name:'Plan.txt',type:'text/plain',size:10}))});
+    };
+    projectDialog.showModal();
+    showProjectLibrary(projectEdit);
+  });
+  const rows=page.locator('#shared-files .gallery-open');
+  await rows.first().click();await rows.last().click();
+  await page.evaluate(()=>pending[0].resolve(new Response('alt')));
+  await page.waitForSelector('#shared-files .gallery-open:enabled',{state:'attached'});
+  assert.deepEqual(await page.evaluate(()=>previews),[]);
+  await page.evaluate(()=>pending[1].resolve(new Response('neu')));
+  await page.waitForFunction(()=>previews.length===1);
+  assert.deepEqual(await page.evaluate(()=>previews),['B']);
+  await page.evaluate(()=>preview.returnToProject());
+  await page.waitForSelector('#shared-files .gallery-open:focus',{timeout:2500});
+  assert.ok(await rows.last().evaluate(el=>el===document.activeElement));
+});
