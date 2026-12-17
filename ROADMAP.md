@@ -4,6 +4,33 @@
 
 Stand 17. Dezember 2026 · Diese Übersicht enthält geplante Erweiterungen und bereits umgesetzte Punkte. Reihenfolge und Versionsnummern sind offen. Die [offenen Praxistests](OFFENE_ARBEITEN.md) bleiben separat erfasst.
 
+### Ausbau des persönlichen KI-Agenten
+
+Stand 17. Dezember 2026. Grundlage sind die bestehenden getrennten Agentenbereiche, Ziele, Werkzeuge, Freigaben und Hintergrundläufe. Die folgenden Punkte beschreiben den Ausbau. Jede Freigabe bleibt auf ihren Bereich begrenzt.
+
+- [ ] **Übersicht.** Status, laufende und abgeschlossene Aufgaben, offene Fragen und Freigaben, letzte Aktivität, nächste Ausführung und Verbrauch je Bereich anzeigen. Auf Handy und Desktop direkt zu den passenden Aktionen führen.
+- [ ] **Autonomie.** Fünf Stufen anbieten. 0 reagiert nur manuell, 1 schlägt Arbeit vor, 2 bereitet Entwürfe vor, 3 führt vereinbarte Ziele aus und 4 stößt innerhalb festgelegter Zuständigkeiten selbstständig Folgeschritte an. Bestehende Einstellungen bei der Migration erhalten. Eine höhere Stufe erteilt keine Werkzeugrechte.
+- [ ] **Langzeitgedächtnis.** Persönliches, Projekte, Entscheidungen mit Begründung, Erfahrungen, Aufgaben, Beziehungen, Verlauf und Regeln getrennt pflegen. Quellen und Zeitbezug anzeigen. Ähnliche Begriffe finden, Widersprüche und veraltete Angaben zur Prüfung vorlegen. Einträge korrigieren, vergessen und nach Monaten mit einer kurzen oder ausführlichen Zusammenfassung weiterarbeiten.
+- [ ] **Projektarbeit.** Ziele in priorisierte Meilensteine mit Abhängigkeiten aufteilen, den Stand nach jedem Lauf sichern und offene Entscheidungen dem Nutzer vorlegen. Nach einer Pause am richtigen Schritt weiterarbeiten.
+- [ ] **Cloud-Computer.** Isolierte Linux-Arbeitsbereiche mit dauerhaftem Projektspeicher, Browser, Office, Python, Node.js und temporären Entwicklungsservern. Live-Ansicht und Übernahme, Wiederherstellung sowie Grenzen für CPU, Speicher, Netzwerk, Laufzeit und Kosten vorsehen. Der Nutzer-PC bleibt getrennt.
+- [ ] **Spezialisten.** Recherche, Entwicklung, Organisation und unabhängige Prüfung koordinieren. Bei Bedarf Frontend, Backend und Tests getrennt bearbeiten. Jeder erhält nur seinen Teilauftrag und die benötigten Informationen. Der Hauptagent prüft und vereint die Ergebnisse.
+- [ ] **Proaktive Hinweise.** Wichtige Änderungen etwa bei Preisen, Fristen, Terminkonflikten oder Builds melden. Zuständigkeiten, Ruhezeiten, Häufigkeit und Wichtigkeit berücksichtigen, Wiederholungen vermeiden und Wochenberichte ermöglichen.
+- [ ] **Verbindliche Grenzen.** Regeln je Bereich festlegen und technische Sperren, Tagesbudgets, erlaubte Dienste und Empfänger auch bei Hintergrundarbeit und Teilaufträgen serverseitig durchsetzen. Vertrauliche Aufträge bei fehlendem lokalen Modell anhalten. Externe, schreibende oder kritische Aktionen verlangen eine eigene Bestätigung.
+- [ ] **Übergabe an den Coding-Tab.** Freigegebene Fehlerprotokolle und GitHub-Änderungen überwachen, einen abgegrenzten Auftrag mit Projektstand übergeben, Tests und Screenshots prüfen lassen und vor der Veröffentlichung die Zustimmung einholen. Danach Build prüfen und Projektgedächtnis aktualisieren.
+
+### Entwicklungsplan für den Coding-Tab
+
+Der folgende Plan präzisiert den [Coding-Tab](#coding-tab). Die Umsetzung ist ein eigener Arbeitsschritt.
+
+- [ ] **Arbeitsfläche.** Explorer und Git links, Editor mit Tabs, Änderungsvorschau und Website in der Mitte, Agent, Planung und Freigaben rechts. Unten Build-, Test- und Terminalausgaben der Cloud-Umgebung anzeigen. Auf dem Handy zwischen den Ansichten wechseln.
+- [ ] **Werkzeuge.** Syntaxhervorhebung, Vervollständigung, Formatierung, projektweite Suche, Änderungen an mehreren Dateien, Refactoring, Fehleranalyse, Dokumentation, Abhängigkeiten, ungenutzten Code und Entwicklungsdatenbanken unterstützen.
+- [ ] **Arbeitsmodi.** Fragen, Planen, Bearbeiten, Agent, Debugging, Review, defensive Sicherheitsprüfung, Design und Optimierung mit passenden Rechten anbieten.
+- [ ] **Entwicklungszyklen.** Auftrag und Dokumentation lesen, Problem auswählen, Änderungen umsetzen, Build und Tests ausführen, Fehler korrigieren und Fortschritt sichern. Zeit-, Token- und Kostenlimits, erlaubte Pfade, Änderungsarten, Commit-Regeln und Abbruch bei wiederholten Fehlern beachten.
+- [ ] **Live-Vorschau.** Desktop, Tablet, Smartphone, helle und dunkle Darstellung, Vorher-Nachher-Vergleich, Überlappungen, Konsole, Formulare und Interaktionen prüfen. Nutzer können Elemente markieren und Änderungen beschreiben.
+- [ ] **Git und Veröffentlichung.** Branches, Pull Requests, Issues, Konflikte, teilweise Übernahme, Wiederherstellung, aussagekräftige Commits, GitHub Actions und Cloudflare-Builds unterstützen. Vor jedem Schreiben den aktuellen Stand prüfen.
+- [ ] **Projektgedächtnis.** Vorhandene README, ROADMAP, AGENTS, OFFENE_ARBEITEN, ARCHITECTURE, DECISIONS, CHANGELOG, SECURITY und TESTING berücksichtigen und Übergaben mit Quellen und Stand dokumentieren.
+- [ ] **Entwicklungsteams.** Architektur, Frontend, Backend, Tests, Sicherheit, Design und unabhängiges Review in getrennten Arbeitskopien koordinieren. Ergebnisse vor der Übernahme gemeinsam prüfen.
+
 ### Wartung bestehender Funktionen
 
 Die [Übergabe für KI-Agenten](OFFENE_ARBEITEN.md#übergabe-für-ki-agenten) fasst die ausstehenden Praxistests mit echten Modellen, Konten und Geräten sowie die Langzeitprüfungen zusammen.
