@@ -161,3 +161,43 @@ test('Embedded shared files leave the project list and its buttons untouched',as
   });
   assert.deepEqual(state,['block','Projekt']);
 });
+
+test('Shared view keeps a second draft while the confirmed revision is still missing',async t=>{
+  const page=await openSharedPage(t);
+  await page.evaluate(()=>{
+    window.cleanup();
+    const pending=Promise.withResolvers();
+    window.failRead=()=>pending.reject(Error('Verbindung unterbrochen'));
+    const messages=[{author:'guest',text:'Start'}];
+    let reads=0;
+    mountShared(async request=>{
+      if(request.action==='send'){
+        window.sent.push(request);
+        messages.push({author:'guest',text:request.text});
+        return {ok:true};
+      }
+      if(++reads===2)return pending.promise;
+      if(reads===3)return {unchanged:true};
+      return {role:'edit',title:'Zwei Beiträge',rev:messages.length,messages,files:[]};
+    });
+  });
+  const input=page.locator('#shared-input');
+  await input.fill('Erster Beitrag');
+  await input.press('Enter');
+  await input.fill('Zweiter Beitrag');
+  await input.press('Enter');
+  assert.equal(await page.evaluate(()=>sent.length),1);
+  assert.equal(await input.inputValue(),'Zweiter Beitrag');
+  await page.evaluate(()=>window.failRead());
+  await page.getByText(/Nachricht gesendet.*Verbindung unterbrochen/).waitFor();
+  await page.click('#shared-reload');
+  await page.getByText(/vor dem nächsten Beitrag/).waitFor();
+  assert.ok(await page.isDisabled('#shared-compose button'));
+  await page.click('#shared-reload');
+  await page.getByText('Erster Beitrag',{exact:true}).waitFor();
+  assert.ok(await page.isEnabled('#shared-compose button'));
+  assert.equal(await input.inputValue(),'Zweiter Beitrag');
+  await input.press('Enter');
+  await page.getByText('Zweiter Beitrag',{exact:true}).waitFor();
+  assert.deepEqual(await page.evaluate(()=>sent.map(request=>request.rev)),[1,2]);
+});

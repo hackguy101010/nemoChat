@@ -22,7 +22,8 @@ function mountShared(call,close) {
   const title=find('#shared-title'),stream=find('#shared-stream'),files=find('.shared-attachments'),log=find('#shared-log');
   const compose=find('#shared-compose'),state=find('#shared-state'),input=find('textarea'),form=find('form'),reload=find('#shared-reload');
   const life=new AbortController(),signal=life.signal;
-  let rev=null,reading=null,sending=false,hint='',expired=false,readFailed=false;
+  const submit=find('[type=submit]');
+  let rev=null,reading=null,sending=false,hint='',expired=false,readFailed=false,awaitingRevision=false;
   title.textContent='Gemeinsamer Verlauf';
   stream.replaceChildren();files.replaceChildren();input.value='';compose.hidden=true;
   find('#shared-access').textContent='Nemo Chat · Geteilt';
@@ -43,7 +44,8 @@ function mountShared(call,close) {
       title.textContent='Zugriff beendet';stream.replaceChildren();files.replaceChildren();
       find('#shared-access').textContent='Nemo Chat';input.value='';
     }
-    note(error.message||'Keine Verbindung. Bitte erneut versuchen.',true);
+    const message=error.message||'Keine Verbindung. Bitte erneut versuchen.';
+    note(awaitingRevision&&!expired?'Nachricht gesendet. Bitte aktualisiere den Verlauf. '+message:message,true);
   }
   async function download(f,button) {
     button.disabled=true;
@@ -92,8 +94,17 @@ function mountShared(call,close) {
     loading(true);
     try {
       const data=await call({action:'read',rev},AbortSignal.any([signal,current.signal]));
-      if (reading!==current||expired||signal.aborted||sending||data.rev<rev) return;
+      if (reading!==current||expired||signal.aborted||sending) return;
+      // A confirmed send advances the revision. Let the next draft be
+      // edited immediately, but never post it against the previous history.
+      if(awaitingRevision&&(data.unchanged||!(data.rev>rev))){
+        readFailed=true;
+        note('Nachricht gesendet. Bitte aktualisiere den Verlauf vor dem nächsten Beitrag.',true);
+        return;
+      }
+      if(data.rev<rev)return;
       if (!data.unchanged) display(data);
+      awaitingRevision=false;submit.disabled=false;
       if(manual||readFailed||!state.hasAttribute('data-error'))note(hint);
       readFailed=false;
     } catch(error) {
@@ -113,29 +124,30 @@ function mountShared(call,close) {
   };
   form.onsubmit=async e=>{
     e.preventDefault();
-    if (sending||expired||signal.aborted||compose.hidden) return;
+    if (sending||awaitingRevision||expired||signal.aborted||compose.hidden) return;
     if (!input.value.trim()) return missingText();
     const ai=find('#shared-ai').checked;
     // An older poll cannot confirm a write. Release its slot so the send
     // always gets an immediate, fresh read, even on a slow connection.
     reading?.abort();reading=null;readFailed=false;loading(true);
-    const fromButton=document.activeElement===find('[type=submit]');
-    sending=true;input.readOnly=true;find('[type=submit]').disabled=true;
+    const fromButton=document.activeElement===submit;
+    sending=true;input.readOnly=true;submit.disabled=true;
     note(ai?'Nemo antwortet …':'Nachricht wird gesendet …');
     try {
       await call({action:'send',rev,text:input.value,ai},signal);
       if (signal.aborted||expired) return;
-      input.value='';note(hint);log.scrollTop=log.scrollHeight;
+      awaitingRevision=true;
+      input.value='';note('Nachricht gesendet. Verlauf wird aktualisiert …');log.scrollTop=log.scrollHeight;
     } catch(error) {report(error)}
     finally {
       if (!signal.aborted) {
-        sending=false;input.readOnly=false;find('[type=submit]').disabled=false;
+        sending=false;input.readOnly=false;submit.disabled=awaitingRevision;
         await read();
         if (fromButton&&!expired&&!signal.aborted&&document.activeElement===document.body) input.focus();
       }
     }
   };
-  input.readOnly=false;find('[type=submit]').disabled=false;
+  input.readOnly=false;submit.disabled=false;
   note('Verlauf wird geladen …');
   const timer=setInterval(()=>{if(!document.hidden)void read()},10000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)void read()},{signal});
