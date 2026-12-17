@@ -32,6 +32,7 @@ a,.accent{color:var(--accent)}
 #dot{width:9px;height:9px;flex-shrink:0;border-radius:50%;background:var(--muted)}
 #dot.on{background:var(--accent);box-shadow:0 0 0 4px var(--tint)}
 #dot.wait{background:#d89230}
+#reading{display:contents}
 main{flex:1;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
 .wrap{width:min(100%,850px);padding:16px 22px;margin:auto}
 #intro{max-width:570px;margin:6vh auto 12px;display:grid;gap:15px}
@@ -204,6 +205,13 @@ dialog .actions{justify-content:flex-end}
  #composer{display:block}
  #composer .row{margin-top:3px}
 }
+/* A pending choice takes precedence over the disabled send button. Keep
+   the draft and the entire grant in one scroll area on compact screens. */
+@media(max-height:650px),(max-width:500px){
+ #permission:not([hidden]) #permission-detail{max-height:none;overflow:visible}
+ #reading:has(#permission:not([hidden])){display:block;flex:1;overflow:auto;overscroll-behavior:contain}
+ main:has(#permission:not([hidden])){overflow:visible}
+}
 </style>
 </head>
 <body>
@@ -218,6 +226,7 @@ dialog .actions{justify-content:flex-end}
   <span id="dot"></span><span class="grow" id="status" role="status">Verbinde …</span>
   <button id="goals" aria-haspopup="dialog">Ziele</button><button id="check">Jetzt prüfen</button><button id="stop" class="danger" hidden>Stopp</button>
 </div>
+<div id="reading">
 <main id="scroll"><div class="wrap">
   <button id="older" hidden>Ältere Nachrichten</button>
   <section id="intro" hidden>
@@ -255,6 +264,7 @@ dialog .actions{justify-content:flex-end}
     </div>
   </div>
 </footer>
+</div>
 <dialog id="routine" aria-labelledby="routine-title">
   <div class="between"><h2 id="routine-title">Ziele & Routinen</h2><button data-close>Schließen</button></div>
   <div class="between"><small id="routine-space"></small><button class="primary" id="new-goal">Neues Ziel</button></div>

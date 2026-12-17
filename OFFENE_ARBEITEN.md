@@ -1,6 +1,10 @@
 # Offene Praxistests
 
-Stand v30.32 · 17. Dezember 2026
+Stand v30.33 · 17. Dezember 2026
+
+## Freigaben bei wenig Bildschirmhöhe · v30.33
+
+- [x] Bei 320 × 530, 645 × 320 und 360 × 430 die Erreichbarkeit von Titel, Aufrufdetails, Schaltflächen und Entwurf mit einer zusätzlichen Zielrückfrage geprüft. Eine Ablehnung behält den Text und führt keine Suche aus.
 
 ## Vorlesen bei parallelen Agentenaufträgen · v30.32
 

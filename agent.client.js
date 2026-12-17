@@ -12,7 +12,10 @@
   let space=validSpace(location.hash.slice(1))?location.hash.slice(1):'personal',state,writing=false,generation=0,busyRead,summaryVersion=0,entries=[],more=false,lastPoll=0;
   let preview=null,handles=[],pickerVersion=0,seenRev,dialogRev;
   const md=window.markdownit?.({html:false,linkify:false,typographer:false}).disable(['image','autolink']);
-  function report(e){$('error').textContent=e?.message||''}
+  function report(e){
+    $('error').textContent=e?.message||'';
+    if(e&&$('reading').clientHeight)$('error').scrollIntoView({block:'nearest'});
+  }
   async function request(query='',body,signal){
     const res=await window.nemoFetch('/api/agent'+query,body?{
       method:'POST',headers:{'content-type':'application/json','x-nemo-agent':'1'},
@@ -99,8 +102,14 @@
     if(item.kind==='answer')outputControls(el,item);
     return el;
   }
+  // On compact screens the grant and draft scroll together. Otherwise the
+  // outer element uses display:contents and only the timeline scrolls.
+  const scrollPane=()=>$('reading').clientHeight?$('reading'):$('scroll');
+  matchMedia('(max-height:650px),(max-width:500px)').addEventListener('change',()=>{
+    if(!$('permission').hidden&&!$('composer').contains(document.activeElement))showLatest($('permission'));
+  });
   function showLatest(target){
-    const log=$('scroll');
+    const log=scrollPane();
     log.scrollTop=log.scrollHeight;
     if(target&&!target.hidden){
       // Show the beginning of a long answer or grant, inside the agent only.
@@ -205,7 +214,7 @@
   function render(data,force=false){
     if(retryStep?.rev!==data.rev)retryStep=null;
     connected();
-    const log=$('scroll'),near=log.scrollHeight-log.scrollTop-log.clientHeight<110;
+    const log=scrollPane(),near=log.scrollHeight-log.scrollTop-log.clientHeight<110;
     const same=state?.id===data.id,last=entries.at(-1)?.seq;
     if(same&&entries.length&&!data.entries.length&&$('history').open)clearSearch();
     const newGrant=data.job?.pending&&(!same||state.rev!==data.rev||state.job?.key!==data.job.key||state.job?.pending!==data.job.pending);
@@ -254,7 +263,7 @@
     const proposal=entries.at(-1);
     $('suggestion-model').textContent=proposal?.kind==='suggestion'&&proposal.model?proposal.model+' · '+proposal.reason:'';
     enable();
-    if(!$('intro').hidden)log.scrollTop=0;
+    if(!$('intro').hidden)scrollPane().scrollTop=0;
     else if(newGrant||force||!same||near){
       const latest=proposal?.seq!==last&&['answer','step','notice'].includes(proposal?.kind);
       showLatest(k?$('permission'):state.suggestion?$('proposal'):latest?$('timeline').lastElementChild:$('job'));
@@ -402,7 +411,7 @@
     void refresh();void spaces();
   }
   $('older').onclick=async()=>{
-    const gen=generation,log=$('scroll'),before=entries[0].seq;
+    const gen=generation,log=scrollPane(),before=entries[0].seq;
     $('older').disabled=true;
     try{
       const page=await request('?space='+space+'&before='+before);

@@ -70,6 +70,8 @@ Nur der ausgewählte Zugang geht bei der Anmeldung über Cloudflare an die Websi
 
 ## KI-Agent · v29.1
 
+**Freigaben bei wenig Bildschirmhöhe · v30.33.** Während einer Freigabe steht das Eingabefeld auf kleinen Bildschirmen unter der Entscheidung. Nach dem Bestätigen oder Ablehnen bleibt es wieder am unteren Rand.
+
 **Vorlesen bei parallelen Agentenaufträgen · v30.32.** Das automatische Vorlesen ist an den laufenden Auftrag gebunden. Fehlt bei der Synchronisierung der eindeutige Anschluss an den bisherigen Verlauf, endet das Sprachgespräch. Manuelles Vorlesen bleibt möglich.
 
 **Kartenmessungen im Agenten · v30.31.** Die Aktion in der Karte fügt die angezeigte Messung als Text in deinen Entwurf ein. Wenn dafür zu wenig Platz ist, bleibt die Karte offen und dein Entwurf vollständig erhalten.

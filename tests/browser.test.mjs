@@ -7450,6 +7450,41 @@ test('Agent reads a long answer in full with a local voice and ignores late even
   assert.equal(await page.textContent('#error'),'');
 });
 
+test('Agent keeps mobile permission details and actions reachable with an expanded project draft',async t=>{
+  const f=await agentFixture(t,d=>d.planning?{actions:[{tool:'search',query:'Museen Leipzig'}]}:{text:'Leipzig',done:true});
+  const id=await f.project('Reiseplanung für das Wochenende','');
+  const {page}=await openChat(t,true);await f.route(page);
+  await page.setViewportSize({width:320,height:530});
+  await page.goto(base+'/agent#'+id);
+  await page.fill('#text','Suche nach Museen in Leipzig');await page.click('#send');
+  await page.waitForSelector('#permission');
+  const draft='Ich möchte das später ergänzen. '.repeat(24);
+  await page.fill('#text',draft);
+  await page.evaluate(()=>{
+    document.querySelector('#presence').hidden=false;
+    document.querySelector('#goals-note').textContent='Rückfrage · Welche Museen interessieren dich?';
+    document.querySelector('#connection').textContent='Verbindung unterbrochen. Nemo ruft den aktuellen Stand automatisch ab.';
+  });
+  for(const [width,height] of [[320,530],[645,320],[360,430]]){
+    await page.setViewportSize({width,height});
+    const pane=page.locator('#reading');
+    assert.ok(await pane.evaluate(el=>el.clientHeight>=innerHeight*.65&&el.clientWidth>=el.scrollWidth));
+    for(const selector of ['#permission-title','#permission-detail','[data-scope=once]','#deny','#text']){
+      const el=page.locator(selector);
+      await el.scrollIntoViewIfNeeded();
+      assert.equal(await el.evaluate(e=>{
+        const r=e.getBoundingClientRect();
+        return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+      }),true,selector);
+    }
+  }
+  await page.click('#deny');await page.waitForSelector('#permission',{state:'hidden'});
+  assert.equal(await page.inputValue('#text'),draft);
+  assert.equal(await page.locator('#reading').evaluate(el=>el.clientHeight),0);
+  assert.equal(await page.isEnabled('#send'),true);
+  assert.equal(f.queries.length,0);
+});
+
 test('Agent shows the grant and the beginning of a long reply on a small phone',async t=>{
   const f=await agentFixture(t,d=>d.planning?{actions:[{tool:'search',query:'Museen Leipzig'}]}:
     {text:'## Leipzig\n\n'+'Termin und Details. '.repeat(120),done:true});
