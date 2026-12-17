@@ -1,5 +1,9 @@
 # Nemo Chat lokal testen
 
+## Chatkopf und Modellhinweise · v30.21
+
+`Model picker shows` prüft die Modellhinweise beim Wechsel und den Platz für Projekt, Modell, Titel und Senden bei 320, 390, 736 und 1280 Pixeln Breite.
+
 ## Werkzeugwahl bei abweichenden Modellantworten · v30.20
 
 `Agent normalizes single` und `Agent rejects incomplete` prüfen vier Antwortformen, Einmalfreigabe, gesperrtes Gmail, doppelte Vorschläge, fehlerhafte Argumente und späte Funktionsaufrufe. `Agent day trip` prüft den vollständigen Ablauf mit lokalen Dienstantworten.

@@ -388,7 +388,22 @@ main{container-type:inline-size}
   #chat-files{width:36px;padding:0;min-height:38px}
   #top{gap:5px;padding-inline:8px}#current-project{max-width:22%;padding-inline:6px}
 }
-@container(max-width:450px){#top #chat-model{max-width:35%}}
+@container(max-width:450px){
+  #current-project[hidden]+#chat-files:not([hidden])+#chat-model{max-width:45%}
+  #current-project:not([hidden])~#chat-model{max-width:35%}
+}
+@media(min-height:480px){
+  @container(max-width:450px){
+    #top:has(#current-project:not([hidden])){
+      display:grid;grid-template-columns:36px minmax(0,1fr) minmax(0,1.12fr) 36px;
+      grid-template-areas:"menu title title files" "project project model model";
+      padding-block:6px;gap:6px
+    }
+    #menu{grid-area:menu}#ttl{grid-area:title}#chat-files{grid-area:files}
+    #top #current-project{grid-area:project;max-width:100%;text-align:left}
+    #top #current-project:not([hidden])~#chat-model{grid-area:model;max-width:100%;justify-content:space-between}
+  }
+}
 #project-library p:empty{display:none}
 #library-upload-status{white-space:pre-line}#project-library small.project-hint{display:block;margin:6px 0}
 .gallery-row{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:4px 0}
@@ -948,7 +963,7 @@ html[data-member] :is(#agent-open,.task-link,#project-tasks,#share-chat,#backgro
   <div id="list"></div>
   <footer>
     <button id="cfgb" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-settings"/></svg>Einstellungen</button>
-    <span class="ver">v30.20</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
+    <span class="ver">v30.21</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
   </footer>
 </aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
@@ -2170,7 +2185,8 @@ function view(m,i,last,live){
 function draw(){
   if(preview&&preview.owner!==curId)closePreview(false);
   const c=displayedChat(),e=$('#msgs');
-  e.innerHTML=c&&c.msgs.length?c.msgs.map((m,i)=>view(m,i,i===c.msgs.length-1,m===activeReply)).join(''):'<div id="empty"><h3>Womit kann ich helfen?</h3>Den Denkaufwand stellst du neben dem Nachrichtenfeld ein.</div>';
+  e.innerHTML=c&&c.msgs.length?c.msgs.map((m,i)=>view(m,i,i===c.msgs.length-1,m===activeReply)).join(''):'<div id="empty"><h3>Womit kann ich helfen?</h3><span data-model-hint></span></div>';
+  updateEmptyHint();
   cloudWindow.mount();
   speechPlayer.sync();
   e.scrollTop=e.scrollHeight;
@@ -2304,9 +2320,10 @@ function side(){
     +groups.get(p.id).join('')+'</section>').join('')
     +(projects.length&&outside.length?'<p class="chat-section-label">Chats</p>':'')+outside.join('');
   $('#chat-files').hidden=!cur();
-  $('#ttl').textContent=cur()?.title||'Neuer Chat';
+  $('#ttl').title=$('#ttl').textContent=cur()?.title||'Neuer Chat';
   const p=projectById(cur()?.projectId),badge=$('#current-project');
   badge.hidden=!p;badge.textContent=p?.name||'';
+  badge.title=p?'Projektübersicht öffnen · '+p.name:'Projektübersicht öffnen';
   showSharedBar();
   syncChatFileStrip(cur()?.projectId||null);
 }
@@ -3824,6 +3841,11 @@ const effortGauge=effortButton.querySelector('.effort-gauge');
 function gaugeLevel(id){
   return id==='off'&&cfg.model===KIMI?'low':id;
 }
+function updateEmptyHint(){
+  const hint=$('#msgs > #empty > [data-model-hint]');
+  if(hint)hint.textContent=providerDefaults(activeModel())?
+    'Das Modell kannst du oben im Chat wechseln.':'Den Denkaufwand stellst du neben dem Nachrichtenfeld ein.';
+}
 function refreshModelPicker(){
   const selected=activeModel()||ULTRA,external=isCustom(selected);
   nvidiaAccess.render();
@@ -3831,6 +3853,7 @@ function refreshModelPicker(){
   const target=external?apiModels.detail(selected):'NVIDIA-Cloud über Cloudflare';
   $('#api-current').textContent='Aktiv · '+label+' · '+target;
   effortButton.hidden=providerDefaults(selected);
+  updateEmptyHint();
   $('#model-value').textContent=label;
   modelButton.setAttribute('aria-label','Chatmodell, '+label+', '+target);
   modelButton.title=external?label+' · '+target:selected+' · '+target+([VLM,KIMI].includes(selected)?'':' · Bei Bildanhängen: '+(cfg.vlm||VLM));

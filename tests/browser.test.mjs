@@ -8807,3 +8807,29 @@ test('Agent rejects incomplete, contradictory and late function calls without di
   assert.doesNotMatch(JSON.stringify(result.entries),/never-in-reply/);
   assert.deepEqual(f.queries,[]);
 });
+
+test('Model picker shows the active model and a matching empty state across phone and desktop layouts',async t=>{
+  const page=await dialogChat(t,true);
+  await page.setViewportSize({width:320,height:568});
+  await page.tap('#close-sidebar');
+  const fits=id=>page.locator(id).evaluate(el=>el.scrollWidth<=el.clientWidth+1);
+  assert.ok(await fits('#model-value'));
+  assert.match(await page.innerText('#msgs'),/Denkaufwand/);
+  await page.tap('#chat-model');
+  await page.locator('#choice-menu button').filter({hasText:'Qwen4 35B'}).tap();
+  assert.ok(await page.isHidden('#th'));
+  assert.doesNotMatch(await page.innerText('#msgs'),/Denkaufwand/);
+  await page.tap('#chat-model');
+  await page.locator('#choice-menu button').filter({hasText:'Nemotron 3 Ultra'}).tap();
+  assert.match(await page.innerText('#msgs'),/Denkaufwand/);
+  await page.tap('#menu');
+  await page.tap('.project-start');
+  await page.waitForSelector('#current-project');
+  for(const [width,height] of [[320,568],[390,844],[736,360],[1280,800]]){
+    await page.setViewportSize({width,height});
+    await page.waitForSelector('#chat-files');
+    for(const id of ['#top','#ttl','#model-value','#current-project'])assert.ok(await fits(id),id+' at '+width);
+    assert.ok((await page.locator('#top').boundingBox()).height<=(width<450?110:70));
+    assert.ok((await page.locator('#sd').boundingBox()).y<height);
+  }
+});

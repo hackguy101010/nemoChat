@@ -6,6 +6,7 @@ Stand 17. Dezember 2026 · Diese Übersicht enthält geplante Erweiterungen und 
 
 ### Wartung bestehender Funktionen
 
+- [x] **Chatkopf und Modellhinweise · v30.21.** Auf schmalen Handys steht im Projektchat mehr Platz für Titel, Projekt und Modell zur Verfügung. Der leere Chat zeigt den Hinweis zum Denkaufwand nur bei sichtbarer Auswahl.
 - [x] **Werkzeugwahl bei abweichenden Modellantworten · v30.20.** Der KI-Agent versteht auch einzeln zurückgegebene Funktionsaufrufe und Listen von Vorschlägen. Dafür gelten dieselben Freigaben wie bisher. Widersprüchliche Aufrufe werden verworfen.
 - [x] **Kalendervorschau im KI-Agenten · v30.19.** Die Vorschau zeigt Zeitverschiebungen und prüft Überschneidungen auch mit geladenen Serien und ganztägigen Terminen. Nach Änderungen an der Auswahl ist eine neue Bestätigung erforderlich.
 - [x] **Einladungen bei langsamer Verbindung · v30.18.** Ein später eintreffender Listenstand lässt den neu erstellten Link sichtbar. Beim Widerruf zeigt Nemo die Kennung und den Modellzugang und meldet, wenn der Link bereits ungültig war.

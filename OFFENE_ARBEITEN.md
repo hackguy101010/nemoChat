@@ -1,6 +1,10 @@
 # Offene Praxistests
 
-Stand v30.20 · 17. Dezember 2026
+Stand v30.21 · 17. Dezember 2026
+
+## Chatkopf und Modellhinweise · v30.21
+
+Bei einem langen Projektnamen zwischen Hoch- und Querformat wechseln. Die Dateiauswahl, das Modellmenü und die Eingabe mit eingeblendeter Bildschirmtastatur prüfen.
 
 ## Werkzeugwahl bei abweichenden Modellantworten · v30.20
 
