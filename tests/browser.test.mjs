@@ -6053,6 +6053,7 @@ test('Session discards only retired keys on direct agent entry and after a legac
   t.after(()=>context.close());
   const {page}=await openChat(t,false,undefined,undefined,context);
   const keep={'nc.assistant.unrelated':'old','nc.assistant.v10':'other','nc.agent.v1':'keep',
+    'nc.chats':JSON.stringify([{id:'original',messages:[{role:'assistant',content:'Meine Antwort'}]}]),
     'nc.cfg':'{"sys":"Mein Kontext","tools":false}','nemo.other.nc.assistant.v1':'other account'};
   await page.evaluate(values=>{
     for(const [key,value] of Object.entries(values))localStorage.setItem(key,value);
@@ -6084,14 +6085,26 @@ test('Session discards only retired keys on direct agent entry and after a legac
   });
   await page.addInitScript(()=>{
     const remove=Storage.prototype.removeItem;
+    window.deletedKeys=[];
     Storage.prototype.removeItem=function(key){
-      if(key==='nc.assistant.grants.v1')throw new Error('Zugriff blockiert');
+      window.deletedKeys.push(key);
+      if(key==='nc.assistant.grants.v1'&&!window.allowCleanup)throw new Error('Zugriff blockiert');
       return remove.call(this,key);
     };
   });
   await page.reload();
   assert.deepEqual(await page.evaluate(()=>[localStorage.getItem('nc.assistant.v1'),localStorage.getItem('nc.assistant.grants.v1'),
     typeof window.nemoFetch]),[null,'old','function']);
+  const removed=await page.evaluate(()=>{
+    window.deletedKeys.length=0;
+    document.dispatchEvent(new Event('visibilitychange'));
+    window.allowCleanup=true;
+    document.dispatchEvent(new Event('visibilitychange'));
+    document.dispatchEvent(new Event('visibilitychange'));
+    return window.deletedKeys;
+  });
+  assert.deepEqual(removed,['nc.assistant.grants.v1','nc.assistant.grants.v1']);
+  await check();
 });
 
 test('Agent browser server refuses foreign origins, saved replies and server tool metadata',async t=>{

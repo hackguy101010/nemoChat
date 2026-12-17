@@ -127,6 +127,8 @@ Freigaben im Tab verweisen auf eine Eintrags-ID für den jeweiligen Chat, Urspru
 
 ## Eigenständiger KI-Agent ab v27.0
 
+**Früherer Assistent im Chat · v30.34.** Auf angemeldeten Seiten entfernt `session.client.js` ausschließlich `nc.assistant.v1` und `nc.assistant.grants.v1` im über `nemoStorageName` festgelegten Kontobereich des jeweiligen Browserprofils. Ältere Tabs können die Einträge nochmals schreiben. Bei fehlgeschlagenem Löschen merkt sich der aktuelle Tab nur den betroffenen Schlüsselnamen bis zur nächsten Rückkehr. Die Bereinigung liest keine Nutzdaten, durchsucht keine anderen Konten und ändert weder IndexedDB noch D1. Die Rolle `assistant` ist weiterhin Teil normaler Nachrichten.
+
 ### Trennung vom normalen Chat ab v30.7
 
 Der Cloud-Browser des KI-Agenten markiert seine Modellanfragen mit `X-Nemo-Agent-Browser: 1`. Der Worker verlangt das Eigentümerkonto, dieselbe Herkunft und JSON. Er lehnt gespeicherte Antworten und mitgesendete Werkzeugmetadaten für diesen Aufruf ab. Die Prüfung dafür, ob eine Interaktion erlaubt ist, bleibt im geöffneten Browser des Agenten.

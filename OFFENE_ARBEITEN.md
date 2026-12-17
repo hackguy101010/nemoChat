@@ -1,6 +1,10 @@
 # Offene Praxistests
 
-Stand v30.33 · 17. Dezember 2026
+Stand v30.34 · 17. Dezember 2026
+
+## Unterbrochene Bereinigung des früheren Assistenten · v30.34
+
+- [x] Mit blockierter Löschung und anschließend freigegebenem Zugriff getestet. Nach Erfolg keine weiteren Versuche. Ein gespeicherter Chat mit einer normalen KI-Antwort, Agentendaten, ähnlich benannte Einträge und ein anderes Konto blieben unverändert.
 
 ## Freigaben bei wenig Bildschirmhöhe · v30.33
 

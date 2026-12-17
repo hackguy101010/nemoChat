@@ -35,10 +35,19 @@ const nemoTheme=(()=>{
   // can still recreate either key. Never enumerate storage or edit messages.
   if(document.documentElement.dataset.account){
     const retired=['nc.assistant.grants.v1','nc.assistant.v1'].map(nemoStorageName);
-    const discard=key=>{try{localStorage.removeItem(key)}catch{}};
+    const pending=new Set();
+    const discard=key=>{
+      try{localStorage.removeItem(key);pending.delete(key)}
+      catch{pending.add(key)}
+    };
     retired.forEach(discard);
     addEventListener('storage',event=>{
       if(event.newValue!==null&&retired.includes(event.key))discard(event.key);
+    });
+    // Retry only failed deletions when the browser allows storage again.
+    // Keep key names only, never read or copy the retired data.
+    document.addEventListener('visibilitychange',()=>{
+      if(!document.hidden)pending.forEach(discard);
     });
   }
   // A legacy tab can write the password back after migration. Read the latest
