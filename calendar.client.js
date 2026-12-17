@@ -228,15 +228,22 @@ window.nemoMoveOptions=async(source,clientId,signal)=>{
   const headers={authorization:'Bearer '+token};
   const query=new URLSearchParams({timeMin:new Date().toISOString(),timeMax:new Date(Date.now()+31*86400000).toISOString(),
     maxResults:100,singleEvents:true,orderBy:'startTime',
-    fields:'items(id,etag,summary,start,end,status,organizer,attendees,attendeesOmitted,recurringEventId,eventType,locked)'});
+    fields:'items(id,etag,summary,start,end,status,transparency,organizer,attendees,attendeesOmitted,recurringEventId,eventType,locked)'});
   const response=await fetch(url+'?'+query,{headers,signal,redirect:'error'});
   if(!response.ok)throw Error('Termine konnten nicht geladen werden.');
-  const items=((await response.json()).items||[]).filter(e=>e.organizer?.self&&!e.locked&&e.status!=='cancelled'&&
+  const events=((await response.json()).items||[]).filter(e=>e&&e.status!=='cancelled');
+  const items=events.filter(e=>e.organizer?.self&&!e.locked&&
     e.eventType==='default'&&!e.recurringEventId&&!e.attendeesOmitted&&e.etag&&e.id&&e.start?.dateTime&&
     Date.parse(e.end?.dateTime)>Date.parse(e.start.dateTime));
+  // Keep the write allowlist separate from the busy intervals. All-day ends are exclusive.
+  const instant=field=>Date.parse(field?.dateTime||(field?.date?field.date+'T00:00:00':''));
+  const busy=events.filter(e=>e.transparency!=='transparent'&&!e.attendees?.some(a=>a.self&&a.responseStatus==='declined'))
+    .map(e=>({event:e,start:instant(e.start),end:instant(e.end)})).filter(e=>e.end>e.start);
   let used=false;
   return {options:items.map(e=>({title:e.summary||'Ohne Titel',start:Date.parse(e.start.dateTime),end:Date.parse(e.end.dateTime),
     owner:e.organizer.email,guests:(e.attendees||[]).filter(p=>!p.self).map(p=>p.email||p.displayName||'Gast')})),
+    conflicts:(index,start,end)=>busy.filter(b=>b.event!==items[index]&&b.start<end&&b.end>start)
+      .map(b=>b.event.summary||'Ohne Titel'),
     apply:async(index,start)=>{
       const event=items[index];
       if(!present()||!navigator.userActivation.isActive||used||!event||!Number.isFinite(start)||start<=Date.now())

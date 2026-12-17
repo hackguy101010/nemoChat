@@ -7066,7 +7066,7 @@ test('Agent routines use separate Slack, Teams, Gmail and Drive read permissions
 
 test('Agent routines schedule from chat only after review and shift one meeting after confirmation',async t=>{
   const f=await agentFixture(t);
-  const {page}=await openChat(t);await f.route(page);
+  const {page}=await openChat(t,false,undefined,'Europe/Berlin');await f.route(page);
   await page.route(base+'/api/calendar-config',route=>route.fulfill({json:{clientId:'test.apps.googleusercontent.com'}}));
   await page.route('https://accounts.google.com/gsi/client',route=>route.fulfill({contentType:'text/javascript',
     body:`window.google={accounts:{oauth2:{hasGrantedAllScopes:()=>true,initTokenClient:o=>({requestAccessToken:()=>o.callback({access_token:'local'})})}}}`}));
@@ -7080,7 +7080,14 @@ test('Agent routines schedule from chat only after review and shift one meeting 
       writes.push({etag:r.headers()['if-match'],url:r.url(),body:r.postDataJSON()});
       return route.fulfill({headers,json:{}});
     }
-    return route.fulfill({headers,json:{items:[{id:'unique',summary:'Testgespräch',eventType:'default',etag:'"check"',
+    const slot={start:{dateTime:'2037-01-19T13:30:00+01:00'},end:{dateTime:'2037-01-19T14:15:00+01:00'}};
+    return route.fulfill({headers,json:{items:[
+      {...slot,summary:'Serientermin',recurringEventId:'series'},
+      {...slot,summary:'Freier Termin',transparency:'transparent'},
+      {...slot,summary:'Abgesagt',status:'cancelled'},
+      {...slot,summary:'Abgelehnt',attendees:[{self:true,responseStatus:'declined'}]},
+      {summary:'Urlaub',start:{date:'2037-01-18'},end:{date:'2037-01-19'}},
+      {id:'unique',summary:'Testgespräch',eventType:'default',etag:'"check"',
       organizer:{self:true,email:'me@example.org'},attendees:[{email:'gast@example.org'}],
       start:{dateTime:new Date(now+7200000).toISOString()},end:{dateTime:new Date(now+10800000).toISOString()}}]}});
   });
@@ -7101,17 +7108,37 @@ test('Agent routines schedule from chat only after review and shift one meeting 
   await el('editor').waitFor({state:'hidden'});
   await el('goals').click();await el('move-open').click();
   await el('move-load').click();
+  await el('move-item').waitFor();
+  assert.equal(await el('move-item').locator('option').count(),1);
+  await el('move-time').fill('2037-03-29T02:30');
+  await el('move-preview').click();
+  assert.equal(await el('move-apply').isVisible(),false);
+  assert.match(await el('move-note').innerText(),/Zeitumstellung/);
+  await el('move-time').fill('2037-01-18T16:30');
+  await el('move-preview').click();
+  assert.match(await el('move-detail').innerText(),/Urlaub/);
   await el('move-time').fill('2037-01-19T13:15');
   await el('move-preview').click();
   assert.match(await el('move-detail').innerText(),/gast@example.org/);
+  assert.match(await el('move-detail').innerText(),/Serientermin/);
+  assert.doesNotMatch(await el('move-detail').innerText(),/Freier Termin|Abgesagt|Abgelehnt|Urlaub/);
+  assert.match(await el('move-note').innerText(),/nur.*geladene/i);
+  assert.ok(await el('move').evaluate(d=>d.scrollWidth<=d.clientWidth));
+  await el('move-time').evaluate(e=>e.value='2037-01-19T14:00');
+  await el('move-apply').click();
+  assert.equal(await el('move-apply').isVisible(),false);
   assert.equal(writes.length,0);
   await el('move-time').fill('2037-01-19T14:15');
   assert.equal(await el('move-apply').isVisible(),false);
-  await el('move-preview').click();await el('move-apply').click();
+  await el('move-preview').click();
+  assert.doesNotMatch(await el('move-detail').innerText(),/Überschneidung/);
+  await el('move-apply').click();
   await frame.getByText('Google hat den neuen Termin bestätigt.').waitFor();
   assert.equal(writes.length,1);assert.equal(writes[0].etag,'"check"');
   assert.match(writes[0].url,/unique\?sendUpdates=all$/);
   assert.equal(Date.parse(writes[0].body.end.dateTime)-Date.parse(writes[0].body.start.dateTime),3600000);
+  assert.equal(writes[0].body.start.dateTime,'2037-01-19T13:15:00.000Z');
+  assert.equal(await el('move-item').locator('option').count(),0);
   assert.equal(f.calls.length,0);
 });
 

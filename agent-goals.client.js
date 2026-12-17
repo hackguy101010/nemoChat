@@ -13,6 +13,9 @@
     const b=node('button',text,cls);b.type='button';b.onclick=fn;return b;
   }
   function goalStatus(){
+    if(moveSession&&state.permissions.calendar==='block'){
+      endMove();$('move-note').textContent='Der Kalender ist unter Freigaben gesperrt.';
+    }
     const goals=state.goals||[],count=goals.filter(g=>g.status==='active').length;
     const needs=goals.find(g=>['question','error','permission'].includes(g.status));
     $('goals').textContent='Ziele'+(goals.length?' · '+goals.length:'');
@@ -366,59 +369,85 @@
     $('move-apply').hidden=true;$('move-detail').textContent='';
     if(moveSession)moveSession.review=null;
   };
-  $('move').onclose=()=>{
-    moveSession?.controller.abort();moveSession=null;resetPreview();
-    $('move-form').hidden=true;$('move-load').disabled=true;$('move-item').replaceChildren();$('move-time').value='';
-  };
+  function clearMoveData(){
+    resetPreview();
+    if(moveSession)moveSession.data=null;
+    $('move-form').hidden=true;$('move-item').replaceChildren();$('move-time').value='';
+  }
+  function endMove(){
+    moveSession?.controller.abort();clearMoveData();moveSession=null;$('move-load').disabled=true;
+  }
+  function moveAllowed(session){
+    return session&&session===moveSession&&$('move').open&&session.space===space&&state&&state.permissions.calendar!=='block';
+  }
+  $('move').onclose=()=>{if(!$('move').open)endMove()};
   $('move-open').onclick=async()=>{
+    endMove();
     $('move').showModal();
-    const session=moveSession={controller:new AbortController()};
+    const session=moveSession={controller:new AbortController(),space};
     $('move-note').textContent='Kalender wird vorbereitet …';
     try{
       if(parent===window||!parent.nemoMoveOptions)throw Error('Bitte öffne den Agenten über die Seitenleiste.');
       if(state.permissions.calendar==='block')throw Error('Der Kalender ist unter Freigaben gesperrt.');
       const config=await (await window.nemoFetch('/api/calendar-config')).json();
       if(!config.clientId)throw Error('Google Kalender ist noch nicht eingerichtet.');
+      if(!moveAllowed(session))return;
       await parent.loadGoogleLogin();
-      if(moveSession!==session)return;
+      if(!moveAllowed(session))return;
       session.clientId=config.clientId;
       $('move-note').textContent='Die Auswahl geht direkt an Google.';$('move-load').disabled=false;
     }catch(e){if(session===moveSession)$('move-note').textContent=e.message}
   };
   $('move-load').onclick=async()=>{
     const session=moveSession;
-    if(!session||state.permissions.calendar==='block')return;
-    resetPreview();$('move-form').hidden=true;$('move-load').disabled=true;
+    if(!moveAllowed(session)||$('move-load').disabled)return;
+    clearMoveData();$('move-load').disabled=true;
     $('move-note').textContent='Bitte wähle dein Konto.';
     try{
       const data=await parent.nemoMoveOptions(window,session.clientId,session.controller.signal);
-      if(moveSession!==session)return;
-      session.data=data;
+      if(!moveAllowed(session))return;
+      if(data.options.length)session.data=data;
       $('move-item').replaceChildren(...data.options.map((e,i)=>new Option(stamp(e.start)+' · '+e.title,i)));
       $('move-form').hidden=!data.options.length;
       $('move-note').textContent=data.options.length?'Zeitzone · '+zone:'Keine passenden Termine gefunden.';
     }catch(e){if(session===moveSession)$('move-note').textContent=e.message}
     finally{if(session===moveSession)$('move-load').disabled=false}
   };
-  $('move-item').onchange=$('move-time').oninput=resetPreview;
+  const moveStamp=new Intl.DateTimeFormat('de-DE',{year:'numeric',month:'2-digit',day:'2-digit',
+    hour:'2-digit',minute:'2-digit',timeZoneName:'shortOffset'});
+  $('move-item').onchange=$('move-time').oninput=()=>{
+    resetPreview();$('move-note').textContent='Zeitzone · '+zone;
+  };
   $('move-preview').onclick=()=>{
     resetPreview();
-    const index=$('move-item').selectedIndex,event=moveSession.data.options[index],start=Date.parse($('move-time').value);
-    if(!event||!Number.isFinite(start)||start<=Date.now()){$('move-note').textContent='Bitte wähle einen zukünftigen Zeitpunkt.';return}
-    const end=start+event.end-event.start;
-    const overlaps=moveSession.data.options.filter(e=>e!==event&&e.start<end&&e.end>start);
-    $('move-detail').textContent=[event.title,event.owner,'Bisher · '+stamp(event.start)+' – '+stamp(event.end),
-      'Neu · '+stamp(start)+' – '+stamp(end)+' ('+zone+')','Google informiert · '+(event.guests.join(', ')||'keine Gäste'),
-      overlaps.length?'Überschneidung mit '+overlaps.map(e=>e.title).join(', '):''].filter(Boolean).join('\n');
+    if(!moveAllowed(moveSession)||!moveSession.data)return;
+    const input=$('move-time'),index=$('move-item').selectedIndex,event=moveSession.data.options[index];
+    const start=Date.parse(input.value);
+    if(!event||!input.validity.valid||!Number.isFinite(start)||start<=Date.now()){
+      $('move-note').textContent='Bitte wähle einen zukünftigen Zeitpunkt.';return;
+    }
+    // Date.parse shifts skipped local times forward. Never confirm that silently.
+    if(start-new Date(start).getTimezoneOffset()*60000!==input.valueAsNumber){
+      $('move-note').textContent='Diese Ortszeit gibt es wegen der Zeitumstellung nicht. Wähle eine andere Uhrzeit.';return;
+    }
+    const end=start+(event.end-event.start),overlaps=moveSession.data.conflicts(index,start,end);
+    $('move-detail').textContent=[event.title,event.owner,'Bisher · '+moveStamp.format(event.start)+' – '+moveStamp.format(event.end),
+      'Neu · '+moveStamp.format(start)+' – '+moveStamp.format(end)+' ('+zone+')','Google informiert · '+(event.guests.join(', ')||'keine Gäste'),
+      overlaps.length?'Überschneidung mit '+overlaps.join(', '):''].filter(Boolean).join('\n');
+    $('move-note').textContent='Die Prüfung berücksichtigt nur die geladenen Termine im Hauptkalender (maximal 100 in 31 Tagen).';
     moveSession.review={index,start};$('move-apply').hidden=false;
   };
   $('move-apply').onclick=async()=>{
     const session=moveSession,review=session?.review;
-    if(!review||state.permissions.calendar==='block')return;
-    resetPreview();$('move-form').hidden=true;$('move-load').disabled=true;
+    if(!review||!moveAllowed(session))return;
+    if(review.index!==$('move-item').selectedIndex||review.start!==Date.parse($('move-time').value)){
+      resetPreview();$('move-note').textContent='Die Auswahl hat sich geändert. Bitte erneut prüfen.';return;
+    }
+    const data=session.data;
+    clearMoveData();$('move-load').disabled=true;
     $('move-note').textContent='Google wird aktualisiert …';
     try{
-      await session.data.apply(review.index,review.start);
+      await data.apply(review.index,review.start);
       if(session===moveSession)$('move-note').textContent='Google hat den neuen Termin bestätigt.';
     }catch(e){
       if(session===moveSession)$('move-note').textContent=e.name==='Error'?e.message:'Bestätigung fehlt. Prüfe den Termin in Google Kalender.';

@@ -1,5 +1,9 @@
 # Nemo Chat lokal testen
 
+## Kalendervorschau im KI-Agenten · v30.19
+
+`Agent routines schedule from chat` prüft bei 320 Pixeln Breite die Zeitumstellung in Berlin, belegte und freie Zeiten, die erneute Bestätigung und genau eine simulierte Änderung mit Versionsprüfung. Es wird keine Einladung versendet.
+
 ## Einladungen bei langsamer Verbindung · v30.18
 
 `Session keeps a new invitation` verzögert die erste Liste in Chromium. `Session migrates existing` prüft verbrauchte, widerrufene und abgelaufene Einladungen mit lokaler Datenbank.

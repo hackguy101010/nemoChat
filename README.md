@@ -2,6 +2,10 @@
 
 Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) enthält den aktuellen Stand, die Bedienung der einzelnen Funktionen und die nächsten Entwicklungsschritte. Die [Liste der offenen Praxistests](OFFENE_ARBEITEN.md) hält fest, was noch zu testen und weiterzuentwickeln ist.
 
+## Kalendervorschau im KI-Agenten · v30.19
+
+Die Vorschau zeigt Zeitverschiebungen und prüft Überschneidungen auch mit geladenen Serien und ganztägigen Terminen. Nach Änderungen an der Auswahl ist eine neue Bestätigung erforderlich.
+
 ## Einladungen bei langsamer Verbindung · v30.18
 
 Ein später eintreffender Listenstand lässt den neu erstellten Link sichtbar. Beim Widerruf zeigt Nemo die Kennung und den Modellzugang und meldet, wenn der Link bereits ungültig war.

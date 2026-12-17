@@ -6,6 +6,7 @@ Stand 17. Dezember 2026 · Diese Übersicht enthält geplante Erweiterungen und 
 
 ### Wartung bestehender Funktionen
 
+- [x] **Kalendervorschau im KI-Agenten · v30.19.** Die Vorschau zeigt Zeitverschiebungen und prüft Überschneidungen auch mit geladenen Serien und ganztägigen Terminen. Nach Änderungen an der Auswahl ist eine neue Bestätigung erforderlich.
 - [x] **Einladungen bei langsamer Verbindung · v30.18.** Ein später eintreffender Listenstand lässt den neu erstellten Link sichtbar. Beim Widerruf zeigt Nemo die Kennung und den Modellzugang und meldet, wenn der Link bereits ungültig war.
 
 ### Chat und KI-Agent · v30.7

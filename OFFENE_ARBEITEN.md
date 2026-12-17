@@ -1,6 +1,10 @@
 # Offene Praxistests
 
-Stand v30.18 · 17. Dezember 2026
+Stand v30.19 · 17. Dezember 2026
+
+## Kalendervorschau im KI-Agenten · v30.19
+
+Mit einem Testkalender auf Desktop und Handy eine Zeitumstellung und eine Überschneidung prüfen. Ohne Versand abbrechen. Beim erneuten Öffnen müssen die vorherigen Termine fehlen.
 
 ## Einladungen bei langsamer Verbindung · v30.18
 
