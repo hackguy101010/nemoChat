@@ -232,6 +232,15 @@ dialog .actions{justify-content:flex-end}
  #metrics>div{padding:9px}
  #control textarea{font-size:16px}
 }
+#cards,#record{grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
+#cards input,#cards select,#record input,#record select{width:100%;min-width:0;font-size:16px}
+#recap,#card-items .plain{overflow:auto;max-height:42dvh;white-space:pre-wrap}
+#recap{padding:12px;background:var(--bg);border-radius:12px}
+#plan-options summary{cursor:pointer;color:var(--accent)}
+#plan-options .stack{margin-top:10px}
+.goalbox progress{width:100%;accent-color:var(--accent)}
+#source-list .parts,#source-list .parts label{min-width:0}
+#source-list .parts select{max-width:100%}
 </style>
 </head>
 <body>
@@ -333,6 +342,14 @@ dialog .actions{justify-content:flex-end}
 <dialog id="editor" aria-labelledby="edit-title">
   <div class="between"><h2 id="edit-title">Neues Ziel</h2><button data-close>Abbrechen</button></div>
   <label>Was soll ich erreichen?<textarea id="goal-text" maxlength="3000" rows="4" placeholder="Vergleiche jeden Montag neue Förderprogramme und prüfe die Fristen."></textarea></label>
+  <details id="plan-options">
+    <summary>Priorität und Meilensteine</summary>
+    <div class="stack">
+      <label class="between">Priorität<select id="priority"><option value="3">Hoch</option><option value="2" selected>Normal</option><option value="1">Niedrig</option></select></label>
+      <label id="milestones-box">Meilensteine in Reihenfolge<textarea id="milestones" rows="4" placeholder="Anforderungen klären&#10;Entwurf erstellen&#10;Entwurf prüfen"></textarea>
+      <small>Bis zu 12 Zeilen mit je 240 Zeichen. Der nächste Schritt beginnt in einem späteren Lauf, sobald der vorherige abgeschlossen ist.</small></label>
+    </div>
+  </details>
   <label class="between">Aufgabe<select id="goal-mode"><option value="work">Am Ziel weiterarbeiten</option><option value="alert">Änderungen beobachten</option><option value="brief">Briefing erstellen</option></select></label>
   <small id="mode-help"></small>
   <div class="row" id="schedule"><label>Rhythmus<br><select id="cadence"><option value="daily">Täglich</option><option value="weekdays">Montag bis Freitag</option><option value="weekly">Wöchentlich</option><option value="six">Alle 6 Stunden</option><option value="hourly">Stündlich</option></select></label>
@@ -393,12 +410,32 @@ dialog .actions{justify-content:flex-end}
   </div>
   <div class="actions"><div id="options-error" class="error" role="alert"></div><button data-close>Abbrechen</button><button class="primary" id="apply">Speichern</button></div>
 </dialog>
+<dialog id="cards" aria-labelledby="cards-title">
+  <div class="between"><h2 id="cards-title">Langzeitgedächtnis</h2><button data-close>Schließen</button></div>
+  <small id="cards-info"></small>
+  <div class="row"><button id="new-card" class="primary">Eintrag anlegen</button><button id="resume-brief">Überblick</button><button id="resume-long">Ausführlich</button></div>
+  <div id="recap" class="plain" hidden tabindex="0"></div>
+  <label class="stack">Kategorie<select id="cards-filter"><option value="">Alle Kategorien</option><option value="review">Zur Prüfung</option></select></label>
+  <label class="stack">Suchen<input id="cards-search" type="search" maxlength="100" placeholder="Thema, Text oder Begründung"></label>
+  <div id="card-items" class="stack"></div>
+</dialog>
+<dialog id="record" aria-labelledby="record-title">
+  <div class="between"><h2 id="record-title">Eintrag</h2><button data-close>Abbrechen</button></div>
+  <label class="stack">Kategorie<select id="card-kind"></select></label>
+  <label class="stack">Thema<input id="card-title" maxlength="100" required></label>
+  <label>Inhalt<textarea id="card-text" maxlength="1200" rows="4" required></textarea></label>
+  <label>Begründung (bei Entscheidungen erforderlich)<textarea id="card-reason" maxlength="600" rows="2"></textarea></label>
+  <label class="stack">Quelle<select id="card-source"></select></label>
+  <small>Nach 90 Tagen oder bei unterschiedlichen Angaben zum selben Thema fragt Nemo nach einer Prüfung. Speichere den aktuellen Stand erneut oder lösche den überholten Eintrag. Der ursprüngliche Verlauf bleibt beim Löschen erhalten.</small>
+  <div class="error" role="alert"></div>
+  <div class="actions"><button id="forget-card" class="danger">Vergessen</button><button id="save-card" class="primary">Speichern</button></div>
+</dialog>
 <dialog id="notebook" aria-labelledby="mem-title">
   <div class="between"><h2 id="mem-title">Gedächtnis</h2><button data-close>Schließen</button></div>
-  <button id="archive">Verlauf durchsuchen</button>
+  <div class="row"><button id="open-cards">Langzeitgedächtnis</button><button id="archive">Verlauf durchsuchen</button></div>
   <label>Deine festen Vorgaben<textarea rows="4" id="pinned" maxlength="6000" placeholder="Was soll ich langfristig berücksichtigen?"></textarea></label>
   <small>Nur du änderst diese Vorgaben. Sie gelten bei jeder Antwort und Prüfung in diesem Bereich.</small>
-  <label><input id="remember" type="checkbox"> Arbeitsnotiz und ältere Nachrichten nutzen</label>
+  <label><input id="remember" type="checkbox"> Arbeitsnotiz, Gedächtniseinträge und ältere Nachrichten nutzen</label>
   <label>Automatische Arbeitsnotiz<textarea rows="8" id="notes" maxlength="6000" placeholder="Ziele, Entscheidungen und offene Aufgaben"></textarea></label>
   <small>Die KI kann sich irren. Korrigiere ihre Notiz hier. Sie kann diese nach Antworten aktualisieren. Die letzten zehn Beiträge bleiben auch bei ausgeschaltetem Gedächtnis im Kontext. Zum Löschen des gesamten Verlaufs wähle „Bereich zurücksetzen“ unter Freigaben.</small>
   <div id="notebook-error" class="error" role="alert"></div>

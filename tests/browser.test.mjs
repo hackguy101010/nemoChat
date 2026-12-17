@@ -9686,3 +9686,85 @@ test('Agent overview and controls fit on a narrow phone and retain model restric
   await el('overview').click();assert.match(await el('summary').innerText(),/Modellsperre/);
   assert.equal((await f.get()).control.quiet,true);
 });
+
+test('Agent records enforce the space of origin, recall related concepts and flag conflicts',async t=>{
+  const f=await agentFixture(t);
+  const own=await f.get(),id=await f.project('Getrennt','');
+  await f.post(await f.send(own,'Thema Wolke'),'advance');
+  let s=await f.get();
+  const card={title:'Fahrzeug',category:'Entscheidungen',value:'Blau',reason:'Kontrast',seq:s.entries[0].seq};
+  await f.post(await f.get(id),'card',{card},400);
+  await f.post(s,'card',{card:{...card,reason:''}},400);
+  s=await f.post(s,'card',{card});
+  assert.equal(s.cards[0].source.seq,card.seq);
+  await f.post(await f.send(s,'Welches Auto?'),'advance');
+  assert.equal(f.calls.at(-1).context.records[0].value,'Blau');
+  s=await f.post(await f.get(),'card',{card:{...card,value:'Grün'}});
+  assert.ok(s.cards.every(x=>x.conflict));
+  const {review,recall}=await import('../agent-records.js');
+  assert.deepEqual(recall(s.cards,['auto']),[]);
+  assert.equal(review([s.cards[0]],s.cards[0].at+91*86400000)[0].old,true);
+  s=await f.post(s,'forget',{cardId:s.cards[0].id});assert.equal(s.cards[0].conflict,false);
+  s=await f.post(s,'card',{cardId:s.cards[0].id,card:{...card,value:'Rot'}});
+  s=await f.post(s,'memory',{notes:'',pinned:'',remember:false});
+  await f.post(await f.send(s,'Welches Auto?'),'advance');
+  assert.equal(f.calls.at(-1).context.records,undefined);
+  assert.deepEqual((await f.post(await f.get(),'clear')).cards,[]);
+});
+
+test('Agent milestones persist across questions, separate specialist inputs and use priority at dispatch',async t=>{
+  const f=await agentFixture(t,d=>{
+    if(!d.context)return {text:'Beitrag',done:true};
+    const g=d.context.goalState;
+    if(g.run===1)return {text:'Schritt 1',achieved:true,question:'Welche Farbe?',checkpoint:'Farbe fehlt'};
+    return {text:'Fertig',achieved:true,checkpoint:'Fortschritt '+g.run};
+  });
+  const parts=[{role:'Frontend',task:'Knopf planen'},{role:'Tests',task:'Kontrast testen'}];
+  const goal=routineSpec({milestones:['Plan','Bau'],priority:3,sources:[{key:'team',parts}]});
+  let s=await f.get();
+  await f.post(s,'goalCreate',{goal:{...goal,milestones:['']}},400);
+  await f.post(s,'goalCreate',{goal:{...goal,sources:[{key:'team',parts:[...parts,parts[0]]}]}},400);
+  s=await f.post(s,'goalCreate',{goal});assert.equal(s.job.pending,'team');
+  s=await f.post(s,'approve',{tool:'team',scope:'always'});
+  await f.post(s,'advance');
+  assert.equal(f.calls.length,3);assert.ok(f.calls.slice(0,2).every(d=>!d.context&&!d.goal.includes('Wochenplan')));
+  assert.ok(f.calls.slice(0,2).every(d=>!(d.goal.includes('Knopf')&&d.goal.includes('Kontrast'))));
+  assert.equal(f.calls.at(-1).context.sources.team.length,2);
+  s=await f.get();assert.equal(s.usage.calls,3);
+  assert.equal(s.goals[0].completed,0);assert.equal(s.goals[0].status,'question');
+  s=await f.post(s,'goalChange',{goalId:s.goals[0].id,command:'reply',text:'Blau'});
+  await f.post(s,'advance');
+  s=await f.get();assert.equal(s.goals[0].completed,1);assert.equal(s.goals[0].status,'active');
+  await f.tick(s.goals[0].next);
+  s=await f.get();assert.equal(s.goals[0].completed,2);assert.equal(s.goals[0].status,'done');
+  assert.equal(f.calls.at(-1).context.goalState.current,'Bau');
+  const {dueGoal}=await import('../agent-goals.js');
+  const low={status:'active',priority:1,next:100},high={...low,priority:3,next:200};
+  assert.equal(dueGoal({goals:[low,high]},300),high);
+  assert.equal(dueGoal({goals:[low,high]},150),low);
+});
+
+test('Agent records and milestone editor keep mobile drafts and show a useful recap',async t=>{
+  const f=await agentFixture(t),{page}=await openChat(t,true);await f.route(page);
+  await page.setViewportSize({width:320,height:680});await page.tap('#menu');await page.tap('#agent-open');
+  const frame=page.frameLocator('#agent-frame'),el=id=>frame.locator('#'+id);
+  await el('intro').waitFor();
+  await el('memory').click();await el('pinned').fill('Entwurf');
+  await el('open-cards').click();await el('new-card').click();
+  await el('card-kind').selectOption('Entscheidungen');await el('card-title').fill('Design');
+  await el('card-text').fill('Dunkel');await el('card-reason').fill('Weniger Blendung');
+  await el('save-card').click();await el('record').waitFor({state:'hidden'});
+  await el('resume-long').click();assert.match(await el('recap').innerText(),/Weniger Blendung/);
+  assert.ok(await el('cards').evaluate(e=>e.scrollWidth<=e.clientWidth));
+  await frame.locator('#cards [data-close]').click();assert.equal(await el('pinned').inputValue(),'Entwurf');
+  await el('save-memory').click();await el('notebook').waitFor({state:'hidden'});
+  await el('goals').click();await el('new-goal').click();await el('goal-text').fill('Prototyp');
+  await frame.locator('#plan-options summary').click();await el('milestones').fill('Erster Schritt\nZweiter Schritt');
+  await el('priority').selectOption('3');await el('immediate').uncheck();
+  await el('add-source').click();await frame.locator('#source-list .row select').selectOption('team');
+  await frame.locator('#source-list .parts select').first().selectOption('Frontend');
+  await frame.locator('#source-list .parts textarea').first().fill('Farben prüfen');
+  await el('save-goal').click();await el('editor').waitFor({state:'hidden'});
+  const s=await f.get();assert.equal(s.pinned,'Entwurf');assert.equal(s.goals[0].milestones.length,2);
+  assert.equal(s.goals[0].sources[0].parts[0].role,'Frontend');
+});

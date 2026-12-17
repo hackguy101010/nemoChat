@@ -1,5 +1,9 @@
 # Nemo Chat lokal testen
 
+## Langzeitgedächtnis und Projektarbeit · v31.1
+
+`Agent records` und `Agent milestones` prüfen Quellengrenzen, Alterung, Abweichungen, Löschung, Wortgruppen, ausgeschaltetes Gedächtnis, Entwürfe auf 320 Pixeln, getrennte Teilaufträge, Tagesverbrauch, Rückfragen und das Fortsetzen in einem späteren Cron-Lauf.
+
 ## Agentensteuerung · v31.0
 
 Die Tests unter `Agent ` prüfen die Budgetreservierung bei einem Modellwechsel, die Sperre externer Aufträge, getrennte Bereiche, einen proaktiven Entwurf ohne Werkzeuge, die Zeitumstellung in Berlin und den Wechsel von 320 Pixeln zum Desktop. `Routing runs` prüft außerdem zeitversetzte Aufrufe mit workerd und D1.

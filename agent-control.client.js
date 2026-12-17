@@ -20,7 +20,7 @@
     $('open-control').disabled=!!job||!p;
     $('review-request').hidden=!(job?.pending||job?.live||state.suggestion);
     $('summary-goals').replaceChildren(...[...waiting,...active,...goals.filter(g=>g.status==='done')].map(g=>
-      button(goalStates[g.status]+' · '+(g.question||g.text).slice(0,120),()=>$('summary').querySelector('[data-jump="goals"]').click())));
+      button(goalStates[g.status]+' · '+(g.milestones?.length?g.completed+'/'+g.milestones.length+' · ':'')+(g.question||g.milestones?.[g.completed]||g.text).slice(0,120),()=>$('summary').querySelector('[data-jump="goals"]').click())));
     $('recent-events').replaceChildren(...entries.slice(-3).reverse().map(e=>
       node('small',stamp(e.created)+' · '+e.body.slice(0,125)+(e.body.length>125?'…':''))));
     if(!entries.length)$('recent-events').textContent='Noch keine Einträge.';
@@ -65,4 +65,97 @@
       control[key]=el.type==='checkbox'?el.checked:['calls','level','gap','cents'].includes(key)?Number(el.value):el.value;
     }
     if(await mutate('control',{control},controlRev))$('control').close();
+  };
+  // Records are independent of pinned settings. Keep the notebook's draft
+  // intact while the user opens a source or changes a card.
+  let recordRev,recordId,recapMode;
+  $('open-cards').onclick=()=>{
+    if(!state?.cardKinds)return;
+    $('cards-filter').length=2;
+    for(const category of state.cardKinds)$('cards-filter').add(new Option(category,category));
+    $('cards-filter').selectedIndex=0;$('cards-search').value='';
+    recapMode=null;showCards();$('cards').showModal();$('cards').scrollTop=0;
+  };
+  function showCards(){
+    const cards=state.cards||[],items=$('card-items'),query=$('cards-search').value.trim().toLowerCase();
+    const filter=$('cards-filter').value;
+    $('cards-info').textContent=cards.length+' / 100 · '+cards.filter(c=>c.old||c.conflict).length+' zur Prüfung · '+
+      (state.remember?'Passende Einträge fließen in Antworten ein.':'Nutzung für Antworten ausgeschaltet.')+(state.job?' Bearbeiten nach Abschluss.':'');
+    $('new-card').disabled=!!state.job||cards.length>=100;
+    items.replaceChildren();
+    for(const c of cards){
+      if(filter==='review'?!(c.old||c.conflict):filter&&filter!==c.category)continue;
+      if(query&&![c.title,c.value,c.category,c.reason].some(v=>v.toLowerCase().includes(query)))continue;
+      const box=node('section','','goalbox');
+      box.append(node('small',c.category+' · '+stamp(c.at)),node('strong',c.title),node('div',c.value,'plain'));
+      if(c.reason)box.append(node('small','Begründung · '+c.reason));
+      if(c.old||c.conflict)box.append(node('strong',[c.old?'Älter als 90 Tage':'',c.conflict?'Abweichende Angaben zum gleichen Thema':''].filter(Boolean).join(' · '),'accent'));
+      if(c.source){
+        const source=node('div','','plain');source.hidden=true;
+        const show=button('Quelle · '+names[c.source.kind]+' · '+stamp(c.source.created),async()=>{
+          if(!source.hidden){source.hidden=true;return}
+          const id=space;
+          show.disabled=true;
+          try{
+            const data=await request('?space='+id+'&before='+(c.source.seq+1));
+            const item=data.entries.find(e=>e.seq===c.source.seq);
+            if(id===space&&source.isConnected)source.textContent=item?.body||'Quelle nicht mehr verfügbar.';
+          }catch{source.textContent='Quelle konnte nicht geladen werden.'}
+          finally{source.hidden=false;show.disabled=false}
+        });
+        box.append(show,source);
+      }else box.append(node('small','Manueller Eintrag'));
+      const edit=button('Prüfen und bearbeiten',()=>editRecord(c));edit.disabled=!!state.job;
+      box.append(edit);items.append(box);
+    }
+    if(!items.childElementCount)items.textContent=cards.length?'Keine passenden Einträge.':'Noch keine Einträge.';
+    $('recap').hidden=!recapMode;
+    if(recapMode){
+      const full=recapMode==='long',lines=[];
+      const trim=v=>full?v:v.slice(0,125)+(v.length>125?'…':'');
+      for(const g of state.goals.filter(g=>g.status!=='done'||full)){
+        lines.push(goalStates[g.status]+' · '+trim(g.text)+'\n'+trim(g.question||g.checkpoint||'Noch kein Ergebnis.'));
+      }
+      if(state.pinned)lines.push('Feste Vorgaben · '+trim(state.pinned));
+      if(state.remember&&state.notes)lines.push('Arbeitsnotiz · '+trim(state.notes));
+      for(const category of state.cardKinds){
+        const group=cards.filter(c=>c.category===category&&!c.old&&!c.conflict);
+        if(group.length)lines.push(category+'\n'+group.slice(0,full?100:2).map(c=>c.title+' · '+trim(c.value)+(full?'\n'+[c.reason,stamp(c.at),c.source?'Quelle #'+c.source.seq:'Manuell'].filter(Boolean).join(' · '):'')).join('\n'));
+      }
+      $('recap').textContent=lines.join('\n\n')||'Keine aktuellen Angaben.';
+    }
+  }
+  $('cards-search').oninput=$('cards-filter').onchange=showCards;
+  for(const name of ['brief','long'])$('resume-'+name).onclick=()=>{recapMode=recapMode===name?null:name;showCards();if(recapMode)$('recap').focus()};
+  $('new-card').onclick=()=>editRecord();
+  function editRecord(c){
+    recordRev=state.rev;recordId=c?.id;
+    const kinds=$('card-kind'),source=$('card-source');
+    kinds.replaceChildren();source.replaceChildren(new Option('Manuell',''));
+    for(const category of state.cardKinds)kinds.add(new Option(category,category));
+    for(const e of entries.slice(-100).reverse())source.add(new Option('#'+e.seq+' · '+names[e.kind]+' · '+e.body.slice(0,55),String(e.seq)));
+    if(c?.source){
+      source.value=String(c.source.seq);
+      if(!source.value)source.add(new Option('Gespeicherte Quelle #'+c.source.seq,String(c.source.seq),false,true));
+    }
+    if(c)kinds.value=c.category;
+    $('card-title').value=c?.title||'';$('card-text').value=c?.value||'';$('card-reason').value=c?.reason||'';
+    $('forget-card').hidden=!c;$('forget-card').textContent='Vergessen';
+    $('record').querySelector('.error').textContent='';$('record').showModal();
+  }
+  async function storeRecord(action,card){
+    if(await mutate(action,{cardId:recordId,card},recordRev)){
+      if(dialogRev===recordRev)dialogRev=state.rev;
+      $('record').close();showCards();
+    }
+  }
+  $('forget-card').onclick=()=>{
+    if($('forget-card').textContent==='Vergessen')$('forget-card').textContent='Endgültig vergessen';
+    else void storeRecord('forget');
+  };
+  $('save-card').onclick=()=>{
+    $('card-reason').required=$('card-kind').value==='Entscheidungen';
+    for(const k of ['title','text','reason'])if(!$('card-'+k).reportValidity())return;
+    void storeRecord('card',{category:$('card-kind').value,title:$('card-title').value,value:$('card-text').value,
+      reason:$('card-reason').value,seq:Number($('card-source').value)||null});
   };

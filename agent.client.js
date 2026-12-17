@@ -277,6 +277,7 @@
       state.suggestion?'Ein Vorschlag wartet':nextGoal&&(!state.watch||nextGoal.next<state.nextCheck)?
       'Nächster Ziellauf · '+stamp(nextGoal.next):state.watch?'Nächste Prüfung · '+stamp(state.nextCheck):'Bereit · Hintergrundprüfungen aus';
     if(data.control?.private)$('status').textContent='Modellsperre aktiv';
+    if($('cards').open)showCards();
     if($('summary').open)renderOverview();
     $('job').hidden=!j||!!k;
     $('job').textContent=j?.live?labels[j.live]+' · '+(j.claimed&&!activeInput?
@@ -396,12 +397,12 @@
     }
   }
   function lockEditor(form,action){
-    if(!['options','notebook','editor','control'].includes(form))return;
+    if(!['options','notebook','editor','control','record'].includes(form))return;
     const dialog=$(form);
     // Saving closes the dialog on success. Never let edits made after
     // submission appear to have been saved along with the submitted values.
     const fields=[...dialog.querySelectorAll('input:enabled,textarea:enabled,select:enabled,button:enabled:not([data-close])')];
-    const submit=$({control:'save-control',settings:'apply',end:'end',memory:'save-memory',goalCreate:'save-goal',send:'send-once'}[action]);
+    const submit=$({card:'save-card',forget:'forget-card',control:'save-control',settings:'apply',end:'end',memory:'save-memory',goalCreate:'save-goal',send:'send-once'}[action]);
     const label=submit.textContent;
     const cancel=[...dialog.querySelectorAll('[data-close]')].find(button=>button.textContent==='Abbrechen');
     for(const field of fields)field.disabled=true;
@@ -419,7 +420,7 @@
     if(writing||!state)return false;
     if(state.control?.private&&['send','retryChat','goalCreate','check'].includes(action))return false;
     const form=action==='send'&&$('editor').open?'editor':{
-      control:'control',memory:'notebook',settings:'options',end:'options',goalCreate:'editor',goalChange:'routine',
+      card:'record',forget:'record',control:'control',memory:'notebook',settings:'options',end:'options',goalCreate:'editor',goalChange:'routine',
       clear:'confirm',connect:'apps',disconnect:'apps'
     }[action];
     const feedback=form&&$(form).querySelector('.error');

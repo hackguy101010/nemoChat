@@ -1,5 +1,11 @@
 # Backend von Nemo Chat
 
+## Einträge, Meilensteine und Spezialisten · v31.1
+
+`agent-records.js` validiert Belege gegen den aktuellen Bereich. Das Modell darf keine Karten ändern. Mit eingeschaltetem Gedächtnis erhält es bis zu sechs passende aktuelle Einträge. Thematisch widersprüchliche Karten und Einträge ab 90 Tagen bleiben bis zur Prüfung aus dieser Auswahl ausgeschlossen. Verlauf und Arbeitsnotiz bleiben eigene Quellen. Der Suchindex erweitert einige deutsche Begriffe mit festen Wortgruppen. Eine umfassende semantische Widerspruchserkennung gibt es nicht.
+
+Eine fällige Aufgabe mit höherer Priorität wird bevorzugt. Bei einer Rückfrage hat die Antwort Vorrang vor einem behaupteten Abschluss. Pro Lauf wird höchstens ein Meilenstein abgehakt. Spezialisten sehen nur den vom Nutzer festgelegten Teilauftrag und die Rollenbeschreibung. Sie haben keine Werkzeuge. Zusammenführung und Prüfung liegen beim Hauptmodell.
+
 ## Steuerung und Kosten · v31.0
 
 Die Tabelle `agent_usage` hält nur den letzten UTC-Tag pro Agentenbereich. Modellversuche einschließlich Planung, paralleler Beiträge und Ersatzanfragen werden vor dem Versand in einem revisionsgebundenen D1-Upsert reserviert. Die Uhrzeit der Reservierung zählt, auch bei verspäteten Cron-Läufen. Ein Zurücksetzen des Verlaufs löscht die Zähler nicht. Der nächste UTC-Tag beginnt mit der ersten neuen Reservierung.

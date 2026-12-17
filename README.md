@@ -4,6 +4,12 @@ Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) e
 
 **Für die nächste Projektübergabe** stehen die [noch offenen Praxistests für den KI-Agenten](OFFENE_ARBEITEN.md#übergabe-für-ki-agenten) am Anfang der Prüfliste.
 
+## Gedächtnis und Projektarbeit · v31.1
+
+Unter **Gedächtnis → Langzeitgedächtnis** kannst du Angaben mit einer Nachricht als Quelle festhalten. Der Überblick und die ausführliche Zusammenfassung entstehen direkt im Browser. Unter **Zur Prüfung** findest du Einträge ab 90 Tagen und abweichende Werte zur gleichen Kategorie und Überschrift. Korrigiere sie, bestätige sie durch erneutes Speichern oder vergiss sie. Löschen entfernt den Eintrag. Der bisherige Gesprächsverlauf bleibt erhalten.
+
+Unter **Ziele → Neues Ziel** legst du die Priorität fest und kannst bis zu zwölf aufeinander aufbauende Meilensteine eintragen. Der Agent speichert den Stand nach jedem Lauf. Prüfe seine Einschätzung, bevor du dich auf einen Abschluss verlässt. Wähle als Quelle **Subagenten**, um bis zu drei Rollen mit eigenen Aufträgen zu beauftragen. Wiederkehrende Ziele senden diese Aufträge bei jedem Lauf erneut.
+
 ## KI-Agent steuern · v31.0
 
 Öffne in der Statuszeile die **Übersicht** (auf kleinen Bildschirmen das Kachelsymbol). Dort siehst du Aufgaben, Freigaben, Rückfragen, Termine und die Modellanfragen des jeweiligen Bereichs. Unter **Steuerung** kannst du ein Tageslimit, deine Zuständigkeiten, Ruhezeiten und die Art der Gerätehinweise festlegen.

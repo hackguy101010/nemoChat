@@ -1,3 +1,4 @@
+import { related,recall } from './agent-records.js';
 import { pushAt } from './agent-control.js';
 import { dueTime } from './agent-goals.js';
 import { keys } from './agent-tools.js';
@@ -128,7 +129,7 @@ export async function context(db,row,goal){
   const {results:recent}=await db.prepare(`SELECT seq,kind,created,substr(body,1,2400) AS body
     FROM agent_entries WHERE space=? AND kind IN ('user','answer','step')
     ORDER BY seq DESC LIMIT 10`).bind(row.id).all();
-  const keys=terms(goal,12);
+  const words=terms(goal,12),keys=related(words);
   let older=[];
   if(row.state.remember&&recent.length===10&&keys.length){
     // D1 permits only five terms per compound SELECT. Drive an indexed,
@@ -152,5 +153,7 @@ export async function context(db,row,goal){
     const start=Math.max(0,Math.max(...keys.map(k=>lower.indexOf(k)))-500);
     entry.body=entry.body.slice(start,start+1600);
   }
-  return {older,recent:recent.reverse()};
+  const history={older,recent:recent.reverse()};
+  if(row.state.remember&&row.state.cards?.length)history.records=recall(row.state.cards,words);
+  return history;
 }

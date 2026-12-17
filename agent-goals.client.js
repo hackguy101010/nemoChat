@@ -35,14 +35,23 @@
     list.replaceChildren();
     $('routine-space').textContent=$('space').selectedOptions[0]?.textContent||'';
     $('no-goals').hidden=!!state.goals.length;
-    $('new-goal').disabled=!!state.job||state.goals.length>=12;
+    $('new-goal').disabled=!!state.control?.private||!!state.job||state.goals.length>=12;
     for(const g of state.goals){
       const box=node('section','','goalbox'),active=state.job?.goalId===g.id;
       const title=active?'In Arbeit':goalStates[g.status];
       const time=['hourly','six'].includes(g.cadence)?'':[g.cadence==='weekly'?$('weekday').options[g.day].text:'',g.time,g.zone].filter(Boolean).join(' ');
       box.append(node('small',[modes[g.mode],title].join(' · '),'accent'),node('strong',g.text),
         node('small',[cadenceNames[g.cadence],time,g.last?'Zuletzt '+stamp(g.last):'',g.next&&!active?'Nächster Lauf '+stamp(g.next):''].filter(Boolean).join(' · ')));
-      for(const src of g.sources)box.append(node('small',[labels[src.key],src.target].filter(Boolean).join(' · ')));
+      if(g.priority&&g.priority!==2)box.append(node('small',g.priority===3?'Hohe Priorität':'Niedrige Priorität'));
+      if(g.milestones?.length){
+        const prog=node('progress','');prog.max=g.milestones.length;prog.value=g.completed;
+        prog.setAttribute('aria-label','Erreichte Meilensteine');
+        const plan=node('details','');
+        plan.append(node('summary',g.completed+' / '+prog.max+' · '+(g.milestones[g.completed]||'Alle Meilensteine erreicht')));
+        for(const [i,title] of g.milestones.entries())plan.append(node('small',(i<g.completed?'Erledigt':i===g.completed?'Aktuell':'Danach')+' · '+title));
+        box.append(prog,plan);
+      }
+      for(const src of g.sources)box.append(node('small',[labels[src.key],src.target,src.parts?.map(p=>p.role).join(', ')].filter(Boolean).join(' · ')));
       if(g.checkpoint){
         const d=node('details','');d.append(node('summary','Arbeitsstand · '+g.runs+' Läufe'),node('p',g.checkpoint,'plain'));box.append(d);
       }
@@ -53,9 +62,9 @@
         reply.oninput=()=>replyDrafts.set(g.id,{question:g.question,text:reply.value});
         box.append(node('p',g.question),reply);
         controls.append(button('Antworten und fortsetzen',()=>{if(reply.value.trim())void changeGoal(g,'reply',reply.value)},'primary'));
-      }else if(!state.job){
+      }else if(!state.job&&!state.control?.private&&!(g.status==='done'&&g.milestones?.length)){
         controls.append(button(g.status==='permission'?'Freigabe prüfen':'Jetzt starten',()=>changeGoal(g,'start'),'primary'));
-        if(g.status!=='active')controls.append(button('Zeitplan fortsetzen',()=>changeGoal(g,'resume')));
+        if(g.status!=='active'&&(state.control?.level??3)>=2)controls.append(button('Zeitplan fortsetzen',()=>changeGoal(g,'resume')));
       }
       if(g.status==='active'&&(!state.job||active))controls.append(button('Pausieren',()=>changeGoal(g,'pause')));
       if(active)controls.append(button('Zum Auftrag',()=>$('routine').close()));
@@ -77,7 +86,7 @@
     if(list.childElementCount>=4)return;
     const group=node('div','','stack'),line=node('div','','row'),sel=node('select',''),target=node('input',''),hint=node('small','');
     target.type='text';sel.setAttribute('aria-label','Quelle');sel.className='grow';
-    const used=[...list.querySelectorAll('select')].map(e=>e.value);
+    const used=[...list.querySelectorAll('.row select')].map(e=>e.value);
     const keys=['search','price','browser','weather','traffic','wiki','project','projectChats','team',...state.connections.ready];
     for(const key of keys){
       if(state.permissions[key]==='block'||['project','projectChats'].includes(key)&&space==='personal')continue;
@@ -87,11 +96,23 @@
     if(!first){$('editor-error').textContent='Keine weitere Quelle freigegeben.';return}
     sel.value=first.value;
     // Drafts belong to this row and this service. Only the displayed target is submitted.
+    const parts=node('div','','stack parts');
+    parts.append(node('small','Wähle bis zu drei Rollen. Jeder Spezialist bekommt nur den eigenen Teilauftrag, ohne weitere Quellen oder Werkzeuge.'));
+    for(let i=0;i<3;i++){
+      const label=node('label','Teilauftrag '+(i+1),'stack'),role=node('select',''),task=node('textarea','');
+      role.add(new Option('Keine Rolle',''));
+      role.setAttribute('aria-label','Rolle '+(i+1));
+      for(const name of state.specialists||[])role.add(new Option(name,name));
+      task.maxLength=850;task.rows=2;task.hidden=true;task.placeholder='Auftrag und benötigte Angaben';
+      task.setAttribute('aria-label','Teilauftrag '+(i+1));
+      role.onchange=()=>{task.hidden=!role.value};
+      label.append(role,task);parts.append(label);
+    }
     const targets=new Map();
     let previous;
     sel.onchange=()=>{
       if(previous&&needTarget[previous])targets.set(previous,target.value);
-      const k=previous=sel.value;
+      const k=previous=sel.value;if(k==='team')group.append(parts);else parts.remove();
       target.hidden=!needTarget[k];target.placeholder=needTarget[k]||'';target.value=targets.get(k)||'';
       target.setAttribute('aria-label',needTarget[k]||'Ziel');
       target.maxLength=k==='browser'?2400:['weather','traffic'].includes(k)?100:400;
@@ -104,6 +125,7 @@
   }
   $('add-source').onclick=addSource;
   $('goal-mode').onchange=()=>{
+    $('milestones-box').hidden=$('goal-mode').value!=='work';
     $('mode-help').textContent={
       work:'Bis zu drei Arbeitsschritte je Lauf. Bei Rückfragen oder erreichtem Ziel pausiere ich.',
       alert:'Ich speichere den Ausgangsstand. Danach melde ich nur relevante Änderungen aus deinen Quellen.',
@@ -143,9 +165,10 @@
     return {cadence,day:Math.max(day,0),time};
   }
   function editGoal(){
-    if(writing||!state||state.job)return;
+    if(writing||!state||state.job||state.control?.private)return;
     dialogRev=state.rev;
     const text=$('text').value;
+    $('priority').value='2';$('milestones').value='';$('plan-options').open=false;
     $('goal-text').value=text;
     $('goal-mode').value=/beobacht|änderung|preisalarm/i.test(text)?'alert':/briefing|berichte?|zusammenfass/i.test(text)?'brief':'work';
     const hint=scheduleHint(text);
@@ -176,6 +199,18 @@
       $('editor-error').textContent=message;
       field.focus();
     };
+    goal.priority=Number($('priority').value);
+    goal.milestones=goal.mode==='work'?$('milestones').value.split(/\r?\n/).map(line=>line.trim()).filter(Boolean):[];
+    if(goal.milestones.length>12||goal.milestones.some(m=>m.length>240)){
+      $('plan-options').open=true;return problem($('milestones'),'Maximal 12 Meilensteine mit je 240 Zeichen.');
+    }
+    for(const [index,src] of sources.entries())if(src.key==='team'){
+      const fields=[...groups[index].querySelectorAll('.parts label')];
+      const parts=fields.map(l=>({role:l.querySelector('select').value,task:l.querySelector('textarea').value.trim()})).filter(p=>p.role);
+      if(!parts.length||parts.some(p=>!p.task)||new Set(parts.map(p=>p.role)).size!==parts.length)
+        return problem(fields[0].querySelector('select'),'Wähle verschiedene Rollen und gib für jede einen eigenen Teilauftrag ein.');
+      src.parts=parts;
+    }
     if(!goal.text||goal.text.length>3000)return problem($('goal-text'),'Das Ziel braucht 1 bis 3.000 Zeichen.');
     if(!goal.time)return problem($('goal-time'),'Gib die Uhrzeit an.');
     if(goal.mode==='alert'&&!sources.length)return problem($('add-source'),'Füge eine Quelle für die Beobachtung hinzu.');

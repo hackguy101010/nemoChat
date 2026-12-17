@@ -258,7 +258,9 @@ export async function publicSources(env,j,active){
     if(key==='team'){
       data.team=await Promise.all(args.parts.map(async goal=>{
         try{
-          const answer=await agentCompletion(env,{goal,tools:[],limit:1,step:0},[
+          const profile=/^(Frontend|Backend|Entwicklung) · /.test(goal)?'code':/^(Tests|Prüfung) · /.test(goal)?'check':
+            /^Recherche · /.test(goal)?'analyse':/^Organisation · /.test(goal)?'plan':undefined;
+          const answer=await agentCompletion(env,{goal,tools:[],limit:1,step:0,profile},[
             {role:'system',content:'Bearbeite nur den Teilauftrag ohne Werkzeuge. Antworte als JSON {"text":"Beitrag","done":true}.'},
             {role:'user',content:JSON.stringify({goal})}],active);
           return {goal,model:answer.model,text:answer.result.text.slice(0,3000)};
