@@ -1,5 +1,11 @@
 # Nemo Chat lokal testen
 
+## Direkte Antworten und Anzeige · v31.3
+
+Die Tests `Agent direct`, `Agent shows three dots` und `Agent bounded loop` prüfen den direkten Weg, die Rückkehr nach einer verlorenen Antwort, Werkzeugsperren, Zwischenstände, Abbruch, reduzierte Bewegung und Mobilansicht. Die bisherigen Planner-Fehlertests verwenden ausdrücklich Aufträge mit möglichem Quellenbedarf.
+
+Lokaler Vergleich mit fünf Nachrichten in Chromium bei 150 ms simulierter Modellverzögerung je Anfrage und 40 ms zusätzlicher Verzögerung je Agenten-HTTP-Anfrage. Median vom Klick bis zur sichtbaren Antwort vor der Änderung 843 ms, danach 346 ms. Modellanfragen ohne Ersatzversuch je Nachricht von zwei auf eine. Keine Messung am externen Dienst.
+
 ## Build-Überwachung und Übergabe · v31.2
 
 `Agent build watch` simuliert eine Folge aus Fehler, gleichem Stand und erfolgreichem Build. `Agent calendar review` prüft falsche Adressen, veraltete Freigaben und Sperren. `Agent coding handoff` prüft auf einem schmalen Bildschirm den lokalen Export ohne private Notizen.

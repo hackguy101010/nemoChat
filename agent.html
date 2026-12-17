@@ -62,7 +62,18 @@ small,.hint,#timeline .notice{font-size:13px;color:var(--muted)}
 .markdown h1,.markdown h2,.markdown h3{line-height:1.35}
 .suggestion,.card{border:1px solid var(--accent);border-radius:14px;background:var(--panel);padding:15px}
 .card{margin-top:12px;display:grid;gap:10px}
-#job{color:var(--muted);font-size:14px}
+#working{margin:16px 0 4px}
+#working small{display:block;font-weight:600;margin-bottom:5px}
+#working>div{display:flex;align-items:center;gap:12px}
+.typing{display:inline-flex;align-items:center;gap:5px;height:20px;flex-shrink:0;color:var(--accent)}
+.typing i{background:currentColor;display:block;width:6px;height:6px;border-radius:50%}
+@media(prefers-reduced-motion:no-preference){
+ .typing i{animation:nemo-typing 1.35s ease-in-out infinite}
+ .typing i:nth-child(2){animation-delay:.15s}
+ .typing i:nth-child(3){animation-delay:.3s}
+}
+@keyframes nemo-typing{0%,55%,100%{opacity:.52;transform:translateY(0)}27%{opacity:1;transform:translateY(-3px)}}
+#job{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
 .ended{background:var(--panel);border:1px solid var(--edge);border-radius:14px;padding:13px 15px}
 .ended summary{cursor:pointer;color:var(--ink);font-weight:600}
 .ended .plain{margin-top:8px}
@@ -267,6 +278,10 @@ dialog .actions{justify-content:flex-end}
     <small>Hier gelten eigene Freigaben. Normale Chats bleiben getrennt. Nachrichten und Ergebnisse werden bei Cloudflare gespeichert und über NVIDIA verarbeitet. Ich wähle Modell, Werkzeuge und Schrittzahl selbst. Für persönliche Dienste und lokale Dateien brauche ich deine Mithilfe.</small>
   </section>
   <div id="timeline"></div>
+  <div id="working" role="status" aria-live="polite" aria-atomic="true" hidden>
+    <small>Nemo</small>
+    <div><span id="working-text"></span><span class="typing" aria-hidden="true"><i></i><i></i><i></i></span></div>
+  </div>
   <div id="job" hidden></div>
   <section id="permission" class="card" aria-labelledby="permission-title" aria-describedby="permission-detail" hidden>
     <h3 id="permission-title" tabindex="-1" aria-live="polite"></h3><p id="permission-detail"></p>

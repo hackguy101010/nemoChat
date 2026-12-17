@@ -18,6 +18,8 @@ Stand 17. Dezember 2026. Grundlage sind die bestehenden getrennten Agentenbereic
 - [ ] **Verbindliche Grenzen.** Regeln je Bereich festlegen und technische Sperren, Tagesbudgets, erlaubte Dienste und Empfänger auch bei Hintergrundarbeit und Teilaufträgen serverseitig durchsetzen. Vertrauliche Aufträge bei fehlendem lokalen Modell anhalten. Externe, schreibende oder kritische Aktionen verlangen eine eigene Bestätigung.
 - [ ] **Übergabe an den Coding-Tab.** Freigegebene Fehlerprotokolle und GitHub-Änderungen überwachen, einen abgegrenzten Auftrag mit Projektstand übergeben, Tests und Screenshots prüfen lassen und vor der Veröffentlichung die Zustimmung einholen. Danach Build prüfen und Projektgedächtnis aktualisieren.
 
+**v31.3** zeigt laufende Arbeit direkt im Agentenchat mit drei Punkten, verkürzt klare Textanfragen und unterteilt wiederholte Arbeit ohne Werkzeuge in eine begrenzte Runde mit Zwischenständen.
+
 **v31.2** ergänzt die öffentliche GitHub-Beobachtung mit begrenzten Fehlerhinweisen, einen lokalen Übergabetext für Coding und eine optionale Empfängerliste vor dem Verschieben von Terminen. Eine Übergabe mit Rückkanal, Tests, Screenshots und Veröffentlichung benötigt den geplanten Coding-Tab. Die Überwachung liest nur den aktuellen Stand des Standardbranches.
 
 **v31.1** ergänzt 100 manuelle, belegbare Einträge je Bereich, einen begrenzten deutschen Synonymabgleich, die Prüfung gleicher Themen mit abweichenden Angaben, geordnete Meilensteine mit einer Priorität je Ziel und bis zu drei frei wählbare Spezialisten je Ziel.

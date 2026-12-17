@@ -121,7 +121,8 @@ export async function agentCompletion(env,job,messages,active){
   // Give planning three choices within the original 80 s budget.
   if(job.planning&&candidates.includes(profiles.analyse)&&!attempts.includes(profiles.analyse))attempts.push(profiles.analyse);
   const savedChat=projectAnswer(job);
-  const budget=savedChat?projectBudget:job.planning?80000:autoTools&&!coding?100000:160000;
+  const budget=job.quick?22000:savedChat?projectBudget:job.planning?(job.cycle?36000:80000):
+    job.cycle&&!autoTools?70000:autoTools&&!coding?100000:160000;
   const perModel=savedChat?budget:Math.floor(budget/attempts.length),deadline=Date.now()+budget;
   const rememberFailures=()=>{
     if(failed.length>1)job.unavailable=[...new Set([...(job.unavailable||[]),...failed.slice(0,-1)])];
@@ -131,7 +132,7 @@ export async function agentCompletion(env,job,messages,active){
     if(!await active())throw Error('Auftrag beendet');
     const remaining=deadline-Date.now();
     if(remaining<=0&&last)break;
-    const body={model:model.id,messages,stream:false,temperature:0.2,max_tokens:check?650:coding?6000:autoTools&&failed.length?1900:3800};
+    const body={model:model.id,messages,stream:false,temperature:0.2,max_tokens:job.quick?(job.quick==='small'?640:1400):job.cycle&&!autoTools&&!coding?1800:check?650:coding?6000:autoTools&&failed.length?1900:3800};
     if(model===profiles.plan)body.chat_template_kwargs={enable_thinking:false};
     if(model===profiles.code)body.reasoning_effort=savedChat?'low':'medium';
     // Keep requests below the client deadline. Automatic tool collection

@@ -1,6 +1,6 @@
 # Offene Praxistests
 
-Stand v31.2 · 17. Dezember 2026
+Stand v31.3 · 17. Dezember 2026
 
 ## v31.0 · Agentensteuerung
 
@@ -13,6 +13,10 @@ Die lokale Prüfung nutzt simulierte Modellantworten. Offen bleibt die Qualität
 ## v31.2 · Öffentliche Builds und Kalendergäste
 
 Offen bleiben Tests an einem echten Repository mit externem Check-Anbieter und die Zustellung von Google-Kalenderbenachrichtigungen. Die Coding-Übergabe ist lokal, bis der Coding-Tab angebunden ist.
+
+## v31.3 · Wartezeit und Rückmeldung
+
+Im lokalen Vergleich entfällt bei klaren Kurzfragen ein Modellaufruf. Noch offen sind reale Antwortzeiten des Modells und der echte GNOME-Projektverlauf. Der genaue Grund des gemeldeten Nemotron-Timeouts ist aus dem Screenshot allein nicht feststellbar.
 
 ## Übergabe für KI-Agenten
 

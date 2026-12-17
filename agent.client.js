@@ -1,5 +1,6 @@
 (()=>{
   'use strict';
+  const quickText=/* QUICK TEXT */ null;
   const $=id=>document.getElementById(id);
   const post=type=>{if(parent!==window)parent.postMessage('agent-'+type,location.origin)};
   const visible=()=>!document.hidden&&!window.frameElement?.hidden;
@@ -238,6 +239,17 @@
     if(!job.chatCheck)detail.append((detail.childElementCount?'':'\n')+'Ergebnisse gehen über Cloudflare an NVIDIA.');
     detail.tabIndex=detail.scrollHeight>detail.clientHeight?0:-1;
   }
+  function activity(j,sending=false){
+    const show=sending||j&&!j.pending&&!j.live&&j.due!=null&&
+      !(j.running&&j.due<Date.now()&&!j.canResume)&&!readFailures&&!(retryStep?.count>3);
+    const message=!show?'':sending?'Ich sende deine Nachricht.':j.retrying?'Ich versuche es mit einem anderen Modell.':
+      j.continuing?'Ich schreibe weiter.':j.kind==='check'?'Ich prüfe, ob es etwas Neues gibt.':
+      j.step&&!j.running&&j.due>Date.now()?'Ich mache gleich mit Schritt '+(j.step+1)+' weiter.':
+      j.step?'Ich arbeite weiter.':'Ich bearbeite das.';
+    const label=$('working-text');
+    if(label.textContent!==message)label.textContent=message;
+    $('working').hidden=!show;
+  }
   function render(data,force=false){
     if(retryStep?.rev!==data.rev)retryStep=null;
     connected();
@@ -279,6 +291,7 @@
     if(data.control?.private)$('status').textContent='Modellsperre aktiv';
     if($('cards').open)showCards();
     if($('summary').open)renderOverview();
+    activity(j);
     $('job').hidden=!j||!!k;
     $('job').textContent=j?.live?labels[j.live]+' · '+(j.claimed&&!activeInput?
       'Schon in einem Tab begonnen. Wenn dieser geschlossen wurde, stoppe den Auftrag und sende ihn erneut.':
@@ -298,7 +311,7 @@
     if(!$('intro').hidden)scrollPane().scrollTop=0;
     else if(newGrant||force||!same||near){
       const latest=proposal?.seq!==last&&['answer','step','notice'].includes(proposal?.kind);
-      showLatest(k?$('permission'):state.suggestion?$('proposal'):latest?$('timeline').lastElementChild:$('job'));
+      showLatest(k?$('permission'):state.suggestion?$('proposal'):latest?$('timeline').lastElementChild:!$('working').hidden?$('working'):$('job'));
     }
     ack();
   }
@@ -324,12 +337,13 @@
       if(gen!==generation)return;
       if(!data.unchanged&&data.id!==space)throw Error('Der Arbeitsbereich stimmt nicht überein. Bitte öffne ihn erneut.');
       if(!data.unchanged)render(data,!!newDay);
-      else {connected();ack()}
+      else {connected();activity(state?.job);ack()}
       if(state)void kick(state);
       lastPoll=Date.now();
     }catch(e){
       if(gen===generation){
         nextRead=Date.now()+Math.min(30000,2000*2**Math.min(readFailures++,4));
+        activity(state?.job);
         if(transient(e))$('connection').textContent='Verbindung unterbrochen. Nemo ruft den aktuellen Stand automatisch ab.';
         else {
           if(e.status===404&&space!=='personal')changeSpace('personal');
@@ -353,7 +367,16 @@
     if(j.due===null||j.step&&!j.continuing&&j.due>Date.now())return;
     if(retryStep?.rev===data.rev&&(retryStep.count>3||Date.now()<retryStep.after))return;
     startedRev=data.rev;
-    try{await request('',{action:'advance',id:data.id,rev:data.rev})}
+    let delivered=false;
+    try{
+      const answer=await request('',{action:'advance',id:data.id,rev:data.rev,inline:!!j.quick});
+      // Discard stale responses after a stop, account change or a concurrent
+      // refresh. Lost responses still use the ordinary revision recovery.
+      if(j.quick&&answer.id===data.id&&answer.rev&&answer.rev!==data.rev&&space===data.id&&
+        state?.rev===data.rev&&!writing&&startedRev===data.rev&&Array.isArray(answer.entries)){
+        invalidateRead();render(answer);lastPoll=Date.now();delivered=true;
+      }
+    }
     catch(e){
       if(space!==data.id||state?.rev!==data.rev||startedRev!==data.rev)return;
       if(transient(e)){
@@ -362,10 +385,10 @@
         startedRev=null;
         const count=(retryStep?.count||0)+1;
         retryStep={rev:data.rev,count,after:Date.now()+2000*2**(count-1)};
-        connected();
+        connected();activity(state?.job);
       }else if(e.status!==409)report(e);
     }
-    finally{void refresh()}
+    finally{if(!delivered)void refresh()}
   }
   async function handleInput({job:j,id,rev}){
     if(!['folder','mapView'].includes(j.live)&&(parent===window||!parent.nemoAgentInput)){
@@ -428,8 +451,10 @@
     const unlock=lockEditor(form,action);
     writing=true;invalidateRead();enable();report();
     let data;
+    const sending=action==='send'&&!state.job&&!document.querySelector('dialog[open]');
+    if(sending){activity(null,true);showLatest($('working'))}
     try{
-      if(action==='send'&&extra.tool==='auto'&&space!=='personal'&&state.permissions.projectChats!=='block'&&parent!==window){
+      if(action==='send'&&extra.tool==='auto'&&!quickText(extra.text)&&space!=='personal'&&state.permissions.projectChats!=='block'&&parent!==window){
         extra.chatRef=await parent.nemoAgentChatRef?.(window,space);
       }
       if(action==='retryChat'&&parent!==window&&parent.nemoAgentChatInfo?.(window,space)?.title===state.retryChat.title){
@@ -445,7 +470,7 @@
           'Der Stand hat sich geändert. Kopiere bei Bedarf deinen Entwurf und öffne den Dialog erneut.':e.message;
         feedback.scrollIntoView({block:'nearest'});
       }else report(e);
-    }finally{unlock?.();writing=false;enable()}
+    }finally{if(sending&&!data)activity(state?.job);unlock?.();writing=false;enable()}
     if(data){void kick(data);post('seen')}
     else void refresh();
     return !!data;
@@ -461,7 +486,7 @@
     for(const d of document.querySelectorAll('dialog[open]'))d.close();
     $('text').value=drafts.get(id)||'';$('text').oninput();report();
     $('timeline').replaceChildren();
-    for(const el of ['intro','older','job','permission','proposal','stop'])$(el).hidden=true;
+    for(const el of ['intro','older','working','job','permission','proposal','stop'])$(el).hidden=true;
     $('status').textContent='Verbinde …';enable();
     void refresh();void spaces();
   }

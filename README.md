@@ -4,6 +4,12 @@ Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) e
 
 **Für die nächste Projektübergabe** stehen die [noch offenen Praxistests für den KI-Agenten](OFFENE_ARBEITEN.md#übergabe-für-ki-agenten) am Anfang der Prüfliste.
 
+## Rückmeldung im Agentenchat · v31.3
+
+Nach dem Absenden zeigt Nemo, wann der Auftrag angenommen ist. „Ich bearbeite das.“ und drei Punkte stehen unter deiner Nachricht, solange der Agent arbeitet. Die Anzeige macht Platz für nötige Freigaben, Rückfragen und Ergebnisse. Sie erzeugt keinen weiteren Modellaufruf. Einfache Grüße, kurze Begriffsfragen und Rechenfragen überspringen die Werkzeugwahl.
+
+Eine Bitte wie „Arbeite im Loop, prüfe, verbessere und gib mir Feedback“ führt bei einem reinen Textauftrag zu einer Runde mit bis zu drei Schritten. Für regelmäßige Wiederholungen richte unter **Als Ziel** einen Zeitplan ein. Ein Modell kann trotz des kürzeren Ablaufs ausfallen.
+
 ## Builds, Übergabe und Kalender · v31.2
 
 Wähle unter **Ziele → Neues Ziel → Änderungen beobachten** die Quelle **GitHub-Builds** und gib ein öffentliches Repository wie `hackguy101010/nemoChat` an. Die getrennte Freigabe erlaubt das Lesen von Commit-Titeln, Checks und kurzen Fehlerhinweisen. Für einen Wochenbericht wähle **Briefing erstellen** mit wöchentlichem Rhythmus. Der Dialog **Coding-Übergabe** am Ziel stellt einen bearbeitbaren Auftrag zum Kopieren und lokalen Speichern bereit.

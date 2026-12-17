@@ -6174,7 +6174,7 @@ async function agentFixture(t,model=()=>({text:'Fertig',done:true})){
       await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:await response.text()});
     });
   }
-  return {env,get,post,send,project,route,calls,queries,pages,models,tick:scheduledTime=>worker.scheduled({scheduledTime},env,{})};
+  return {env,get,post,send,project,route,calls,queries,pages,models,cookie,tick:scheduledTime=>worker.scheduled({scheduledTime},env,{})};
 }
 
 test('Agent selects a model for each step, ignores unknown profiles and keeps the model in the archive',async t=>{
@@ -8991,7 +8991,7 @@ test('Agent checks only the requested project chat after approval and honors den
 test('Agent can switch the planner after two 503s and does not repeat those models to answer',async t=>{
   const f=await agentFixture(t,d=>f.calls.length<3?new Response('busy',{status:503}):
     d.planning?{actions:[]}:{text:'Fertig',done:true});
-  await f.post(await f.send(await f.get(),'Was ist HTML?',{tool:'auto'}),'advance');
+  await f.post(await f.send(await f.get(),'Vergleiche HTML und Markdown mit Beispielen aus der Dokumentation.',{tool:'auto'}),'advance');
   await f.post(await f.get(),'advance');
   assert.equal((await f.get()).entries.at(-1).body,'Fertig');
   assert.equal(new Set(f.models.slice(0,3)).size,3);
@@ -9116,7 +9116,7 @@ test('Agent can plan past HTTP 410 and stops when every endpoint is gone',async 
     if(down||f.calls.length===1)return new Response('internal body',{status:410});
     return d.planning?{actions:[]}:{text:'Antwort'};
   });
-  const task=await f.send(await f.get(),'Hallo',{tool:'auto'});
+  const task=await f.send(await f.get(),'Prüfe, welche Quellen verfügbar sind.',{tool:'auto'});
   await f.post(task,'advance');
   const next=await f.get();
   assert.ok(next.job&&!next.job.planning);
@@ -9839,4 +9839,115 @@ test('Agent coding handoff exports only a reviewed local text file for the selec
   const [file]=await Promise.all([page.waitForEvent('download'),el('download-handoff').click()]);
   assert.equal(readFileSync(await file.path(),'utf8'),'Geprüfter Auftrag');
   assert.equal((await f.get()).rev,s.rev);assert.deepEqual(f.calls,[]);
+});
+
+test('Agent direct answers skip planning, keep memory and return the committed result in one advance',async t=>{
+  const f=await agentFixture(t,(d,b)=>{
+    assert.equal(d.planning,undefined);
+    assert.ok(b.max_tokens<=1400);
+    return {text:'Direkt',done:false,notes:'Unzulässig',tool:'search'};
+  });
+  let s=await f.get();
+  s=await f.post(s,'memory',{remember:true,pinned:'Deutsch',notes:'Kontext'});
+  for(const name of ['Hallo!','Was ist HTML?','Wie viel ist 17 + 5?','Wie geht es dir?','Erkläre mir kurz die Photosynthese.']){
+    const count=f.calls.length;
+    const j=await f.send(s,name,{tool:'auto'});
+    assert.equal(j.job.quick,true);assert.equal(j.job.planning,false);
+    s=await f.post(j,'advance',{inline:true});
+    assert.equal(f.calls.length,count+1);assert.equal(s.usage.calls,f.calls.length);
+    assert.equal(s.job,null);assert.equal(s.entries.at(-1).body,'Direkt');
+    assert.equal(s.notes,'Kontext');assert.equal(f.calls.at(-1).context.pinned,'Deutsch');
+    assert.equal((await f.get()).rev,s.rev);assert.deepEqual(f.queries,[]);
+    await f.post(j,'advance',{inline:true},409);
+  }
+  assert.ok(f.calls.at(-1).context.recent.some(e=>e.body==='Hallo!'));
+});
+
+test('Agent direct answers decline current, private and mixed tasks, including forged shortcut flags',async t=>{
+  const f=await agentFixture(t,d=>d.planning?{actions:[{tool:'search',query:'Verkehr'}]}:{text:'Direkt'});
+  let s=await f.get();
+  for(const text of ['Hallo, suche nach Hotels','Was ist der aktuelle Preis für Gold?','Wie ist das Wetter in Dresden?',
+    'Was ist in meinem Kalender?', 'Was ist in der Datei Projekt.md?', 'Was ist im Projektchat passiert?',
+    'Was ist auf https://example.org?', 'Hallo! Lies meine E-Mails.', 'Erkläre mir das und suche Quellen.']){
+    const task=await f.send(s,text,{tool:'auto',quick:'small',inline:true});
+    assert.equal(task.job.planning,true,text);
+    await f.post(task,'advance',{inline:true});s=await f.get();
+    assert.equal(s.job.pending,'search',text);
+    s=await f.post(s,'deny');
+  }
+  assert.equal(f.queries.length,0);
+});
+
+test('Agent direct replies recover a lost inline response without duplicate model calls',async t=>{
+  const f=await agentFixture(t,()=>({text:'Einmal da',done:true}));
+  const {page}=await openChat(t,true);await f.route(page);
+  let lost=false;
+  await page.route(base+'/api/agent*',async route=>{
+    const req=route.request();
+    if(req.method()!=='POST'||req.postDataJSON().action!=='advance'||lost)return route.fallback();
+    const res=await worker.fetch(new Request(req.url(),{method:'POST',
+      headers:{...req.headers(),cookie,origin:base},body:req.postData()}),f.env);
+    assert.equal(res.status,200);lost=true;await route.abort();
+  });
+  const cookie=f.cookie;
+  await page.goto(base+'/agent');await page.locator('#intro').waitFor();
+  await page.fill('#text','Hallo!');await page.click('#send');
+  await page.getByText('Einmal da',{exact:true}).waitFor();
+  assert.ok(lost);assert.equal(f.calls.length,1);
+});
+
+test('Agent shows three dots under the accepted message, then replaces them on a permission, stop and reply',async t=>{
+  let gate=Promise.withResolvers(),started=Promise.withResolvers();
+  const f=await agentFixture(t,async d=>{
+    started.resolve();await gate.promise;
+    return d.planning?{actions:[{tool:'search',query:'Museen'}]}:{text:'Meine Antwort',done:true};
+  });
+  const {page}=await openChat(t,true);await f.route(page);
+  await page.setViewportSize({width:320,height:680});await page.goto(base+'/agent');
+  const working=page.locator('#working');
+  await page.locator('#intro').waitFor();
+  await page.fill('#text','Hallo!');await page.click('#send');await started.promise;
+  assert.equal(await page.textContent('#working-text'),'Ich bearbeite das.');
+  assert.equal(await working.locator('.typing i').count(),3);
+  assert.ok(await working.isVisible());
+  assert.ok(await working.evaluate(e=>{
+    const rect=e.getBoundingClientRect();
+    return rect.top>=document.querySelector('article.user').getBoundingClientRect().bottom-1&&
+      rect.bottom<=document.querySelector('#scroll').getBoundingClientRect().bottom+1&&rect.right<=innerWidth;
+  }));
+  assert.equal((await f.get()).entries.length,1);
+  gate.resolve();await page.locator('article.answer').waitFor();
+  assert.ok(await working.isHidden());assert.equal(f.calls.length,1);
+  await page.setViewportSize({width:1220,height:840});
+  await page.fill('#text','Suche Museen.');await page.click('#send');await page.locator('#permission').waitFor();
+  assert.ok(await working.isHidden());
+  await page.click('#deny');await page.locator('#permission').waitFor({state:'hidden'});
+  gate=Promise.withResolvers();started=Promise.withResolvers();
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.fill('#text','Hallo!');await page.click('#send');await started.promise;
+  assert.equal(await working.locator('i').first().evaluate(e=>getComputedStyle(e).animationName),'none');
+  await page.click('#stop');await working.waitFor({state:'hidden'});gate.resolve();
+  assert.equal((await f.get()).entries.at(-1).body,'Auftrag gestoppt.');
+  assert.equal(f.queries.length,0);
+});
+
+test('Agent bounded loop checkpoints continue after a timeout without silently creating a recurring goal',async t=>{
+  let retries=0;
+  const f=await agentFixture(t,d=>{
+    if(d.planning)return {actions:[]};
+    if(!retries++)throw new DOMException('timeout','TimeoutError');
+    return {text:'Ergebnis '+d.step,done:false,next:'Weiter prüfen'};
+  });
+  let s=await f.send(await f.get(),'Dann arbeite einfach immer weiter im Loop. Prüfen, fixen, weiterentwickeln, mir Feedback geben und das immer wiederholen.',{tool:'auto'});
+  await f.post(s,'advance');
+  s=await f.get();assert.equal(s.job.limit,3);
+  for(let i=1;i<=3;i++){
+    const at=s.job.due;
+    await f.tick(at);
+    s=await f.get();assert.equal(s.entries.at(-1).body,'Ergebnis '+i);
+    if(i<3)assert.equal(s.job.due,at+5000);
+  }
+  assert.equal(s.job,null);assert.equal(s.goals.length,0);assert.equal(f.calls.length,5);
+  assert.equal(s.entries.some(e=>e.body==='Ich bearbeite das.'),false);
+  assert.equal(f.queries.length,0);
 });

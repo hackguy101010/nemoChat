@@ -166,7 +166,7 @@ function deniedServices(goal){
 
 // Standing permissions are a ceiling. A narrower request still wins over
 // planner proposals and deterministic shortcuts for this single job.
-function exclusions(goal){
+export function exclusions(goal){
   const all=/\b(?:ohne|kein(?:e|erlei)?|no|without|do not use|don't use)\s+(?:jegliche\s+|any\s+)?(?:tools?|werkzeuge?|tool[- ]?aufrufe?|tool[- ]?calls?)\b|\b(?:tools?|werkzeuge?|tool[- ]?aufrufe?|tool[- ]?calls?)\s+(?:bitte\s+)?nicht\s+(?:verwenden|benutzen|nutzen|aufrufen|einsetzen)\b/iu.test(goal);
   const clauses=goal.replace(/,\s*(?=(?:aber|sondern|lies|nutze|verwende|prüfe|nimm|greif\w*)\b)/giu,';');
   const chat=/\b(?:ohne|kein\w*|nicht|ignoriere)\b[^.!?;\n]{0,45}\b(?:projekt[- ]?)?chat\w*|\b(?:projekt[- ]?)?chat\w*\s+(?:bitte\s+)?nicht\b|\b(?:projekt[- ]?)?chat\w*[^.!?;\n]{0,30}\bnicht (?:lesen|verwenden|benutzen|nutzen|einbeziehen)\b/iu.test(clauses);
