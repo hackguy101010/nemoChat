@@ -21,10 +21,13 @@ function mountShared(call,close) {
   find('#shared-access').textContent='Nemo Chat · Geteilt';
   find('#shared-close').hidden=!close;
   if (close) find('#shared-close').onclick=close;
+  // Keep the keyboard focus on refresh while polling in the background.
+  const loading=value=>reload.setAttribute('aria-disabled',String(value));
   reload.disabled=false;
   let md;
   function note(text,error=false) {
     state.textContent=text;state.toggleAttribute('data-error',error);
+    if(error)state.scrollIntoView({block:'nearest'});
   }
   function report(error) {
     if (signal.aborted||expired) return;
@@ -53,7 +56,7 @@ function mountShared(call,close) {
     find('#shared-access').textContent='Nemo Chat · '+(owner?'Eigentümer':view?'Nur ansehen':'Mitarbeiten');
     compose.hidden=view;
     hint=view?'Nur ansehen · Neue Beiträge erscheinen automatisch.':
-      'Alle mit Link sehen neue Beiträge. Nemo nutzt nur gemeinsame Texte.'+(owner?'':' Bis zu 30 KI-Anfragen pro Tag und Link.');
+      'Alle mit Link sehen neue Beiträge.'+(owner?'':' Max. 30 KI-Anfragen pro Tag und Link.');
     if (rev===null) for (const f of data.files) {
       const button=document.createElement('button');
       button.type='button';button.textContent='↓ '+f.name+' · '+Math.ceil(f.size/1024)+' KB';
@@ -79,7 +82,7 @@ function mountShared(call,close) {
   async function read(manual=false) {
     if (reading||sending||expired||signal.aborted) return;
     const current=reading=new AbortController();
-    reload.disabled=true;
+    loading(true);
     try {
       const data=await call({action:'read',rev},AbortSignal.any([signal,current.signal]));
       if (reading!==current||expired||signal.aborted||sending||data.rev<rev) return;
@@ -89,25 +92,27 @@ function mountShared(call,close) {
     } catch(error) {
       if(reading===current){readFailed=true;report(error)}
     } finally {
-      if(reading===current&&!signal.aborted){reading=null;reload.disabled=expired}
+      if(reading===current&&!signal.aborted){reading=null;loading(expired)}
     }
   }
   reload.onclick=()=>read(true);
-  input.addEventListener('invalid',event=>{
-    event.preventDefault();
+  function missingText(){
     note('Gib eine Nachricht ein.',true);
     input.focus();
-  },{signal});
+  }
+  input.addEventListener('invalid',event=>{event.preventDefault();missingText()},{signal});
   input.onkeydown=e=>{
     if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!matchMedia('(pointer:coarse)').matches){e.preventDefault();form.requestSubmit()}
   };
   form.onsubmit=async e=>{
     e.preventDefault();
-    if (sending||expired||signal.aborted||compose.hidden||!input.value.trim()) return;
+    if (sending||expired||signal.aborted||compose.hidden) return;
+    if (!input.value.trim()) return missingText();
     const ai=find('#shared-ai').checked;
     // An older poll cannot confirm a write. Release its slot so the send
     // always gets an immediate, fresh read, even on a slow connection.
-    reading?.abort();reading=null;readFailed=false;reload.disabled=true;
+    reading?.abort();reading=null;readFailed=false;loading(true);
+    const fromButton=document.activeElement===find('[type=submit]');
     sending=true;input.readOnly=true;find('[type=submit]').disabled=true;
     note(ai?'Nemo antwortet …':'Nachricht wird gesendet …');
     try {
@@ -118,7 +123,8 @@ function mountShared(call,close) {
     finally {
       if (!signal.aborted) {
         sending=false;input.readOnly=false;find('[type=submit]').disabled=false;
-        await read();if (!expired&&!signal.aborted) input.focus();
+        await read();
+        if (fromButton&&!expired&&!signal.aborted&&document.activeElement===document.body) input.focus();
       }
     }
   };
