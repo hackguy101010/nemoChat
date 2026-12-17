@@ -74,6 +74,9 @@ async function issue(db,b,attachments,env) {
     if (!messages.length && !attachments.length) return fail('Wähle mindestens eine Nachricht oder Datei aus.');
     if (attachments.length>8 || attachments.some(f=>!(f instanceof Blob)||!f.size||!f.name||f.name.length>200)
         || attachments.reduce((n,f)=>n+f.size,0)>5*mib) return fail('Maximal 8 Dateien mit zusammen 5 MiB auswählen.',413);
+    if (attachments.some(f=>!f.name.trim()||/^\.+$/.test(f.name.trim())||
+        /[\\/\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/.test(f.name)))
+      return fail('Ungültiger Dateiname. Prüfe den Anhang vor dem Teilen.');
     const files=attachments.map(f=>({id:crypto.randomUUID(),name:f.name,size:f.size}));
     if (env.APP_PASSWORD?.length>=8 && [b.title,...messages.map(m=>m.text),...files.map(f=>f.name)].some(t=>t.includes(env.APP_PASSWORD)))
       return fail('Die Auswahl enthält das App-Passwort. Entferne den betreffenden Inhalt.');

@@ -72,7 +72,7 @@ if(!nemoMember){
         const image=okImg(d.img)?d.img:null;
         if(!file && image)file=new Blob([Uint8Array.from(atob(image.split(',')[1]),ch=>ch.charCodeAt(0))],{type:image.split(';')[0].slice(5)});
         const ok=file?.size>0&&file.size<=5*1024*1024;
-        const name=d.name||'Datei';
+        const name=sharedFileName(d.name);
         add(s,'Anhang · '+(ok?Math.ceil(file.size/1024)+' KB':file?'Zu groß oder leer':'Nur auf dem Ursprungsgerät verfügbar'),name,false,{file,name},!ok,image);
       }
     }
@@ -94,7 +94,7 @@ if(!nemoMember){
       'Prüfe die markierten Texte auf private Angaben. Anhänge wählst du einzeln aus (max. 8 Dateien, zusammen 5 MiB). Neue Beiträge teilst du nur im gemeinsamen Verlauf.';
     if(existing){
       for(const m of data.messages)add(s,({ai:'Nemo',owner:'Du',guest:'Gast'})[m.author],m.text,true,{},true);
-      for(const f of data.files)add(s,'Anhang',f.name,true,{file:f},true);
+      for(const f of data.files)add(s,'Anhang',sharedFileName(f.name),true,{file:f},true);
     }else localPreview(s);
     const list=$('#share-links');
     list.replaceChildren();

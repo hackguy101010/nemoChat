@@ -129,3 +129,22 @@ test('Share manager preserves the last link on failure and retires stale control
   assert.ok(await page.isHidden('#share-options'));
   assert.ok(await page.isDisabled('#share-create'));
 });
+
+test('Shared attachments use the same legible name for display and download, even for old links',async t=>{
+  const page=await openSharedPage(t);
+  await page.evaluate(()=>{
+    window.cleanup();
+    const files=[{id:'a',name:'Plan\u202egnp.txt',size:10},{id:'b',name:'Überblick.txt',size:9}];
+    mountShared(async request=>request.action==='file'?new Blob(['Beispiel']):{
+      title:'Dateien',role:'view',rev:1,files,messages:[]
+    });
+  });
+  const button=page.locator('#shared-files button').first();
+  assert.equal(await button.innerText(),'↓ Plan_gnp.txt · 1 KB');
+  assert.match(await page.locator('#shared-files button').last().innerText(),/Überblick.txt/);
+  const event=page.waitForEvent('download');
+  await button.click();
+  const file=await event;
+  assert.equal(file.suggestedFilename(),'Plan_gnp.txt');
+  assert.equal(readFileSync(await file.path(),'utf8'),'Beispiel');
+});

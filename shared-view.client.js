@@ -1,3 +1,10 @@
+// Old rooms can contain direction controls that disguise a file extension.
+// Use exactly the name shown in the preview when requesting a download.
+function sharedFileName(value){
+  const name=String(value||'').replace(/[\\/\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/g,'_').trim();
+  return !name||/^\.+$/.test(name)?'Datei':name;
+}
+
 async function shareRequest(endpoint,authorization,body,signal) {
   const isForm=body instanceof FormData;
   const send=authorization?fetch:nemoFetch;
@@ -44,7 +51,7 @@ function mountShared(call,close) {
       const file=await call({action:'file',file:f.id},signal);
       if (expired||signal.aborted) return;
       const link=document.createElement('a');
-      link.href=URL.createObjectURL(file);link.download=f.name;link.click();
+      link.href=URL.createObjectURL(file);link.download=sharedFileName(f.name);link.click();
       setTimeout(()=>URL.revokeObjectURL(link.href),30000);
     } catch (error) {report(error)}
     finally {button.disabled=false}
@@ -59,7 +66,7 @@ function mountShared(call,close) {
       'Alle mit Link sehen neue Beiträge.'+(owner?'':' Max. 30 KI-Anfragen pro Tag und Link.');
     if (rev===null) for (const f of data.files) {
       const button=document.createElement('button');
-      button.type='button';button.textContent='↓ '+f.name+' · '+Math.ceil(f.size/1024)+' KB';
+      button.type='button';button.textContent='↓ '+sharedFileName(f.name)+' · '+Math.ceil(f.size/1024)+' KB';
       button.onclick=()=>download(f,button);files.append(button);
     }
     md??=window.markdownit?.({html:false,linkify:false,breaks:true}).disable(['image','link','autolink']);
