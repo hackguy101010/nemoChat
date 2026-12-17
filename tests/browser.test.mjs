@@ -6939,6 +6939,41 @@ test('Agent browser still requires an independent decision before a site interac
   assert.equal(fixture.calls.length,1);
 });
 
+test('Agent standalone map copies the measured distance, preserves full drafts and never sends coordinates by itself',async t=>{
+  const f=await agentFixture(t);
+  await f.get();
+  await f.env.DB.prepare("INSERT INTO agent_entries(space,kind,created,body) VALUES('personal','answer',?,'Dresden')").bind(Date.now()).run();
+  await f.env.DB.prepare("INSERT INTO agent_outputs(seq,tools,places) VALUES(1,'map',?)").bind(JSON.stringify(places)).run();
+  const {page}=await openChat(t,true);await f.route(page);
+  await page.goto(base+'/agent');
+  const map=page.frameLocator('#map iframe');
+  const measure=async()=>{
+    await page.getByRole('button',{name:'Karte öffnen'}).click();
+    await map.locator('#measure').click();
+  };
+  await page.fill('#text','Meine Route');
+  await measure();
+  await map.locator('#path-mode').click();
+  await map.locator('#copy-point').click();
+  await page.locator('#map').waitFor({state:'hidden'});
+  const draft=await page.inputValue('#text');
+  assert.match(draft,/^Meine Route\n\nManuell gemessener Weg: ca. 527 m · 1 Teilstrecke/);
+  assert.match(draft,/A · Semperoper Dresden: 51\.05450, 13\.73520/);
+  assert.match(draft,/B · Frauenkirche Dresden: 51\.05190, 13\.74150 \(\+527 m\)/);
+  await measure();await map.locator('#copy-point').click();
+  await page.locator('#map').waitFor({state:'hidden'});
+  assert.ok((await page.inputValue('#text')).startsWith(draft+'\n\nKartenpunkt: '));
+  assert.match(await page.inputValue('#text'),/Semperoper Dresden: Luftlinie ca\./);
+  const full='X'.repeat(12000);
+  await page.fill('#text',full);
+  await measure();await map.locator('#copy-point').click();
+  await page.locator('#map-error').filter({hasText:'Entwurf'}).waitFor();
+  await page.click('#map [data-close]');
+  assert.equal(await page.inputValue('#text'),full);
+  assert.equal((await f.get()).entries.length,1);
+  assert.equal(f.calls.length,0);
+});
+
 test('Agent can reopen its map for measurement and requires fresh confirmation for Python',async t=>{
   const fixture=await agentFixture(t,d=>d.planning?{actions:[d.goal==='Dresden'?{tool:'map',place:'Dresden'}:
     d.goal==='Messmodus'?{tool:'mapView',action:'measure'}:{tool:'python',code:'print(42)'}]}:{text:'Erledigt'});

@@ -157,6 +157,26 @@ function renderMap(){
   // Match the mean Earth radius used by placeDistance in the chat.
   const distance=(from,to)=>map.distance(from,to)*(6371008.8/6371000);
   const lengthLabel=metres=>metres<1000?Math.round(metres)+' m':(metres/1000).toLocaleString('de-DE',{maximumFractionDigits:2})+' km';
+  // The standalone agent has no parent chat. Use the same coordinates,
+  // radius and rounding as the measurement currently visible in this map.
+  function measurementText(){
+    const coords=p=>{const {lat,lng}=p.wrap();return lat.toFixed(5)+', '+lng.toFixed(5)};
+    if(!pathActive()){
+      const center=map.getCenter();
+      return ['Kartenpunkt: '+coords(center),...points.map((p,i)=>
+        places[i].title+': Luftlinie ca. '+lengthLabel(distance(center,p)))].join('\n');
+    }
+    const route=pathPoints(),n=route.length-1;
+    if(!n)return '';
+    let total=0;
+    const rows=route.map((p,i)=>{
+      const name=i===0?'A · '+a.title:b&&i===n?'B · '+b.title:'Punkt '+i;
+      const leg=i?distance(route[i-1],p):0;
+      total+=leg;
+      return name+': '+coords(p)+(i?' (+'+lengthLabel(leg)+')':'');
+    });
+    return 'Manuell gemessener Weg: ca. '+lengthLabel(total)+' · '+n+(n===1?' Teilstrecke':' Teilstrecken')+'\n'+rows.join('\n');
+  }
   const pathLine=L.polyline([],{color:'#6744bf',weight:5,opacity:.93,interactive:false,smoothFactor:0});
   const outline=L.polyline([],{color:'#fff',weight:8,opacity:.9,interactive:false,smoothFactor:0});
   function drawPath(){
@@ -276,11 +296,11 @@ function renderMap(){
   send.onclick=()=>{
     if(pathActive()){
       const via=waypoints.map(p=>{const {lat,lng}=p.wrap();return {lat,lon:lng}});
-      window.parent.postMessage({type:'nemo-map-path',via},location.origin);
+      window.parent.postMessage({type:'nemo-map-path',via,measurement:measurementText()},location.origin);
       return;
     }
     const point=map.getCenter().wrap();
-    window.parent.postMessage({type:'nemo-map-point',lat:point.lat,lon:point.lng},location.origin);
+    window.parent.postMessage({type:'nemo-map-point',lat:point.lat,lon:point.lng,measurement:measurementText()},location.origin);
   };
   document.addEventListener('keydown',event=>{
     if(event.altKey||event.ctrlKey||event.metaKey||event.defaultPrevented)return;

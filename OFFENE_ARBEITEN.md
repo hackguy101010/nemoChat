@@ -1,6 +1,10 @@
 # Offene Praxistests
 
-Stand v30.30 · 17. Dezember 2026
+Stand v30.31 · 17. Dezember 2026
+
+## Kartenmessungen im Agenten · v30.31
+
+- [x] Im mobilen Agenten mit zwei Dresdner Orten, 527 m direkter Strecke, einem einzelnen Kartenpunkt und einem 12.000 Zeichen langen Entwurf geprüft. Keine automatische Übermittlung ans Modell. Die Messung im normalen Chat und die Kartensteuerung bleiben erhalten.
 
 ## Google-Verbindungen im Agenten · v30.30
 

@@ -53,7 +53,9 @@ Stand 17. Dezember 2026 · Diese Übersicht enthält geplante Erweiterungen und 
 
 - [x] **v29.2 · Sichtbare Zugangsdaten.** Nemo verdeckt eingeblendete Passwörter und SSH-Codes nach 30 Sekunden und beim Wechsel in einen anderen Tab. Nach einem Anmeldefehler ist das Eingabefeld wieder verdeckt. Sperrt sich der Passwortmanager, schließt sich auch eine offene Löschbestätigung.
 
-### Eigenständiger KI-Agent · v30.30
+### Eigenständiger KI-Agent · v30.31
+
+- [x] **Kartenmessungen im Agenten · v30.31.** Auch beim direkten Aufruf von /agent landen Start, Ziel, Wegpunkte und Streckenlänge im Entwurf. Die Übernahme prüft das geöffnete Kartenfenster und die Textlänge.
 
 - [x] **Google-Verbindungen im Agenten · v30.30.** Nach dem Schließen oder Wechseln des Bereichs kann eine alte Google-Anmeldung keine Verbindung mehr in einem neu geöffneten Dialog herstellen. Änderungen aus anderen Tabs aktualisieren die Liste.
 

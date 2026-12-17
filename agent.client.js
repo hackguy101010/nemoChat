@@ -633,14 +633,15 @@
     if(!points.length)return 'Noch keine Karte in diesem Agentenbereich.';
     if($('map').open)return 'Eine Karte ist bereits geöffnet.';
     const frame=document.createElement('iframe'),dialog=$('map');
-    frame.points=points;frame.title='Karte';
+    $('map-error').textContent='';
+    frame.title='Karte';
     frame.src='/place-map/#'+encodeURIComponent(JSON.stringify(points));
     const result=new Promise(resolve=>{
       const close=()=>dialog.close();
       signal?.addEventListener('abort',close,{once:true});
       const timer=setTimeout(()=>resolve('Karte konnte nicht geladen werden.'),15000);
       dialog.addEventListener('close',()=>{
-        signal?.removeEventListener('abort',close);clearTimeout(timer);resolve('Karte geschlossen.');
+        frame.remove();signal?.removeEventListener('abort',close);clearTimeout(timer);resolve('Karte geschlossen.');
       },{once:true});
       frame.onload=()=>{
         signal?.removeEventListener('abort',close);clearTimeout(timer);
@@ -651,17 +652,22 @@
     dialog.append(frame);dialog.showModal();
     return result;
   }
-  $('map').onclose=()=>$('map').querySelector('iframe')?.remove();
   window.addEventListener('message',e=>{
-    if(e.origin!==location.origin||e.source!==$('map').querySelector('iframe')?.contentWindow)return;
+    const frame=$('map').querySelector('iframe');
+    if(e.origin!==location.origin||!$('map').open||!frame||frame.contentWindow!==e.source||!visible())return;
     if(e.data?.type==='nemo-map-close')$('map').close();
     if(['nemo-map-path','nemo-map-point'].includes(e.data?.type)){
-      const points=e.data.via||[e.data];
-      if(!Array.isArray(points)||!points.every(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon)))return;
-      const route=e.data.via&&parent!==window&&parent.measuredPathText;
-      const result=route?route($('map').querySelector('iframe').points,points):
-        'Kartenpunkte · '+points.map(p=>p.lat.toFixed(5)+', '+p.lon.toFixed(5)).join(' → ');
-      $('text').value+=($('text').value?'\n':'')+result;
+      const result=e.data.measurement;
+      if(typeof result!=='string'||!result.trim()){
+        $('map-error').textContent='Messung nicht verfügbar. Öffne die Karte erneut.';
+        return;
+      }
+      const draft=[$('text').value,result].filter(Boolean).join('\n\n');
+      if(draft.length>$('text').maxLength){
+        $('map-error').textContent='Die Messung passt nicht mehr in deinen Entwurf. Kürze den Entwurf oder entferne Wegpunkte.';
+        return;
+      }
+      $('text').value=draft;
       $('text').oninput();$('map').close();
     }
   });
