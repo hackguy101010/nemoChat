@@ -1,3 +1,4 @@
+import { visibleAnswer } from './shared-tools.js';
 import { MODEL, postChat, postSearch, searchResults } from './providers.js';
 
 export const retryable = message => Object.assign(new Error(message), {retryable:true});
@@ -16,8 +17,8 @@ export async function completion(env, messages, maxTokens) {
   checkProvider(response,'Der KI-Dienst');
   const data = await response.json();
   const choice = data.choices?.[0];
-  const answer = choice?.message?.content?.split('</think>').at(-1).trim();
-  if (!answer || answer.startsWith('<think>')) throw retryable('Der KI-Dienst hat keine Antwort geliefert.');
+  const answer = visibleAnswer(choice?.message?.content).trim();
+  if (!answer) throw retryable('Der KI-Dienst hat keine Antwort geliefert.');
   return answer;
 }
 

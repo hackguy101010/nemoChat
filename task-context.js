@@ -26,13 +26,18 @@ async function chatExcerpts(db,task,projectId,legacy=false){
     WHERE ${legacy?`m.key>=json_array_length(c.data,'$.msgs')-4 AND`:''} CASE WHEN m.type='object' THEN
       json_extract(m.value,'$.role') IN ('user','assistant')
       AND json_type(m.value,'$.content')='text' AND length(trim(json_extract(m.value,'$.content')))>0
+      AND NOT coalesce(json_extract(m.value,'$.gen'),0)
       AND json_extract(m.value,'$.err') IS NULL AND json_extract(m.value,'$.delivery') IS NULL END
   ), visible AS (
-    SELECT id,ts,pos,title,role,trim(CASE WHEN instr(raw,'</think>')>0 THEN substr(raw,instr(raw,'</think>')+8) ELSE raw END) AS text
+    SELECT id,ts,pos,title,role,trim(CASE WHEN role='assistant' AND instr(lower(raw),'</think>')>0 THEN substr(raw,instr(lower(raw),'</think>')+8) ELSE raw END) AS text
     FROM messages
   ), ranked AS (
     SELECT id,ts,pos,title,role,substr(text,${start},${legacy?350:600}) AS excerpt,${score} AS score
-    FROM visible WHERE text<>'' AND instr(text,'<think>')=0 AND text NOT LIKE 'data:image/%'
+    FROM visible WHERE text<>'' AND text NOT LIKE 'data:image/%'
+      AND (role='user' OR (
+        lower(text) NOT GLOB ('*<think[> /'||char(9,10,12,13)||']*')
+        AND lower(text) NOT GLOB ('*</think[> /'||char(9,10,12,13)||']*')
+      ))
   ), candidates AS (
     SELECT *,row_number() OVER (PARTITION BY id ORDER BY score DESC,pos DESC) AS position FROM ranked
   )

@@ -262,8 +262,8 @@
       if(!response.ok)throw new Error();
       const choice=(await response.json()).choices?.[0];
       if(session!==current)return;
-      const content=choice?.message?.content?.split('</think>').at(-1).trim();
-      if(!content||content.includes('<think>')||content.length>reply.maxLength||choice.finish_reason==='length')throw new Error();
+      const content=NemoTools.visibleAnswer(choice?.message?.content).trim();
+      if(!content||content.length>reply.maxLength||choice.finish_reason==='length')throw new Error();
       suggestion.textContent=content;candidate.hidden=false;draftNote('');
       candidate.scrollIntoView({block:'nearest'});
     }catch{if(session===current)draftNote('Kein vollständiger Vorschlag verfügbar. Dein Text bleibt erhalten.',true)}
