@@ -2,6 +2,8 @@
 
 Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) enthält den aktuellen Stand, die Bedienung der einzelnen Funktionen und die nächsten Entwicklungsschritte. Die [Liste der offenen Praxistests](OFFENE_ARBEITEN.md) hält fest, was noch zu testen und weiterzuentwickeln ist.
 
+**Für die nächste Projektübergabe** stehen die [noch offenen Praxistests für den KI-Agenten](OFFENE_ARBEITEN.md#übergabe-für-ki-agenten) am Anfang der Prüfliste.
+
 ## Hinweise zur Bedienung · v30.18 bis v30.26
 
 - **Chat.** Modell und Projekt sind auf kleinen Bildschirmen besser lesbar. Den Denkaufwand kannst du nur bei Modellen mit entsprechender Auswahl einstellen.

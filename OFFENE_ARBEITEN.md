@@ -2,6 +2,20 @@
 
 Stand v30.37 · 17. Dezember 2026
 
+## Übergabe für KI-Agenten
+
+**Diese fünf Prüfbereiche sind noch offen.** Für [v30.37](https://github.com/hackguy101010/nemoChat/commit/3b859e379868d0c8be2b2bf7d091c1006a6c4e7f) bestanden 314 automatisierte Tests und 11 zusätzliche Tests des SSH-Helfers. Externe Dienste und Geräte wurden dabei teilweise simuliert.
+
+1. **Echte NVIDIA-Modelle.** Im Snake-Testprojekt die neueste HTML-Fassung überarbeiten lassen. Bei einer langen Codeantwort und nach „Erneut versuchen“ die Nachrichtennummer, das Dateiende und die Vollständigkeit des Codes prüfen. Der Agent soll bereits erledigte Werkzeugaufrufe nicht wiederholen.
+2. **Hintergrundaufträge über mehrere Tage.** Einen mehrstufigen Auftrag im Testprojekt starten, den Tab schließen und auf einem zweiten Gerät Fortschritt, Benachrichtigung und Ergebnis prüfen. Auf doppelte Ausführungen achten.
+3. **Anmeldung und externe Dienste.** Mit getrennten Testkonten den zweiten Passkey, die Sperre des [Passwortmanagers](#passwortmanager) und den Widerruf von Freigaben für [Plugins und SSH](#plugins-und-ssh) im Chat und im Agenten prüfen.
+4. **Agentengedächtnis über mehrere Wochen.** Bei langen Verläufen prüfen, ob ältere Entscheidungen korrekt wiedergefunden werden. Suchzeit, D1-Speicherverbrauch und laufende Kosten mit Datum und Verlaufslänge festhalten.
+5. **Echte Smartphones.** Mit geöffneter Bildschirmtastatur im Hoch- und Querformat lange Entwürfe bearbeiten, Freigaben lesen und ablehnen sowie im Verlauf suchen. Prüfen, ob alle Schaltflächen erreichbar bleiben und der Entwurf erhalten bleibt.
+
+Die Einzelprüfungen stehen weiter unten, insbesondere im Abschnitt [KI-Agent](#ki-agent). Dort nach dem jeweiligen Praxistest Version, Datum, Gerät oder Modell und Ergebnis ergänzen. Fehlende Zugänge als offen vermerken. Keine Zugangsdaten oder privaten Inhalte ins Repository übernehmen.
+
+**Bei der Datenbereinigung beachten.** Zum entfernten KI-Assistenten gehören nur die lokalen Schlüssel `nc.assistant.v1` und `nc.assistant.grants.v1` im jeweiligen Kontobereich. Die Nachrichtenrolle `assistant`, Chats, Projekte, Agentendaten und gemeinsame Abhängigkeiten müssen erhalten bleiben.
+
 ## Speichern bei langsamer Verbindung · v30.37
 
 - [x] Schnelle Folge von 30 Einstellungsänderungen aus einer älteren Version geprüft. Nur den letzten Stand bereinigen. Ein zweiter Test verwendet zwei Chromium-Tabs.

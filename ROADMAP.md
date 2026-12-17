@@ -6,6 +6,8 @@ Stand 17. Dezember 2026 · Diese Übersicht enthält geplante Erweiterungen und 
 
 ### Wartung bestehender Funktionen
 
+Die [Übergabe für KI-Agenten](OFFENE_ARBEITEN.md#übergabe-für-ki-agenten) fasst die ausstehenden Praxistests mit echten Modellen, Konten und Geräten sowie die Langzeitprüfungen zusammen.
+
 - [x] **Ältere Tabs · v30.37.** Schnelle Schreibvorgänge für Einstellungen gemeinsam verarbeiten, damit beim Entfernen eines früheren Passwortfelds die neueren Einstellungen bewahrt werden.
 
 - [x] **Lokale Dateivorschau im Agenten · v30.26.** Beim Wechsel zur nächsten Auswahl entfernt Nemo die vorherige Ordnerliste und Vorschau. Die Vorschau kennzeichnet gekürzten Text und lässt sich mit der Tastatur lesen.
