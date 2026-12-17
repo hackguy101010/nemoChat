@@ -292,7 +292,7 @@ export async function handleAgent(req,env){
       entry=['notice','Freigabe abgelehnt. Auftrag beendet.'];
       break;
     case 'stop':
-      if(!s.job)return stale();
+      if(!s.job||input.key!==undefined&&input.key!==s.job.key)return stale();
       cancel(s);
       entry=['notice','Auftrag gestoppt.'];
       break;

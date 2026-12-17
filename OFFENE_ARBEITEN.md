@@ -1,6 +1,10 @@
 # Offene Praxistests
 
-Stand v30.34 · 17. Dezember 2026
+Stand v30.35 · 17. Dezember 2026
+
+## Stopp und Vorschläge bei parallelen Änderungen · v30.35
+
+- [x] Den Auftrag von Berlin zu Dresden gewechselt, zwei Vorschläge nacheinander erzeugt und verspätete Klicks nachgestellt. Alte Aktionen hatten keine Wirkung. Der Server lehnte beim aktuellen Stand auch eine abweichende Auftragskennung ab.
 
 ## Unterbrochene Bereinigung des früheren Assistenten · v30.34
 

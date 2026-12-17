@@ -176,6 +176,30 @@
     const scope=permission==='block'?'gesperrt':permission==='ask'?'auf Nachfrage':'freigegeben';
     el.textContent=el.title='Projektchat '+scope+' · '+(chat?.title||'Zuletzt synchronisierter Chat');
   }
+  function bindAction(name,action){
+    const old=$(name),button=old.cloneNode(true);
+    old.replaceWith(button);
+    button.onclick=()=>{if(button.isConnected&&visible())action()};
+  }
+  function bindJobActions({id,rev,job,suggestion}){
+    // Keep Stop valid across checkpoints of this same job only.
+    if(job&&state?.job?.key!==job.key){
+      const key=job.key;
+      bindAction('stop',()=>{
+        if(space===id&&state?.job?.key===key)void mutate('stop',{key});
+      });
+    }
+    if(suggestion&&state?.rev!==rev){
+      const current=()=>space===id&&state?.rev===rev&&!!state.suggestion;
+      bindAction('dismiss',()=>{if(current())void mutate('dismiss',{},rev)});
+      bindAction('adopt',()=>{
+        if(!current())return;
+        if($('text').value.trim()){report(Error('Speichere oder entferne zuerst deinen Entwurf.'));return}
+        $('text').value=state.suggestion;
+        $('text').oninput();$('text').focus();
+      });
+    }
+  }
   function bindDecision({id,rev,job:{key,pending}}){
     // A click or keypress can straddle a refresh from another tab. Retire
     // the old buttons so releasing the pointer cannot approve a different tool.
@@ -229,6 +253,7 @@
       labels[key]=name;details[key]=detail;
     }
     const updateApps=$('apps').open&&state?.rev!==data.rev;
+    bindJobActions(data);
     onSpeechResult(state,data);state=data;goalStatus();showChatSource();
     if(updateApps){
       showAccounts();
@@ -449,13 +474,6 @@
     $('text').oninput();$('text').focus();
   };
   $('check').onclick=()=>mutate('check');
-  $('stop').onclick=()=>mutate('stop',{key:state.job.key});
-  $('dismiss').onclick=()=>mutate('dismiss');
-  $('adopt').onclick=()=>{
-    if($('text').value.trim()){report(Error('Speichere oder entferne zuerst deinen Entwurf.'));return}
-    $('text').value=state.suggestion;
-    $('text').oninput();$('text').focus();
-  };
   for(const btn of document.querySelectorAll('[data-close]'))btn.onclick=()=>btn.closest('dialog').close();
   $('settings').onclick=()=>{
     dialogRev=state.rev;

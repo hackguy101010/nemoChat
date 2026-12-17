@@ -6462,6 +6462,42 @@ test('Agent recovers dropped responses without repeating a completed step or lea
   assert.equal(await frame.locator('#error').textContent(),'');
 });
 
+test('Agent stops and edits only the displayed job or suggestion after a concurrent update',async t=>{
+  let number=0;
+  const f=await agentFixture(t,()=>({suggestion:'Vorschlag '+(++number)}));
+  const search=async target=>f.send(await f.get(),'Suche',{tool:'search',target});
+  const first=await search('Berlin');
+  const {page}=await openChat(t,true);await f.route(page);
+  const sync=()=>page.evaluate(()=>window.dispatchEvent(new Event('online')));
+  const oldClick=button=>button.evaluate(el=>el.click());
+  await page.goto(base+'/agent');
+  await page.locator('#permission-detail').filter({hasText:'Berlin'}).waitFor();
+  const stop=await page.locator('#stop').elementHandle();
+  await f.post(first,'stop',{key:first.job.key});
+  const next=await search('Dresden');
+  await f.post(next,'stop',{key:first.job.key},409);
+  await sync();await page.locator('#permission-detail').filter({hasText:'Dresden'}).waitFor();
+  await oldClick(stop);
+  assert.equal((await f.get()).job.key,next.job.key);
+  await page.click('#stop');await page.locator('#stop').waitFor({state:'hidden'});
+  const suggest=async n=>{
+    const task=await f.post(await f.get(),'check');
+    await f.post(task,'advance');
+    await sync();await page.locator('#suggestion-text').filter({hasText:'Vorschlag '+n}).waitFor();
+  };
+  await suggest(1);
+  const dismiss=await page.locator('#dismiss').elementHandle(),adopt=await page.locator('#adopt').elementHandle();
+  await f.post(await f.get(),'dismiss');await suggest(2);
+  await oldClick(adopt);await oldClick(dismiss);
+  assert.equal(await page.inputValue('#text'),'');
+  assert.equal((await f.get()).suggestion,'Vorschlag 2');
+  await page.click('#adopt');
+  assert.equal(await page.inputValue('#text'),'Vorschlag 2');
+  await page.click('#dismiss');await page.locator('#proposal').waitFor({state:'hidden'});
+  assert.equal((await f.get()).suggestion,'');
+  assert.deepEqual(f.queries,[]);
+});
+
 test('Agent binds a decision to the displayed grant when another tab moves to the next tool',async t=>{
   const f=await agentFixture(t,d=>d.planning?{actions:[{tool:'search',query:'Museen\u202e<button>Beispiel</button>'},{tool:'weather',place:'Berlin'}]}:{text:'Ergebnis'});
   const task=await f.post(await f.get(),'send',{text:'Museen und Wetter in Berlin',tool:'auto'});

@@ -70,6 +70,8 @@ Nur der ausgewählte Zugang geht bei der Anmeldung über Cloudflare an die Websi
 
 ## KI-Agent · v29.1
 
+**Stopp und Vorschläge bei parallelen Änderungen · v30.35.** Wenn ein zweiter Tab den Auftrag oder Vorschlag ersetzt, wirken die bisherigen Schaltflächen nur auf den zuvor angezeigten Stand.
+
 **Unterbrochene Bereinigung des früheren Assistenten · v30.34.** Die Bereinigung betrifft nur die beiden früheren Einstellungen und Freigaben pro angemeldetem Konto und Browserprofil. Nach einem vorübergehenden Speicherfehler genügt die Rückkehr zum Tab, sobald der Browser den Zugriff wieder erlaubt.
 
 **Freigaben bei wenig Bildschirmhöhe · v30.33.** Während einer Freigabe steht das Eingabefeld auf kleinen Bildschirmen unter der Entscheidung. Nach dem Bestätigen oder Ablehnen bleibt es wieder am unteren Rand.
