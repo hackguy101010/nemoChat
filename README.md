@@ -70,6 +70,8 @@ Nur der ausgewählte Zugang geht bei der Anmeldung über Cloudflare an die Websi
 
 ## KI-Agent · v29.1
 
+**Projektwechsel im KI-Agenten · v30.27.** Beim Wechsel bleibt dein Entwurf im jeweiligen Bereich. Eine verspätete Projektliste wechselt nicht von selbst zu „Persönlich“. Ist der Projektbereich tatsächlich nicht mehr verfügbar, meldet Nemo das.
+
 **Ausgeschlossene Werkzeuge und Projektquellen · v30.17.** Mit „ohne Tools“ überspringt Nemo die Werkzeugwahl für diesen Auftrag. Die Antwort nutzt weiterhin den normalen Agentenkontext. „Ohne Projektdateien“ schließt das Werkzeug für Projektfakten und Dateiauszüge aus. „Ohne Projektchats“ schließt das Lesen der Projektchats aus. Für dauerhafte Sperren verwende **Freigaben**.
 
 **Ungespeicherte Eingaben im Agenten · v30.16.** Schlägt eine Anfrage fehl, bleibt dein Entwurf im geöffneten Dialog. Bei einem Konflikt kannst du ihn kopieren und den Dialog mit dem aktuellen Stand erneut öffnen. Ungespeicherte Änderungen sind nur im geöffneten Tab verfügbar.

@@ -6558,6 +6558,81 @@ test('Agent never overwrites a newer note after a conflict and leaves the unsave
   assert.equal(await page.textContent('#notebook .error'),'');
 });
 
+test('Agent switches projects immediately during a delayed read without moving drafts or stale data',async t=>{
+  const f=await agentFixture(t);
+  const id=await f.project('Reise','');
+  await f.post(await f.get(id),'memory',{pinned:'Kontext Reise',notes:'',remember:true});
+  const {page}=await openChat(t);await f.route(page);
+  await page.goto(base+'/agent');
+  await page.waitForSelector('#intro');
+  await page.fill('#text','Persönlicher Entwurf');
+  let release,start;
+  const wait=new Promise(resolve=>{release=resolve});
+  const started=new Promise(resolve=>{start=resolve});
+  await page.route(base+'/api/agent?space=personal*',async route=>{
+    start();
+    await wait;
+    await route.fulfill({status:503,body:'alt'}).catch(()=>{});
+  },{times:1});
+  try{
+    await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+    await started;
+    await page.selectOption('#space',id);
+    await page.waitForSelector('#intro',{timeout:2500});
+    assert.equal(await page.inputValue('#text'),'');
+    await page.fill('#text','Im Projekt');
+    await page.click('#memory');
+    assert.equal(await page.inputValue('#pinned'),'Kontext Reise');
+    await page.locator('#notebook [data-close]').click();
+  }finally{release()}
+  await page.selectOption('#space','personal');
+  await page.waitForSelector('#intro');
+  assert.equal(await page.inputValue('#text'),'Persönlicher Entwurf');
+  await page.selectOption('#space',id);
+  await page.waitForSelector('#intro');
+  assert.equal(await page.inputValue('#text'),'Im Projekt');
+  assert.equal(await page.textContent('#connection'),'');
+  assert.equal(await page.textContent('#error'),'');
+});
+
+test('Agent ignores a delayed project list from before a workspace switch',async t=>{
+  const f=await agentFixture(t);
+  const id=await f.project('Reise','');
+  const {page}=await openChat(t);await f.route(page);
+  await page.goto(base+'/agent');
+  await page.waitForSelector('#intro');
+  let hold;
+  const ready=new Promise(resolve=>{hold=resolve});
+  await page.route(base+'/api/agent?summary=1&projects=1',route=>hold(route),{times:1});
+  await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+  const old=await ready;
+  await page.selectOption('#space',id);
+  await page.waitForSelector('#intro');
+  await page.fill('#text','Sichtbarer Entwurf');
+  await old.fulfill({json:{projects:[],unread:[]}}).catch(()=>{});
+  await page.click('#settings');
+  assert.equal(await page.inputValue('#space'),id);
+  assert.equal(await page.textContent('#options-scope'),'Reise');
+  assert.equal(await page.inputValue('#text'),'Sichtbarer Entwurf');
+});
+
+test('Agent keeps the selected project during an incomplete list and leaves it only on a confirmed removal',async t=>{
+  const f=await agentFixture(t);
+  const id=await f.project('Reise','');
+  const {page}=await openChat(t);await f.route(page);
+  await page.route(base+'/api/agent?summary=1&projects=1',r=>r.fulfill({json:{unread:[],projects:[]}}));
+  await page.goto(base+'/agent#'+id);
+  await page.waitForSelector('#intro');
+  assert.equal(await page.inputValue('#space'),id);
+  await page.fill('#text','Nur im Projekt');
+  await f.env.DB.prepare('UPDATE projects SET archived=1 WHERE id=?').bind(id).run();
+  await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+  await page.waitForFunction(()=>document.querySelector('#space').value==='personal'&&!document.querySelector('#intro').hidden);
+  assert.equal(await page.inputValue('#text'),'');
+  assert.match(await page.textContent('#error'),/Arbeitsbereich nicht verfügbar/);
+  assert.equal(f.calls.length,0);
+});
+
 test('Agent groups each permission once with a single scroll area and keeps controls visible on small screens',async t=>{
   const f=await agentFixture(t);
   const id=await f.project('Test <Projekt> & Gerät','');

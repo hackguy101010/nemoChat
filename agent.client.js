@@ -9,15 +9,15 @@
   const drafts=new Map();
   const stamp=t=>new Date(t).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'});
   const validSpace=id=>typeof id==='string'&&/^(?:personal|[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})$/i.test(id);
-  let space=validSpace(location.hash.slice(1))?location.hash.slice(1):'personal',state,writing=false,generation=0,busyRead=false,entries=[],more=false,lastPoll=0;
+  let space=validSpace(location.hash.slice(1))?location.hash.slice(1):'personal',state,writing=false,generation=0,busyRead,summaryVersion=0,entries=[],more=false,lastPoll=0;
   let preview=null,handles=[],pickerVersion=0,seenRev,dialogRev;
   const md=window.markdownit?.({html:false,linkify:false,typographer:false}).disable(['image','autolink']);
   function report(e){$('error').textContent=e?.message||''}
-  async function request(query='',body){
+  async function request(query='',body,signal){
     const res=await window.nemoFetch('/api/agent'+query,body?{
       method:'POST',headers:{'content-type':'application/json','x-nemo-agent':'1'},
       body:JSON.stringify(body),signal:AbortSignal.timeout(body.action==='advance'?185000:25000)
-    }:{cache:'no-store',signal:AbortSignal.timeout(20000)}).catch(e=>{
+    }:{cache:'no-store',signal:signal&&AbortSignal.any?AbortSignal.any([signal,AbortSignal.timeout(20000)]):AbortSignal.timeout(20000)}).catch(e=>{
       if(e.name==='TimeoutError')throw Object.assign(Error('Zeitüberschreitung. Prüfe den aktuellen Stand im Verlauf.'),{status:408});
       if(e instanceof TypeError)throw Object.assign(Error(e.message),{status:0});
       throw e;
@@ -32,14 +32,24 @@
     }
     return result;
   }
+  function showSpace(){
+    const select=$('space');
+    if(!Array.from(select.options).some(option=>option.value===space)){
+      select.add(new Option('Projekt · '+space.slice(-8),space));
+    }
+    select.value=space;
+  }
   async function spaces(){
+    const version=++summaryVersion;
     try{
       const data=await request('?summary=1&projects=1');
+      if(version!==summaryVersion)return;
       const items=[{id:'personal',name:'Persönlich'},...data.projects];
       $('space').replaceChildren(...items.map(p=>new Option((data.unread.includes(p.id)&&p.id!==space?'● ':'')+p.name,p.id)));
-      if(items.some(p=>p.id===space))$('space').value=space;
-      else if(!writing)changeSpace('personal');
-    }catch(e){if(!state&&!transient(e))report(e)}
+      // Only a missing workspace response may move the user out of a
+      // project. A lagging list is not proof that the project was archived.
+      showSpace();
+    }catch(e){if(version===summaryVersion&&!state&&!transient(e))report(e)}
   }
   function article(item){
     const el=document.createElement('article');
@@ -253,13 +263,17 @@
       (retryStep.count<=3?'Verbindung unterbrochen. Nemo prüft den letzten Schritt erneut.':
         'Nemo wartet auf den Server. Dein Auftrag bleibt gespeichert.'):'';
   }
+  function invalidateRead(){
+    generation++;
+    busyRead?.abort();busyRead=null;
+  }
   async function refresh(){
     if(busyRead||writing||!visible())return;
-    busyRead=true;
-    const gen=generation;
+    const read=busyRead=new AbortController(),gen=generation;
     try{
-      const data=await request('?space='+space+'&rev='+(state?.rev||''));
+      const data=await request('?space='+space+'&rev='+(state?.rev||''),undefined,read.signal);
       if(gen!==generation)return;
+      if(!data.unchanged&&data.id!==space)throw Error('Der Arbeitsbereich stimmt nicht überein. Bitte öffne ihn erneut.');
       if(!data.unchanged)render(data);
       else {connected();ack()}
       if(state)void kick(state);
@@ -268,11 +282,13 @@
       if(gen===generation){
         nextRead=Date.now()+Math.min(30000,2000*2**Math.min(readFailures++,4));
         if(transient(e))$('connection').textContent='Verbindung unterbrochen. Nemo ruft den aktuellen Stand automatisch ab.';
-        else {report(e);if(e.status===404)void spaces()}
+        else {
+          if(e.status===404&&space!=='personal')changeSpace('personal');
+          report(e);
+        }
       }
     }finally{
-      busyRead=false;
-      if(gen!==generation&&!state)void refresh();
+      if(busyRead===read)busyRead=null;
     }
   }
   // Drive each due step, including continuations, while visible. The server
@@ -309,7 +325,7 @@
     const controller=activeInput=new AbortController(),signal=controller.signal;
     controller.rev=rev;
     const job={key:j.key,tool:j.live};
-    generation++;writing=true;enable();
+    invalidateRead();writing=true;enable();
     try{
       const claim=await request('',{action:'claim',id,rev,...job});
       controller.rev=state.rev=claim.rev;
@@ -339,7 +355,7 @@
     }[action];
     const feedback=form&&$(form).querySelector('.error');
     if(feedback)feedback.textContent='';
-    writing=true;generation++;enable();report();
+    writing=true;invalidateRead();enable();report();
     let data;
     try{
       if(action==='send'&&extra.tool==='auto'&&space!=='personal'&&state.permissions.projectChats!=='block'&&parent!==window){
@@ -365,9 +381,12 @@
   }
   function changeSpace(id){
     if(writing||space===id)return;
+    invalidateRead();
+    activeInput?.abort();
     stopVoice();$('presence').hidden=true;
     drafts.set(space,$('text').value);
-    space=id;generation++;state=null;entries=[];lastPoll=0;retryStep=null;connected();showChatSource();
+    space=id;state=null;entries=[];lastPoll=0;retryStep=null;startedRev=null;
+    connected();showSpace();showChatSource();
     for(const d of document.querySelectorAll('dialog[open]'))d.close();
     $('text').value=drafts.get(id)||'';$('text').oninput();report();
     $('timeline').replaceChildren();
@@ -645,5 +664,5 @@
   window.addEventListener('online',()=>{if(visible())void refresh()});
   setInterval(()=>{if(visible()&&Date.now()>=nextRead&&Date.now()-lastPoll>(state?.job?2500:25000))void refresh()},1000);
   setInterval(()=>{if(visible())void spaces()},60000);
-  enable();void spaces();void refresh();
+  enable();showSpace();void spaces();void refresh();
 })();

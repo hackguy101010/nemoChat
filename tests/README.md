@@ -1,5 +1,9 @@
 # Nemo Chat lokal testen
 
+## Projektwechsel im KI-Agenten · v30.27
+
+Mit `node --test --test-name-pattern='Agent switches projects immediately|Agent ignores a delayed project list|Agent keeps the selected project' tests/browser.test.mjs` prüfst du eine langsame Statusabfrage, verspätete Projektlisten und den Wechsel nach einer bestätigten Archivierung. Die Tests verwenden getrennte Entwürfe im persönlichen Bereich und im Projekt.
+
 ## Lokale Dateivorschau im Agenten · v30.26
 
 `Agent local picker` simuliert Ordnerwechsel, Abbruch, verspätete Fehler und Lesevorgänge, Richtungszeichen im Dateinamen, Binärdaten und ein Emoji an der Schnittstelle. Nur der bestätigte Auszug erreicht das Testmodell.

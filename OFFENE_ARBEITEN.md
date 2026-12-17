@@ -1,6 +1,10 @@
 # Offene Praxistests
 
-Stand v30.26 · 17. Dezember 2026
+Stand v30.27 · 17. Dezember 2026
+
+## Projektwechsel im KI-Agenten · v30.27
+
+- [x] Verzögerte Statusabfrage und Projektliste, eine unvollständige Übersicht und das Archivieren des aktuell geöffneten Projekts mit zwei getrennten Entwürfen getestet.
 
 ## Lokale Dateivorschau im Agenten · v30.26
 
