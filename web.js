@@ -55,7 +55,8 @@ const chatHtml=chatPage
   .replace('/* SPEECH */',()=>speechClient.replace('/* VOICE_CONFIG */',JSON.stringify({voices:germanVoices,limit:speechLimit})))
   .replace('<!-- OUTLOOK -->',()=>outlookView)
   .replace('/* VISION */',()=>visionClient)
-  .replace('<!-- SHARED VIEW -->',()=>sharedView)
+  // The project library already owns #shared-files on the signed-in page.
+  .replace('<!-- SHARED VIEW -->',()=>sharedView.replace(' id="shared-files"',''))
   .replace('/* CHAT SHARING */',()=>sharedClient+'\n'+shareOwner)
   .replace('/* GITHUB */',()=>githubClient)
   .replace('/* GMAIL */',()=>gmailClient)

@@ -148,3 +148,16 @@ test('Shared attachments use the same legible name for display and download, eve
   assert.equal(file.suggestedFilename(),'Plan_gnp.txt');
   assert.equal(readFileSync(await file.path(),'utf8'),'Beispiel');
 });
+
+test('Embedded shared files leave the project list and its buttons untouched',async t=>{
+  const page=await openSharedPage(t);
+  const state=await page.evaluate(()=>{
+    window.cleanup();
+    document.querySelector('#shared-files').removeAttribute('id');
+    document.body.insertAdjacentHTML('afterbegin','<ul id="shared-files"><li><button>Projekt</button></li></ul>');
+    mountShared(async()=>({role:'view',title:'Lesen',rev:1,files:[],messages:[]}));
+    const list=document.querySelector('#shared-files');
+    return [getComputedStyle(list).display,list.innerText.trim()];
+  });
+  assert.deepEqual(state,['block','Projekt']);
+});

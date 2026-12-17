@@ -19,7 +19,7 @@ async function shareRequest(endpoint,authorization,body,signal) {
 
 function mountShared(call,close) {
   const root=document.getElementById('shared-surface'),find=s=>root.querySelector(s);
-  const title=find('#shared-title'),stream=find('#shared-stream'),files=find('#shared-files'),log=find('#shared-log');
+  const title=find('#shared-title'),stream=find('#shared-stream'),files=find('.shared-attachments'),log=find('#shared-log');
   const compose=find('#shared-compose'),state=find('#shared-state'),input=find('textarea'),form=find('form'),reload=find('#shared-reload');
   const life=new AbortController(),signal=life.signal;
   let rev=null,reading=null,sending=false,hint='',expired=false,readFailed=false;
