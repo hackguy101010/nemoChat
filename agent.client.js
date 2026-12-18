@@ -6,6 +6,7 @@
   const visible=()=>!document.hidden&&!window.frameElement?.hidden;
   const labels={},details={};
   let activeInput,startedRev,retryStep,readFailures=0,nextRead=0;
+  let pinnedChat,syncingChatRev;
   const names={user:'Du',answer:'Nemo',step:'Zwischenergebnis',notice:'Status',suggestion:'Vorschlag'};
   const drafts=new Map();
   const stamp=t=>new Date(t).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'});
@@ -247,7 +248,8 @@
   function activity(j,sending=false){
     const show=sending||j&&!j.pending&&!j.live&&j.due!=null&&
       !(j.running&&j.due<Date.now()&&!j.canResume)&&!readFailures&&!(retryStep?.count>3);
-    const message=!show?'':sending?'Ich sende deine Nachricht.':j.retrying?'Ich versuche es mit einem anderen Modell.':
+    const message=!show?'':sending?'Ich sende deine Nachricht.':
+      syncingChatRev&&syncingChatRev===state?.rev?'Ich warte auf den Chatabgleich.':j.retrying?'Ich versuche es mit einem anderen Modell.':
       j.continuing?'Ich schreibe weiter.':j.kind==='check'?'Ich prüfe, ob es etwas Neues gibt.':
       j.step&&!j.running&&j.due>Date.now()?'Ich mache gleich mit Schritt '+(j.step+1)+' weiter.':
       j.step?'Ich arbeite weiter.':'Ich bearbeite das.';
@@ -256,6 +258,7 @@
     $('working').hidden=!show;
   }
   function render(data,force=false){
+    if(pinnedChat?.key!==data.job?.key)pinnedChat=null;
     if(retryStep?.rev!==data.rev)retryStep=null;
     connected();
     const log=scrollPane(),near=log.scrollHeight-log.scrollTop-log.clientHeight<110;
@@ -372,6 +375,26 @@
     if(j.due===null||j.step&&!j.continuing&&j.due>Date.now())return;
     if(retryStep?.rev===data.rev&&(retryStep.count>3||Date.now()<retryStep.after))return;
     startedRev=data.rev;
+    // Pin the selection on submit. Only an approved source read needs to
+    // wait for the local chat to sync. D1 still checks project, id and ts.
+    if(j.stage==='tools'&&j.tools.includes('projectChats')&&j.key===pinnedChat?.key&&parent!==window){
+      const chat=parent.nemoAgentChatInfo?.(window,space);
+      if(chat?.unsynced&&chat.id===pinnedChat.id){
+        syncingChatRev=data.rev;activity(j);
+        let timer;
+        try{
+          await Promise.race([parent.nemoAgentChatRef(window,space),
+            new Promise(resolve=>{timer=setTimeout(resolve,10000)})]);
+        }catch{
+          // The server rejects stale or missing sources. Never send local text.
+        }finally{
+          clearTimeout(timer);
+          if(syncingChatRev===data.rev){syncingChatRev=null;activity(state?.job)}
+        }
+        if(state?.rev!==data.rev||startedRev!==data.rev||space!==data.id)return;
+        if(!visible()||writing){startedRev=null;return}
+      }
+    }
     let delivered=false;
     try{
       const answer=await request('',{action:'advance',id:data.id,rev:data.rev,inline:!!j.quick});
@@ -459,13 +482,13 @@
     const sending=['send','retryText','retryChat'].includes(action)&&!state.job&&!document.querySelector('dialog[open]');
     if(sending){activity(null,true);showLatest($('working'))}
     try{
-      if(action==='send'&&extra.tool==='auto'&&!quickText(extra.text)&&space!=='personal'&&state.permissions.projectChats!=='block'&&parent!==window){
-        extra.chatRef=await parent.nemoAgentChatRef?.(window,space);
-      }
-      if(action==='retryChat'&&parent!==window&&parent.nemoAgentChatInfo?.(window,space)?.title===state.retryChat.title){
-        extra.chatRef=await parent.nemoAgentChatRef?.(window,space);
+      const automatic=action==='send'&&extra.tool==='auto'&&!quickText(extra.text);
+      if((automatic||action==='retryChat')&&space!=='personal'&&state.permissions.projectChats!=='block'&&parent!==window){
+        const chat=parent.nemoAgentChatInfo?.(window,space);
+        if(chat&&(automatic||chat.title===state.retryChat.title))extra.chatRef={id:chat.id,ts:chat.ts};
       }
       data=await request('',{action,id:space,rev,...extra});
+      if(extra.chatRef&&data.job)pinnedChat={key:data.job.key,id:extra.chatRef.id};
       render(data,true);
     }catch(e){
       if(feedback&&$(form).open){
@@ -487,6 +510,7 @@
     stopVoice();$('presence').hidden=true;
     drafts.set(space,$('text').value);
     space=id;state=null;entries=[];lastPoll=0;retryStep=null;startedRev=null;
+    pinnedChat=syncingChatRev=null;
     connected();showSpace();showChatSource();
     for(const d of document.querySelectorAll('dialog[open]'))d.close();
     $('text').value=drafts.get(id)||'';$('text').oninput();report();

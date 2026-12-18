@@ -4,6 +4,10 @@ Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) e
 
 **Für die nächste Projektübergabe** stehen die [noch offenen Praxistests für den KI-Agenten](OFFENE_ARBEITEN.md#übergabe-für-ki-agenten) am Anfang der Prüfliste.
 
+## Schnellere Rückmeldung in Projekten · v31.7
+
+Du kannst dem Agenten schreiben, während Nemo den offenen Chat synchronisiert. Die Werkzeugwahl beginnt direkt. Benötigt der Agent den Projektchat, wartet er nach der Freigabe auf dessen Abgleich und zeigt dabei die drei Punkte. Du kannst den Auftrag in dieser Zeit stoppen.
+
 ## Nach einer unterbrochenen Textantwort · v31.6
 
 Wenn ein reiner Textschritt wegen Zeitüberschreitung oder eines vorübergehenden Verbindungsfehlers scheitert, kannst du einmal **Erneut versuchen** wählen. Bei einer mehrteiligen Aufgabe beginnt Nemo am abgebrochenen Schritt. Ein neuer Entwurf bleibt im Eingabefeld. Der Versuch zählt zum Tageslimit. Eine neue Nachricht oder geänderte Einstellungen verwerfen das Angebot. Für frühere Fehlermeldungen ohne gespeicherten Stand gibt es diese Schaltfläche nicht.

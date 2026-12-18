@@ -1,5 +1,9 @@
 # Nemo Chat lokal testen
 
+## Verzögerter Chatabgleich · v31.7
+
+`Agent starts planning and answering`, `Agent waits for project sync` und `Agent rejects stale pinned chat` halten einen Abgleich künstlich an. Der erste Test prüft die frühzeitige Anzeige im mobilen Projektchat. Die weiteren Tests prüfen die Freigabe, Stopp, erneutes Senden und einen Wechsel der Auswahl.
+
 ## Textantwort nach einem Timeout · v31.6
 
 Die fünf Tests `Agent text retry` prüfen unter anderem eine unterbrochene Schleife, die Gültigkeit nach einem Neuladen, alte Revisionen, Tageslimits und eine verspätete Antwort. Lokale Dateien, Suchergebnisse, Teilantworten und abgelehnte Anfragen bleiben vom neuen Versuch ausgeschlossen.

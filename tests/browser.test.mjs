@@ -10238,3 +10238,94 @@ test('Agent text retry fits a phone, survives reload and shows three dots withou
   assert.equal(await page.inputValue('#text'),'Nächste Nachricht');
   assert.ok(await page.locator('#working').isHidden());assert.equal(await button.count(),0);
 });
+
+test('Agent starts planning and answering in a project while a pending chat sync stays unresolved',async t=>{
+  const wait=Promise.withResolvers();
+  const f=await chatProjectFixture(t,async d=>{
+    if(d.planning){await wait.promise;return {actions:[]}}
+    return {text:'Fertig',done:true};
+  });
+  const {page}=await openChat(t,true);await f.route(page);
+  await page.evaluate(id=>{
+    chats.push({id:'current',ts:6,sy:5,projectId:id,title:'Privater Titel',msgs:[{role:'user',content:'Lokaler Entwurf'}]});
+    curId='current';syncOff=false;
+    syncing=new Promise(resolve=>{window.finishSync=resolve});
+  },f.id);
+  await page.click("#menu");await page.click('#agent-open');
+  const frame=page.frameLocator('#agent-frame');
+  await frame.locator('#intro').waitFor();
+  await frame.locator('#text').fill('Schreibe ein kurzes Gedicht über Berge');
+  await frame.locator('#send').click();
+  try{
+    await frame.locator('article.user').waitFor({timeout:2000});
+    assert.equal(await frame.locator('#working-text').textContent(),'Ich bearbeite das.');
+    assert.equal(await frame.locator('#working .typing i').count(),3);
+    wait.resolve();await frame.locator('article.answer').waitFor();
+    assert.equal(f.calls.length,2);
+    assert.doesNotMatch(JSON.stringify(f.calls),/Lokaler Entwurf|Privater Titel|current/);
+  }finally{wait.resolve();await page.evaluate(()=>window.finishSync())}
+});
+
+test('Agent waits for project sync only after the chat grant and honors stop during the wait',async t=>{
+  const f=await chatProjectFixture(t);
+  const {page}=await openChat(t);await f.route(page);
+  await page.evaluate(id=>{
+    chats.push({id:'current',ts:6,sy:5,projectId:id,title:'HTML-Spiel',msgs:[{role:'user',content:'Nur lokal'}]});
+    curId='current';syncOff=false;
+    syncing=new Promise(resolve=>{window.finishSync=()=>{cur().sy=cur().ts;resolve()}});
+  },f.id);
+  await page.click('#agent-open');
+  const frame=page.frameLocator('#agent-frame');
+  await frame.locator('#intro').waitFor();
+  for(const stop of [true,false]){
+    await frame.locator('#text').fill('Siehst du den Projektchat?');
+    await frame.locator('#send').click();
+    await frame.locator('#permission').waitFor({timeout:2000});
+    assert.equal((await f.current()).job.pending,'projectChats');
+    assert.equal(await frame.locator('#working').isHidden(),true);
+    await frame.locator('[data-scope=once]').first().click();
+    await frame.locator('#working-text').filter({hasText:'Chatabgleich'}).waitFor();
+    const before=await f.current();
+    assert.equal(before.job.running,false);
+    if(stop){
+      await frame.locator('#stop').click();await frame.locator('#stop').waitFor({state:'hidden'});
+      assert.equal((await f.current()).job,null);
+    }
+  }
+  await f.db.prepare("UPDATE chats SET ts=6 WHERE id='current'").run();
+  await page.evaluate(()=>window.finishSync());
+  await frame.locator('article.notice').filter({hasText:'HTML-Spiel'}).waitFor();
+  const end=await f.current();assert.equal(end.job,null);
+  assert.equal(end.entries.filter(e=>e.body.includes('HTML-Spiel')).length,1);
+  assert.doesNotMatch(JSON.stringify(end.entries),/Nur lokal|Zweiter Chat/);
+  assert.equal(f.calls.length,0);
+});
+
+test('Agent rejects stale pinned chat data after a slow sync and never follows a later selection',async t=>{
+  const f=await chatProjectFixture(t);
+  const {page}=await openChat(t);await f.route(page);
+  const requests=[];
+  await page.route(base+'/api/agent*',route=>{
+    if(route.request().method()==='POST')requests.push(route.request().postDataJSON());
+    return route.fallback();
+  });
+  await page.evaluate(id=>{
+    chats.push({id:'current',ts:7,sy:5,projectId:id,title:'Nur mein Titel',msgs:[{role:'user',content:'Lokaler Entwurf'}]});
+    chats.push({id:'newest',ts:8,sy:8,projectId:id,title:'Nachträglich gewählt',msgs:[{role:'assistant',content:'Anderer Inhalt'}]});
+    curId='current';syncOff=false;
+    syncing=new Promise(resolve=>{window.finishSync=()=>{curId='newest';resolve()}});
+  },f.id);
+  await page.click('#agent-open');
+  const frame=page.frameLocator('#agent-frame');
+  await frame.locator('#intro').waitFor();
+  await frame.locator('#text').fill('Siehst du den Projektchat?');
+  await frame.locator('#send').click();
+  await frame.locator('[data-scope=once]').click();
+  await frame.locator('#working-text').filter({hasText:'Chatabgleich'}).waitFor();
+  await page.evaluate(()=>window.finishSync());
+  await frame.locator('article.notice').filter({hasText:'synchronisiert'}).waitFor();
+  const s=await f.current();assert.equal(s.job,null);assert.equal(f.calls.length,0);
+  assert.deepEqual(requests.find(r=>r.action==='send').chatRef,{id:'current',ts:7});
+  assert.equal(requests.filter(r=>r.action==='advance').length,1);
+  assert.doesNotMatch(JSON.stringify([requests,s.entries]),/Nur mein Titel|Lokaler Entwurf|Nachträglich gewählt|Zweiter Chat|HTML-Spiel/);
+});

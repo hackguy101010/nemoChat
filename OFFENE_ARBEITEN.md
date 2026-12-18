@@ -1,6 +1,6 @@
 # Offene Praxistests
 
-Stand v31.6 · 18. Dezember 2026
+Stand v31.7 · 18. Dezember 2026
 
 ## v31.0 · Agentensteuerung
 
@@ -29,6 +29,10 @@ Lokale Tests decken konkurrierende Modellaufrufe, abgelaufene Freigaben, einen A
 ## v31.6 · Unterbrochene Textschritte
 
 Mit simulierten Ausfällen sind Wiederaufnahme von Schritt 2, verlorener Worker, Projekttrennung, Sperren, Einmaligkeit und der Entwurf auf 320 Pixel Breite geprüft. Offen bleibt die Antwortzeit unter realer NVIDIA-Last. Ein alter Timeout vor diesem Update enthält keinen Fortsetzungspunkt.
+
+## v31.7 · Ausstehender Projektabgleich
+
+In Chromium blockierte ein absichtlich angehaltener Abgleich zuvor sowohl die Werkzeugwahl als auch die Freigabe. Die Tests bestätigen den direkten Start, Stopp während des Abgleichs und die Ablehnung einer veralteten Quelle. Offen ist die Prüfung mit einem großen echten Projekt über eine langsame Mobilfunkverbindung.
 
 ## Übergabe für KI-Agenten
 

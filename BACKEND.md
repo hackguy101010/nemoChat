@@ -1,5 +1,9 @@
 # Backend von Nemo Chat
 
+## Chatabgleich beim Senden · v31.7
+
+Bei der Auswahl eines Projektchats übernimmt die Agentenseite nur Kennung und Zeitstempel in `chatRef`. Die Werkzeugwahl erhält weiterhin keinen Chatinhalt. Erst ein freigegebener Leseauftrag wartet im sendenden Tab bei ausstehenden lokalen Änderungen bis zu zehn Sekunden auf den regulären Abgleich. Der Abgleich selbst kann im Hintergrund weiterlaufen. Vor dem nächsten Schritt prüft der Tab erneut Bereich und Revision. Der Worker prüft die ursprüngliche Quelle separat. Er weicht bei einer veralteten Auswahl weder auf lokale Texte noch auf einen anderen Chat aus.
+
 ## Wiederaufnahme eines Textschritts · v31.6
 
 Ein vorübergehend fehlgeschlagener reiner Textschritt speichert im Bereich nur Schrittzahl, Grenze, nächste Anweisung und Modellprofil mit den Kennzeichen für Kurzantwort und Schleife. `retryText` prüft Revision, letzte Statusnummer, Modellsperre und Tageslimit. Der ursprüngliche Text sowie der letzte abgeschlossene Schritt stammen aus dem Journal. Jeder neue Schreibvorgang in den Agentenstand verwirft den Fortsetzungspunkt. Gelesen-Markierungen ändern die Revision nicht. Nach einem weiteren Fehler desselben Schritts endet die Wiederholung.

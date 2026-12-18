@@ -18,6 +18,8 @@ Stand 18. Dezember 2026. Grundlage sind die bestehenden getrennten Agentenbereic
 - [ ] **Verbindliche Grenzen.** Regeln je Bereich festlegen und technische Sperren, Tagesbudgets, erlaubte Dienste und Empfänger auch bei Hintergrundarbeit und Teilaufträgen serverseitig durchsetzen. Vertrauliche Aufträge bei fehlendem lokalen Modell anhalten. Externe, schreibende oder kritische Aktionen verlangen eine eigene Bestätigung.
 - [ ] **Übergabe an den Coding-Tab.** Freigegebene Fehlerprotokolle und GitHub-Änderungen überwachen, einen abgegrenzten Auftrag mit Projektstand übergeben, Tests und Screenshots prüfen lassen und vor der Veröffentlichung die Zustimmung einholen. Danach Build prüfen und Projektgedächtnis aktualisieren.
 
+**v31.7** löst das Absenden im Projekt vom laufenden Chatabgleich. Der Agent wartet erst beim freigegebenen Lesen des ausgewählten Chats.
+
 **v31.6** erlaubt einen bewussten neuen Versuch je unterbrochenem Textschritt. Die automatische Werkzeugwahl wird dabei nicht wiederholt.
 
 **v31.5** berücksichtigt die Modellaufrufe des interaktiven Agentenbrowsers im Tagesbudget des Bereichs. Nach der Werkzeugwahl wird das verbleibende Budget erneut geprüft.
