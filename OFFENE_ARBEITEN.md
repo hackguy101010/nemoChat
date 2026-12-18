@@ -1,6 +1,6 @@
 # Offene Praxistests
 
-Stand v31.8 · 18. Dezember 2026
+Stand v31.9 · 19. Dezember 2026
 
 ## v31.0 · Agentensteuerung
 
@@ -39,6 +39,10 @@ In Chromium blockierte ein absichtlich angehaltener Abgleich zuvor sowohl die We
 Mit simulierten Modellantworten und lokaler Datenbank geprüft. Bei knappen Aufruf- und Cent-Limits erhalten die Subagenten weniger Versuche. Ein ausgefallener Beitrag lässt den Meilenstein offen. Bei der Praxisprüfung nach einem Tageswechsel auch die Berechnung mit dem eingerichteten Preis abgleichen.
 
 Für [v31.6](https://github.com/hackguy101010/nemoChat/commit/726f54ad0f5f35dcb61f4603a8a7f3f51b7636d7) bestanden 340 Tests in der vollständigen Suite sowie 11 Tests des SSH-Helfers und 4 Tests des Linux-Dienstes. Für v31.8 bestanden 153 unterschiedliche gezielte Tests, darunter der Projektauftrag mit simuliertem Modellwechsel und drei Punkten während der Bearbeitung.
+
+## v31.9 · Direktantworten
+
+Lokal reproduziert und behoben. Bei „Wie viel ist 17 + 5?“ verwarf der Agent die gültige Modellantwort `22` und verbrauchte einen weiteren Aufruf. 21 gezielte Tests mit simulierten Modellen bestanden. Reale Latenzen bei NVIDIA bleiben offen.
 
 ## Übergabe für KI-Agenten
 

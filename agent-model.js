@@ -89,7 +89,7 @@ function toolPlan(value){
 
 // Only the planning pass may return proposed calls. Normal output, including
 // data from an external tool, is never fed back into the planner.
-function decode(raw,check,final,planning){
+function decode(raw,check,final,planning,quick){
   // Only unwrap a JSON envelope for parsing. Markdown code fences belong
   // to the answer, including a closing fence at the very end.
   const text=raw.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i)?.[1]??raw;
@@ -99,6 +99,13 @@ function decode(raw,check,final,planning){
     return null;
   }
   if(planning)return toolPlan(result);
+  // A plain answer like "22" is valid JSON on its own. Preserve the exact
+  // digits and formatting. Never unwrap a tool envelope or private reasoning.
+  if(quick&&!check&&final){
+    if(typeof result==='number'||typeof result==='boolean')return {text:text.trim(),done:true};
+    if(typeof result==='string'&&result.trim()&&!/^\s*[\[{<]/.test(result)&&
+      !/<\/?(?:think|tool_call)(?:[\s/>]|$)/i.test(result))return {text:result.trim(),done:true};
+  }
   if(check)return result?.suggestion===null||typeof result?.suggestion==='string'&&result.suggestion.length<=900?result:null;
   if(typeof result?.text==='string'&&result.text.trim())return result;
   if(final&&typeof result?.answer==='string'&&result.answer.trim())return {text:result.answer,done:true};
@@ -198,7 +205,7 @@ export async function agentCompletion(env,job,messages,active){
           rememberFailures();
           return {partial:{text:raw,id:model.id}};
         }
-        result=decode(raw.trim(),check,autoTools||work&&job.step+1===job.limit||model===attempts.at(-1),job.planning);
+        result=decode(raw.trim(),check,autoTools||work&&job.step+1===job.limit||model===attempts.at(-1),job.planning,job.quick);
       }
       if(result){
         rememberFailures();

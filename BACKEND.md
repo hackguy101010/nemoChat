@@ -1,5 +1,9 @@
 # Backend von Nemo Chat
 
+## Direkte Modellantworten · v31.9
+
+Eine alleinstehende Zahl ist gültiges JSON. Die Auswertung übernimmt in der Schnellantwort die ursprüngliche Ziffernfolge einschließlich Nachkommastellen. Auch boolesche Werte und einfache zitierte Texte sind zulässig. Die Werkzeugwahl und Hintergrundprüfungen erwarten weiter ihre eigenen Formate. Kurze Anfragen erhalten die Grundregeln, Vorgaben und den bisherigen Kontext. Der aktuelle Auftrag steht nur einmal im Modellkontext. Die Anweisungen zum Lesen von Projektdateien entfallen hier.
+
 ## Budget für die Abschlussantwort · v31.8
 
 Nur der Worker kennzeichnet interne Teilaufträge für die niedrigere Aufrufgrenze. Bei aktivem Tageslimit zählt die Datenbank die Versuche der Subagenten einschließlich Ersatzmodell und Optionswiederholung bis höchstens einen Aufruf unter dem Limit. Für das Cent-Limit bleibt entsprechend der konfigurierte Preis eines Versuchs frei. Dieselben Bedingungen gelten für den ersten Eintrag und den Tageswechsel. Unverbrauchte Kapazität wird nicht berechnet. Die normale Reservierung zählt den tatsächlichen Versuch der Abschlussantwort.

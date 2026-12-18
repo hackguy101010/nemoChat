@@ -1,5 +1,9 @@
 # Nemo Chat lokal testen
 
+## Kurze Modellantworten · v31.9
+
+`Agent direct scalar` und `Agent direct short introductions` prüfen einzelne Zahlen einschließlich großer Ganzzahlen, zitierte Texte, boolesche Werte und die Zahl der Modellaufrufe. Unvollständige Antworten, verborgener Modelltext und Werkzeugvorschläge dürfen keine Schnellantwort auslösen.
+
 ## Modellbudget bei Teilaufträgen · v31.8
 
 `Agent parallel contributors`, `Agent goal protects`, `Agent goal with only one model request` und `Agent contributor option retry` prüfen konkurrierende Aufgaben, einen Ausfall mit Kostenlimit, die Wiederholung ohne Modelloptionen nach einem Tageswechsel und einen Tagesbeginn mit genau einem verfügbaren Aufruf. Die Abschlussantwort muss noch möglich sein. Ein unvollständig geprüftes Ziel darf nicht als abgeschlossen gelten.

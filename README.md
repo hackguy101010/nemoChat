@@ -4,6 +4,10 @@ Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) e
 
 **Für die nächste Projektübergabe** stehen die [noch offenen Praxistests für den KI-Agenten](OFFENE_ARBEITEN.md#übergabe-für-ki-agenten) am Anfang der Prüfliste.
 
+## Kurze Antworten im KI-Agenten · v31.9
+
+Eine einzelne Zahl wie `22` wird als fertige Antwort angezeigt. Auch kurze Begrüßungen und Fragen wie „Kannst du mir helfen?“ brauchen keine Werkzeugwahl. Bei zusätzlichen Aufträgen wie „Lies meine E-Mails“ bleiben die Freigaben aktiv.
+
 ## Tagesbudget für Teilaufträge · v31.8
 
 Bei einem gesetzten Tageslimit bleibt ein Modellaufruf für die gemeinsame Antwort frei. Fehlen einzelne Beiträge der Subagenten, zeigt Nemo deren Anzahl an. Ein Ziel oder Meilenstein bleibt dann offen. Bei einem Ausfall des Hauptmodells kann auch die gemeinsame Antwort scheitern.

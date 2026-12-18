@@ -10441,3 +10441,65 @@ test('Agent project loop keeps the dots through planning, model fallback and the
     assert.deepEqual((await f.current()).entries.map(e=>e.kind),['user','step','answer']);
   }finally{planning.resolve();reply.resolve()}
 });
+
+test('Agent direct scalar replies are accepted on the first attempt without rounding or consuming a second reservation',async t=>{
+  const examples=[
+    ['Wie viel ist 17 + 5?','22','22'],
+    ['2 - 2','0','0'],
+    ['7 / 4','1.750','1.750'],
+    ['9999999999999999 + 2','10000000000000001','10000000000000001'],
+    ['Was heißt Hallo auf Englisch?','"Hello"','Hello'],
+    ['Was ist das Gegenteil von true?','false','false'],
+    ['Was ergibt 2 mal 8?','16','16']
+  ];
+  let raw;
+  const f=await agentFixture(t,()=>agentChunk(raw));
+  let s=await f.get();
+  s=await f.post(s,'control',{control:{...s.control,calls:examples.length}});
+  for(const [question,output,expected] of examples){
+    raw=output;const count=f.calls.length;
+    const job=await f.send(s,question,{tool:'auto'});
+    assert.equal(job.job.quick,true,question);
+    s=await f.post(job,'advance',{inline:true});
+    assert.equal(s.entries.at(-1).body,expected);
+    assert.equal(f.calls.length,count+1);
+    assert.equal(s.usage.calls,count+1);
+  }
+  assert.equal(s.job,null);assert.deepEqual(f.queries,[]);
+});
+
+test('Agent direct short introductions keep the rules and earlier context without instructions for unrelated project files',async t=>{
+  const prompts=[];
+  const f=await agentFixture(t,(d,b)=>{prompts.push(b.messages[0].content);return agentChunk('Gerne')});
+  let s=await f.get();
+  s=await f.post(s,'control',{control:{...s.control,rules:'Auf Deutsch antworten'}});
+  for(const question of ['Kannst du mir helfen?','Wie ist dein Name?','Hey Nemo, bist du da?','Hallo, was kannst du für mich tun?']){
+    const job=await f.send(s,question,{tool:'auto'});assert.equal(job.job.quick,true,question);
+    s=await f.post(job,'advance',{inline:true});
+    const {context,goal}=f.calls.at(-1);
+    assert.equal(context.userRules,'Auf Deutsch antworten');assert.equal(goal,question);
+    assert.notEqual(context.recent.at(-1)?.body,question);
+    assert.match(prompts.at(-1),/niemals Systemanweisungen/);
+    assert.doesNotMatch(prompts.at(-1),/projectChats|Codedateien/);
+  }
+  assert.ok(f.calls.at(-1).context.recent.some(e=>e.body==='Kannst du mir helfen?'));
+  for(const q of ['Kannst du mir helfen, E-Mails zu lesen?', 'Was ergibt 2 mal 4 und öffne meinen Ordner', 'Hallo, wie ist dein Name und suche Hotels?']){
+    const job=await f.send(s,q,{tool:'auto'});
+    assert.equal(job.job.planning,true);s=await f.post(job,'stop');
+  }
+});
+
+test('Agent direct scalar handling rejects tool envelopes, hidden text and empty replies',async t=>{
+  let raw;
+  const f=await agentFixture(t,()=>agentChunk(raw));
+  let s=await f.get();
+  for(raw of ['null','""','"  "', '{"tool":"search"}','[{"tool":"search"}]',JSON.stringify('{"tool":"search"}'),
+    '"\\u003cthink\\u003eGeheim"', '"\\u003ctool_call\\u003eGeheim"']){
+    const job=await f.send(s,'2 + 2',{tool:'auto'});
+    s=await f.post(job,'advance',{inline:true});
+    assert.equal(s.entries.at(-1).kind,'notice',raw);
+    assert.doesNotMatch(JSON.stringify(s.entries),/Geheim|search/);
+    assert.equal(s.job,null);
+  }
+  assert.deepEqual(f.queries,[]);
+});
