@@ -1,6 +1,6 @@
 # Offene Praxistests
 
-Stand v31.11 · 19. Dezember 2026
+Stand v31.12 · 19. Dezember 2026
 
 ## v31.0 · Agentensteuerung
 
@@ -51,6 +51,10 @@ Beim simulierten Abbruch nach den vier Freigaben für Dresden–Leipzig konnte z
 ## v31.11 · Mehrere ausgeschlossene Dienste
 
 Lokal mit bereits erteilten und gemischten Freigaben geprüft. Vor der Korrektur berücksichtigte die automatische Werkzeugwahl bei „Ohne Gmail, Kalender und Google Drive“ nur Gmail zuverlässig. Die Tests verwenden simulierte Vorschläge. Mit echten Diensten bleibt die Prüfung von Widerrufen auf mehreren Geräten offen.
+
+## v31.12 · Rückfragen im Chat
+
+In Chromium von 320 × 530 bis 1360 × 820 einschließlich Querformat geprüft. Auf echten Geräten bleiben der Fokus nach dem Sprung zur Frage und das Verhalten bei geöffneter Bildschirmtastatur zu prüfen.
 
 ## Übergabe für KI-Agenten
 

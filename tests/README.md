@@ -1,5 +1,9 @@
 # Nemo Chat lokal testen
 
+## Rückfragen und mobile Ansicht · v31.12
+
+Mit langen Zieltexten und einer offenen Frage prüft Chromium den Sprung zum Fragetext, die Sichtbarkeit der drei Punkte bei Größenwechseln und den Erhalt beider Entwürfe. Der zweite Test öffnet eine ausstehende Berechtigung und kontrolliert, dass bis zur Entscheidung keine Suche erfolgt.
+
 ## Werkzeugwahl mit Ausnahmen · v31.11
 
 `Agent respects whole service exclusion lists` und `Agent direct prohibitions` prüfen Aufzählungen, nachfolgende positive Anweisungen, englische Formulierungen, gemeinsame Wetter- und Verkehrsvorschläge sowie ausdrücklich werkzeugfreie Aufträge. Die Bereichsrechte müssen unverändert bleiben.

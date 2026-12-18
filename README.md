@@ -4,6 +4,10 @@ Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) e
 
 **Für die nächste Projektübergabe** stehen die [noch offenen Praxistests für den KI-Agenten](OFFENE_ARBEITEN.md#übergabe-für-ki-agenten) am Anfang der Prüfliste.
 
+## Offene Rückfragen im KI-Agenten · v31.12
+
+Über dem Eingabefeld siehst du den Anfang der offenen Frage. „Ansehen“ öffnet die vollständige Frage direkt beim zugehörigen Ziel. Während eines anderen Auftrags kannst du sie schon lesen. Sobald Nemo wieder frei ist, kannst du deinen Antwortentwurf bearbeiten und das Ziel fortsetzen.
+
 ## Einzelne Dienste ausschließen · v31.11
 
 „Ohne Gmail, Kalender und Google Drive. Suche Museen.“ schließt die drei genannten Dienste für diesen automatischen Auftrag aus. Dauerhafte Einstellungen bleiben bestehen. Die Erkennung erfasst gängige Formulierungen. Für eine verbindliche Sperre eines Dienstes wähle unter **KI-Agent → Freigaben** die Option **Sperren**.

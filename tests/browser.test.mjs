@@ -10650,3 +10650,81 @@ test('Agent direct prohibitions of tool calls bypass planning without changing p
   assert.equal(f.calls.length,5);assert.equal(f.queries.length,0);
   assert.equal(s.permissions.projectChats,'always');assert.equal(s.permissions.search,'agent');
 });
+
+test('Agent long goals keep the question, composer and working dots visible on short phones and desktop',{timeout:20000},async t=>{
+  const started=Promise.withResolvers(),reply=Promise.withResolvers();
+  const question='Welche Farbe soll der Button bekommen? '+'Bitte zwischen den Varianten wählen. '.repeat(11);
+  const title='Prototyp für das Menü: '+'Verbesserung am Projektstand prüfen und dokumentieren. '.repeat(50);
+  const f=await agentFixture(t,async d=>{
+    if(d.context?.goalState)return {text:'Offener Punkt',question,done:true};
+    started.resolve();await reply.promise;return {text:'Fertig',done:true};
+  });
+  const s=await f.post(await f.get(),'goalCreate',{goal:routineSpec({text:title})});
+  await f.post(s,'advance');
+  const {page}=await openChat(t,true);await f.route(page);
+  await page.setViewportSize({width:320,height:530});await page.goto(base+'/agent');
+  await page.locator('#presence').waitFor();
+  const layout=()=>page.evaluate(()=>{
+    const rect=id=>document.querySelector(id).getBoundingClientRect();
+    const log=rect('#scroll'),work=rect('#working');
+    return {read:log.height,footer:rect('footer').height,sendBottom:rect('#send').bottom,height:innerHeight,
+      note:rect('#goals-note').height,overflow:document.documentElement.scrollWidth>innerWidth,
+      visible:work.height>0&&work.top>=log.top-1&&work.bottom<=log.bottom+1};
+  });
+  const first=await layout();
+  assert.ok(first.read>=120&&first.note<=44&&first.sendBottom<=first.height,JSON.stringify(first));
+  assert.match(await page.textContent('#goals-note'),/Welche Farbe/);
+  const draft='Meine nächste Frage '.repeat(20);
+  await page.fill('#text',draft);
+  await page.click('#review-goals');
+  assert.equal(await page.textContent('#goal-list .goalbox strong'),title.trim());
+  const preview=page.locator('#goal-list p').filter({hasText:'Welche Farbe'});
+  const inDialog=()=>preview.evaluate(el=>{
+    const area=el.closest('dialog').getBoundingClientRect(),top=el.getBoundingClientRect().top;
+    return top>=area.top&&top<area.bottom-30;
+  });
+  assert.equal(await preview.textContent(),question.trim());
+  assert.ok(await inDialog());
+  await page.fill('#goal-list textarea','Mein Antwortentwurf');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.inputValue('#text'),draft);
+  await page.fill('#text','Hallo');await page.click('#send');
+  try{
+    await started.promise;await page.locator('#working').waitFor();
+    for(const [width,height] of [[320,530],[360,415],[640,320],[1360,820]]){
+      await page.setViewportSize({width,height});
+      const box=await layout();
+      assert.ok(box.visible&&!box.overflow&&box.note<=44&&box.sendBottom<=height+1,JSON.stringify({width,...box}));
+    }
+    await page.click('#review-goals');
+    assert.ok(await inDialog());
+    assert.equal(await page.locator('#goal-list textarea').count(),0);
+    await page.keyboard.press('Escape');
+  }finally{reply.resolve()}
+  await page.locator('article.answer').filter({hasText:'Fertig'}).waitFor();
+  assert.ok(await page.locator('#working').isHidden());
+  await page.click('#review-goals');
+  assert.equal(await page.inputValue('#goal-list textarea'),'Mein Antwortentwurf');
+});
+
+test('Agent goal preview opens the pending permission on mobile without granting it',{timeout:20000},async t=>{
+  const f=await agentFixture(t);
+  const title='Nachrichten prüfen '+'und den aktuellen Stand zusammenfassen. '.repeat(65);
+  const goal=routineSpec({mode:'alert',text:title,now:false,sources:[{key:'search',target:'Produkt B'}]});
+  const s=await f.post(await f.get(),'goalCreate',{goal});
+  await f.tick(s.goals[0].next);
+  assert.equal((await f.get()).goals[0].status,'permission');
+  const {page}=await openChat(t,true);await f.route(page);
+  await page.setViewportSize({width:320,height:480});await page.goto(base+'/agent');
+  await page.locator('#presence').waitFor();
+  assert.match(await page.textContent('#goals-note'),/^Freigabe nötig · Nachrichten prüfen/);
+  await page.fill('#text','Zuerst mehr Details');
+  await page.click('#review-goals');
+  assert.equal(await page.textContent('.goalbox strong'),title.trim());
+  await page.getByRole('button',{name:'Freigabe prüfen',exact:true}).click();
+  await page.locator('#permission').waitFor();
+  assert.match(await page.textContent('#permission-detail'),/Produkt B/);
+  assert.equal(await page.inputValue('#text'),'Zuerst mehr Details');
+  assert.equal((await f.get()).job.pending,'search');
+  assert.deepEqual(f.queries,[]);
+});

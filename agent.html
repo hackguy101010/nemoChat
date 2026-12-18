@@ -157,7 +157,8 @@ dialog .actions{justify-content:flex-end}
 .goalbox strong{white-space:pre-wrap}
 .goalbox small{font-weight:400}
 .goalbox details,dialog summary{font-size:14px;cursor:pointer}
-.goalbox textarea{font-size:15px}
+.goalbox [data-attention]{scroll-margin-top:16px}
+.goalbox textarea{font-size:16px}
 #routine,#editor{width:min(640px,96vw)}
 #routine .primary,#editor .primary{min-width:120px}
 #source-list select,#cadence,#weekday,#goal-time{width:100%}
@@ -175,9 +176,9 @@ dialog .actions{justify-content:flex-end}
   #source-list .row button{margin-left:auto}
   #editor .actions button{flex:1 1 100%;min-height:44px}
 }
-#goals-note{max-width:38ch;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
-#presence{display:flex;align-items:center;gap:6px;color:var(--accent);font-size:13px}
-#presence button{padding:4px 8px;min-height:32px}
+#goals-note{overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;max-height:3.1em}
+#presence{display:flex;width:100%;align-items:center;gap:8px;color:var(--accent);font-size:13px}
+#presence button{flex:none;padding:4px 8px;min-height:32px}
 #composer .row .hint{font-size:12px}
 .article-tools{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap}
 .article-tools button{min-height:30px;font-size:12px;padding:4px 9px;color:var(--muted)}
@@ -195,7 +196,9 @@ dialog .actions{justify-content:flex-end}
  #composer .row button{line-height:1.3}
  #as-goal,#send{flex-shrink:0}
  .markdown th,.markdown td{padding:6px 9px}
- #goals-note{max-width:54vw}
+}
+@media(max-width:500px),(max-height:500px){
+ #goals-note{display:block;white-space:nowrap;text-overflow:ellipsis}
 }
 @media(max-height:500px){
  header,#bar{padding:4px 8px;gap:4px}
@@ -306,7 +309,7 @@ dialog .actions{justify-content:flex-end}
 <footer class="wrap">
   <div id="connection" role="status"></div>
   <div id="error" role="alert"></div>
-  <div id="presence" hidden><span id="goals-note"></span><button id="review-goals">Ansehen</button></div>
+  <div id="presence" hidden><span id="goals-note"></span><button id="review-goals" aria-label="Ansehen – Ziele und Rückfragen" aria-haspopup="dialog">Ansehen</button></div>
   <small id="chat-source" hidden></small>
   <div id="composer">
     <textarea id="text" rows="2" maxlength="12000" aria-label="Nachricht" placeholder="Schreib deinem Agenten …"></textarea>

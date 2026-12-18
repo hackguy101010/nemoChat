@@ -133,7 +133,7 @@
     const busy=writing||!state;
     for(const id of ['overview','settings','memory','stop','deny','check','dismiss','adopt','apply','end','erase'])$(id).disabled=busy;
     $('as-goal').disabled=busy||!!state?.job;
-    $('goals').disabled=busy;
+    $('goals').disabled=$('review-goals').disabled=busy;
     $('space').disabled=writing||!!activeInput;
     $('save-memory').disabled=busy||!!state?.job;
     $('save-goal').disabled=$('send-once').disabled=busy||!!state?.job;

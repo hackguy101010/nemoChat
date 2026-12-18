@@ -12,15 +12,17 @@
   function button(text,fn,cls){
     const b=node('button',text,cls);b.type='button';b.onclick=fn;return b;
   }
+  const needsAttention=g=>['question','error','permission'].includes(g.status);
   function goalStatus(){
     if(moveSession&&state.permissions.calendar==='block'){
       endMove();$('move-note').textContent='Der Kalender ist unter Freigaben gesperrt.';
     }
     const goals=state.goals||[],count=goals.filter(g=>g.status==='active').length;
-    const needs=goals.find(g=>['question','error','permission'].includes(g.status));
+    const needs=goals.find(needsAttention);
     $('goals').textContent='Ziele'+(goals.length?' · '+goals.length:'');
     $('presence').hidden=!needs&&!count;
-    $('goals-note').textContent=needs?goalStates[needs.status]+' · '+needs.text:
+    const preview=needs?.status==='question'&&needs.question?needs.question:needs?.text;
+    $('goals-note').textContent=needs?goalStates[needs.status]+' · '+preview:
       count===1?'1 aktives Ziel':count+' aktive Ziele';
     if($('routine').open)listGoals();
   }
@@ -62,11 +64,18 @@
         const d=node('details','');d.append(node('summary','Arbeitsstand · '+g.runs+' Läufe'),node('p',g.checkpoint,'plain'));box.append(d);
       }
       const controls=node('div','','row');
-      if(!state.job&&g.question){
+      const question=g.question?node('p',g.question,'plain'):null;
+      if(question)box.append(question);
+      if(needsAttention(g)){
+        const target=question||box.firstElementChild;
+        target.dataset.attention='';target.tabIndex=-1;
+      }
+      if(!state.job&&question){
         const reply=node('textarea','');reply.maxLength=2000;reply.placeholder='Deine Antwort';
         reply.dataset.reply=g.id;reply.value=replyDrafts.get(g.id)?.text||'';
         reply.oninput=()=>replyDrafts.set(g.id,{question:g.question,text:reply.value});
-        box.append(node('p',g.question),reply);
+        reply.setAttribute('aria-label','Deine Antwort auf die Rückfrage');
+        box.append(reply);
         controls.append(button('Antworten und fortsetzen',()=>{if(reply.value.trim())void changeGoal(g,'reply',reply.value)},'primary'));
       }else if(!state.job&&!state.control?.private&&!(g.status==='done'&&g.milestones?.length)){
         controls.append(button(g.status==='permission'?'Freigabe prüfen':'Jetzt starten',()=>changeGoal(g,'start'),'primary'));
@@ -87,7 +96,14 @@
     $('routine-error').textContent='';
     listGoals();$('routine').showModal();void inspectPush();
   };
-  $('review-goals').onclick=()=>$('goals').click();
+  $('review-goals').onclick=()=>{
+    $('goals').click();
+    if(!$('routine').open)return;
+    const target=$('goal-list').querySelector('[data-attention]');
+    // Jump to the question even when a long title or another goal precedes it.
+    target?.focus({preventScroll:true});
+    target?.scrollIntoView({block:'start'});
+  };
   function addSource(){
     const list=$('source-list');
     if(list.childElementCount>=4)return;
