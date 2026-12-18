@@ -10329,3 +10329,115 @@ test('Agent rejects stale pinned chat data after a slow sync and never follows a
   assert.equal(requests.filter(r=>r.action==='advance').length,1);
   assert.doesNotMatch(JSON.stringify([requests,s.entries]),/Nur mein Titel|Lokaler Entwurf|Nachträglich gewählt|Zweiter Chat|HTML-Spiel/);
 });
+
+test('Agent parallel contributors leave the final call for the main answer and disclose missing results',async t=>{
+  const parts=['Oberfläche','Backend','Tests'];
+  const f=await agentFixture(t,d=>{
+    if(d.planning)return {actions:[{tool:'team',parts}]};
+    return {text:d.context?'Zusammenfassung':'Beitrag',done:true};
+  });
+  let s=await f.get();
+  s=await f.post(s,'control',{control:{...s.control,calls:3}});
+  await f.post(await f.send(s,'Bitte mit Subagenten prüfen.',{tool:'auto'}),'advance');
+  s=await f.post(await f.get(),'approve',{scope:'once',tool:'team'});
+  await f.post(s,'advance');
+  await f.post(await f.get(),'advance');
+  s=await f.get();
+  assert.equal(s.job,null);assert.equal(s.usage.calls,3);
+  assert.equal(f.calls.length,3);
+  assert.equal(f.calls.filter(d=>d.context).length,1);
+  const team=f.calls.at(-1).context.sources.team;
+  assert.equal(team.filter(r=>r.text).length,1);
+  assert.equal(team.filter(r=>r.error).length,2);
+  assert.match(s.entries.at(-1).body,/Zusammenfassung[\s\S]*Subagenten · 1 von 3 Beiträgen verfügbar/);
+  assert.equal(s.permissions.team,'ask');
+});
+
+test('Agent goal protects the response budget on provider retries and never completes an unverified milestone',async t=>{
+  const f=await agentFixture(t,d=>d.context?{text:'Weiter',done:true,achieved:true}:new Response('private failure',{status:503}));
+  const parts=[{role:'Tests',task:'Tests prüfen'}];
+  f.env.AGENT_CENTS_PER_CALL='5';
+  let s=await f.get();
+  s=await f.post(s,'control',{control:{...s.control,cents:11}});
+  s=await f.post(s,'goalCreate',{goal:routineSpec({milestones:['Geprüft'],sources:[{key:'team',parts}]})});
+  await f.post(await f.post(s,'approve',{tool:'team',scope:'once'}),'advance');
+  s=await f.get();
+  assert.equal(f.calls.length,2);assert.equal(s.usage.cents,10);assert.ok(f.calls.at(-1).context);
+  assert.equal(s.goals[0].completed,0);
+  assert.notEqual(s.goals[0].status,'done');
+  assert.match(s.entries.at(-1).body,/Subagenten · Der angeforderte Beitrag fehlt/);
+  assert.doesNotMatch(JSON.stringify(s),/private failure/);
+});
+
+test('Agent goal with only one model request left cannot spend it on a contributor',async t=>{
+  const f=await agentFixture(t,()=>({text:'Hauptantwort',done:true}));
+  let s=await f.get();
+  s=await f.post(s,'control',{control:{...s.control,calls:1}});
+  s=await f.post(s,'goalCreate',{goal:routineSpec({sources:[{key:'team'}]})});
+  await f.post(await f.post(s,'approve',{tool:'team',scope:'once'}),'advance');
+  s=await f.get();
+  assert.equal(s.usage.calls,1);assert.equal(f.calls.length,1);assert.ok(f.calls[0].context);
+  assert.match(s.entries.at(-1).body,/Hauptantwort[\s\S]*Subagenten · 0 von 2/);
+});
+
+test('Agent contributor option retry honors both limits when an old usage row rolls over to a fresh day',async t=>{
+  const f=await agentFixture(t,d=>d.context?{text:'Antwort',achieved:true}:new Response('unknown option',{status:422}));
+  f.env.AGENT_CENTS_PER_CALL='5';
+  let s=await f.get();
+  s=await f.post(s,'control',{control:{...s.control,calls:4,cents:10}});
+  await f.env.DB.prepare('INSERT INTO agent_usage(space,day,calls,cents) VALUES(?,?,?,?)')
+    .bind(s.id,'2001-01-01',4,10).run();
+  const parts=[{role:'Backend',task:'Dienst prüfen'}];
+  s=await f.post(s,'goalCreate',{goal:routineSpec({sources:[{key:'team',parts}]})});
+  await f.post(await f.post(s,'approve',{tool:'team',scope:'once'}),'advance');
+  s=await f.get();
+  assert.equal(f.calls.length,2);
+  assert.match(f.models[0],/kimi/);assert.ok(f.calls[1].context);
+  assert.equal(s.usage.cents,10);assert.equal(s.usage.calls,2);
+  assert.notEqual(s.goals[0].status,'done');
+});
+
+test('Agent project loop keeps the dots through planning, model fallback and the next step',{timeout:15000},async t=>{
+  const planning=Promise.withResolvers(),reply=Promise.withResolvers(),fallback=Promise.withResolvers();
+  let attempts=0;
+  const f=await chatProjectFixture(t,async d=>{
+    if(d.planning){await planning.promise;return {actions:[]}}
+    if(!attempts++)throw new DOMException('timeout','TimeoutError');
+    if(d.step===1){fallback.resolve();await reply.promise}
+    return {text:'Prüfstand '+d.step,done:d.step===2,next:'Ergebnis kontrollieren'};
+  });
+  const {page}=await openChat(t);await f.route(page);
+  await page.setViewportSize({width:1360,height:860});
+  await page.evaluate(id=>{
+    chats.push({id:'current',ts:5,sy:5,projectId:id,title:'Entwicklung',msgs:[{role:'user',content:'Lokaler Text'}]});
+    curId='current';
+  },f.id);
+  await page.click('#agent-open');
+  const frame=page.frameLocator('#agent-frame'),working=frame.locator('#working');
+  await frame.locator('#intro').waitFor();
+  await frame.locator('#text').fill('Dann arbeite einfach immer weiter im Loop. Prüfen, fixen, weiterentwickeln, mir Feedback geben und das immer wiederholen.');
+  await frame.locator('#send').click();
+  try{
+    await frame.locator('article.user').waitFor();
+    assert.equal(await frame.locator('#working-text').textContent(),'Ich bearbeite das.');
+    assert.equal(await working.locator('.typing i').count(),3);
+    assert.ok(await working.evaluate(e=>{
+      const rect=e.getBoundingClientRect();
+      return rect.top>=document.querySelector('article.user').getBoundingClientRect().bottom-1&&
+        rect.bottom<=document.querySelector('#scroll').getBoundingClientRect().bottom+1&&rect.right<=innerWidth;
+    }));
+    planning.resolve();
+    await frame.locator('#status').filter({hasText:'Schritt 1'}).waitFor();
+    await fallback.promise;
+    assert.ok(await working.isVisible());
+    reply.resolve();await frame.locator('article.step').waitFor();
+    assert.ok(await working.isVisible());
+    await f.tick((await f.current()).job.due);
+    await working.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+    await frame.locator('article.answer').waitFor();
+    assert.ok(await working.isHidden());
+    assert.equal(await frame.locator('article.user').count(),1);
+    assert.equal(f.calls.length,4);
+    assert.deepEqual((await f.current()).entries.map(e=>e.kind),['user','step','answer']);
+  }finally{planning.resolve();reply.resolve()}
+});

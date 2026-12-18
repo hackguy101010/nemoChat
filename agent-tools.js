@@ -1,4 +1,5 @@
 import { feeds } from './agent-feeds.js';
+import { PolicyStop } from './agent-control.js';
 import { agentCompletion, AgentModelError } from './agent-model.js';
 import { createChatTools } from './shared-tools.js';
 import { cleanProductText, productProblem } from './browser-reader.js';
@@ -261,11 +262,11 @@ export async function publicSources(env,j,active){
         try{
           const profile=/^(Frontend|Backend|Entwicklung) · /.test(goal)?'code':/^(Tests|Prüfung) · /.test(goal)?'check':
             /^Recherche · /.test(goal)?'analyse':/^Organisation · /.test(goal)?'plan':undefined;
-          const answer=await agentCompletion(env,{goal,tools:[],limit:1,step:0,profile},[
+          const answer=await agentCompletion(env,{goal,tools:[],limit:1,step:0,profile,contributor:true},[
             {role:'system',content:'Bearbeite nur den Teilauftrag ohne Werkzeuge. Antworte als JSON {"text":"Beitrag","done":true}.'},
             {role:'user',content:JSON.stringify({goal})}],active);
           return {goal,model:answer.model,text:answer.result.text.slice(0,3000)};
-        }catch{return {goal,error:'Kein Ergebnis'}}
+        }catch(e){return {goal,error:e instanceof PolicyStop?'Tageslimit':'Kein Ergebnis'}}
       }));
       continue;
     }

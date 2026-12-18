@@ -1,5 +1,9 @@
 # Backend von Nemo Chat
 
+## Budget für die Abschlussantwort · v31.8
+
+Nur der Worker kennzeichnet interne Teilaufträge für die niedrigere Aufrufgrenze. Bei aktivem Tageslimit zählt die Datenbank die Versuche der Subagenten einschließlich Ersatzmodell und Optionswiederholung bis höchstens einen Aufruf unter dem Limit. Für das Cent-Limit bleibt entsprechend der konfigurierte Preis eines Versuchs frei. Dieselben Bedingungen gelten für den ersten Eintrag und den Tageswechsel. Unverbrauchte Kapazität wird nicht berechnet. Die normale Reservierung zählt den tatsächlichen Versuch der Abschlussantwort.
+
 ## Chatabgleich beim Senden · v31.7
 
 Bei der Auswahl eines Projektchats übernimmt die Agentenseite nur Kennung und Zeitstempel in `chatRef`. Die Werkzeugwahl erhält weiterhin keinen Chatinhalt. Erst ein freigegebener Leseauftrag wartet im sendenden Tab bei ausstehenden lokalen Änderungen bis zu zehn Sekunden auf den regulären Abgleich. Der Abgleich selbst kann im Hintergrund weiterlaufen. Vor dem nächsten Schritt prüft der Tab erneut Bereich und Revision. Der Worker prüft die ursprüngliche Quelle separat. Er weicht bei einer veralteten Auswahl weder auf lokale Texte noch auf einen anderen Chat aus.

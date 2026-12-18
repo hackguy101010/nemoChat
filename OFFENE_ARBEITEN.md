@@ -1,6 +1,6 @@
 # Offene Praxistests
 
-Stand v31.7 · 18. Dezember 2026
+Stand v31.8 · 18. Dezember 2026
 
 ## v31.0 · Agentensteuerung
 
@@ -33,6 +33,12 @@ Mit simulierten Ausfällen sind Wiederaufnahme von Schritt 2, verlorener Worker,
 ## v31.7 · Ausstehender Projektabgleich
 
 In Chromium blockierte ein absichtlich angehaltener Abgleich zuvor sowohl die Werkzeugwahl als auch die Freigabe. Die Tests bestätigen den direkten Start, Stopp während des Abgleichs und die Ablehnung einer veralteten Quelle. Offen ist die Prüfung mit einem großen echten Projekt über eine langsame Mobilfunkverbindung.
+
+## v31.8 · Gemeinsame Antwort bei knappen Limits
+
+Mit simulierten Modellantworten und lokaler Datenbank geprüft. Bei knappen Aufruf- und Cent-Limits erhalten die Subagenten weniger Versuche. Ein ausgefallener Beitrag lässt den Meilenstein offen. Bei der Praxisprüfung nach einem Tageswechsel auch die Berechnung mit dem eingerichteten Preis abgleichen.
+
+Für [v31.6](https://github.com/hackguy101010/nemoChat/commit/726f54ad0f5f35dcb61f4603a8a7f3f51b7636d7) bestanden 340 Tests in der vollständigen Suite sowie 11 Tests des SSH-Helfers und 4 Tests des Linux-Dienstes. Für v31.8 bestanden 153 unterschiedliche gezielte Tests, darunter der Projektauftrag mit simuliertem Modellwechsel und drei Punkten während der Bearbeitung.
 
 ## Übergabe für KI-Agenten
 

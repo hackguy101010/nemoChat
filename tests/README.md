@@ -1,5 +1,11 @@
 # Nemo Chat lokal testen
 
+## Modellbudget bei Teilaufträgen · v31.8
+
+`Agent parallel contributors`, `Agent goal protects`, `Agent goal with only one model request` und `Agent contributor option retry` prüfen konkurrierende Aufgaben, einen Ausfall mit Kostenlimit, die Wiederholung ohne Modelloptionen nach einem Tageswechsel und einen Tagesbeginn mit genau einem verfügbaren Aufruf. Die Abschlussantwort muss noch möglich sein. Ein unvollständig geprüftes Ziel darf nicht als abgeschlossen gelten.
+
+Der Chromium-Test `Agent project loop` führt einen mehrstufigen Projektauftrag mit simuliertem Modell-Timeout aus. Er prüft die Anzeige beim Planen, während der Ersatzanfrage, nach dem Zwischenergebnis und beim Abschluss.
+
 ## Verzögerter Chatabgleich · v31.7
 
 `Agent starts planning and answering`, `Agent waits for project sync` und `Agent rejects stale pinned chat` halten einen Abgleich künstlich an. Der erste Test prüft die frühzeitige Anzeige im mobilen Projektchat. Die weiteren Tests prüfen die Freigabe, Stopp, erneutes Senden und einen Wechsel der Auswahl.

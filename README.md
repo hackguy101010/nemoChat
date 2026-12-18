@@ -4,6 +4,10 @@ Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) e
 
 **Für die nächste Projektübergabe** stehen die [noch offenen Praxistests für den KI-Agenten](OFFENE_ARBEITEN.md#übergabe-für-ki-agenten) am Anfang der Prüfliste.
 
+## Tagesbudget für Teilaufträge · v31.8
+
+Bei einem gesetzten Tageslimit bleibt ein Modellaufruf für die gemeinsame Antwort frei. Fehlen einzelne Beiträge der Subagenten, zeigt Nemo deren Anzahl an. Ein Ziel oder Meilenstein bleibt dann offen. Bei einem Ausfall des Hauptmodells kann auch die gemeinsame Antwort scheitern.
+
 ## Schnellere Rückmeldung in Projekten · v31.7
 
 Du kannst dem Agenten schreiben, während Nemo den offenen Chat synchronisiert. Die Werkzeugwahl beginnt direkt. Benötigt der Agent den Projektchat, wartet er nach der Freigabe auf dessen Abgleich und zeigt dabei die drei Punkte. Du kannst den Auftrag in dieser Zeit stoppen.

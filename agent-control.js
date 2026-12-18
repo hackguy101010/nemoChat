@@ -41,17 +41,22 @@ export function blocked(s,bill,price){
 // contributors. The conditional upsert is one atomic statement, fenced by rev.
 export function metered(env,row){
   const price=tariff(env),p=row.state.control||defaults();
-  return {...env,async reserveAgentCall(){
+  return {...env,async reserveAgentCall(contributor=false){
     const day=utcDay(Date.now());
-    const reason=blocked(row.state,{calls:0,cents:0},price);
+    // Concurrent contributors (including retries) use a lower ceiling.
+    // The last affordable call stays available to synthesize their results.
+    // Check here too, since the first insert does not take the upsert path.
+    const keep=contributor?1:0;
+    const reason=blocked(row.state,{calls:keep,cents:keep*price},price);
     if(reason)throw new PolicyStop(reason);
+    const calls=p.calls?p.calls-keep:0,cents=p.cents?p.cents-keep*price:0;
     const result=await env.DB.prepare(`INSERT INTO agent_usage(space,day,calls,cents)
       SELECT id,?,1,? FROM agent_spaces WHERE id=? AND rev=?
       ON CONFLICT(space) DO UPDATE SET day=excluded.day,
         calls=CASE WHEN day=excluded.day THEN calls+1 ELSE 1 END,
         cents=CASE WHEN day=excluded.day THEN cents+excluded.cents ELSE excluded.cents END
       WHERE day<excluded.day OR (day=excluded.day AND (?=0 OR calls<?) AND (?=0 OR cents+excluded.cents<=?))`)
-      .bind(day,price,row.id,row.rev,p.calls,p.calls,p.cents,p.cents).run();
+      .bind(day,price,row.id,row.rev,calls,calls,cents,cents).run();
     if(!result.meta.changes)throw new PolicyStop('Tageslimit erreicht oder Auftrag inzwischen beendet.');
   }};
 }

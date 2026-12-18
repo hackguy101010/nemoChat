@@ -141,14 +141,14 @@ export async function agentCompletion(env,job,messages,active){
     last=new AgentModelError(model,'Das Modell hat kein lesbares Ergebnis geliefert.');
     failed.push(model.id);
     try{
-      await env.reserveAgentCall?.();
+      await env.reserveAgentCall?.(job.contributor);
       let r=await postChat(env,body,signal);
       if([400,422].includes(r.status)&&(body.chat_template_kwargs||body.reasoning_effort)){
         await r.body?.cancel();
         delete body.chat_template_kwargs;
         delete body.reasoning_effort;
         if(!await active())throw Error('Auftrag beendet');
-        await env.reserveAgentCall?.();
+        await env.reserveAgentCall?.(job.contributor);
         r=await postChat(env,body,signal);
       }
       if(!r.ok){

@@ -533,8 +533,17 @@ function incomplete(j,reason){
   }
   return ['notice',reason];
 }
+function teamIssue(j){
+  const team=j.data?.team;
+  if(!Array.isArray(team))return '';
+  const count=team.filter(r=>r.text).length;
+  if(count===team.length)return '';
+  return (team.length===1?'Subagenten · Der angeforderte Beitrag fehlt.':
+    'Subagenten · '+count+' von '+team.length+' Beiträgen verfügbar.')+
+    (team.some(r=>r.error==='Tageslimit')?' Das Tageslimit lässt keine weiteren Teilaufträge zu.':'');
+}
 function toolIssues(j){
-  return j.tools.filter(k=>j.data?.[k]?.error).map(k=>catalog[k][0]+' · '+j.data[k].error).join('\n');
+  return [teamIssue(j),...j.tools.filter(k=>j.data?.[k]?.error).map(k=>catalog[k][0]+' · '+j.data[k].error)].filter(Boolean).join('\n');
 }
 function failureMessage(j,error){
   const part={plan:'Werkzeugwahl',tools:'Werkzeugabruf',answer:'Antwort'}[stage(j)];
@@ -746,7 +755,12 @@ async function advance(env,row,now){
           }else if(g.issue&&g.build?.checks.length&&g.build.checks.every(c=>c.conclusion==='success')){
             g.issue='';result={...result,changed:true,checkpoint:'Checks erfolgreich · '+g.build.head,text:'Alle gemeldeten Checks erfolgreich · '+g.build.head.slice(0,8)+'\n\n'+result.text};
           }
+          const issue=teamIssue(j);
+          // No successful milestone or completed goal without all of its
+          // requested checks, even when synthesis reports success.
+          if(issue)result={...result,achieved:false};
           entry=finishRun(g,j,result,now);
+          if(entry&&issue)entry[1]+='\n\n'+issue;
           if(mode(s)<2&&g.status==='active'){g.status='paused';g.next=null}
           g.fingerprint=j.fingerprint||'';
           delete g.answer;
