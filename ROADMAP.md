@@ -18,6 +18,8 @@ Stand 19. Dezember 2026. Grundlage sind die bestehenden getrennten Agentenbereic
 - [ ] **Verbindliche Grenzen.** Regeln je Bereich festlegen und technische Sperren, Tagesbudgets, erlaubte Dienste und Empfänger auch bei Hintergrundarbeit und Teilaufträgen serverseitig durchsetzen. Vertrauliche Aufträge bei fehlendem lokalen Modell anhalten. Externe, schreibende oder kritische Aktionen verlangen eine eigene Bestätigung.
 - [ ] **Übergabe an den Coding-Tab.** Freigegebene Fehlerprotokolle und GitHub-Änderungen überwachen, einen abgegrenzten Auftrag mit Projektstand übergeben, Tests und Screenshots prüfen lassen und vor der Veröffentlichung die Zustimmung einholen. Danach Build prüfen und Projektgedächtnis aktualisieren.
 
+**v31.15** vermeidet doppelte Ortsabfragen zwischen Wetter, Verkehr und Karte. Für Dresden und Leipzig sinkt die Zahl der Anfragen an den Ortsdienst im erfolgreichen Testlauf von fünf auf zwei.
+
 **v31.14** gibt nach gespeicherten Agentenschritten den Stand direkt an den offenen Tab zurück. Im lokalen Suchtest entfallen drei zusätzliche Abfragen. Ausstehende Freigaben bleiben verbindlich.
 
 **v31.13** gleicht nach unterbrochenem Senden die letzte Bestätigung im selben Agentenbereich ab. Bearbeitete Entwürfe bleiben erhalten, auch wenn sie wieder denselben Text enthalten.

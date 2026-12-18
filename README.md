@@ -4,6 +4,10 @@ Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) e
 
 **Für die nächste Projektübergabe** stehen die [noch offenen Praxistests für den KI-Agenten](OFFENE_ARBEITEN.md#übergabe-für-ki-agenten) am Anfang der Prüfliste.
 
+## Ortsabfragen auf einer Reise · v31.15
+
+Bei einer Reise von Dresden nach Leipzig können Wetter, Verkehr und Karte die bereits gefundenen Orte im selben Abruf erneut verwenden. Alle Werkzeuge behalten ihre eigenen Freigaben. Leere oder fehlgeschlagene Treffer können bei der nächsten freigegebenen Abfrage neu ermittelt werden.
+
 ## Weniger Wartezeit zwischen Agentenschritten · v31.14
 
 Im geöffneten KI-Agenten kann Nemo eine Freigabe oder die fertige Antwort direkt mit dem Ergebnis des jeweiligen Schritts anzeigen. Bricht die Verbindung ab, prüft Nemo weiter den gespeicherten Stand. Vor dem ersten Zugriff gelten dieselben Freigaben wie bisher.

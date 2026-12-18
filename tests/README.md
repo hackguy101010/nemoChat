@@ -1,5 +1,9 @@
 # Nemo Chat lokal testen
 
+## Ortsabfragen · v31.15
+
+`Agent trip resolves`, `Agent trip lets a later approved service` und `Travel Worker treats ordinary place lookups` prüfen die Zahl der Ortsanfragen pro Auftrag, Teilausfälle, die Reihenfolge der Kartenpunkte und die Trennung von normalen Chatabfragen.
+
 ## Weniger Statusabfragen · v31.14
 
 `Agent foreground search`, `Agent reads back a dropped search checkpoint` und `Agent ignores a saved planner response` zählen die Anfragen bei einer kurzen Suche, simulieren eine verlorene Antwort nach dem Abruf und halten eine Freigabe bis nach dem Stoppen zurück. Sie prüfen auch, dass keine Rohdaten des Werkzeugs im Zwischenstand ankommen.

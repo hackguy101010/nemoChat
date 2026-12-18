@@ -1,6 +1,6 @@
 # Offene Praxistests
 
-Stand v31.14 · 19. Dezember 2026
+Stand v31.15 · 19. Dezember 2026
 
 ## v31.0 · Agentensteuerung
 
@@ -63,6 +63,10 @@ Lokal mit verlorener HTTP-Antwort, vorübergehend fehlender Verbindung und einer
 ## v31.14 · Statusabfragen zwischen den Schritten
 
 Im lokalen Chromium-Test ohne Netzunterbrechung entfallen bei der Suche drei direkte Statusabfragen. Regelmäßige Abgleiche bei längeren Läufen bleiben aktiv. Die Latenz der produktiven Dienste wurde nicht gemessen.
+
+## v31.15 · Ortsabfragen bei Tagesausflügen
+
+Der lokale Test umfasst zwei getrennte Aufträge sowie leere und fehlgeschlagene Ortsabfragen. Für echte Reisen bleiben Ortsauswahl und Dienstverfügbarkeit bei mehrdeutigen Namen zu prüfen.
 
 ## Übergabe für KI-Agenten
 

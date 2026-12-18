@@ -10916,3 +10916,74 @@ test('Agent ignores a saved planner response arriving after stop and never reope
   assert.ok(await page.locator('#working').isHidden());
   assert.equal((await f.get()).job,null);assert.deepEqual(f.queries,[]);
 });
+
+test('Agent trip resolves each place once per approved tool step and never shares the results between jobs',async t=>{
+  const f=await agentFixture(t,()=>({text:'Reiseplan',done:true}));
+  const travel=attachTripServices(t);
+  const names=()=>travel.calls.filter(c=>c.u.hostname==='photon.komoot.io').map(c=>c.u.searchParams.get('q')).sort();
+  for(let i=0;i<2;i++){
+    const start=await f.get();
+    const planned=await f.post(await f.send(start,agentTrip,{tool:'auto'}),'advance',{inline:true});
+    let row=planned;
+    for(const tool of ['weather','traffic','map','search']){
+      assert.equal(row.job.pending,tool);
+      assert.equal(names().length,i*2);
+      row=await f.post(row,'approve',{tool,scope:'once'});
+    }
+    const collected=await f.post(row,'advance',{inline:true});
+    assert.equal(collected.job.stage,'answer');
+    assert.deepEqual(names(),Array(i+1).fill(['Dresden','Leipzig']).flat().sort());
+    const answered=await f.post(collected,'advance',{inline:true});
+    assert.deepEqual(JSON.parse(answered.entries.at(-1).places).map(p=>p.title),['Dresden','Leipzig']);
+    const {weather,traffic,map}=f.calls.at(-1).context.sources;
+    assert.match(weather.text,/°C/);assert.match(traffic.text,/120 km/);assert.match(map.text,/Luftlinie/);
+    assert.equal(answered.permissions.map,'ask');
+  }
+  assert.equal(f.queries.length,2);
+});
+
+test('Agent trip lets a later approved service resolve a place after an empty or failed lookup',async t=>{
+  const f=await agentFixture(t,()=>({text:'Teilergebnis',done:true}));
+  attachTripServices(t);
+  const service=globalThis.fetch;
+  let leipzig=0,dresden=0;
+  t.mock.method(globalThis,'fetch',(url,init)=>{
+    const u=new URL(url);
+    if(u.hostname==='photon.komoot.io'){
+      if(u.searchParams.get('q')==='Leipzig'&&++leipzig===1)return Response.json({features:[]});
+      if(u.searchParams.get('q')==='Dresden'&&++dresden===1)return new Response('private provider details',{status:503});
+    }
+    return service(url,init);
+  });
+  const start=await f.send(await f.get(),agentTrip,{tool:'auto'});
+  let s=await f.post(start,'advance',{inline:true});
+  for(let n=0;n<4;n++)s=await f.post(s,'approve',{tool:s.job.pending,scope:'once'});
+  s=await f.post(s,'advance',{inline:true});
+  assert.equal(leipzig,2);assert.equal(dresden,2);
+  s=await f.post(s,'advance',{inline:true});
+  assert.deepEqual(JSON.parse(s.entries.at(-1).places).map(p=>p.title),['Dresden','Leipzig']);
+  const {weather,traffic,map}=f.calls.at(-1).context.sources;
+  assert.ok(weather.error&&traffic.error);
+  assert.match(map.text,/Luftlinie/);
+  assert.doesNotMatch(JSON.stringify(f.calls),/private provider details/);
+});
+
+test('Travel Worker treats ordinary place lookups as independent, authenticated requests',async t=>{
+  const {request,calls}=travelAPI(t);
+  const spoof={Dresden:[{title:'Injected',lat:0,lon:0}]};
+  const get=(cookie=ownerCookie)=>fixtureFetch(new Request(base+'/api/places',{method:'POST',
+    headers:{cookie,origin:base,'content-type':'application/json'},
+    body:JSON.stringify({query:'Dresden',agentPlaces:spoof,repo:spoof})}));
+  assert.equal((await get('')).status,401);
+  assert.equal(calls.length,0);
+  for(let n=0;n<2;n++){
+    const r=await get();
+    assert.equal(r.status,200);
+    const {results}=await r.json();
+    assert.equal(results[0].title,'Dresden');
+    assert.equal(results[0].lat,51.06);
+  }
+  const weather=await (await request({kind:'weather',place:'Dresden',agentPlaces:spoof})).json();
+  assert.equal(weather.weather[0].label,'Dresden');
+  assert.equal(calls.filter(c=>c.u.hostname==='photon.komoot.io').length,3);
+});

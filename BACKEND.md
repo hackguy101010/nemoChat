@@ -1,5 +1,9 @@
 # Backend von Nemo Chat
 
+## Gemeinsame Ortsabfrage im Agenten · v31.15
+
+Nur die interne Werkzeugausführung legt pro Aufruf von `publicSources` eine eigene `Map` an. `/places` und `/outlook` verwenden darin erfolgreiche Photon-Ergebnisse für identische Ortsangaben. Laufende Anfragen, leere Treffer und Fehler bleiben getrennt. Das Objekt wird weder in D1 gespeichert noch mit anderen Aufträgen geteilt. Abbruchsignale und die Freigabeprüfung vor jedem Werkzeug bleiben erhalten.
+
 ## Rückgabe nach einem Agentenschritt · v31.14
 
 Bei `advance` mit `inline: true` liefert der Worker nach erfolgreicher Speicherung dieselbe gefilterte Ansicht wie beim Lesen des Bereichs. Der Browser prüft Bereich, bisherige Revision und laufenden Auftrag vor der Übernahme. Fälligkeit, Freigaben und Sichtbarkeit gelten für jeden Folgeschritt erneut. Bei einer konkurrierenden Aktualisierung oder einem Antwortverlust wird der Stand wie bisher gelesen. Aufrufe ohne `inline` behalten die knappe Antwort.

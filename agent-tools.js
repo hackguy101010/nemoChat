@@ -264,7 +264,9 @@ search, wiki, price, learn, cloudflare, deepwiki brauchen query. map, traffic un
 }
 
 export async function publicSources(env,j,active){
-  const tools=toolsFor(env),data={},signal=AbortSignal.timeout(90000);
+  // Only this approved batch may reuse successful lookups. No references
+  // survive a new job, workspace, scheduled run or background checkpoint.
+  const tools=toolsFor({...env,agentPlaces:new Map()}),data={},signal=AbortSignal.timeout(90000);
   for(const {key,args} of j.actions){
     if(key==='project'||key==='projectChats'||Object.hasOwn(feeds,key)||interactive.includes(key))continue;
     if(!await active())throw Error('Auftrag beendet');

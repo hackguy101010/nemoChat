@@ -10,10 +10,25 @@ import { searchLearn, searchCloudflareDocs, searchDeepWiki, validRepository } fr
 export const toolRoutes=new Hono();
 const json=(data,status=200)=>Response.json(data,{status,headers:{'cache-control':'no-store'}});
 
+// The agent passes its own short-lived Map through the internal routing
+// environment. Ordinary requests, including their JSON body, cannot set it.
+function placeSearch(env){
+  const places=env?.agentPlaces;
+  if(!(places instanceof Map))return searchPlaces;
+  return async (query,signal)=>{
+    signal.throwIfAborted();
+    if(places.has(query))return places.get(query);
+    const results=await searchPlaces(query,signal);
+    signal.throwIfAborted();
+    if(results.length)places.set(query,results);
+    return results;
+  };
+}
+toolRoutes.post('/places',c=>runLookup(c.req.raw,{search:placeSearch(c.env),label:'Kartensuche'}));
 toolRoutes.post('/outlook',async c=>{
   const req=c.req.raw;
   const input=await req.json().catch(()=>null);
-  try{return json(await getOutlook(input,req.signal))}
+  try{return json(await getOutlook(input,req.signal,placeSearch(c.env)))}
   catch(e){return json({error:e.message},e instanceof OutlookInputError?400:502)}
 });
 toolRoutes.post('/browser-product',c=>compareProductPage(c.req.raw,c.env));
@@ -22,8 +37,7 @@ toolRoutes.post('/browser-page',c=>readBrowserPage(c.req.raw,c.env.BROWSER));
 const lookupRoutes = new Map([
   ['/deepwiki', { search: searchDeepWiki, label: 'DeepWiki', needsRepository: true }],
   ['/learn', { search: searchLearn, label: 'Microsoft Learn' }],
-  ['/cloudflare-docs', { search: searchCloudflareDocs, label: 'Cloudflare Docs' }],
-  ['/places', { search: searchPlaces, label: 'Kartensuche' }]
+  ['/cloudflare-docs', { search: searchCloudflareDocs, label: 'Cloudflare Docs' }]
 ]);
 for(const [path,lookup] of lookupRoutes){
   toolRoutes.post(path,c=>runLookup(c.req.raw,lookup));

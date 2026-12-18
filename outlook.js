@@ -79,7 +79,7 @@ function describe(report){
   return lines.join('\n');
 }
 
-export async function getOutlook(input,outerSignal){
+export async function getOutlook(input,outerSignal,lookup=searchPlaces){
   const params=outlookParams(input),{kind,place,to,road}=params;
   const timeout=AbortSignal.timeout(38000);
   const signal=outerSignal?AbortSignal.any([outerSignal,timeout]):timeout;
@@ -88,7 +88,7 @@ export async function getOutlook(input,outerSignal){
   if(!road){
     source('© OpenStreetMap-Mitwirkende · Photon','https://www.openstreetmap.org/copyright');
     // Keep endpoint order even when only one place resolves.
-    const lookups=await Promise.allSettled([place,to].filter(Boolean).map(q=>searchPlaces(q,signal)));
+    const lookups=await Promise.allSettled([place,to].filter(Boolean).map(q=>lookup(q,signal)));
     for(const [i,result] of lookups.entries()){
       const point=result.value?.[0];
       if(point)points.push(point);
