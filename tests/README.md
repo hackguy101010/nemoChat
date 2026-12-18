@@ -1,5 +1,9 @@
 # Nemo Chat lokal testen
 
+## Bearbeitungsanzeige · v31.16
+
+`Agent keeps working dots in view` prüft einen langen Auftrag von 1280 × 820 bis 320 × 490. Beim Ändern der Fenstergröße und beim Tippen bleiben die Punkte sichtbar. Manuelles Zurückscrollen, Eingabefokus und die Einstellung für reduzierte Bewegung werden berücksichtigt.
+
 ## Ortsabfragen · v31.15
 
 `Agent trip resolves`, `Agent trip lets a later approved service` und `Travel Worker treats ordinary place lookups` prüfen die Zahl der Ortsanfragen pro Auftrag, Teilausfälle, die Reihenfolge der Kartenpunkte und die Trennung von normalen Chatabfragen.

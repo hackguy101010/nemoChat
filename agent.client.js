@@ -110,7 +110,20 @@
   matchMedia('(max-height:650px),(max-width:500px)').addEventListener('change',()=>{
     if(!$('permission').hidden&&!$('composer').contains(document.activeElement))showLatest($('permission'));
   });
+  // Track the working line only while it is in view. Reflow of a long
+  // message after rotation or a keyboard resize can move it by many screens.
+  const timelinePane=$('scroll');
+  let followWorking=false;
+  timelinePane.addEventListener('scroll',()=>{
+    if($('working').hidden||!timelinePane.clientHeight)return;
+    const work=$('working').getBoundingClientRect(),log=timelinePane.getBoundingClientRect();
+    followWorking=work.top>=log.top-1&&work.bottom<=log.bottom+1;
+  },{passive:true});
+  if(typeof ResizeObserver==='function')new ResizeObserver(()=>{
+    if(followWorking&&timelinePane.clientHeight&&!$('working').hidden&&$('permission').hidden)showLatest($('working'));
+  }).observe(timelinePane);
   function showLatest(target){
+    followWorking=target===$('working')&&!target.hidden;
     const log=scrollPane();
     log.scrollTop=log.scrollHeight;
     if(target&&!target.hidden){
@@ -256,6 +269,7 @@
     const label=$('working-text');
     if(label.textContent!==message)label.textContent=message;
     $('working').hidden=!show;
+    if(!show)followWorking=false;
   }
   function clearSentDraft(text,key,edit){
     readNext=key&&readNext?.draft===text?{job:key}:null;

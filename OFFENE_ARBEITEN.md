@@ -1,6 +1,6 @@
 # Offene Praxistests
 
-Stand v31.15 · 19. Dezember 2026
+Stand v31.16 · 19. Dezember 2026
 
 ## v31.0 · Agentensteuerung
 
@@ -67,6 +67,10 @@ Im lokalen Chromium-Test ohne Netzunterbrechung entfallen bei der Suche drei dir
 ## v31.15 · Ortsabfragen bei Tagesausflügen
 
 Der lokale Test umfasst zwei getrennte Aufträge sowie leere und fehlgeschlagene Ortsabfragen. Für echte Reisen bleiben Ortsauswahl und Dienstverfügbarkeit bei mehrdeutigen Namen zu prüfen.
+
+## v31.16 · Drehung und lange Nachrichten
+
+Die Bearbeitungsanzeige wurde in Chromium mit wechselnden Fenstergrößen, einem wachsenden Entwurf und reduzierter Bewegung geprüft. Noch offen ist die Kombination aus Bildschirmtastatur und Drehung auf iOS und Android.
 
 ## Übergabe für KI-Agenten
 

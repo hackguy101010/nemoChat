@@ -4,6 +4,10 @@ Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) e
 
 **Für die nächste Projektübergabe** stehen die [noch offenen Praxistests für den KI-Agenten](OFFENE_ARBEITEN.md#übergabe-für-ki-agenten) am Anfang der Prüfliste.
 
+## Bearbeitungsanzeige auf kleinen Bildschirmen · v31.16
+
+Wenn du gerade die drei Punkte siehst und das Fenster schmaler wird, bleibt die Bearbeitungsanzeige im Bild. Scrollst du zum Nachlesen zurück, kannst du an der gewählten Stelle weiterlesen. Bei aktivierter Bewegungsreduktion bleiben die Punkte ruhig.
+
 ## Ortsabfragen auf einer Reise · v31.15
 
 Bei einer Reise von Dresden nach Leipzig können Wetter, Verkehr und Karte die bereits gefundenen Orte im selben Abruf erneut verwenden. Alle Werkzeuge behalten ihre eigenen Freigaben. Leere oder fehlgeschlagene Treffer können bei der nächsten freigegebenen Abfrage neu ermittelt werden.

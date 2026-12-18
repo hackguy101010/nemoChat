@@ -10987,3 +10987,48 @@ test('Travel Worker treats ordinary place lookups as independent, authenticated 
   assert.equal(weather.weather[0].label,'Dresden');
   assert.equal(calls.filter(c=>c.u.hostname==='photon.komoot.io').length,3);
 });
+
+test('Agent keeps working dots in view when a long message reflows but respects a reader scrolling back',{timeout:20000},async t=>{
+  const started=Promise.withResolvers(),reply=Promise.withResolvers();
+  const f=await agentFixture(t,async d=>{
+    if(d.planning){started.resolve();await reply.promise;return {actions:[]}}
+    return {text:'Meine Antwort',done:true};
+  });
+  const {page}=await openChat(t,true);await f.route(page);
+  await page.setViewportSize({width:1280,height:820});
+  await page.goto(base+'/agent');await page.locator('#intro').waitFor();
+  await page.fill('#text','Arbeite bitte an diesem Plan. '+'Gehe alle Prüfungen der Reihe nach durch. '.repeat(60));
+  await page.click('#send');
+  const layout=()=>page.evaluate(async()=>{
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    const pane=document.querySelector('#scroll'),log=pane.getBoundingClientRect();
+    const box=document.querySelector('#working').getBoundingClientRect();
+    return {shown:box.height>0&&box.top>=log.top-1&&box.bottom<=log.bottom+1,at:pane.scrollTop,
+      width:innerWidth,top:box.top,bottom:box.bottom,logTop:log.top,logBottom:log.bottom};
+  });
+  try{
+    await started.promise;await page.locator('#working').waitFor();
+    for(const [width,height] of [[1280,820],[375,615],[640,340],[320,490]]){
+      await page.setViewportSize({width,height});
+      const result=await layout();
+      assert.ok(result.shown,JSON.stringify(result));
+    }
+    await page.emulateMedia({reducedMotion:'reduce'});
+    const draft='Notizen für später. '.repeat(20);
+    await page.fill('#text',draft);
+    const editing=await layout();
+    assert.ok(editing.shown,JSON.stringify(editing));
+    assert.equal(await page.locator('#working .typing i').count(),3);
+    assert.equal(await page.locator('#working .typing i').first().evaluate(el=>getComputedStyle(el).animationName),'none');
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'text');
+    await page.locator('#scroll').evaluate(el=>el.scrollTop=0);
+    assert.ok(!(await layout()).shown);
+    await page.setViewportSize({width:390,height:575});
+    const result=await layout();
+    assert.ok(!result.shown&&result.at<20,JSON.stringify(result));
+    assert.equal(await page.inputValue('#text'),draft);
+  }finally{reply.resolve()}
+  await page.locator('article.answer').waitFor();
+  assert.ok(await page.locator('#working').isHidden());
+  assert.ok((await layout()).at<20);
+});
