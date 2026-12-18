@@ -141,12 +141,14 @@
     const locked=state?.control?.private;
     if(locked)for(const id of ['as-goal','check','adopt','dialogue','send','save-goal','send-once'])$(id).disabled=true;
     $('text').disabled=!!locked;
+    const textRetry=$('retry-text');
+    if(textRetry)textRetry.disabled=locked||busy||!!state?.job;
     const retry=$('retry-chat');
     if(retry)retry.disabled=locked||busy||!!state?.job||state?.permissions.projectChats==='block';
     document.querySelectorAll('[data-scope]').forEach(b=>b.disabled=busy);
   }
   function showRetry(){
-    const last=$('timeline').lastElementChild,retry=state.retryChat;
+    const last=$('timeline').lastElementChild,text=state.retryText,retry=text||state.retryChat;
     const previous=$('timeline').querySelector('.retry-chat');
     if(previous&&(!retry||previous.parentNode!==last))previous.remove();
     if(!retry||last?.dataset.seq!==String(retry.seq))return;
@@ -154,15 +156,18 @@
     if(!panel){
       panel=document.createElement('div');panel.className='retry-chat';
       const button=document.createElement('button');
-      button.id='retry-chat';button.type='button';button.className='primary';
+      button.id=text?'retry-text':'retry-chat';button.type='button';button.className='primary';
       button.textContent='Erneut versuchen';
       button.onclick=()=>{
-        if(state?.retryChat?.seq===retry.seq&&!state.job)void mutate('retryChat',{seq:retry.seq});
+        const action=text?'retryText':'retryChat';
+        if(state?.[action]?.seq===retry.seq&&!state.job)void mutate(action,{seq:retry.seq});
       };
       panel.append(document.createElement('span'),button);
       last.append(panel);
     }
-    panel.firstChild.textContent=state.permissions.projectChats==='block'?
+    panel.firstChild.textContent=text?
+      (text.limit>1?'Schritt '+text.step+' von '+text.limit+' fortsetzen.':'Antwort erneut anfordern.')+' Ohne Werkzeugaufrufe.':
+      state.permissions.projectChats==='block'?
       '„Projektchats lesen“ ist unter Freigaben gesperrt.':
       'Der neue Versuch verwendet den aktuellen Stand von „'+retry.title+'“.';
   }
@@ -441,7 +446,7 @@
   }
   async function mutate(action,extra={},rev=state?.rev){
     if(writing||!state)return false;
-    if(state.control?.private&&['send','retryChat','goalCreate','check'].includes(action))return false;
+    if(state.control?.private&&['send','retryChat','retryText','goalCreate','check'].includes(action))return false;
     const form=action==='send'&&$('editor').open?'editor':{
       card:'record',forget:'record',control:'control',memory:'notebook',settings:'options',end:'options',goalCreate:'editor',goalChange:'routine',
       clear:'confirm',connect:'apps',disconnect:'apps'
@@ -451,7 +456,7 @@
     const unlock=lockEditor(form,action);
     writing=true;invalidateRead();enable();report();
     let data;
-    const sending=action==='send'&&!state.job&&!document.querySelector('dialog[open]');
+    const sending=['send','retryText','retryChat'].includes(action)&&!state.job&&!document.querySelector('dialog[open]');
     if(sending){activity(null,true);showLatest($('working'))}
     try{
       if(action==='send'&&extra.tool==='auto'&&!quickText(extra.text)&&space!=='personal'&&state.permissions.projectChats!=='block'&&parent!==window){

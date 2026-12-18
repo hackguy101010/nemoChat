@@ -1,6 +1,6 @@
 # Offene Praxistests
 
-Stand v31.5 · 18. Dezember 2026
+Stand v31.6 · 18. Dezember 2026
 
 ## v31.0 · Agentensteuerung
 
@@ -25,6 +25,10 @@ Noch nicht bereitgestellt. Vor Aktivierung auf einer eigenen Cloud-VM Image baue
 ## v31.5 · Freigabe und Tageslimit im Cloud-Browser
 
 Lokale Tests decken konkurrierende Modellaufrufe, abgelaufene Freigaben, einen Anbieterfehler und ein ausgeschöpftes Budget nach der Werkzeugwahl ab. Auf dem echten Gerät nach einem Neuladen den Hinweis bei erreichtem Tageslimit prüfen.
+
+## v31.6 · Unterbrochene Textschritte
+
+Mit simulierten Ausfällen sind Wiederaufnahme von Schritt 2, verlorener Worker, Projekttrennung, Sperren, Einmaligkeit und der Entwurf auf 320 Pixel Breite geprüft. Offen bleibt die Antwortzeit unter realer NVIDIA-Last. Ein alter Timeout vor diesem Update enthält keinen Fortsetzungspunkt.
 
 ## Übergabe für KI-Agenten
 

@@ -40,18 +40,39 @@ function cancel(s){
   s.job=null;
   s.nextCheck=s.watch?Date.now()+s.watch*HOUR:null;
 }
+// A failed text answer may be retried by the user. Never persist an input,
+// tool grant, source, partial model response or chat reference for a retry.
+function textOnly(j){
+  return j.kind==='work'&&!j.planning&&!j.chatCheck&&!j.followChat&&!j.goalId&&!j.initiative&&!j.draft&&
+    !j.file&&!j.chatVersion&&!j.partial&&!j.continuations&&!j.inputs&&!j.actions?.length&&!j.tools.length&&
+    !j.once?.length&&!Object.keys(j.data||{}).length;
+}
+function textCheckpoint(j){
+  if(!textOnly(j)||j.retriedStep)return;
+  const {step,limit,next,quick,profile,cycle}=j;
+  return {step,limit,next,quick,profile,cycle};
+}
+function retrySource(s,entries){
+  const failed=entries.at(-1),previous=entries.at(-2),cp=s.textCheckpoint;
+  if(s.job||!cp||failed?.kind!=='notice'||failed.tools||previous?.kind!==(cp.step?'step':'user'))return;
+  const original=entries.findLast(e=>e.kind==='user');
+  if(!original)return;
+  return {seq:failed.seq,goal:original.body,previous:cp.step?previous.body:undefined};
+}
 async function snapshot(db,row,env){
   const {id,rev,state:s,unread}=row,j=s.job;
   const job=j?{key:j.key,stage:stage(j),goalId:j.goalId,kind:j.kind,step:j.step,limit:j.limit,goal:j.goal,next:j.next,running:j.running,
-    canResume:!!projectAnswer(j),retrying:!!j.retrying,
+    canResume:!!projectAnswer(j)||!!(j.running&&textOnly(j)),retrying:!!j.retrying,
     quick:!!j.quick,planning:!!j.planning,chatCheck:!!j.chatCheck,continuing:!!j.partial,live:live(s)?.key,claimed:!!j.claimed,
     target:j.actions?Object.values(j.actions.find(a=>a.key===pending(s))?.args||{}).filter(v=>v!==undefined&&v!=='').join(' · ').slice(0,6000):j.target,
     plannedModel:j.chatCheck?'':j.planning?'MiniMax M3.1 Flash':selection(j).primary.name,pending:pending(s),tools:j.tools,due:j.due}:null;
   const goals=s.goals.map(({fingerprint,...g})=>g);
   const [journal,bill]=await Promise.all([history(db,id),usage(db,id,Date.now())]);
   const retry=id!=='personal'&&!j&&chatRetry(journal.entries);
+  const textRetry=retrySource(s,journal.entries);
   return json({id,rev,catalog,desktopReady:desktopReady(env),goals,specialists:Object.keys(specialists),control:{...defaults(),...s.control},usage:bill,price:tariff(env),
     connections:connectionInfo(env,row),permissions:s.permissions,folderUntil:s.folderUntil||0,watch:s.watch,
+    retryText:textRetry?{seq:textRetry.seq,step:s.textCheckpoint.step+1,limit:s.textCheckpoint.limit}:null,
     retryChat:retry?{seq:retry.seq,title:retry.title}:null,
     nextCheck:s.nextCheck,lastCheck:s.lastCheck,suggestion:s.suggestion,job,
     cards:review(s.cards),cardKinds:kinds,pinned:s.pinned,notes:s.notes,remember:s.remember,unread:!!unread,...journal});
@@ -129,7 +150,7 @@ export async function handleAgent(req,env){
   if(row.rev!==input.rev&&!(input.action==='stop'&&s.job&&s.job.key===input.key))return stale();
   const {action,scope}=input;
   let entry;
-  if(s.control?.private&&['send','retryChat','check','approve','claim','input','connect','goalCreate','folder'].includes(action))
+  if(s.control?.private&&['send','retryChat','retryText','check','approve','claim','input','connect','goalCreate','folder'].includes(action))
     return error('Die Modellsperre ist aktiv. Öffne Übersicht → Steuerung.',403);
   switch(action){
     case 'desktop':return desktop(env,row,input,now);
@@ -218,7 +239,7 @@ export async function handleAgent(req,env){
       ]);
       return json({ok:true});
     case 'advance':
-      if(!s.job||s.job.due===null||s.job.due>now||s.job.running&&!projectAnswer(s.job))return stale();
+      if(!s.job||s.job.due===null||s.job.due>now||s.job.running&&!projectAnswer(s.job)&&!textOnly(s.job))return stale();
       {
         const inline=input.inline===true&&s.job.quick;
         const saved=await advance(env,row,now);
@@ -262,6 +283,20 @@ export async function handleAgent(req,env){
       if(scope==='once')s.folderUntil=now+10*60000;
       else s.permissions.folder=scope;
       break;
+    case 'retryText': {
+      if(s.job||!s.textCheckpoint)return stale();
+      const retry=retrySource(s,(await history(db,id)).entries);
+      if(!retry||input.seq!==retry.seq)return stale();
+      const reason=await budgetStop(env,row);
+      if(reason)return error(reason,429);
+      // The exact user message and last completed step already exist in the
+      // journal. Ignore any request-supplied goal, tools, grants or step.
+      const {step,limit,next,quick,profile,cycle}=s.textCheckpoint;
+      enqueue(s,{kind:'work',goal:retry.goal,previous:retry.previous,limit,quick,profile,cycle,
+        tools:[],actions:[],retriedStep:true},now);
+      Object.assign(s.job,{step,next});
+      break;
+    }
     case 'retryChat': {
       if(s.job||id==='personal')return stale();
       if(s.permissions.projectChats==='block')return error('Projektchats lesen ist für diesen Agenten gesperrt. Prüfe die Freigaben.',403);
@@ -555,12 +590,15 @@ async function advance(env,row,now){
   if(j.running&&!resumeAnswer(j)){
     // Never replay a tool or a possibly consumed single-use permission.
     cancel(s);
-    return save(db,row,{notify:true,entry:incomplete(j,projectAnswer(j)?
+    return save(db,row,{notify:true,textCheckpoint:textCheckpoint(j),entry:incomplete(j,projectAnswer(j)?
       'Antwort · Die Modellanfragen wurden wiederholt unterbrochen. Der Projektchat wurde gelesen. Bitte versuche es später erneut.':
       'Zeitlimit erreicht. Bitte prüfe den letzten Stand und starte bei Bedarf erneut.')});
   }
   j.running=true;
-  j.due=now+(projectAnswer(j)?projectLease:(g?9:j.actions?6:4)*60000);
+  // Leave grace for history and persistence after the 22 s / 70 s model
+  // budget. If the Worker disappears, the UI can retire a stranded text
+  // step without waiting for cron. Expiry never itself sends a new prompt.
+  j.due=now+(projectAnswer(j)?projectLease:j.quick?45000:j.cycle&&textOnly(j)?95000:(g?9:j.actions?6:4)*60000);
   if(!await save(db,row))return;
   const active=async()=>!!await db.prepare('SELECT 1 FROM agent_spaces WHERE id=? AND rev=?').bind(row.id,row.rev).first();
   const changedChat=async()=>j.chatVersion&&!await chatUnchanged(db,row.id,j.chatVersion);
@@ -572,7 +610,7 @@ async function advance(env,row,now){
     cancel(s);
     return save(db,row,{notify:true,entry:['notice','Projektchat geändert, verschoben oder gelöscht. Bitte starte den Auftrag mit dem aktuellen Stand erneut.']});
   };
-  let entry,readingHistory=false;
+  let entry,checkpoint,readingHistory=false;
   try{
     if(j.chatCheck){
       // Use the ordinary server-side permissions and project filter. Keep only the receipt.
@@ -695,6 +733,7 @@ async function advance(env,row,now){
       entry=[more?'step':'answer',g?'**Ziel · '+g.text.slice(0,100)+'**\n\n'+body:body];
       if(more){
         j.profile=str(result.nextProfile,12)?result.nextProfile:'';
+        delete j.retriedStep;
         j.previous=body;j.next=result.next.trim();j.running=false;j.due=now+(j.cycle?5000:30000);
       }else{
         if(g){
@@ -736,9 +775,11 @@ async function advance(env,row,now){
     const reason=(g?'Ziel pausiert · '+g.text.slice(0,100)+' · ':'')+
       (error instanceof PolicyStop?error.message:readingHistory?'Verlauf · Der Agent konnte frühere Nachrichten nicht laden. Bitte versuche es erneut.':failureMessage(j,error))+
       (j.kind==='check'?' Automatische Prüfungen sind pausiert.':'');
+    if(error instanceof AgentModelError&&(error.transient||[408,500,502,503,504,524].includes(error.status)))
+      checkpoint=textCheckpoint(j);
     entry=incomplete(j,reason);
   }
-  return save(db,row,{entry,notify:!!entry&&(!g||entry[0]!=='step')});
+  return save(db,row,{entry,textCheckpoint:checkpoint,notify:!!entry&&(!g||entry[0]!=='step')});
 }
 
 export async function runAgents(env,now){

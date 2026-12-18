@@ -71,8 +71,13 @@ function terms(body,limit){
   return [...unique.slice(0,head),...unique.slice(-Math.floor(limit/2))];
 }
 
-export async function save(db,row,{entry,clear=false,notify=false,resetPush=false}={}){
+export async function save(db,row,{entry,clear=false,notify=false,resetPush=false,textCheckpoint}={}){
   const {id,rev,state:s}=row, token=crypto.randomUUID();
+  // A text retry belongs to exactly one failed revision. Any later write
+  // (including a settings or memory edit) invalidates it. Reads and seen
+  // receipts leave the revision unchanged.
+  if(textCheckpoint)s.textCheckpoint=textCheckpoint;
+  else delete s.textCheckpoint;
   const due=dueTime(s);
   const attention=!!(s.job?.due===null||s.goals?.some(g=>g.issue&&entry?.[1]?.includes(g.issue)||['question','permission','error'].includes(g.status)));
   const sendAt=notify?pushAt(s,attention,Date.now()+10000):null;

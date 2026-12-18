@@ -1,5 +1,9 @@
 # Nemo Chat lokal testen
 
+## Textantwort nach einem Timeout · v31.6
+
+Die fünf Tests `Agent text retry` prüfen unter anderem eine unterbrochene Schleife, die Gültigkeit nach einem Neuladen, alte Revisionen, Tageslimits und eine verspätete Antwort. Lokale Dateien, Suchergebnisse, Teilantworten und abgelehnte Anfragen bleiben vom neuen Versuch ausgeschlossen.
+
 ## Tagesbudget · v31.5
 
 Die Tests `Agent browser decisions`, `Agent budget reservations` und `Agent declines unnecessary approvals` simulieren Anbieterfehler, konkurrierende Entscheidungen und das Ende des Budgets direkt nach der Werkzeugwahl. `Release versions` vergleicht Seitenleiste, Anmeldung, MCP-Client und Übergabedokument.

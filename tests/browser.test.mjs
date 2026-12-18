@@ -10099,3 +10099,142 @@ test('Release versions match in sidebar, login, MCP client and handover',()=>{
   assert.ok(read('docs-mcp.js').includes("name: 'nemo-chat', version: '"+version+"'"));
   assert.ok(read('OFFENE_ARBEITEN.md').includes('Stand v'+version+' ·'));
 });
+
+test('Agent text retry preserves a failed loop step without replanning, duplicating a message or accepting new actions',async t=>{
+  let timeout=true;
+  const f=await agentFixture(t,d=>{
+    if(d.planning)return {actions:[]};
+    if(d.step===1)return {text:'Erster Stand',done:false,next:'Kontrolliere den Entwurf'};
+    if(timeout)throw new DOMException('timeout','TimeoutError');
+    return {text:'Geprüft',done:false,next:'Nochmals lesen'};
+  });
+  const goal='Arbeite im Loop weiter, prüfen und verbessern.';
+  let s=await f.send(await f.get(),goal,{tool:'auto'});
+  await f.post(s,'advance');
+  await f.post(await f.get(),'advance');
+  await f.tick((await f.get()).job.due);
+  s=await f.get();
+  const seq=s.entries.at(-1).seq;
+  assert.equal(s.job,null);assert.deepEqual(s.retryText,{seq,step:2,limit:3});
+  await f.post(s,'seen');await f.post(s,'retryText',{seq:seq+1},409);
+  const id=await f.project('Getrennt','');
+  await f.post(await f.get(id),'retryText',{seq},409);
+  const job=await f.post(s,'retryText',{seq,step:0,text:'Fremd',tools:['cloud'],target:'https://example.org/',once:['cloud']});
+  assert.equal(job.retryText,null);
+  assert.equal(job.job.step,1);assert.equal(job.job.next,'Kontrolliere den Entwurf');
+  assert.equal(job.job.planning,false);assert.deepEqual(job.job.tools,[]);
+  await f.post(s,'retryText',{seq},409);
+  timeout=false;
+  await f.post(job,'advance');
+  const completed=await f.get();
+  assert.equal(completed.job.step,2);
+  assert.equal(completed.entries.at(-1).body,'Geprüft');
+  assert.equal(completed.entries.filter(e=>e.kind==='user').length,1);
+  assert.deepEqual(f.calls.filter(d=>!d.planning).map(d=>d.step),[1,2,2,2]);
+  assert.equal(f.calls.filter(d=>d.planning).length,1);
+  assert.equal(f.calls.at(-1).context.previousStep,'Erster Stand');assert.equal(f.calls.at(-1).goal,goal);
+  assert.deepEqual(f.calls.at(-1).context.sources,{});
+  await f.tick(completed.job.due);
+  assert.equal((await f.get()).job,null);
+});
+
+test('Agent text retry is single-use, budgeted and invalidated by edits, reset or the next message',async t=>{
+  const f=await agentFixture(t,()=>new Response(null,{status:504}));
+  async function fail(){
+    await f.post(await f.send(await f.get(),'Hallo',{tool:'auto'}),'advance');
+    const s=await f.get();assert.ok(s.retryText);return s;
+  }
+  let s=await fail();
+  await f.post(await f.post(s,'retryText',s.retryText),'advance');
+  let done=await f.get();assert.equal(done.retryText,null);
+  await f.post(done,'retryText',s.retryText,409);
+  for(const [action,data] of [
+    ['settings',{watch:0,permissions:{}}],
+    ['memory',{pinned:'Neu',notes:'',remember:false}],
+    ['clear',{}],
+    ['send',{text:'Neue Frage',tool:'auto'}]
+  ]){
+    s=await fail();
+    done=await f.post(s,action,data);assert.equal(done.retryText,null);
+    await f.post(done,'retryText',s.retryText,409);
+    if(done.job)await f.post(done,'stop');
+  }
+  const last=await f.get();
+  await f.post(last,'control',{control:{...last.control,calls:last.usage.calls+2}});
+  s=await fail();
+  const calls=f.calls.length;
+  await f.post(s,'retryText',s.retryText,429);
+  assert.equal(f.calls.length,calls);
+  done=await f.post(s,'control',{control:{...s.control,private:true}});
+  await f.post(done,'retryText',s.retryText,403);
+});
+
+test('Agent text retry excludes tool, file, refusal, authentication and partially generated responses',async t=>{
+  let kind;
+  const f=await agentFixture(t,()=>{
+    if(kind==='refused')return Response.json({choices:[{message:{refusal:'no'}}]});
+    if(kind==='auth')return new Response(null,{status:403});
+    if(kind==='partial')return Response.json({choices:[{finish_reason:'length',message:{content:'unvollständiger Text'}}]});
+    throw new DOMException('timeout','TimeoutError');
+  });
+  let s=await f.get();
+  for(kind of ['auth','refused','file','search','partial']){
+    if(kind==='file')s=await f.post(s,'folder',{scope:'once'});
+    s=await f.send(s,'Bitte ausarbeiten',kind==='file'?{file:'Privat'}:kind==='search'?{tool:'search',target:'Test'}:{});
+    if(s.job.pending)s=await f.post(s,'approve',{tool:s.job.pending,scope:'once'});
+    await f.post(s,'advance');
+    if(kind==='partial'){
+      s=await f.get();assert.equal(s.job.continuing,true);
+      kind='fail';await f.post(s,'advance');
+    }
+    s=await f.get();
+    assert.equal(s.job,null);assert.equal(s.retryText,null);
+    await f.post(s,'retryText',{seq:s.entries.at(-1).seq},409);
+    assert.doesNotMatch(JSON.stringify(s),/Privat|unvollständiger Text/);
+  }
+  assert.deepEqual(f.queries,['Test']);
+});
+
+test('Agent text retry retires an expired quick answer without resending or committing a stale model result',async t=>{
+  const start=Promise.withResolvers(),wait=Promise.withResolvers();
+  const f=await agentFixture(t,async()=>{start.resolve();await wait.promise;return {text:'Verspätet'}});
+  const task=await f.send(await f.get(),'Hallo',{tool:'auto'});
+  const delayed=f.post(task,'advance');
+  await start.promise;
+  const running=await f.get();
+  assert.equal(running.job.canResume,true);
+  assert.ok(running.job.due<Date.now()+50000);
+  await f.post(running,'advance',{},409);
+  await f.tick(running.job.due);
+  wait.resolve();await delayed;
+  const s=await f.get();
+  assert.equal(s.job,null);assert.ok(s.retryText);assert.equal(f.calls.length,1);
+  assert.doesNotMatch(JSON.stringify(s),/Verspätet/);
+});
+
+test('Agent text retry fits a phone, survives reload and shows three dots without touching a newer draft',async t=>{
+  let fail=true;
+  const start=Promise.withResolvers(),wait=Promise.withResolvers();
+  const f=await agentFixture(t,async()=>{
+    if(fail)return new Response(null,{status:504});
+    start.resolve();await wait.promise;return {text:'Wieder da',done:true};
+  });
+  const s=await f.get();
+  await f.post(s,'settings',{watch:0,permissions:{projectChats:'block'}});
+  const {page}=await openChat(t,true);await f.route(page);
+  await page.setViewportSize({width:320,height:680});await page.goto(base+'/agent');
+  await page.locator('#intro').waitFor();
+  await page.fill('#text','Hallo');await page.click('#send');
+  const button=page.locator('#retry-text');await button.waitFor();
+  await page.reload();await button.waitFor();
+  assert.ok(await button.evaluate(b=>b.getBoundingClientRect().right<=innerWidth&&b.clientHeight>=34));
+  assert.equal(await page.locator('#retry-chat').count(),0);
+  await page.fill('#text','Nächste Nachricht');
+  fail=false;await button.click();await start.promise;
+  assert.ok(await page.locator('#working').isVisible());
+  assert.equal(await page.locator('#working .typing i').count(),3);
+  wait.resolve();await page.locator('article.answer').waitFor();
+  assert.equal(await page.locator('article.user').count(),1);
+  assert.equal(await page.inputValue('#text'),'Nächste Nachricht');
+  assert.ok(await page.locator('#working').isHidden());assert.equal(await button.count(),0);
+});

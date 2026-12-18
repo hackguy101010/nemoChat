@@ -1,5 +1,11 @@
 # Backend von Nemo Chat
 
+## Wiederaufnahme eines Textschritts · v31.6
+
+Ein vorübergehend fehlgeschlagener reiner Textschritt speichert im Bereich nur Schrittzahl, Grenze, nächste Anweisung und Modellprofil mit den Kennzeichen für Kurzantwort und Schleife. `retryText` prüft Revision, letzte Statusnummer, Modellsperre und Tageslimit. Der ursprüngliche Text sowie der letzte abgeschlossene Schritt stammen aus dem Journal. Jeder neue Schreibvorgang in den Agentenstand verwirft den Fortsetzungspunkt. Gelesen-Markierungen ändern die Revision nicht. Nach einem weiteren Fehler desselben Schritts endet die Wiederholung.
+
+Für laufende Kurzantworten beträgt die Frist bei Prozessverlust 45 Sekunden, für reine Textschritte im Loop 95 Sekunden. Der offene Tab kann nach Ablauf den Fehlerzustand direkt speichern. Das löst keine weitere Modellanfrage aus. Für Werkzeuge, lokale Texte, bereits angefangene Modellausgaben und Hintergrundziele greift dieser Weg nicht. Der gesonderte Ablauf für Projektchats bleibt unverändert.
+
 ## Modellaufrufe des Agentenbrowsers · v31.5
 
 `POST /api/chat` mit `x-nemo-agent-browser: 1` benötigt zusätzlich `x-nemo-agent-space` und `x-nemo-agent-rev` aus dem bestätigten Aufruf. Der Worker prüft die Revision, die aktuell belegte Browserfreigabe und das vorgesehene Modell. Die Reservierung in D1 prüft die Revision und das Tagesbudget beim Schreiben erneut. Ein abgelehnter Modellversuch bleibt gezählt. Nach Widerruf, Stopp oder einem Wechsel der Revision ist die alte Anfrage ungültig. Ein alter offener Tab muss nach dem Update neu geladen werden.

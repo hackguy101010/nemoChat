@@ -4,6 +4,10 @@ Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) e
 
 **Für die nächste Projektübergabe** stehen die [noch offenen Praxistests für den KI-Agenten](OFFENE_ARBEITEN.md#übergabe-für-ki-agenten) am Anfang der Prüfliste.
 
+## Nach einer unterbrochenen Textantwort · v31.6
+
+Wenn ein reiner Textschritt wegen Zeitüberschreitung oder eines vorübergehenden Verbindungsfehlers scheitert, kannst du einmal **Erneut versuchen** wählen. Bei einer mehrteiligen Aufgabe beginnt Nemo am abgebrochenen Schritt. Ein neuer Entwurf bleibt im Eingabefeld. Der Versuch zählt zum Tageslimit. Eine neue Nachricht oder geänderte Einstellungen verwerfen das Angebot. Für frühere Fehlermeldungen ohne gespeicherten Stand gibt es diese Schaltfläche nicht.
+
 ## Tageslimit im Agentenbrowser · v31.5
 
 Auch die Modellentscheidungen im Cloud-Browser des Agenten zählen zum Tageslimit des aktiven Bereichs. Das gilt ebenfalls für fehlgeschlagene Versuche. Reicht das Limit nach der automatischen Werkzeugwahl nicht für die Antwort, endet der Auftrag vor der Freigabe und vor dem ersten Werkzeugaufruf. Normale Chats behalten ihre eigenen Einstellungen.
