@@ -10602,3 +10602,51 @@ test('Agent public answer recovery respects revoked grants and exhausted daily l
     assert.equal(s.permissions.search,revoke?'block':'ask');
   }
 });
+
+test('Agent respects whole service exclusion lists even with standing permissions and mixed planner formats',async t=>{
+  let actions;
+  const f=await agentFixture(t,d=>d.planning?{actions}:{text:'Fertig',done:true});
+  const permissions={gmail:'always',calendar:'agent',drive:'always',search:'always',weather:'agent',traffic:'agent',
+    python:'always',ssh:'agent',github:'agent',learn:'always',cloudflare:'always',map:'always',wiki:'agent'};
+  let s=await f.post(await f.get(),'settings',{permissions,watch:0});
+  const mail={tool:'gmail'},calendar={tool:'calendar'},drive={tool:'drive'},lookup={tool:'web_search',query:'Museen'};
+  const weather={tool:'get_outlook',kind:'both',place:'Bremen'},map={tool:'search_places',place:'Bremen'};
+  for(const [text,proposals,expected] of [
+    ['Ohne Gmail,\tKalender und Google Drive. Suche Museen.',[mail,calendar,drive,lookup],['search']],
+    ['Suche Dresden ohne web_search oder Wetter. Zeige die Karte.',[lookup,{tool:'weather',place:'Dresden'},map],['map']],
+    ['Ohne Gmail, Kalender und Google Drive. Suche Museen.',[mail,calendar,drive,lookup],['search']],
+    ['Nutze bitte nicht Gmail, Google Drive oder meinen Kalender, aber nutze die Websuche.',[mail,drive,calendar,lookup],['search']],
+    ['Verwende nur die Karte, nicht das Wetter oder Verkehr.',[map,weather],['map']],
+    ['Ohne Kalender, bitte suche Museen im Internet.',[calendar,lookup],['search']],
+    ['Gmail, Kalender und Drive bitte nicht verwenden. Lies Wikipedia.',[mail,calendar,drive,{tool:'wiki',query:'Museen'}],['wiki']],
+    ['Without Gmail, calendar or Drive, use web search.',[mail,calendar,drive,lookup],['search']],
+    ['Nimm keine Websuche, Microsoft Learn oder Cloudflare Docs.',[lookup,{tool:'learn',query:'HTML'},{tool:'cloudflare',query:'Worker'}],[]],
+    ['Bitte ohne Wetter, Verkehr, Gmail, Google Drive, Kalender, Websuche, Wikipedia, SSH, GitHub und Python.',
+      [{tool:'github'},{tool:'ssh',action:'status'},{tool:'python',code:'print(1)'},weather,lookup],[]],
+    ['Bitte nicht auf Kalender, Gmail und Drive zugreifen, zeige die Karte.',[mail,calendar,drive,map],['map']],
+    ['Wetter in Bremen, aber ohne Verkehr und ohne Karte.',[weather,map],['weather']],
+    ['Kein Zugriff auf Drive, stattdessen verwende meinen Kalender.',[drive,calendar],['calendar']]
+  ]){
+    actions=proposals;
+    await f.post(await f.send(s,text,{tool:'auto'}),'advance');s=await f.get();
+    assert.deepEqual(s.job?.tools,expected,text);assert.equal(s.job.live,expected.includes('calendar')?'calendar':undefined);
+    assert.equal(s.job.pending,null);
+    s=await f.post(s,'stop');
+  }
+  assert.equal(f.queries.length+f.pages.length,0);
+  for(const [key,value] of Object.entries(permissions))assert.equal(s.permissions[key],value);
+});
+
+test('Agent direct prohibitions of tool calls bypass planning without changing project grants',async t=>{
+  const f=await chatProjectFixture(t,d=>d.planning?{actions:[{tool:'projectChats'},{tool:'search',query:'Dresden'}]}:{text:'Nur Text'});
+  let s=await f.post(await f.current(),'settings',{permissions:{projectChats:'always',search:'agent'},watch:0});
+  for(const text of ['Bitte benutze dafür keine externen Tools.', 'Fasse das zusammen, aber nutze bitte nicht die Werkzeuge.',
+    'Verwende weder Tools noch externe Dienste.', 'Please do not call any tools.', 'Bitte ohne irgendwelche Tool Calls antworten.']){
+    const job=await f.send(s,text,{tool:'auto',chatRef:{id:'current',ts:5}});
+    assert.equal(job.job.planning,false,text);assert.deepEqual(job.job.tools,[]);
+    await f.post(job,'advance');s=await f.current();
+    assert.deepEqual(f.calls.at(-1).context.sources,{});
+  }
+  assert.equal(f.calls.length,5);assert.equal(f.queries.length,0);
+  assert.equal(s.permissions.projectChats,'always');assert.equal(s.permissions.search,'agent');
+});

@@ -1,5 +1,9 @@
 # Nemo Chat lokal testen
 
+## Werkzeugwahl mit Ausnahmen · v31.11
+
+`Agent respects whole service exclusion lists` und `Agent direct prohibitions` prüfen Aufzählungen, nachfolgende positive Anweisungen, englische Formulierungen, gemeinsame Wetter- und Verkehrsvorschläge sowie ausdrücklich werkzeugfreie Aufträge. Die Bereichsrechte müssen unverändert bleiben.
+
 ## Ausfall nach dem Werkzeugabruf · v31.10
 
 Die Tests `Agent public answer` verzögern eine Modellantwort über die Frist hinaus und lassen zwei Hintergrundläufe konkurrieren. Sie prüfen außerdem einen offenen Tab, einen zweiten Ausfall, vorhandene Kartendaten, gesperrte Quellen und das Tagesbudget. Der Test zählt die einzelnen Dienstaufrufe und verwirft den verspäteten ersten Modelltext.

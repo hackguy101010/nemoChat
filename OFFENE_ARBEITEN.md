@@ -1,6 +1,6 @@
 # Offene Praxistests
 
-Stand v31.10 · 19. Dezember 2026
+Stand v31.11 · 19. Dezember 2026
 
 ## v31.0 · Agentensteuerung
 
@@ -47,6 +47,10 @@ Lokal reproduziert und behoben. Bei „Wie viel ist 17 + 5?“ verwarf der Agent
 ## v31.10 · Antwort nach öffentlicher Recherche
 
 Beim simulierten Abbruch nach den vier Freigaben für Dresden–Leipzig konnte zuvor ein offener Tab die Antwort nicht fortsetzen. Nach der Änderung erzeugen selbst zwei parallele Hintergrundläufe nur eine Antwort. Karte, Wetter und Verkehr bleiben erhalten. Zweiter Ausfall, Widerruf, private Quellen und Tageslimit sind lokal geprüft. Eine echte Unterbrechung auf Cloudflare steht als Praxistest aus.
+
+## v31.11 · Mehrere ausgeschlossene Dienste
+
+Lokal mit bereits erteilten und gemischten Freigaben geprüft. Vor der Korrektur berücksichtigte die automatische Werkzeugwahl bei „Ohne Gmail, Kalender und Google Drive“ nur Gmail zuverlässig. Die Tests verwenden simulierte Vorschläge. Mit echten Diensten bleibt die Prüfung von Widerrufen auf mehreren Geräten offen.
 
 ## Übergabe für KI-Agenten
 

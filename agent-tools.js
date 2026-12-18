@@ -130,10 +130,14 @@ function proposals(actions){
 // Apply explicit service exclusions to canonical keys, including aliases and
 // combined weather/traffic proposals. Never turn prose into a new grant.
 const serviceNames=[
-  [/\b(?:web[- ]?suche|web[- ]?search|internetsuche|webrecherche|tavily)\b/iu,['search']],
+  [/\b(?:web[- _]?suche|web[- _]?search|internetsuche|webrecherche|tavily)\b/iu,['search']],
   [/\b(?:internet|online[- ]?recherche|webzugriff)\b/iu,['search','browser','cloud','wiki','price','learn','deepwiki','cloudflare','map','mapView','traffic','weather']],
   [/\b(?:cloud[- ]?)?browser\b/iu,['cloud','browser']],
   [/\b(?:wikipedia|wiki)\b/iu,['wiki']],
+  [/\bmicrosoft[- ]?learn\b/iu,['learn']],
+  [/\bcloudflare(?:[- ]?(?:docs|dokumentation))?\b/iu,['cloudflare']],
+  [/\bprojekt[- ]?chats?\b/iu,['projectChats']],
+  [/\bprojekt[- ]?(?:datei\w*|kontext|fakten|daten)\b/iu,['project']],
   [/\b(?:preisvergleich|preissuche)\b/iu,['price']],
   [/\b(?:karten?|map|maps|kartenansicht)\b/iu,['map','mapView']],
   [/\b(?:wetter|wettervorhersage|weather)\b/iu,['weather']],
@@ -150,18 +154,24 @@ const serviceNames=[
   [/\b(?:subagenten|teilagenten)\b/iu,['team']],
   [/\b(?:bilderzeugung|bildgenerierung)\b/iu,['image']]
 ];
-function deniedServices(goal){
+// Keep lists together ("ohne Gmail, Kalender und Drive"). Only a new
+// instruction ends a list at a comma. A verb after "und" starts a new
+// instruction too. The request size is bounded by the Worker.
+function serviceClauses(goal){
+  return goal.replace(/(?:,\s*|\b(?:und|and)\s+)(?=(?:(?:bitte|please)\s+)?(?:lies|nutze?|benutze?|verwende?|prüfe?|nimm|greif\w*|zeige?|suche?|öffne|starte?|use|show|read|open|check|search)\b)/giu,';')
+    .replace(/\b(?:aber|sondern|stattdessen|but|instead)\b/giu,';');
+}
+function deniedServices(clauses){
   const denied=new Set();
-  // Bound each phrase and stop before a new positive instruction.
-  const parts=goal.split(/[.!?;,\n]|\b(?:aber|sondern|but|instead|(?:und|and)\s+(?:nutze|verwende|lies|zeige?|prüfe|suche|use|show|öffne))\b/iu);
-  for(const part of parts){
-    const negative=part.matchAll(/\b(?:ohne|kein(?:e[nrsm]?|erlei)?|weder|nicht auf|verzichte auf|ignoriere|without|no|do not use|don't use)\s+(.{1,72})/giu);
-    const phrases=Array.from(negative,m=>m[1]);
-    const end=part.match(/(.{1,50}?)\s+(?:bitte\s+)?(?:nicht\s+(?:verwenden|benutzen|nutzen|aufrufen|einsetzen|lesen|abfragen|öffnen)|weglassen|ausschließen)\b/iu);
-    if(end)phrases.push(end[1]);
-    for(const text of phrases)for(const [pattern,names] of serviceNames){
-      if(pattern.test(text))for(const name of names)denied.add(name);
-    }
+  const deny=text=>{
+    for(const [pattern,names] of serviceNames)if(pattern.test(text))for(const name of names)denied.add(name);
+  };
+  const prefix=/\b(?:ohne|kein(?:e[nrsm]?|erlei)?|weder|nicht auf|verzichte auf|ignoriere|without|no|(?:do not|don't|never) (?:use|call|read|open|access)|(?:nutze?|benutze?|verwende?|öffne|lies|starte?|nimm)\s+(?:bitte\s+)?nicht)\s+|(?:^|,)\s*(?:bitte\s+)?nicht\s+/iu;
+  const suffix=/\s+(?:bitte\s+)?(?:nicht\s+(?:verwenden|benutzen|nutzen|aufrufen|einsetzen|lesen|abfragen|öffnen)|weglassen|ausschließen)\b/iu;
+  for(const part of clauses.split(/[.!?;\n]/u)){
+    const start=prefix.exec(part),end=suffix.exec(part);
+    if(start)deny(part.slice(start.index+start[0].length));
+    if(end)deny(part.slice(0,end.index));
   }
   return denied;
 }
@@ -169,12 +179,14 @@ function deniedServices(goal){
 // Standing permissions are a ceiling. A narrower request still wins over
 // planner proposals and deterministic shortcuts for this single job.
 export function exclusions(goal){
-  const all=/\b(?:ohne|kein(?:e|erlei)?|no|without|do not use|don't use)\s+(?:jegliche\s+|any\s+)?(?:tools?|werkzeuge?|tool[- ]?aufrufe?|tool[- ]?calls?)\b|\b(?:tools?|werkzeuge?|tool[- ]?aufrufe?|tool[- ]?calls?)\s+(?:bitte\s+)?nicht\s+(?:verwenden|benutzen|nutzen|aufrufen|einsetzen)\b/iu.test(goal);
-  const clauses=goal.replace(/,\s*(?=(?:aber|sondern|lies|nutze|verwende|prüfe|nimm|greif\w*)\b)/giu,';');
+  const all=/\b(?:ohne|kein(?:e|erlei)?|weder|no|without|(?:do not|don't|never) (?:use|call)|(?:verwende?|benutze?|nutze?)\s+(?:bitte\s+)?nicht)\s+(?:(?:die|jegliche|irgendwelche|externen?|any|the|external)\s+){0,2}(?:tools?|werkzeuge?|tool[- ]?aufrufe?|tool[- ]?calls?)\b|\b(?:tools?|werkzeuge?|tool[- ]?aufrufe?|tool[- ]?calls?)\s+(?:bitte\s+)?nicht\s+(?:verwenden|benutzen|nutzen|aufrufen|einsetzen)\b/iu.test(goal);
+  const clauses=serviceClauses(goal.replace(/[^\S\n]+/gu,' '));
   const chat=/\b(?:ohne|kein\w*|nicht|ignoriere)\b[^.!?;\n]{0,45}\b(?:projekt[- ]?)?chat\w*|\b(?:projekt[- ]?)?chat\w*\s+(?:bitte\s+)?nicht\b|\b(?:projekt[- ]?)?chat\w*[^.!?;\n]{0,30}\bnicht (?:lesen|verwenden|benutzen|nutzen|einbeziehen)\b/iu.test(clauses);
   const project=/\b(?:ohne|kein\w*|nicht|ignoriere)\b[^.!?;\n]{0,40}\bprojekt[- ]?(?:datei\w*|kontext|fakten|daten)\b|\bprojekt[- ]?(?:datei\w*|kontext|fakten|daten)\s+(?:bitte\s+)?nicht\b/iu.test(clauses);
-  const denied=all?new Set():deniedServices(goal);
-  return {all,chat,project:project||denied.has('project'),denied};
+  const denied=all?new Set():deniedServices(clauses);
+  if(chat)denied.add('projectChats');
+  if(project)denied.add('project');
+  return {all,chat:denied.has('projectChats'),project:denied.has('project'),denied};
 }
 
 export async function planTools(env,row,active){
