@@ -1,5 +1,9 @@
 # Nemo Chat lokal testen
 
+## Tagesbudget · v31.5
+
+Die Tests `Agent browser decisions`, `Agent budget reservations` und `Agent declines unnecessary approvals` simulieren Anbieterfehler, konkurrierende Entscheidungen und das Ende des Budgets direkt nach der Werkzeugwahl. `Release versions` vergleicht Seitenleiste, Anmeldung, MCP-Client und Übergabedokument.
+
 ## Cloud-Computer · v31.4
 
 `python3 -m unittest discover -s cloud-computer -v` prüft Signatur und Wiederholungsschutz, Tab-Wechsel, Ablauf, Parameter, Startlimit und Volume-Tausch mit einem simulierten Docker-Prozess. `Agent Linux companion` und `Agent desktop in Chromium` testen Worker und Browser mit einem lokalen Dienstersatz. Vor realer Nutzung den [Praxistest](../cloud-computer/README.md) in einem isolierten Testsystem durchführen.

@@ -1,5 +1,9 @@
 # Backend von Nemo Chat
 
+## Modellaufrufe des Agentenbrowsers · v31.5
+
+`POST /api/chat` mit `x-nemo-agent-browser: 1` benötigt zusätzlich `x-nemo-agent-space` und `x-nemo-agent-rev` aus dem bestätigten Aufruf. Der Worker prüft die Revision, die aktuell belegte Browserfreigabe und das vorgesehene Modell. Die Reservierung in D1 prüft die Revision und das Tagesbudget beim Schreiben erneut. Ein abgelehnter Modellversuch bleibt gezählt. Nach Widerruf, Stopp oder einem Wechsel der Revision ist die alte Anfrage ungültig. Ein alter offener Tab muss nach dem Update neu geladen werden.
+
 ## Optionaler Cloud-Computer · v31.4
 
 `AGENT_DESKTOP_URL` und das Worker-Secret `AGENT_DESKTOP_KEY` verbinden das Eigentümerkonto mit einem [separat zu installierenden Dienst](cloud-computer/README.md). Ohne Konfiguration bleibt der Zugang geschlossen. Der Worker prüft Herkunft, Bereich, Revision, eigene Freigabe, befristete Ansichtskennung und Parameter. Der Dienst authentifiziert jede signierte Anfrage und verwaltet eine exklusive Steuerung. Eine geänderte Freigabe macht offene Ansichten ungültig. Bereits übermittelte Aktionen können zu Ende laufen.

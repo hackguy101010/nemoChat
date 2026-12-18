@@ -405,7 +405,7 @@
       writing=false;enable();
       const value=j.live==='mapView'?await openMap(claim.action.args.points,claim.action.args.action,signal):
         j.live==='folder'?await pickLocal(signal):
-        await parent.nemoAgentInput(window,j.goal,claim.action,signal,id);
+        await parent.nemoAgentInput(window,j.goal,claim.action,signal,id,claim.rev);
       if(signal.aborted||state.rev!==claim.rev)return;
       if(value)await mutate('input',{...job,data:String(value).slice(0,16000)},claim.rev);
       else await mutate('stop',job,claim.rev);

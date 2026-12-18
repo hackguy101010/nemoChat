@@ -4,6 +4,10 @@ Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) e
 
 **Für die nächste Projektübergabe** stehen die [noch offenen Praxistests für den KI-Agenten](OFFENE_ARBEITEN.md#übergabe-für-ki-agenten) am Anfang der Prüfliste.
 
+## Tageslimit im Agentenbrowser · v31.5
+
+Auch die Modellentscheidungen im Cloud-Browser des Agenten zählen zum Tageslimit des aktiven Bereichs. Das gilt ebenfalls für fehlgeschlagene Versuche. Reicht das Limit nach der automatischen Werkzeugwahl nicht für die Antwort, endet der Auftrag vor der Freigabe und vor dem ersten Werkzeugaufruf. Normale Chats behalten ihre eigenen Einstellungen.
+
 ## Optionaler Linux-Arbeitsplatz · v31.4
 
 Unter **KI-Agent → Übersicht → Cloud-Computer** lässt sich nach [separater Einrichtung](cloud-computer/README.md) ein Arbeitsplatz öffnen. Er hat eine eigene Freigabe je Bereich. Erst der Startknopf startet eine Linux-Sitzung. Speichere unter `/work`. Nach 15 Minuten endet die Sitzung. Der lokale Entwicklungsserver läuft auf Port 8000, der Container hat keinen Internetzugang. Für Recherche gibt es weiterhin den getrennten Cloud-Browser.

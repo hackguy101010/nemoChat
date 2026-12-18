@@ -57,6 +57,23 @@ async function snapshot(db,row,env){
     cards:review(s.cards),cardKinds:kinds,pinned:s.pinned,notes:s.notes,remember:s.remember,unread:!!unread,...journal});
 }
 
+// The interactive agent browser uses /api/chat for its decisions. A cloud
+// browser claim is as narrow as any other single-use tool receipt. Count
+// each attempt even if the provider refuses an option or the request fails.
+export async function reserveBrowserModel(env,req){
+  const id=req.headers.get('x-nemo-agent-space'),rev=req.headers.get('x-nemo-agent-rev');
+  if(!env.DB||id!=='personal'&&!validId(id)||!validId(rev))return error('Öffne den Cloud-Browser erneut im Agenten.',403);
+  await ensureAgent(env.DB);
+  const row=await getSpace(env.DB,id),s=row?.state;
+  if(!s||rev!==row.rev||!s.job?.claimed||live(s)?.key!=='cloud'||s.permissions.cloud==='block'||
+    !allowed(s,'cloud')&&!s.job.once.includes('cloud'))return stale();
+  try{await metered(env,row).reserveAgentCall()}
+  catch(e){
+    if(e instanceof PolicyStop)return error(e.message,429);
+    throw e;
+  }
+}
+
 export async function handleAgent(req,env){
   const db=env.DB;
   if(!db)return error('Dem Agenten fehlt die Datenbank.',503);
@@ -494,6 +511,12 @@ function failureMessage(j,error){
   return part+' · Der Schritt konnte nicht abgeschlossen werden. Bisherige Ergebnisse bleiben erhalten.';
 }
 
+async function budgetStop(env,row){
+  const p=row.state.control;
+  if(!p?.private&&!p?.calls&&!p?.cents)return;
+  return blocked(row.state,await usage(env.DB,row.id,Date.now()),tariff(env));
+}
+
 async function advance(env,row,now){
   const db=env.DB,s=row.state;
   if(!s.job){
@@ -518,7 +541,7 @@ async function advance(env,row,now){
     }
   }
   const j=s.job;
-  const reason=blocked(s,await usage(db,row.id,Date.now()),tariff(env));
+  const reason=await budgetStop(env,row);
   if(reason&&!j.chatCheck&&!j.data){
     cancel(s);
     return save(db,row,{notify:true,entry:['notice',reason+' Auftrag pausiert.']});
@@ -571,6 +594,13 @@ async function advance(env,row,now){
       if(j.noValidTool){
         s.job=null;
         return save(db,row,{notify:true,entry:['notice','Werkzeugwahl · Kein vorgeschlagener Aufruf war gültig und freigegeben. Prüfe die Freigaben und nenne das Werkzeug und sein Ziel.']});
+      }
+      // A paid planning attempt can consume the last request. Do not ask
+      // for private inputs or launch a tool if synthesis is already blocked.
+      const exhausted=await budgetStop(env,row);
+      if(exhausted){
+        cancel(s);
+        return save(db,row,{notify:true,entry:['notice',exhausted+' Nach der Werkzeugwahl wurde kein Werkzeug ausgeführt.']});
       }
       schedule(s,now);
       return save(db,row,{notify:!!pending(s)||!!live(s)});

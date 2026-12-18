@@ -6109,7 +6109,8 @@ test('Session discards only retired keys on direct agent entry and after a legac
 
 test('Agent browser server refuses foreign origins, saved replies and server tool metadata',async t=>{
   const {env,login,read}=authFixture(t),[cookie]=cookies(await login());
-  const headers={cookie,origin:base,'content-type':'application/json','x-nemo-agent-browser':'1'};
+  const headers={cookie,origin:base,'content-type':'application/json','x-nemo-agent-browser':'1',
+    'x-nemo-agent-space':'personal','x-nemo-agent-rev':crypto.randomUUID()};
   const call=(extra,body={stream:true})=>worker.fetch(new Request(base+'/api/chat',{
     method:'POST',headers:{...headers,...extra},body:JSON.stringify(body)
   }),env);
@@ -7057,6 +7058,8 @@ test('Agent browser still requires an independent decision before a site interac
   await frame.locator('[data-scope=once]').click();
   await page.waitForSelector('#notice-dialog[open]');
   assert.equal(headers['x-nemo-agent-browser'],'1');
+  assert.equal(headers['x-nemo-agent-space'],'personal');
+  assert.equal(headers['x-nemo-agent-rev'],(await fixture.get()).rev);
   assert.equal(headers['x-nemo-reply'],undefined);
   assert.match(await page.innerText('#notice-info'),/Mond/);
   assert.equal(await remote.inputValue('input[type=search]'),'');
@@ -10023,4 +10026,76 @@ test('Agent desktop in Chromium requires explicit start and takeover before a re
   await page.click('[data-desk=stop]');assert.equal(active,true);
   await page.click('#desk-confirm');await page.locator('[data-desk=start]').waitFor();
   assert.equal(active,false);
+});
+
+test('Agent browser decisions require a live claim and share the space budget, including rejected model attempts',async t=>{
+  const f=await agentFixture(t,d=>d.planning?{actions:[{tool:'cloud'}]}:new Response('provider offline',{status:503}));
+  const request=async(id,rev,model='nvidia/nemotron-3-ultra-550b-a55b')=>worker.fetch(new Request(base+'/api/chat',{
+    method:'POST',headers:{cookie:f.cookie,origin:base,'content-type':'application/json','x-nemo-agent-browser':'1',
+    'x-nemo-agent-space':id,'x-nemo-agent-rev':rev},body:JSON.stringify({model,stream:false,messages:[
+      {role:'system',content:'Entscheidung'},{role:'user',content:'{"seite":{}}'}]})
+  }),f.env);
+  let s=await f.get();
+  s=await f.post(s,'control',{control:{...s.control,calls:2}});
+  assert.equal((await request(s.id,s.rev)).status,409);
+  await f.post(await f.send(s,'Lies https://example.org/',{tool:'auto'}),'advance');
+  s=await f.get();
+  assert.equal(s.job.pending,'cloud');
+  s=await f.post(s,'approve',{tool:'cloud',scope:'once'});
+  assert.equal((await request(s.id,s.rev)).status,409);
+  const grant=await f.post(s,'claim',{key:s.job.key,tool:'cloud'});
+  const project=await f.project('Getrennt','');
+  assert.equal((await request(project,grant.rev)).status,409);
+  assert.equal((await request(s.id,grant.rev,'custom:bad')).status,403);
+  assert.equal(f.calls.length,1);
+  assert.equal((await request(s.id,grant.rev)).status,503);
+  const full=await request(s.id,grant.rev);
+  assert.equal(full.status,429);assert.equal(full.headers.get('x-nemo-agent-limit'),'1');
+  assert.equal(f.calls.length,2);
+  assert.equal((await f.get(project)).usage.calls,0);
+  s=await f.get();assert.equal(s.usage.calls,2);
+  await f.post(s,'stop');
+  assert.equal((await request(s.id,grant.rev)).status,409);
+  assert.equal(f.calls.length,2);
+});
+
+test('Agent declines unnecessary approvals after planning uses the final model reservation',async t=>{
+  const f=await agentFixture(t,()=>({actions:[{tool:'cloud'},{tool:'search',query:'Museen'}]}));
+  let s=await f.get();
+  s=await f.post(s,'control',{control:{...s.control,calls:1}});
+  await f.post(await f.send(s,'Lies https://example.org/ und suche Museen',{tool:'auto'}),'advance');
+  s=await f.get();
+  assert.equal(s.job,null);assert.equal(s.usage.calls,1);
+  assert.match(s.entries.at(-1).body,/Tageslimit.*kein Werkzeug/);
+  assert.equal(s.permissions.cloud,'ask');assert.deepEqual(f.queries,[]);assert.deepEqual(f.pages,[]);
+});
+
+test('Agent budget reservations stay atomic when several browser decisions race for one slot',async t=>{
+  const f=await agentFixture(t,d=>d.planning?{actions:[{tool:'cloud'}]}:{text:'Entscheidung'});
+  const browser=(s)=>worker.fetch(new Request(base+'/api/chat',{method:'POST',
+    headers:{cookie:f.cookie,origin:base,'content-type':'application/json','x-nemo-agent-browser':'1',
+      'x-nemo-agent-space':s.id,'x-nemo-agent-rev':s.rev},
+    body:JSON.stringify({messages:[{role:'system',content:'Test'},{role:'user',content:'{}'}]})}),f.env);
+  let s=await f.get();
+  f.env.AGENT_CENTS_PER_CALL='5';
+  s=await f.post(s,'control',{control:{...s.control,cents:10}});
+  await f.post(await f.send(s,'Lies https://example.org/',{tool:'auto'}),'advance');
+  s=await f.post(await f.get(),'approve',{scope:'agent',tool:'cloud'});
+  await f.post(s,'claim',{key:s.job.key,tool:'cloud'});
+  s=await f.get();
+  const results=await Promise.all([browser(s),browser(s),browser(s)]);
+  assert.deepEqual(results.map(r=>r.status).sort(),[200,429,429]);
+  assert.equal((await f.get()).usage.cents,10);assert.equal(f.calls.length,2);
+  await f.post(s,'settings',{watch:0,permissions:{cloud:'block'}});
+  assert.equal((await browser(s)).status,409);
+  assert.equal(f.calls.length,2);
+});
+
+test('Release versions match in sidebar, login, MCP client and handover',()=>{
+  const read=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
+  const version=read('chat.html').match(/<span class="ver">v(\d+\.\d+)<\/span>/)?.[1];
+  assert.ok(version);
+  assert.ok(read('login.html').includes('<small>v'+version+'</small>'));
+  assert.ok(read('docs-mcp.js').includes("name: 'nemo-chat', version: '"+version+"'"));
+  assert.ok(read('OFFENE_ARBEITEN.md').includes('Stand v'+version+' ·'));
 });

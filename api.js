@@ -15,7 +15,7 @@ import { readGitHub } from './github-reader.js';
 import { handleProjects } from './projects.js';
 import { handleProjectFiles } from './project-files.js';
 import { chatShares } from './shares.js';
-import { handleAgent } from './agent.js';
+import { handleAgent,reserveBrowserModel } from './agent.js';
 import { handleTaskPlans } from './task-plans.js';
 
 export const api=new Hono();
@@ -126,13 +126,23 @@ api.post('/chat',async c=>{
   // Browser decisions always return to the open agent for interactive approval.
   if(req.headers.has('x-nemo-agent-browser')&&(
     env.memberModelKey||req.headers.get('x-nemo-agent-browser')!=='1'||req.headers.get('origin')!==new URL(req.url).origin||
+    !req.headers.has('x-nemo-agent-space')||!req.headers.has('x-nemo-agent-rev')||
     req.headers.has('x-nemo-reply')||Object.hasOwn(body,'_nemoTools')||
     !/^application\/json(?:;|$)/i.test(req.headers.get('content-type')||'')))
     return json({error:'Browseraktionen des KI-Agenten brauchen den geöffneten Chat.'},403);
   body.model ||= MODEL;
+  if(req.headers.has('x-nemo-agent-browser')&&body.model!==MODEL)
+    return json({error:'Für den Agentenbrowser ist nur das vorgesehene Modell erlaubt.'},403);
   if(!isCustom(body.model)){
     try{env=await nvidiaEnvironment(env)}catch{return unavailableKey()}
     if(!env.NVIDIA_API_KEY)return env.ownNvidia?missingKey():json({error:'NVIDIA_API_KEY ist in Cloudflare nicht gesetzt.'},500);
+  }
+  if(req.headers.has('x-nemo-agent-browser')){
+    const failure=await reserveBrowserModel(c.env,req);
+    if(failure){
+      if(failure.status===429)failure.headers.set('x-nemo-agent-limit','1');
+      return failure;
+    }
   }
   const replyId=req.headers.get('x-nemo-reply');
   if(replyId&&env.CHAT_REPLIES&&body.stream===true)

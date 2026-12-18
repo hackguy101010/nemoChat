@@ -496,7 +496,8 @@ const cloudWindow=(()=>{
     for(let attempt=0;attempt<2;attempt++){
       signal.throwIfAborted();
       const timeout=AbortSignal.timeout(attempt?40000:60000);
-      const request=()=>nemoFetch('/api/chat',{method:'POST',headers:s.agent?{...json,'x-nemo-agent-browser':'1'}:json,body:JSON.stringify(body),
+      const request=()=>nemoFetch('/api/chat',{method:'POST',headers:s.agent?{...json,'x-nemo-agent-browser':'1',
+        'x-nemo-agent-space':s.agent.space||'','x-nemo-agent-rev':s.agent.rev||''}:json,body:JSON.stringify(body),
         signal:AbortSignal.any([signal,timeout])});
       let delay=0,problem='';
       try{
@@ -505,6 +506,11 @@ const cloudWindow=(()=>{
           delete body.chat_template_kwargs;res=await request();
         }
         if(!res.ok){
+          if(s.agent&&(res.status===409||res.status===403||res.headers.get('x-nemo-agent-limit')==='1')){
+            await res.body?.cancel();
+            throw Object.assign(Error(),{browserNotice:res.status===429?
+              'Modelllimit erreicht. Prüfe das Tageslimit in der Agentenübersicht.':'Diese Freigabe ist nicht mehr aktuell. Öffne den Agenten erneut.'});
+          }
           problem='Der Modelldienst meldet HTTP '+res.status+'.';
           if([408,429,500,502,503,504].includes(res.status))delay=Math.max(1000,retryAfterMs(res.headers));
           await res.body?.cancel();
@@ -514,7 +520,7 @@ const cloudWindow=(()=>{
         return browserDecision(s,content||'');
       }catch(error){
         signal.throwIfAborted();
-        if(!kimi)throw error;
+        if(!kimi||error.browserNotice)throw error;
         if(attempt===1||(problem&&(!delay||delay>5000))){
           const reason=problem||(timeout.aborted?'Zeitüberschreitung bei Kimi.':'Kimi hat keinen gültigen Browserschritt geliefert.');
           throw Object.assign(Error(),{browserNotice:reason+' Du kannst fortsetzen oder selbst übernehmen.'});
@@ -659,10 +665,10 @@ const cloudWindow=(()=>{
     upd();sig.throwIfAborted();
     return c.id===curId&&content?content:'Cloud-Browser abgebrochen. Keine weiteren Schritte ausführen.';
   }
-  fromChat.agent=async(goal,signal)=>{
+  fromChat.agent=async(goal,signal,claim)=>{
     const site=cloudSite({content:goal});
     if(!site)return 'Bitte gib eine eindeutige Website an.';
-    const content=await new Promise(resolve=>open({message:goal,signal,model:ULTRA,resolve,site,agent:true}));
+    const content=await new Promise(resolve=>open({message:goal,signal,model:ULTRA,resolve,site,agent:claim||true}));
     return content?.limit||content;
   };
   fromChat.mount=mount;

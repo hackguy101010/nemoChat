@@ -1,6 +1,6 @@
 # Offene Praxistests
 
-Stand v31.4 · 17. Dezember 2026
+Stand v31.5 · 18. Dezember 2026
 
 ## v31.0 · Agentensteuerung
 
@@ -21,6 +21,10 @@ Im lokalen Vergleich entfällt bei klaren Kurzfragen ein Modellaufruf. Noch offe
 ## v31.4 · Linux-Arbeitsplatz
 
 Noch nicht bereitgestellt. Vor Aktivierung auf einer eigenen Cloud-VM Image bauen, Limits und Isolation überprüfen und die [Praxistests](cloud-computer/README.md) durchführen. Bildschirm, Start und Speicherung wurden hier mit einem Dienstersatz geprüft. Automatische Desktop-Bedienung durch das Modell und der Coding-Rückkanal sind offen.
+
+## v31.5 · Freigabe und Tageslimit im Cloud-Browser
+
+Lokale Tests decken konkurrierende Modellaufrufe, abgelaufene Freigaben, einen Anbieterfehler und ein ausgeschöpftes Budget nach der Werkzeugwahl ab. Auf dem echten Gerät nach einem Neuladen den Hinweis bei erreichtem Tageslimit prüfen.
 
 ## Übergabe für KI-Agenten
 
