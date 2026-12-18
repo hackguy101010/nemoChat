@@ -1,5 +1,9 @@
 # Nemo Chat lokal testen
 
+## Sendebestätigung · v31.13
+
+`Agent reconciles`, `Agent keeps an unsent draft` und `Agent send receipts` prüfen Verbindungsabbrüche vor und nach dem Speichern, fremde Sendungen mit identischem Text, neue Entwürfe, Bereichstrennung, den Abschluss im Hintergrund und die unveränderten Freigabeprüfungen.
+
 ## Rückfragen und mobile Ansicht · v31.12
 
 Mit langen Zieltexten und einer offenen Frage prüft Chromium den Sprung zum Fragetext, die Sichtbarkeit der drei Punkte bei Größenwechseln und den Erhalt beider Entwürfe. Der zweite Test öffnet eine ausstehende Berechtigung und kontrolliert, dass bis zur Entscheidung keine Suche erfolgt.

@@ -1,6 +1,6 @@
 # Offene Praxistests
 
-Stand v31.12 · 19. Dezember 2026
+Stand v31.13 · 19. Dezember 2026
 
 ## v31.0 · Agentensteuerung
 
@@ -55,6 +55,10 @@ Lokal mit bereits erteilten und gemischten Freigaben geprüft. Vor der Korrektur
 ## v31.12 · Rückfragen im Chat
 
 In Chromium von 320 × 530 bis 1360 × 820 einschließlich Querformat geprüft. Auf echten Geräten bleiben der Fokus nach dem Sprung zur Frage und das Verhalten bei geöffneter Bildschirmtastatur zu prüfen.
+
+## v31.13 · Senden bei Netzwechsel
+
+Lokal mit verlorener HTTP-Antwort, vorübergehend fehlender Verbindung und einer parallelen Nachricht geprüft. Im Praxistest beim Wechsel von WLAN zu Mobilfunk Verlauf, Sendebestätigung und einen neu bearbeiteten Entwurf abgleichen. Nur die letzte Bestätigung pro Bereich ist verfügbar.
 
 ## Übergabe für KI-Agenten
 

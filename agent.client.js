@@ -8,7 +8,7 @@
   let activeInput,startedRev,retryStep,readFailures=0,nextRead=0;
   let pinnedChat,syncingChatRev;
   const names={user:'Du',answer:'Nemo',step:'Zwischenergebnis',notice:'Status',suggestion:'Vorschlag'};
-  const drafts=new Map();
+  const drafts=new Map(),edits=new Map(),unconfirmed=new Map();
   const stamp=t=>new Date(t).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'});
   const validSpace=id=>typeof id==='string'&&/^(?:personal|[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})$/i.test(id);
   let space=validSpace(location.hash.slice(1))?location.hash.slice(1):'personal',state,writing=false,generation=0,busyRead,summaryVersion=0,entries=[],more=false,lastPoll=0;
@@ -257,6 +257,22 @@
     if(label.textContent!==message)label.textContent=message;
     $('working').hidden=!show;
   }
+  function clearSentDraft(text,key,edit){
+    readNext=key&&readNext?.draft===text?{job:key}:null;
+    if(edits.get(space)===edit&&$('text').value===text){$('text').value='';$('text').oninput()}
+  }
+  function reconcileSend(data){
+    const sent=unconfirmed.get(data.id);
+    if(!sent||data.id!==space||data.rev===sent.rev)return;
+    unconfirmed.delete(data.id);
+    // Two tabs may submit the very same text. Only this receipt proves
+    // which request was saved, even after the job finished in the background.
+    if(data.sendReceipt?.id!==sent.requestId)return;
+    const key=data.job?.key===data.sendReceipt.key?data.job.key:null;
+    if(key&&sent.chatRef)pinnedChat={key,id:sent.chatRef.id};
+    if($('error').textContent===sent.message)report();
+    clearSentDraft(sent.text,key,sent.edit);
+  }
   function render(data,force=false){
     if(pinnedChat?.key!==data.job?.key)pinnedChat=null;
     if(retryStep?.rev!==data.rev)retryStep=null;
@@ -278,7 +294,7 @@
     const updateApps=$('apps').open&&state?.rev!==data.rev;
     bindJobActions(data);
     if(data.control?.private)stopVoice();else onSpeechResult(state,data);
-    state=data;goalStatus();showChatSource();
+    state=data;reconcileSend(data);goalStatus();showChatSource();
     if(updateApps){
       showAccounts();
       if(!writing)$('app-note').textContent='Der Stand hat sich geändert. Bitte prüfe die Verbindungen erneut.';
@@ -479,6 +495,7 @@
     const unlock=lockEditor(form,action);
     writing=true;invalidateRead();enable();report();
     let data;
+    const edit=edits.get(space);
     const sending=['send','retryText','retryChat'].includes(action)&&!state.job&&!document.querySelector('dialog[open]');
     if(sending){activity(null,true);showLatest($('working'))}
     try{
@@ -491,7 +508,12 @@
       if(extra.chatRef&&data.job)pinnedChat={key:data.job.key,id:extra.chatRef.id};
       render(data,true);
     }catch(e){
-      if(feedback&&$(form).open){
+      if(action==='send'&&extra.requestId&&transient(e)){
+        const detail=e.status?' (HTTP '+e.status+')':'';
+        const message='Senden noch nicht bestätigt'+detail+'. Prüfe den Verlauf vor einem neuen Versuch.';
+        unconfirmed.set(space,{...extra,rev,message,edit});
+        report({message});
+      }else if(feedback&&$(form).open){
         // Keep local edits, but never silently rebase a stale submission onto
         // a newer revision (including a lost response after a successful save).
         feedback.textContent=e.status===409?
@@ -563,20 +585,17 @@
     delete feedback.dataset.pasteError;
   });
   $('text').oninput=()=>{enable();$('text').style.height='auto';$('text').style.height=$('text').scrollHeight+'px'};
+  $('text').addEventListener('input',()=>edits.set(space,(edits.get(space)||0)+1));
   $('text').onkeydown=e=>{
     if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!matchMedia('(pointer:coarse)').matches){e.preventDefault();$('send').click()}
   };
   $('send').onclick=async()=>{
-    const text=$('text').value;
+    const text=$('text').value,edit=edits.get(space);
     if(scheduleHint(text).cadence&&/^(?:bitte\s+)?(?:prüfe?|kontrolliere?|erstelle?|beobachte|melde|informiere|suche|überwache|berichte|erinnere|arbeite|recherchiere)\s/i.test(text.trim())){
       editGoal();
       return;
     }
-    if(await mutate('send',{text,tool:'auto'})){
-      readNext=readNext?.draft===text?{job:state.job.key}:null;
-      if($('text').value===text)$('text').value='';
-      $('text').oninput();
-    }
+    if(await mutate('send',{text,tool:'auto',requestId:crypto.randomUUID?.()}))clearSentDraft(text,state.job?.key,edit);
   };
   $('example').onclick=()=>{
     $('text').value||='Erarbeite einen konkreten Plan, prüfe die offenen Fragen und erstelle einen ersten Entwurf für ';

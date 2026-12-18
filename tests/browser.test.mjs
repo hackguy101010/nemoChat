@@ -10728,3 +10728,114 @@ test('Agent goal preview opens the pending permission on mobile without granting
   assert.equal((await f.get()).job.pending,'search');
   assert.deepEqual(f.queries,[]);
 });
+
+test('Agent reconciles a lost send response with the saved request and never repeats the send',{timeout:20000},async t=>{
+  const started=Promise.withResolvers(),reply=Promise.withResolvers();
+  const f=await agentFixture(t,async()=>{started.resolve();await reply.promise;return {text:'Fertig',done:true}});
+  const {page}=await openChat(t,true);await f.route(page);
+  let sends=0;
+  await page.route(base+'/api/agent*',async route=>{
+    const req=route.request();
+    if(req.method()!=='POST'||req.postDataJSON().action!=='send')return route.fallback();
+    sends++;
+    const res=await worker.fetch(new Request(req.url(),{method:'POST',
+      headers:{...req.headers(),cookie:f.cookie,origin:base},body:req.postData()}),f.env);
+    assert.equal(res.status,200);
+    await route.abort();
+  });
+  await page.goto(base+'/agent');await page.locator('#intro').waitFor();
+  await page.fill('#text','Hallo!');await page.click('#send');
+  try{
+    await started.promise;await page.locator('#working').waitFor();
+    assert.equal(await page.inputValue('#text'),'');
+    assert.equal(await page.textContent('#error'),'');
+    assert.equal(await page.locator('#working .typing i').count(),3);
+    await page.fill('#text','Meine nächste Frage');
+  }finally{reply.resolve()}
+  await page.locator('article.answer').waitFor();
+  assert.equal(await page.inputValue('#text'),'Meine nächste Frage');
+  assert.equal(sends,1);assert.equal(f.calls.length,1);
+  assert.deepEqual((await f.get()).entries.map(e=>e.kind),['user','answer']);
+});
+
+test('Agent keeps an unsent draft when another tab sends identical text and leaves a rejected request editable',{timeout:20000},async t=>{
+  const f=await agentFixture(t);
+  const {page}=await openChat(t,true);await f.route(page);
+  let sends=0;
+  await page.route(base+'/api/agent*',async route=>{
+    const req=route.request();
+    if(req.method()!=='POST'||req.postDataJSON().action!=='send')return route.fallback();
+    const {text}=req.postDataJSON();
+    if(++sends===1)await f.post(await f.get(),'send',{text,tool:'auto',requestId:crypto.randomUUID()});
+    await route.fulfill({status:503,body:'private network data'});
+  });
+  await page.goto(base+'/agent');await page.locator('#intro').waitFor();
+  await page.fill('#text','Hallo!');await page.click('#send');
+  await page.locator('article.answer').waitFor();
+  assert.equal(await page.inputValue('#text'),'Hallo!');
+  assert.equal(sends,1);assert.equal(f.calls.length,1);
+  await page.fill('#text','Guten Morgen');await page.click('#send');
+  await page.locator('#error').filter({hasText:'503'}).waitFor();
+  assert.equal(await page.inputValue('#text'),'Guten Morgen');
+  assert.equal(sends,2);assert.equal(f.calls.length,1);
+  assert.doesNotMatch(await page.innerText('body'),/private network data/);
+});
+
+test('Agent reconciles an already completed send after reconnection and preserves a newer draft',{timeout:20000},async t=>{
+  const f=await agentFixture(t);
+  const {page}=await openChat(t,true);await f.route(page);
+  let interrupted=false,offline=false,sends=0;
+  await page.route(base+'/api/agent*',async route=>{
+    const req=route.request();
+    if(offline&&req.url().includes('space=personal'))return route.abort();
+    if(req.method()!=='POST'||req.postDataJSON().action!=='send')return route.fallback();
+    sends++;
+    const res=await worker.fetch(new Request(req.url(),{method:'POST',
+      headers:{...req.headers(),cookie:f.cookie,origin:base},body:req.postData()}),f.env);
+    assert.equal(res.status,200);
+    await f.post(await res.json(),'advance');
+    interrupted=offline=true;
+    await route.abort();
+  });
+  await page.goto(base+'/agent');await page.locator('#intro').waitFor();
+  await page.fill('#text','Hallo');await page.click('#send');
+  await page.locator('#connection').filter({hasText:'Verbindung'}).waitFor();
+  assert.ok(interrupted);
+  assert.equal(await page.inputValue('#text'),'Hallo');
+  // Even typing the same text again creates a fresh draft.
+  await page.fill('#text','Noch etwas');await page.fill('#text','Hallo');
+  offline=false;await page.evaluate(()=>dispatchEvent(new Event('online')));
+  await page.locator('article.answer').waitFor();
+  assert.equal(await page.textContent('#error'),'');
+  assert.equal(await page.textContent('#connection'),'');
+  assert.equal(await page.inputValue('#text'),'Hallo');
+  assert.equal(sends,1);assert.equal(f.calls.length,1);
+});
+
+test('Agent send receipts are optional, local to the space and cannot authorize a tool or replay',{timeout:15000},async t=>{
+  const f=await agentFixture(t),id=await f.project('Getrennt','');
+  const start=await f.get(id),requestId=crypto.randomUUID();
+  const send={text:'Prüfe',tool:'search',target:'Produkt B',limit:1,project:false,requestId};
+  await f.post(start,'send',{...send,requestId:'Falscher Wert'},400);
+  const s=await f.post(start,'send',send);
+  assert.deepEqual(s.sendReceipt,{id:requestId,key:s.job.key});
+  assert.notEqual(s.rev,requestId);assert.notEqual(s.job.key,requestId);
+  assert.equal(s.job.pending,'search');
+  assert.equal((await f.get()).sendReceipt,undefined);
+  await f.post(start,'send',send,409);
+  await f.post({...s,rev:requestId},'approve',{tool:'search',scope:'once'},409);
+  await f.post(s,'stop',{key:requestId},409);
+  assert.equal((await f.get(id)).job.pending,'search');
+  assert.deepEqual(f.queries,[]);
+  const ended=await f.post(s,'end');
+  assert.equal(ended.sendReceipt,undefined);
+  const direct=await f.post(ended,'send',{text:'Hallo',tool:'auto',requestId:crypto.randomUUID()});
+  await f.post(direct,'advance');
+  const finished=await f.get(id);
+  assert.equal(finished.job,null);assert.deepEqual(finished.sendReceipt,direct.sendReceipt);
+  assert.ok(!JSON.stringify(f.calls).includes(direct.sendReceipt.id));
+  const other=await f.send(finished,'Ohne Kennung');
+  assert.equal(other.sendReceipt,undefined);
+  const reset=await f.post(await f.post(other,'stop'),'send',{text:'Hallo',tool:'auto',requestId:crypto.randomUUID()});
+  assert.equal((await f.post(reset,'clear')).sendReceipt,undefined);
+});

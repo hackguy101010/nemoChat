@@ -1,5 +1,9 @@
 # Backend von Nemo Chat
 
+## Sendebestätigung pro Agentenbereich · v31.13
+
+Das normale Eingabefeld sendet optional eine zufällige UUID als `requestId`. Der Worker prüft das Format und speichert in derselben revisionsgebundenen Änderung wie den Verlaufseintrag nur die letzte `sendReceipt` aus Kennung und serverseitigem Auftragsschlüssel. Jede weitere Sendung ersetzt oder entfernt die Bestätigung. „Einsatz beenden“ und das Löschen des Bereichs entfernen sie ebenfalls. Die Kennung erteilt keine Rechte und ersetzt weder Revision noch Auftragsschlüssel. Die Wiederherstellung liest den Stand und wiederholt keinen Schreibzugriff. Ältere Clients funktionieren ohne Kennung.
+
 ## Ausschlusslisten je Auftrag · v31.11
 
 Der Worker trennt eine Aufzählung von einer neuen Anweisung. Er prüft Ausschlüsse bei der Werkzeugwahl gegen die internen Dienstnamen, auch für kombinierte Wetter- und Verkehrsanfragen. Ein eindeutiger Verzicht auf Werkzeuge überspringt die Planung. Die Textauswertung kann bestehende Rechte für diesen Auftrag einschränken und keine neuen Rechte erteilen. Sie ersetzt die Bereichseinstellungen nicht.

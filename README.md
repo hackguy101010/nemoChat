@@ -4,6 +4,10 @@ Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) e
 
 **Für die nächste Projektübergabe** stehen die [noch offenen Praxistests für den KI-Agenten](OFFENE_ARBEITEN.md#übergabe-für-ki-agenten) am Anfang der Prüfliste.
 
+## Sendebestätigung im KI-Agenten · v31.13
+
+Bricht die Verbindung direkt nach dem Senden ab, prüft Nemo beim nächsten Abgleich, ob genau diese Nachricht gespeichert wurde. Nur ein unveränderter, bestätigter Entwurf wird aus dem Eingabefeld entfernt. Wenn die Bestätigung fehlt, bleibt der Text erhalten. Prüfe dann vor einem neuen Versuch den Verlauf.
+
 ## Offene Rückfragen im KI-Agenten · v31.12
 
 Über dem Eingabefeld siehst du den Anfang der offenen Frage. „Ansehen“ öffnet die vollständige Frage direkt beim zugehörigen Ziel. Während eines anderen Auftrags kannst du sie schon lesen. Sobald Nemo wieder frei ist, kannst du deinen Antwortentwurf bearbeiten und das Ziel fortsetzen.

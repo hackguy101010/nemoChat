@@ -73,7 +73,7 @@ async function snapshot(db,row,env){
   const [journal,bill]=await Promise.all([history(db,id),usage(db,id,Date.now())]);
   const retry=id!=='personal'&&!j&&chatRetry(journal.entries);
   const textRetry=retrySource(s,journal.entries);
-  return json({id,rev,catalog,desktopReady:desktopReady(env),goals,specialists:Object.keys(specialists),control:{...defaults(),...s.control},usage:bill,price:tariff(env),
+  return json({id,rev,catalog,sendReceipt:s.sendReceipt,desktopReady:desktopReady(env),goals,specialists:Object.keys(specialists),control:{...defaults(),...s.control},usage:bill,price:tariff(env),
     connections:connectionInfo(env,row),permissions:s.permissions,folderUntil:s.folderUntil||0,watch:s.watch,
     retryText:textRetry?{seq:textRetry.seq,step:s.textCheckpoint.step+1,limit:s.textCheckpoint.limit}:null,
     retryChat:retry?{seq:retry.seq,title:retry.title}:null,
@@ -318,6 +318,7 @@ export async function handleAgent(req,env){
     }
     case 'send': {
       const {text,limit,tool,target,project,file}=input;
+      if(input.requestId!==undefined&&!validId(input.requestId))return error();
       if(s.job)return error('Der Agent hat noch einen Auftrag.',409);
       const checked=s.checkedChat;
       delete s.checkedChat;
@@ -405,6 +406,7 @@ export async function handleAgent(req,env){
     case 'end':
       delete s.views;
       delete s.checkedChat;
+      delete s.sendReceipt;
       cancel(s);
       s.watch=0;s.nextCheck=null;s.folderUntil=0;
       for(const g of s.goals)if(g.status!=='done'){g.status='paused';g.next=null}
@@ -425,6 +427,12 @@ export async function handleAgent(req,env){
       row.state=initial();
       break;
     default:return error();
+  }
+  // Save the optional acknowledgement atomically with the user entry. It
+  // never replaces a server-assigned job key, revision or authorization.
+  if(action==='send'){
+    if(input.requestId)s.sendReceipt={id:input.requestId,key:s.job.key};
+    else delete s.sendReceipt;
   }
   if(!await save(db,row,{entry,clear:action==='clear',resetPush:action==='control'}))return stale();
   return snapshot(db,row,env);
