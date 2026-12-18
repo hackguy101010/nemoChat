@@ -11032,3 +11032,26 @@ test('Agent keeps working dots in view when a long message reflows but respects 
   assert.ok(await page.locator('#working').isHidden());
   assert.ok((await layout()).at<20);
 });
+
+test('Agent direct questions after greetings use the short path without dropping current or private requests',async t=>{
+  const f=await agentFixture(t,()=>agentChunk('Antwort'));
+  const id=await f.project('KI','');
+  let s=await f.get(id);
+  for(const q of ['Hallo, was ist HTML?', 'Guten Morgen Nemo! Wie viel ist 17 plus 5?',
+    'Hi Nemo, was bedeutet KI?', 'Hey, wie geht’s dir?', 'Moin, erkläre mir kurz Photosynthese.']){
+    const job=await f.send(s,q,{tool:'auto'});
+    assert.equal(job.job.quick,true,q);assert.equal(job.job.planning,false,q);
+    s=await f.post(job,'advance',{inline:true});
+    assert.equal(f.calls.at(-1).goal,q);
+    assert.deepEqual(s.entries.at(-1).kind,'answer');
+  }
+  assert.equal(f.calls.length,5);assert.deepEqual(f.queries,[]);
+  for(const q of ['Guten Morgen, was ist morgen im Kalender?', 'Hallo, wie ist das Wetter in Dresden?',
+    'Hi! Was ist die neueste Version?', 'Hallo Nemo! Was ist im Projektchat passiert?',
+    'Hey, was ist HTML und suche Beispiele im Netz?', 'Hallo! Was ist HTML?\nÖffne den Browser.',
+    'Hallo! Was ist eine KI? Suche nach Quellen.']){
+    const job=await f.send(s,q,{tool:'auto'});
+    assert.equal(job.job.quick,false,q);
+    assert.ok(job.job.planning||job.job.pending,q);s=await f.post(job,'stop');
+  }
+});

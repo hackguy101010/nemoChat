@@ -4,6 +4,10 @@ Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) e
 
 **Für die nächste Projektübergabe** stehen die [noch offenen Praxistests für den KI-Agenten](OFFENE_ARBEITEN.md#übergabe-für-ki-agenten) am Anfang der Prüfliste.
 
+## Kurze Fragen mit Begrüßung · v31.17
+
+Auch „Hallo, was ist HTML?“ oder „Guten Morgen Nemo! Wie viel ist 17 plus 5?“ gehen direkt an das Antwortmodell. Bei Fragen zu Wetter, Kalender oder Projektchats prüft Nemo weiterhin die benötigten Werkzeuge und Freigaben.
+
 ## Bearbeitungsanzeige auf kleinen Bildschirmen · v31.16
 
 Wenn du gerade die drei Punkte siehst und das Fenster schmaler wird, bleibt die Bearbeitungsanzeige im Bild. Scrollst du zum Nachlesen zurück, kannst du an der gewählten Stelle weiterlesen. Bei aktivierter Bewegungsreduktion bleiben die Punkte ruhig.

@@ -1,6 +1,6 @@
 # Offene Praxistests
 
-Stand v31.16 · 19. Dezember 2026
+Stand v31.17 · 19. Dezember 2026
 
 ## v31.0 · Agentensteuerung
 
@@ -71,6 +71,10 @@ Der lokale Test umfasst zwei getrennte Aufträge sowie leere und fehlgeschlagene
 ## v31.16 · Drehung und lange Nachrichten
 
 Die Bearbeitungsanzeige wurde in Chromium mit wechselnden Fenstergrößen, einem wachsenden Entwurf und reduzierter Bewegung geprüft. Noch offen ist die Kombination aus Bildschirmtastatur und Drehung auf iOS und Android.
+
+## v31.17 · Antwortzeit mit Begrüßung
+
+Fünf kurze Testfragen nach einer Begrüßung benötigen lokal je einen Modellaufruf. Die tatsächliche Wartezeit beim Anbieter und die Qualität der Antworten unter Last sind offen.
 
 ## Übergabe für KI-Agenten
 

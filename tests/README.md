@@ -1,5 +1,20 @@
 # Nemo Chat lokal testen
 
+## Fragen mit Begrüßung · v31.17
+
+`Agent direct questions after greetings` zählt Modellaufrufe und kontrolliert den unveränderten Auftrag. Gegenbeispiele enthalten Kalender-, Wetter- und Projektfragen, eine zusätzliche Recherche oder eine Anweisung in der zweiten Zeile.
+
+Ein lokaler Vergleich der beiden Worker-Builds in Chromium mit denselben simulierten Diensten ergab die folgenden Aufrufzahlen. Gezählt sind die Modellaufrufe und zusätzliche GET-Anfragen des offenen Tabs an den Agentenbereich zwischen Absenden und Ausgabe. Die Zahlen messen keine Antwortzeiten bei NVIDIA. Bei langen Läufen oder Netzfehlern kann der Tab weitere Abgleiche benötigen.
+
+| Eingabe | Modellaufrufe v31.8 → v31.17 | Zusätzliche Abfragen v31.8 → v31.17 |
+| --- | --- | --- |
+| Hallo, was ist HTML? | 2 → 1 | 2 → 0 |
+| Wie viel ist 17 + 5? | 2 → 1 | 0 → 0 |
+| Kannst du mir helfen? | 2 → 1 | 2 → 0 |
+| Suche nach Museen | 2 → 2 | 3 → 0 |
+
+Bei der Rechenfrage lieferte das Modell ausschließlich die Zahl `22`. In v31.8 folgte darauf eine Fehlermeldung. In v31.17 erscheint die Zahl direkt als Antwort. Die Websuche wurde in beiden Versionen nach einmaliger Freigabe genau einmal ausgeführt.
+
 ## Bearbeitungsanzeige · v31.16
 
 `Agent keeps working dots in view` prüft einen langen Auftrag von 1280 × 820 bis 320 × 490. Beim Ändern der Fenstergröße und beim Tippen bleiben die Punkte sichtbar. Manuelles Zurückscrollen, Eingabefokus und die Einstellung für reduzierte Bewegung werden berücksichtigt.

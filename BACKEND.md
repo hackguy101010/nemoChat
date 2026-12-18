@@ -1,5 +1,9 @@
 # Backend von Nemo Chat
 
+## Begrüßungen bei Kurzfragen · v31.17
+
+`quickText` berücksichtigt eine kurze vorangestellte Begrüßung jetzt bei allen Arten von Kurzantworten. Die Klassifikation prüft die verbleibende Frage einschließlich der Ausschlüsse. Der ursprüngliche Wortlaut bleibt im Verlauf und in der Anfrage an das Modell erhalten. Die Entscheidung fällt weiterhin im Worker.
+
 ## Gemeinsame Ortsabfrage im Agenten · v31.15
 
 Nur die interne Werkzeugausführung legt pro Aufruf von `publicSources` eine eigene `Map` an. `/places` und `/outlook` verwenden darin erfolgreiche Photon-Ergebnisse für identische Ortsangaben. Laufende Anfragen, leere Treffer und Fehler bleiben getrennt. Das Objekt wird weder in D1 gespeichert noch mit anderen Aufträgen geteilt. Abbruchsignale und die Freigabeprüfung vor jedem Werkzeug bleiben erhalten.

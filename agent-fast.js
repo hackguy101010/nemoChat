@@ -3,10 +3,12 @@
 // This shortcut can only remove tools, never authorize them.
 export function quickText(input){
   if(typeof input!=='string'||input.length>180||/[\r\n]/.test(input))return false;
-  const t=input.trim().toLowerCase().replace(/\s+/g,' ').replace(/[?!.,… ]+$/u,'');
-  if(!t)return false;
-  const small=t.replace(/^(?:hallo|hey|hi|moin|servus|huhu|guten (?:tag|morgen|abend))(?: nemo)?(?:[!, ]+|$)/u,'');
-  if(!small||/^(?:hallo|hi|hello|gute nacht|tschüss|danke(?: schön| sehr| dir)?|vielen dank|bitte schön|dankeschön|thanks|wie (?:geht es dir|geht'?s(?: dir)?|heißt du)|wer bist du|wie ist dein name|kannst du mir(?: kurz)? helfen|was kannst du(?: für mich tun)?|bist du (?:da|noch da)|how are you|who are you|👋|👍)$/u.test(small))return 'small';
+  const normalized=input.trim().toLowerCase().replace(/\s+/g,' ').replace(/[?!.,… ]+$/u,'');
+  if(!normalized)return false;
+  // Classify the complete question after an optional greeting. Keep the
+  // original message intact for the model, journal and permission checks.
+  const t=normalized.replace(/^(?:hallo|hey|hi|moin|servus|huhu|guten (?:tag|morgen|abend))(?: nemo)?(?:[!, ]+|$)/u,'');
+  if(!t||/^(?:hallo|hi|hello|gute nacht|tschüss|danke(?: schön| sehr| dir)?|vielen dank|bitte schön|dankeschön|thanks|wie (?:geht es dir|geht['’]?s(?: dir)?|heißt du)|wer bist du|wie ist dein name|kannst du mir(?: kurz)? helfen|was kannst du(?: für mich tun)?|bist du (?:da|noch da)|how are you|who are you|👋|👍)$/u.test(t))return 'small';
   const arithmetic=t.replace(/\b(?:mal|plus|minus|geteilt durch)\b/g,'+');
   if(/^(?:(?:wie ?viel (?:ist|sind|ergibt)|was (?:ist|ergibt)|berechne|rechne|what is) )?[-+*/×÷:()0-9.,% ^]+$/u.test(arithmetic)&&/\d/.test(arithmetic)&&/[+*/×÷:^%-]/.test(arithmetic))return 'small';
   if(/(?:https?|www\.|@|[/\\]|[?!;:]|\.[a-z\d])/u.test(t))return false;
