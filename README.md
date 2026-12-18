@@ -4,6 +4,10 @@ Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) e
 
 **Für die nächste Projektübergabe** stehen die [noch offenen Praxistests für den KI-Agenten](OFFENE_ARBEITEN.md#übergabe-für-ki-agenten) am Anfang der Prüfliste.
 
+## Unterbrochene Recherche · v31.10
+
+Hat Nemo zum Beispiel Wetter, Verkehr und Karte bereits gespeichert und fällt die Verarbeitung der Antwort aus, kann der offene Tab oder der nächste Hintergrundlauf die Antwort einmal mit einem anderen Modell fortsetzen. Die Werkzeuge werden dabei nicht erneut ausgeführt. Ein Stopp oder eine geänderte Freigabe beendet den Auftrag.
+
 ## Kurze Antworten im KI-Agenten · v31.9
 
 Eine einzelne Zahl wie `22` wird als fertige Antwort angezeigt. Auch kurze Begrüßungen und Fragen wie „Kannst du mir helfen?“ brauchen keine Werkzeugwahl. Bei zusätzlichen Aufträgen wie „Lies meine E-Mails“ bleiben die Freigaben aktiv.

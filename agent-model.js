@@ -48,19 +48,41 @@ export class AgentModelError extends Error {
   }
 }
 
-// Only this phase has a persisted source snapshot and no outstanding actions.
+// A project excerpt must have a version so the Worker can revalidate it.
 // Goal runs, planning and a still-running tool must never be resubmitted.
 export function projectAnswer(job){
   return job.kind==='work'&&!job.planning&&!job.chatCheck&&!!job.chatVersion&&
     job.actions?.some(a=>a.key==='projectChats')&&!!job.data?.projectChats?.messages?.length;
 }
 
-// Keep each answer request shorter than its lease, even with multiple fast failures.
-const projectBudget=75000;
-export const projectLease=projectBudget+20000;
+// Only the already committed read-only results can be reused. No new tool
+// is eligible by default, even if a future adapter also returns plain text.
+const publicReads=new Set(['weather','traffic','map','search','wiki','price','learn','deepwiki','cloudflare','browser']);
+export function publicAnswer(j){
+  return j.kind==='work'&&!j.planning&&!j.chatCheck&&!j.goalId&&!j.initiative&&!j.chatVersion&&
+    !j.file&&!j.inputs&&!j.claimed&&!j.partial&&!!j.tools?.length&&j.actions?.length===j.tools.length&&
+    j.tools.every((k,i)=>publicReads.has(k)&&j.actions[i]?.key===k&&!!j.data?.[k])&&
+    Object.keys(j.data).every(k=>j.tools.includes(k));
+}
+
+// Use the same time budget for a model request and its recovery deadline.
+function modelBudget(job,coding){
+  if(job.quick)return 22000;
+  if(projectAnswer(job))return 75000;
+  if(job.planning)return job.cycle?36000:80000;
+  const autoTools=job.kind==='work'&&job.actions?.length>0;
+  if(job.cycle&&!autoTools)return 70000;
+  return autoTools&&!coding?100000:160000;
+}
+export function answerLease(job){
+  return modelBudget(job,selection(job).preferred===profiles.code)+20000;
+}
 
 export function resumeAnswer(job,failed){
-  if(!projectAnswer(job)||(job.recoveries||0)>=2)return false;
+  // A lost Worker can be replaced once after public reads. Ordinary
+  // provider errors keep their existing bounded in-request fallback.
+  const limit=projectAnswer(job)?2:!failed&&publicAnswer(job)?1:0;
+  if((job.recoveries||0)>=limit)return false;
   const {primary,candidates}=selection(job);
   const unavailable=new Set([...(job.unavailable||[]),...(failed||[primary.id])]);
   if(!candidates.some(m=>!unavailable.has(m.id)))return false;
@@ -128,8 +150,7 @@ export async function agentCompletion(env,job,messages,active){
   // Give planning three choices within the original 80 s budget.
   if(job.planning&&candidates.includes(profiles.analyse)&&!attempts.includes(profiles.analyse))attempts.push(profiles.analyse);
   const savedChat=projectAnswer(job);
-  const budget=job.quick?22000:savedChat?projectBudget:job.planning?(job.cycle?36000:80000):
-    job.cycle&&!autoTools?70000:autoTools&&!coding?100000:160000;
+  const budget=modelBudget(job,coding);
   const perModel=savedChat?budget:Math.floor(budget/attempts.length),deadline=Date.now()+budget;
   const rememberFailures=()=>{
     if(failed.length>1)job.unavailable=[...new Set([...(job.unavailable||[]),...failed.slice(0,-1)])];

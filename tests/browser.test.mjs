@@ -10503,3 +10503,102 @@ test('Agent direct scalar handling rejects tool envelopes, hidden text and empty
   }
   assert.deepEqual(f.queries,[]);
 });
+
+test('Agent public answer reclaims an interrupted trip once and drops a late response without querying services again',{timeout:15000},async t=>{
+  const started=Promise.withResolvers(),release=Promise.withResolvers();
+  let n=0;
+  const f=await dayTripFixture(t,async()=>{
+    if(!n++){started.resolve();await release.promise;return {text:'Verspätet',notes:'Nicht speichern'}}
+    return {text:'Leipzig mit Karte',done:true};
+  });
+  const task=await f.get(),external=f.travel.calls.length;
+  assert.equal(task.job.stage,'answer');
+  const first=f.post(task,'advance');
+  await started.promise;
+  try{
+    const active=await f.get();assert.equal(active.job.running,true);
+    assert.equal(active.job.canResume,true);
+    assert.ok(active.job.due<=Date.now()+125000);
+    await f.post(active,'advance',{},409);
+    await f.tick(active.job.due-1);assert.equal(n,1);
+    await Promise.all([f.tick(active.job.due),f.tick(active.job.due)]);
+  }finally{release.resolve();await first}
+  const s=await f.get();
+  assert.equal(s.job,null);assert.equal(s.entries.length,2);
+  assert.equal(s.entries.at(-1).body,'Leipzig mit Karte');
+  assert.equal(JSON.parse(s.entries.at(-1).places).length,2);
+  assert.doesNotMatch(JSON.stringify(s),/Verspätet|Nicht speichern/);
+  assert.equal(f.calls.length,2);assert.notEqual(f.models[0],f.models[1]);
+  assert.deepEqual(f.calls[0].context.sources,f.calls[1].context.sources);
+  assert.equal(f.travel.calls.length,external);assert.equal(f.queries.length,1);
+  assert.equal(s.permissions.weather,'ask');assert.equal(s.usage.calls,2);
+});
+
+test('Agent public answer can be recovered by a visible tab and stops after a second lost worker',async t=>{
+  for(const twice of [false,true]){
+    const f=await dayTripFixture(t,()=>({text:'Wieder da',done:true}));
+    const original=await f.get(),before=f.travel.calls.length;
+    await f.env.DB.prepare("UPDATE agent_spaces SET due=1,state=json_set(state,'$.job.running',json('true'),'$.job.due',1,'$.job.recoveries',?) WHERE id=?")
+      .bind(Number(twice),original.id).run();
+    const expired=await f.get();
+    await f.post(expired,'advance');
+    const s=await f.get();
+    assert.equal(s.job,null);
+    assert.equal(f.calls.length,twice?0:1);
+    if(twice){
+      assert.equal(s.entries.at(-1).kind,'notice');
+      assert.match(s.entries.at(-1).body,/Zeitlimit[\s\S]*Luftlinie/);
+    }else assert.equal(s.entries.at(-1).body,'Wieder da');
+    assert.equal(JSON.parse(s.entries.at(-1).places).length,2);
+    assert.equal(f.travel.calls.length,before);assert.equal(f.queries.length,1);
+    await f.post(expired,'advance',{},409);
+  }
+});
+
+test('Agent public answer recovery never starts a tool or includes a mixed private source',async t=>{
+  for(const mixed of [false,true]){
+    const f=await agentFixture(t,()=>({actions:[{tool:'search',query:'Museen'},...(mixed?[{tool:'project'}]:[])]}));
+    const id=await f.project('Getrennt','Vertraulicher Projekttext');
+    let s=await f.get(id);
+    await f.post(await f.send(s,'Bitte suche Museen',{tool:'auto'}),'advance');
+    s=await f.get(id);
+    while(s.job.pending)s=await f.post(s,'approve',{tool:s.job.pending,scope:'once'});
+    if(mixed)await f.post(s,'advance');
+    await f.env.DB.prepare("UPDATE agent_spaces SET due=1,state=json_set(state,'$.job.running',json('true'),'$.job.due',1) WHERE id=?")
+      .bind(id).run();
+    const interrupted=await f.get(id);
+    assert.equal(interrupted.job.canResume,false);
+    await f.post(interrupted,'advance',{},409);
+    await f.tick(Date.now());
+    s=await f.get(id);assert.equal(s.job,null);
+    assert.equal(f.queries.length,Number(mixed));assert.equal(f.calls.length,1);
+    assert.doesNotMatch(JSON.stringify(s),/Vertraulicher Projekttext/);
+  }
+});
+
+test('Agent public answer recovery respects revoked grants and exhausted daily limits before another call',async t=>{
+  for(const revoke of [true,false]){
+    const f=await agentFixture(t,d=>d.planning?{actions:[{tool:'search',query:'Museen'}]}:{text:'Verspätet'});
+    let s=await f.get();
+    s=await f.post(s,'control',{control:{...s.control,calls:2}});
+    await f.post(await f.send(s,'Bitte suche Museen',{tool:'auto'}),'advance');
+    await f.post(await f.post(await f.get(),'approve',{scope:'once',tool:'search'}),'advance');
+    s=await f.get();assert.equal(s.job.stage,'answer');
+    await f.env.DB.prepare("UPDATE agent_spaces SET due=1,state=json_set(state,'$.job.running',json('true'),'$.job.due',1) WHERE id=?")
+      .bind(s.id).run();
+    const expired=await f.get();
+    if(revoke){
+      await f.post(expired,'settings',{permissions:{search:'block'},watch:0});
+      await f.post(expired,'advance',{},409);
+    }else{
+      await f.env.DB.prepare('UPDATE agent_usage SET calls=2 WHERE space=?').bind(s.id).run();
+      await f.post(expired,'advance');
+    }
+    await f.tick(Date.now());
+    s=await f.get();
+    assert.equal(s.job,null);assert.equal(s.entries.at(-1).kind,'notice');
+    assert.match(s.entries.at(-1).body,revoke?/Freigaben/:/Tageslimit/);
+    assert.deepEqual(f.queries,['Museen']);assert.equal(f.calls.length,1);
+    assert.equal(s.permissions.search,revoke?'block':'ask');
+  }
+});

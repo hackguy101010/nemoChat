@@ -1,6 +1,6 @@
 # Offene Praxistests
 
-Stand v31.9 · 19. Dezember 2026
+Stand v31.10 · 19. Dezember 2026
 
 ## v31.0 · Agentensteuerung
 
@@ -43,6 +43,10 @@ Für [v31.6](https://github.com/hackguy101010/nemoChat/commit/726f54ad0f5f35dcb6
 ## v31.9 · Direktantworten
 
 Lokal reproduziert und behoben. Bei „Wie viel ist 17 + 5?“ verwarf der Agent die gültige Modellantwort `22` und verbrauchte einen weiteren Aufruf. 21 gezielte Tests mit simulierten Modellen bestanden. Reale Latenzen bei NVIDIA bleiben offen.
+
+## v31.10 · Antwort nach öffentlicher Recherche
+
+Beim simulierten Abbruch nach den vier Freigaben für Dresden–Leipzig konnte zuvor ein offener Tab die Antwort nicht fortsetzen. Nach der Änderung erzeugen selbst zwei parallele Hintergrundläufe nur eine Antwort. Karte, Wetter und Verkehr bleiben erhalten. Zweiter Ausfall, Widerruf, private Quellen und Tageslimit sind lokal geprüft. Eine echte Unterbrechung auf Cloudflare steht als Praxistest aus.
 
 ## Übergabe für KI-Agenten
 

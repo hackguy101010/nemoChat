@@ -1,5 +1,9 @@
 # Backend von Nemo Chat
 
+## Wiederaufnahme nach öffentlichen Abfragen · v31.10
+
+Die Wiederaufnahme nach Ablauf der Frist setzt eine gespeicherte Antwortphase voraus. Sämtliche Aktionen und Ergebnisse müssen zu den festgelegten öffentlichen Lesequellen gehören. Aufträge mit lokalen Eingaben, noch laufende Werkzeuge, angebrochene Ausgaben, Hintergrundziele und gemischte private Quellen sind ausgeschlossen. Für Projektchats bleibt die gesonderte Versionsprüfung bestehen. Die Frist für diese öffentlichen Antworten entspricht dem Modellzeitbudget plus 20 Sekunden. Einmalig kann ein anderer Worker die Antwort übernehmen. Revision, Tageslimit und Stopp gelten auch dann. Normale HTTP-Fehler erhalten dadurch keine zusätzlichen Versuche.
+
 ## Direkte Modellantworten · v31.9
 
 Eine alleinstehende Zahl ist gültiges JSON. Die Auswertung übernimmt in der Schnellantwort die ursprüngliche Ziffernfolge einschließlich Nachkommastellen. Auch boolesche Werte und einfache zitierte Texte sind zulässig. Die Werkzeugwahl und Hintergrundprüfungen erwarten weiter ihre eigenen Formate. Kurze Anfragen erhalten die Grundregeln, Vorgaben und den bisherigen Kontext. Der aktuelle Auftrag steht nur einmal im Modellkontext. Die Anweisungen zum Lesen von Projektdateien entfallen hier.

@@ -9,7 +9,7 @@ import { readProjectChat, chatUnchanged, isChatCheck, chatReceipt, codeLabels, c
 import { validId } from './projects.js';
 import { articleUrl, readBrowserPage } from './browser-reader.js';
 import { search } from './task-model.js';
-import { AgentModelError, agentCompletion, selection, projectAnswer, projectLease, resumeAnswer } from './agent-model.js';
+import { AgentModelError, agentCompletion, selection, projectAnswer, publicAnswer, answerLease, resumeAnswer } from './agent-model.js';
 import { context, ensureAgent, findEntries, getSpace, history, initial, save } from './agent-store.js';
 
 const HOUR=3600000;
@@ -47,6 +47,9 @@ function textOnly(j){
     !j.file&&!j.chatVersion&&!j.partial&&!j.continuations&&!j.inputs&&!j.actions?.length&&!j.tools.length&&
     !j.once?.length&&!Object.keys(j.data||{}).length;
 }
+function canAdvanceRunning(j){
+  return projectAnswer(j)||publicAnswer(j)||textOnly(j);
+}
 function textCheckpoint(j){
   if(!textOnly(j)||j.retriedStep)return;
   const {step,limit,next,quick,profile,cycle}=j;
@@ -62,7 +65,7 @@ function retrySource(s,entries){
 async function snapshot(db,row,env){
   const {id,rev,state:s,unread}=row,j=s.job;
   const job=j?{key:j.key,stage:stage(j),goalId:j.goalId,kind:j.kind,step:j.step,limit:j.limit,goal:j.goal,next:j.next,running:j.running,
-    canResume:!!projectAnswer(j)||!!(j.running&&textOnly(j)),retrying:!!j.retrying,
+    canResume:!!projectAnswer(j)||!!(j.running&&canAdvanceRunning(j)),retrying:!!j.retrying,
     quick:!!j.quick,planning:!!j.planning,chatCheck:!!j.chatCheck,continuing:!!j.partial,live:live(s)?.key,claimed:!!j.claimed,
     target:j.actions?Object.values(j.actions.find(a=>a.key===pending(s))?.args||{}).filter(v=>v!==undefined&&v!=='').join(' · ').slice(0,6000):j.target,
     plannedModel:j.chatCheck?'':j.planning?'MiniMax M3.1 Flash':selection(j).primary.name,pending:pending(s),tools:j.tools,due:j.due}:null;
@@ -239,7 +242,7 @@ export async function handleAgent(req,env){
       ]);
       return json({ok:true});
     case 'advance':
-      if(!s.job||s.job.due===null||s.job.due>now||s.job.running&&!projectAnswer(s.job)&&!textOnly(s.job))return stale();
+      if(!s.job||s.job.due===null||s.job.due>now||s.job.running&&!canAdvanceRunning(s.job))return stale();
       {
         const inline=input.inline===true&&s.job.quick;
         const saved=await advance(env,row,now);
@@ -605,10 +608,10 @@ async function advance(env,row,now){
       'Zeitlimit erreicht. Bitte prüfe den letzten Stand und starte bei Bedarf erneut.')});
   }
   j.running=true;
-  // Leave grace for history and persistence after the 22 s / 70 s model
-  // budget. If the Worker disappears, the UI can retire a stranded text
-  // step without waiting for cron. Expiry never itself sends a new prompt.
-  j.due=now+(projectAnswer(j)?projectLease:j.quick?45000:j.cycle&&textOnly(j)?95000:(g?9:j.actions?6:4)*60000);
+  // A committed source snapshot only needs time for synthesis. Tool
+  // execution retains its own, longer deadline and is never restarted.
+  const storedAnswer=projectAnswer(j)||publicAnswer(j);
+  j.due=now+(storedAnswer?answerLease(j):j.quick?45000:j.cycle&&textOnly(j)?95000:(g?9:j.actions?6:4)*60000);
   if(!await save(db,row))return;
   const active=async()=>!!await db.prepare('SELECT 1 FROM agent_spaces WHERE id=? AND rev=?').bind(row.id,row.rev).first();
   const changedChat=async()=>j.chatVersion&&!await chatUnchanged(db,row.id,j.chatVersion);
