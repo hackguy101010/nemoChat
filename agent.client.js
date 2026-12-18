@@ -413,12 +413,14 @@
     }
     let delivered=false;
     try{
-      const answer=await request('',{action:'advance',id:data.id,rev:data.rev,inline:!!j.quick});
+      const answer=await request('',{action:'advance',id:data.id,rev:data.rev,inline:true});
       // Discard stale responses after a stop, account change or a concurrent
       // refresh. Lost responses still use the ordinary revision recovery.
-      if(j.quick&&answer.id===data.id&&answer.rev&&answer.rev!==data.rev&&space===data.id&&
+      if(answer.id===data.id&&answer.rev&&answer.rev!==data.rev&&space===data.id&&
         state?.rev===data.rev&&!writing&&startedRev===data.rev&&Array.isArray(answer.entries)){
         invalidateRead();render(answer);lastPoll=Date.now();delivered=true;
+        // The new revision still passes the normal grant, due and visibility checks.
+        if(answer.job)void kick(answer);
       }
     }
     catch(e){

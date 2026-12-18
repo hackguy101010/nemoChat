@@ -10839,3 +10839,80 @@ test('Agent send receipts are optional, local to the space and cannot authorize 
   const reset=await f.post(await f.post(other,'stop'),'send',{text:'Hallo',tool:'auto',requestId:crypto.randomUUID()});
   assert.equal((await f.post(reset,'clear')).sendReceipt,undefined);
 });
+
+test('Agent foreground search displays its grant and completes each saved step without extra status reads',{timeout:20000},async t=>{
+  const f=await agentFixture(t,d=>d.planning?{actions:[{tool:'search',query:'Museen'}]}:{text:'Recherche fertig',done:true});
+  const {page}=await openChat(t,true);await f.route(page);
+  const calls=[];
+  await page.route(base+'/api/agent*',route=>{
+    const req=route.request();
+    if(req.method()==='POST')calls.push(req.postDataJSON().action);
+    else if(req.url().includes('space=personal'))calls.push('get');
+    return route.fallback();
+  });
+  await page.goto(base+'/agent');await page.locator('#intro').waitFor();
+  calls.length=0;
+  await page.fill('#text','Suche nach Museen');await page.click('#send');
+  await page.locator('#permission').waitFor();
+  assert.equal(f.calls.length,1);assert.deepEqual(f.queries,[]);
+  assert.equal((await f.get()).job.pending,'search');
+  await page.click('[data-scope=once]');
+  await page.locator('article.answer').filter({hasText:'Recherche fertig'}).waitFor();
+  assert.deepEqual(f.queries,['Museen']);assert.equal(f.calls.length,2);
+  assert.deepEqual(calls.filter(action=>action!=='seen'),['send','advance','approve','advance','advance']);
+  assert.ok(await page.locator('#working').isHidden());
+  assert.equal((await f.get()).permissions.search,'ask');
+});
+
+test('Agent reads back a dropped search checkpoint without redoing the lookup or changing grants',{timeout:20000},async t=>{
+  const f=await agentFixture(t,d=>d.planning?{actions:[{tool:'search',query:'Museen'}]}:{text:'Abruf abgeschlossen',done:true});
+  const {page}=await openChat(t,true);await f.route(page);
+  let advances=0,reads=0,aborted=false;
+  await page.route(base+'/api/agent*',async route=>{
+    const req=route.request();
+    if(aborted&&req.url().includes('space=personal'))reads++;
+    if(req.method()!=='POST'||req.postDataJSON().action!=='advance'||++advances!==2)return route.fallback();
+    const res=await worker.fetch(new Request(req.url(),{method:'POST',
+      headers:{...req.headers(),cookie:f.cookie,origin:base},body:req.postData()}),f.env);
+    const step=await res.json();
+    assert.equal(step.job.stage,'answer');
+    assert.doesNotMatch(JSON.stringify(step),/Fremder Text/);
+    aborted=true;await route.abort();
+  });
+  await page.goto(base+'/agent');await page.locator('#intro').waitFor();
+  await page.fill('#text','Suche nach Museen');await page.click('#send');
+  await page.click('[data-scope=once]');
+  await page.locator('article.answer').filter({hasText:'Abruf abgeschlossen'}).waitFor();
+  assert.ok(aborted&&reads>0);assert.equal(advances,3);
+  assert.deepEqual(f.queries,['Museen']);assert.equal(f.calls.length,2);
+  assert.equal((await f.get()).permissions.search,'ask');
+});
+
+test('Agent ignores a saved planner response arriving after stop and never reopens its permission',{timeout:20000},async t=>{
+  const f=await agentFixture(t,()=>({actions:[{tool:'search',query:'Museen'}]}));
+  const {page}=await openChat(t,true);await f.route(page);
+  const planned=Promise.withResolvers(),release=Promise.withResolvers();
+  await page.route(base+'/api/agent*',async route=>{
+    const req=route.request();
+    if(req.method()!=='POST'||req.postDataJSON().action!=='advance')return route.fallback();
+    const res=await worker.fetch(new Request(req.url(),{method:'POST',
+      headers:{...req.headers(),cookie:f.cookie,origin:base},body:req.postData()}),f.env);
+    const step=await res.json();
+    planned.resolve(step);
+    await release.promise;
+    await route.fulfill({json:step});
+  });
+  await page.goto(base+'/agent');await page.locator('#intro').waitFor();
+  await page.fill('#text','Suche nach Museen');await page.click('#send');
+  let sync;
+  try{
+    assert.equal((await planned.promise).job.pending,'search');
+    await page.click('#stop');
+    await page.locator('article.notice').filter({hasText:'gestoppt'}).waitFor();
+    sync=page.waitForResponse(r=>r.url().includes('space=personal')&&r.request().method()==='GET');
+  }finally{release.resolve()}
+  await sync;
+  assert.ok(await page.locator('#permission').isHidden());
+  assert.ok(await page.locator('#working').isHidden());
+  assert.equal((await f.get()).job,null);assert.deepEqual(f.queries,[]);
+});

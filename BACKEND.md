@@ -1,5 +1,9 @@
 # Backend von Nemo Chat
 
+## Rückgabe nach einem Agentenschritt · v31.14
+
+Bei `advance` mit `inline: true` liefert der Worker nach erfolgreicher Speicherung dieselbe gefilterte Ansicht wie beim Lesen des Bereichs. Der Browser prüft Bereich, bisherige Revision und laufenden Auftrag vor der Übernahme. Fälligkeit, Freigaben und Sichtbarkeit gelten für jeden Folgeschritt erneut. Bei einer konkurrierenden Aktualisierung oder einem Antwortverlust wird der Stand wie bisher gelesen. Aufrufe ohne `inline` behalten die knappe Antwort.
+
 ## Sendebestätigung pro Agentenbereich · v31.13
 
 Das normale Eingabefeld sendet optional eine zufällige UUID als `requestId`. Der Worker prüft das Format und speichert in derselben revisionsgebundenen Änderung wie den Verlaufseintrag nur die letzte `sendReceipt` aus Kennung und serverseitigem Auftragsschlüssel. Jede weitere Sendung ersetzt oder entfernt die Bestätigung. „Einsatz beenden“ und das Löschen des Bereichs entfernen sie ebenfalls. Die Kennung erteilt keine Rechte und ersetzt weder Revision noch Auftragsschlüssel. Die Wiederherstellung liest den Stand und wiederholt keinen Schreibzugriff. Ältere Clients funktionieren ohne Kennung.

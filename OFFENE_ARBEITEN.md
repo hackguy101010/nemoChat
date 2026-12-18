@@ -1,6 +1,6 @@
 # Offene Praxistests
 
-Stand v31.13 · 19. Dezember 2026
+Stand v31.14 · 19. Dezember 2026
 
 ## v31.0 · Agentensteuerung
 
@@ -59,6 +59,10 @@ In Chromium von 320 × 530 bis 1360 × 820 einschließlich Querformat geprüft. 
 ## v31.13 · Senden bei Netzwechsel
 
 Lokal mit verlorener HTTP-Antwort, vorübergehend fehlender Verbindung und einer parallelen Nachricht geprüft. Im Praxistest beim Wechsel von WLAN zu Mobilfunk Verlauf, Sendebestätigung und einen neu bearbeiteten Entwurf abgleichen. Nur die letzte Bestätigung pro Bereich ist verfügbar.
+
+## v31.14 · Statusabfragen zwischen den Schritten
+
+Im lokalen Chromium-Test ohne Netzunterbrechung entfallen bei der Suche drei direkte Statusabfragen. Regelmäßige Abgleiche bei längeren Läufen bleiben aktiv. Die Latenz der produktiven Dienste wurde nicht gemessen.
 
 ## Übergabe für KI-Agenten
 

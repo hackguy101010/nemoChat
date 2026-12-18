@@ -1,5 +1,9 @@
 # Nemo Chat lokal testen
 
+## Weniger Statusabfragen · v31.14
+
+`Agent foreground search`, `Agent reads back a dropped search checkpoint` und `Agent ignores a saved planner response` zählen die Anfragen bei einer kurzen Suche, simulieren eine verlorene Antwort nach dem Abruf und halten eine Freigabe bis nach dem Stoppen zurück. Sie prüfen auch, dass keine Rohdaten des Werkzeugs im Zwischenstand ankommen.
+
 ## Sendebestätigung · v31.13
 
 `Agent reconciles`, `Agent keeps an unsent draft` und `Agent send receipts` prüfen Verbindungsabbrüche vor und nach dem Speichern, fremde Sendungen mit identischem Text, neue Entwürfe, Bereichstrennung, den Abschluss im Hintergrund und die unveränderten Freigabeprüfungen.

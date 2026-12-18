@@ -244,9 +244,10 @@ export async function handleAgent(req,env){
     case 'advance':
       if(!s.job||s.job.due===null||s.job.due>now||s.job.running&&!canAdvanceRunning(s.job))return stale();
       {
-        const inline=input.inline===true&&s.job.quick;
+        // A successful save updates the row's revision. Return only the same
+        // filtered view as GET, never the job's source data or tool inputs.
         const saved=await advance(env,row,now);
-        if(inline&&saved&&!s.job)return snapshot(db,row,env);
+        if(input.inline===true&&saved)return snapshot(db,row,env);
         return json({ok:true});
       }
     case 'settings': {
