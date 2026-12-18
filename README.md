@@ -4,6 +4,12 @@ Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) e
 
 **Für die nächste Projektübergabe** stehen die [noch offenen Praxistests für den KI-Agenten](OFFENE_ARBEITEN.md#übergabe-für-ki-agenten) am Anfang der Prüfliste.
 
+## Optionaler Linux-Arbeitsplatz · v31.4
+
+Unter **KI-Agent → Übersicht → Cloud-Computer** lässt sich nach [separater Einrichtung](cloud-computer/README.md) ein Arbeitsplatz öffnen. Er hat eine eigene Freigabe je Bereich. Erst der Startknopf startet eine Linux-Sitzung. Speichere unter `/work`. Nach 15 Minuten endet die Sitzung. Der lokale Entwicklungsserver läuft auf Port 8000, der Container hat keinen Internetzugang. Für Recherche gibt es weiterhin den getrennten Cloud-Browser.
+
+Nach **Kontrolle übernehmen** kannst du mit dem Desktop arbeiten und eine geprüfte Agentenantwort als neue Textdatei übertragen. Vor dem Stoppen speicherst du selbst. Sicherung und Wiederherstellung sind nur bei gestopptem Desktop möglich. Beim Zurücksetzen des Bereichs oder Archivieren des Projekts wird die Verbindung zum Speicher getrennt. Externe Volumes werden dabei nicht gelöscht.
+
 ## Rückmeldung im Agentenchat · v31.3
 
 Nach dem Absenden zeigt Nemo, wann der Auftrag angenommen ist. „Ich bearbeite das.“ und drei Punkte stehen unter deiner Nachricht, solange der Agent arbeitet. Die Anzeige macht Platz für nötige Freigaben, Rückfragen und Ergebnisse. Sie erzeugt keinen weiteren Modellaufruf. Einfache Grüße, kurze Begriffsfragen und Rechenfragen überspringen die Werkzeugwahl.

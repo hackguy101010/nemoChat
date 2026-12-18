@@ -1,6 +1,6 @@
 # Offene Praxistests
 
-Stand v31.3 · 17. Dezember 2026
+Stand v31.4 · 17. Dezember 2026
 
 ## v31.0 · Agentensteuerung
 
@@ -17,6 +17,10 @@ Offen bleiben Tests an einem echten Repository mit externem Check-Anbieter und d
 ## v31.3 · Wartezeit und Rückmeldung
 
 Im lokalen Vergleich entfällt bei klaren Kurzfragen ein Modellaufruf. Noch offen sind reale Antwortzeiten des Modells und der echte GNOME-Projektverlauf. Der genaue Grund des gemeldeten Nemotron-Timeouts ist aus dem Screenshot allein nicht feststellbar.
+
+## v31.4 · Linux-Arbeitsplatz
+
+Noch nicht bereitgestellt. Vor Aktivierung auf einer eigenen Cloud-VM Image bauen, Limits und Isolation überprüfen und die [Praxistests](cloud-computer/README.md) durchführen. Bildschirm, Start und Speicherung wurden hier mit einem Dienstersatz geprüft. Automatische Desktop-Bedienung durch das Modell und der Coding-Rückkanal sind offen.
 
 ## Übergabe für KI-Agenten
 

@@ -1,0 +1,215 @@
+"""Loopback-only bridge on an isolated cloud VM with a dedicated rootless engine.
+
+All docker arguments are constructed here. The worker cannot choose images,
+mounts, container IDs, shell commands, ports or network configuration.
+"""
+import base64
+import hashlib
+import hmac
+import json
+import os
+import re
+import sqlite3
+import subprocess
+import threading
+import time
+import uuid
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+IMAGE = "nemo-offline:1"
+LIMITS = ["--rm", "--pull=never", "--network=none", "--read-only",
+          "--cap-drop=ALL", "--security-opt=no-new-privileges", "--user=1000:1000",
+          "--pids-limit=384", "--cpus=1", "--memory=1536m", "--memory-swap=1536m",
+          "--shm-size=192m", "--log-driver=none",
+          "--tmpfs=/tmp:rw,nosuid,nodev,size=192m,mode=1777",
+          "--tmpfs=/home/nemo:rw,nosuid,nodev,size=256m,uid=1000,gid=1000"]
+PROGRAMS = {"browser": ["firefox-esr", "about:blank"],
+            "preview": ["firefox-esr", "http://127.0.0.1:8000/"],
+            "files": ["pcmanfm", "/work"], "editor": ["mousepad"],
+            "terminal": ["xterm"], "writer": ["libreoffice", "--writer"],
+            "calc": ["libreoffice", "--calc"]}
+KEYS = {"Return", "Escape", "Tab", "BackSpace", "Delete", "Up", "Down", "Left",
+        "Right", "ctrl+s", "ctrl+a", "ctrl+c", "ctrl+v", "ctrl+l", "alt+F4"}
+LOCK = threading.Lock()
+
+
+def require(flag, code=400):
+    if not flag:
+        raise ValueError(code)
+
+
+def docker(*args, data=None):
+    return subprocess.run(["docker", *args], input=data or b"", timeout=12,
+                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True).stdout
+
+
+def uid():
+    return "nemo-" + uuid.uuid4().hex
+
+
+def database(path):
+    db = sqlite3.connect(path, check_same_thread=False)
+    db.executescript("""
+      CREATE TABLE IF NOT EXISTS seen(id TEXT PRIMARY KEY, at INTEGER);
+      CREATE TABLE IF NOT EXISTS starts(day INTEGER PRIMARY KEY, count INTEGER);
+      CREATE TABLE IF NOT EXISTS desks(
+        id TEXT PRIMARY KEY, volume TEXT, backup TEXT, controller TEXT, until INTEGER);
+    """)
+    return db
+
+
+def verify(db, secret, body, signature, now):
+    expected = hmac.new(secret, body, hashlib.sha256).hexdigest()
+    require(re.fullmatch("[a-f0-9]{64}", signature) and hmac.compare_digest(expected, signature), 403)
+    p = json.loads(body)
+    require(isinstance(p, dict) and isinstance(p.get("args"), dict))
+    for k in ("nonce", "token", "space"):
+        require(isinstance(p.get(k), str) and str(uuid.UUID(p[k])) == p[k])
+    require(type(p.get("at")) is int and abs(now - p["at"]) <= 30000, 403)
+    with db:
+        db.execute("DELETE FROM seen WHERE at<?", (now-61000,))
+        inserted = db.execute("INSERT OR IGNORE INTO seen VALUES(?,?)", (p["nonce"], now)).rowcount
+    require(inserted == 1, 409)
+    return p
+
+
+def reserve(db, now, cap):
+    # The cap applies to this entire host, including snapshot helpers.
+    with db:
+        fits = db.execute("""INSERT INTO starts VALUES(?,1)
+          ON CONFLICT(day) DO UPDATE SET count=count+1 WHERE count<?""", (now//86400000, cap)).rowcount
+    require(fits == 1, 429)
+
+
+def control(db, p, now, cap=4, run=docker):
+    op, a, space, token = p["op"], p["args"], p["space"], p["token"]
+    name = "nemo-desk-" + uuid.UUID(space).hex
+    with db:
+        db.execute("INSERT OR IGNORE INTO desks VALUES(?,?,'','',0)", (space, uid()))
+    volume, backup, owner, until = db.execute(
+        "SELECT volume,backup,controller,until FROM desks WHERE id=?", (space,)).fetchone()
+    active = False
+    frame = None
+    if until:
+        active = run("ps", "--filter", "name=^/"+name+"$", "--format", "{{.Names}}").strip() == name.encode()
+        if active and (until <= now or op == "stop"):
+            run("stop", "--time=2", name)
+            active = False
+        if not active:
+            until, owner = 0, ""
+    if op == "start":
+        require(not active, 409)
+        reserve(db, now, cap)
+        run("run", "-d", "--name", name, *LIMITS, "--volume", volume+":/work", IMAGE)
+        active, until, owner = True, now + 900000, ""
+    elif op in ("backup", "restore"):
+        require(not active, 409)
+        if op == "backup":
+            # Never overwrite an old snapshot during a possibly failing copy.
+            reserve(db, now, cap)
+            new = uid()
+            try:
+                run("run", *LIMITS, "--volume", volume+":/source:ro", "--volume", new+":/work",
+                    IMAGE, "timeout", "-s", "KILL", "10", "cp", "-a", "--no-preserve=ownership",
+                    "/source/.", "/work/")
+            except Exception:
+                try:
+                    run("volume", "rm", new)
+                except subprocess.SubprocessError:
+                    pass
+                raise
+            old, backup = backup, new
+        else:
+            require(bool(backup), 409)
+            # Swap pointers. A second swap undoes the recovery.
+            volume, backup = backup, volume
+    elif op == "take":
+        require(active, 409)
+        owner = token
+    elif op == "release":
+        require(owner == token, 409)
+        owner = ""
+    elif op == "view" and active:
+        image = run("exec", name, "python3", "/opt/nemo/display.py", "frame")
+        require(image.startswith(b"\xff\xd8\xff") and len(image) <= 1650000, 409)
+        frame = base64.b64encode(image).decode("ascii")
+    elif op not in ("status", "view", "stop"):
+        require(active and owner == token, 409)
+        if op == "program":
+            require(a.get("program") in PROGRAMS)
+            run("exec", "-d", name, *PROGRAMS[a["program"]])
+        elif op == "type":
+            val = a.get("text")
+            require(isinstance(val, str) and 0 < len(val) <= 250 and val.isprintable())
+            run("exec", name, "xdotool", "type", "--clearmodifiers", "--delay", "2", "--", val)
+        elif op == "key":
+            require(a.get("key") in KEYS)
+            run("exec", name, "xdotool", "key", "--clearmodifiers", a["key"])
+        elif op == "click":
+            require(all(type(a.get(k)) is int for k in ("x", "y", "count")))
+            require(0 <= a["x"] < 1280 and 0 <= a["y"] < 800 and a["count"] in (1, 2))
+            run("exec", name, "xdotool", "mousemove", str(a["x"]), str(a["y"]),
+                "click", "--repeat", str(a["count"]), "1")
+        elif op == "file":
+            require(re.fullmatch(r"[a-zA-Z0-9_-]{1,60}\.(?:md|txt|html|js|css|py|csv|json)", a.get("name", "")))
+            require(isinstance(a.get("text"), str) and 0 < len(a["text"]) <= 20000)
+            run("exec", "-i", name, "python3", "/opt/nemo/display.py", "file",
+                a["name"], data=a["text"].encode())
+        else:
+            raise ValueError(400)
+    with db:
+        db.execute("UPDATE desks SET volume=?, backup=?,controller=?,until=? WHERE id=?",
+                   (volume, backup, owner, until, space))
+    if op == "backup" and old:
+        run("volume", "rm", old)
+    return dict(active=active, until=until, take=active and owner == token, backup=bool(backup), frame=frame)
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+
+    def do_POST(self):
+        try:
+            self.connection.settimeout(8)
+            require(self.path == "/v1/desktop" and "Transfer-Encoding" not in self.headers)
+            size = int(self.headers["Content-Length"])
+            require(0 < size <= 100000)
+            body = self.rfile.read(size)
+            require(len(body) == size)
+            with LOCK:
+                now = time.time_ns() // 1000000
+                packet = verify(DB, SECRET, body, self.headers.get("x-nemo-signature", ""), now)
+                result = control(DB, packet, now, CAP)
+            data = json.dumps(result).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Cache-Control", "private, no-store")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+        except ValueError as exc:
+            self.send_error(exc.args[0] if exc.args and exc.args[0] in (403, 409, 429) else 400)
+        except subprocess.CalledProcessError:
+            self.send_error(409)
+        except Exception:
+            self.send_error(503)
+
+
+def check_engine():
+    require(os.geteuid() != 0)
+    info = json.loads(docker("info", "--format", "{{json .}}"))
+    require(any("rootless" in option for option in info.get("SecurityOptions", [])))
+    require(str(info.get("CgroupVersion")) == "2" and info.get("CgroupDriver") not in (None, "none"))
+    require(all(info.get(k) is True for k in ("MemoryLimit", "PidsLimit")))
+    require(info.get("CpuCfsQuota", info.get("CPUCfsQuota")) is True)
+
+
+if __name__ == "__main__":
+    os.umask(0o077)
+    SECRET = os.environ.pop("AGENT_DESKTOP_KEY", "").encode()
+    CAP = int(os.environ.get("DESKTOP_STARTS_PER_DAY", "4"))
+    require(re.fullmatch(b"[a-f0-9]{64}", SECRET) and 1 <= CAP <= 48)
+    check_engine()
+    DB = database(os.environ.get("DESKTOP_STATE", "./desktop.sqlite"))
+    ThreadingHTTPServer(("127.0.0.1", 8714), Handler).serve_forever()

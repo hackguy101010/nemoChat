@@ -9951,3 +9951,76 @@ test('Agent bounded loop checkpoints continue after a timeout without silently c
   assert.equal(s.entries.some(e=>e.body==='Ich bearbeite das.'),false);
   assert.equal(f.queries.length,0);
 });
+
+test('Agent Linux companion is opt-in, signed, scoped to a viewer and unavailable to the planner',async t=>{
+  const f=await agentFixture(t);
+  const api=(s,op,extra={},status=200)=>f.post(s,'desktop',{op,...extra},status);
+  let s=await f.get();
+  assert.equal(s.desktopReady,false);
+  await api(s,'authorize',{scope:'once'},403);
+  const key='a'.repeat(64),origin='https://desktop.example.org';
+  f.env.AGENT_DESKTOP_URL=origin;f.env.AGENT_DESKTOP_KEY=key;
+  const calls=[];
+  t.mock.method(globalThis,'fetch',async(url,init)=>{
+    if(url.endsWith('/chat/completions')){
+      const payload=JSON.parse(init.body);
+      assert.doesNotMatch(payload.messages[0].content,/computer = Cloud-Computer/);
+      return Response.json({choices:[{message:{content:JSON.stringify({actions:[{tool:'computer'}]})}}]});
+    }
+    assert.equal(url,origin+'/v1/desktop');assert.equal(init.redirect,'error');
+    const enc=new TextEncoder();
+    const signingKey=await crypto.subtle.importKey('raw',enc.encode(key),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+    const sig=await crypto.subtle.sign('HMAC',signingKey,enc.encode(init.body));
+    assert.equal(init.headers['x-nemo-signature'],Buffer.from(sig).toString('hex'));
+    const body=JSON.parse(init.body);calls.push(body);
+    return Response.json({active:true,take:false,backup:false,until:Date.now()+1000,frame:'/9j/YQ==',secret:key});
+  });
+  const granted=await api(s,'authorize',{scope:'once'});
+  s=await f.get();assert.equal(s.rev,granted.rev);assert.equal(s.permissions.computer,'ask');
+  const token=granted.token;
+  assert.ok(!JSON.stringify(s).includes(token));
+  await api(s,'start',{token:'bad'},403);
+  await api(s,'program',{token,value:'invalid'},400);
+  await api(s,'file',{token,value:{name:'../index.html',text:'Hi'}},400);
+  await api(s,'click',{token,value:{x:1,y:800,count:1}},400);
+  await api(s,'exec',{token},400);assert.equal(calls.length,0);
+  const result=await api(s,'view',{token});
+  assert.equal(result.frame,'/9j/YQ==');assert.equal(result.secret,undefined);
+  const project=await f.project('Getrennt','');
+  await api(await f.get(project),'view',{token},403);
+  s=await f.post(s,'settings',{permissions:{computer:'always'},watch:0});
+  await api(s,'start',{token},403);
+  await f.post(await f.send(s,'Öffne den Cloud-Computer.',{tool:'auto'}),'advance');
+  assert.equal((await f.get()).job,null);assert.equal(calls.length,1);
+});
+
+test('Agent desktop in Chromium requires explicit start and takeover before a reviewed transfer',async t=>{
+  const f=await agentFixture(t);
+  const {page}=await openChat(t,true);await f.route(page);
+  f.env.AGENT_DESKTOP_URL='https://desktop.example.org';f.env.AGENT_DESKTOP_KEY='f'.repeat(64);
+  let active=false,take=false;
+  const calls=[];
+  t.mock.method(globalThis,'fetch',async(url,init)=>{
+    const call=JSON.parse(init.body);calls.push(call);
+    if(call.op==='start')active=true;
+    if(call.op==='take')take=true;
+    if(call.op==='stop'){active=false;take=false}
+    return Response.json({active,take,until:Date.now()+10000,backup:false,frame:'/9j/YQ=='});
+  });
+  await page.setViewportSize({width:320,height:680});await page.goto(base+'/agent');
+  await page.locator('#intro').waitFor();
+  await page.click('#overview');await page.click('#open-desktop');
+  assert.equal(calls.length,0);
+  await page.click('[data-desk-scope=once]');
+  await page.locator('[data-desk=start]').waitFor();assert.deepEqual(calls.map(c=>c.op),['status']);
+  await page.click('[data-desk=start]');await page.locator('[data-desk=take]').waitFor();
+  assert.ok(await page.locator('#desk-controls').isHidden());
+  await page.click('[data-desk=take]');await page.click('#desk-transfer summary');
+  await page.fill('#desk-file','Nur dieser Text');await page.click('[data-desk=file]');
+  await page.locator('#desk-error').filter({hasText:'angelegt'}).waitFor();
+  assert.deepEqual(calls.find(c=>c.op==='file').args,{name:'Nemo.md',text:'Nur dieser Text'});
+  assert.ok(await page.locator('#desktop').evaluate(e=>e.scrollWidth<=e.clientWidth));
+  await page.click('[data-desk=stop]');assert.equal(active,true);
+  await page.click('#desk-confirm');await page.locator('[data-desk=start]').waitFor();
+  assert.equal(active,false);
+});

@@ -1,5 +1,9 @@
 # Nemo Chat lokal testen
 
+## Cloud-Computer · v31.4
+
+`python3 -m unittest discover -s cloud-computer -v` prüft Signatur und Wiederholungsschutz, Tab-Wechsel, Ablauf, Parameter, Startlimit und Volume-Tausch mit einem simulierten Docker-Prozess. `Agent Linux companion` und `Agent desktop in Chromium` testen Worker und Browser mit einem lokalen Dienstersatz. Vor realer Nutzung den [Praxistest](../cloud-computer/README.md) in einem isolierten Testsystem durchführen.
+
 ## Direkte Antworten und Anzeige · v31.3
 
 Die Tests `Agent direct`, `Agent shows three dots` und `Agent bounded loop` prüfen den direkten Weg, die Rückkehr nach einer verlorenen Antwort, Werkzeugsperren, Zwischenstände, Abbruch, reduzierte Bewegung und Mobilansicht. Die bisherigen Planner-Fehlertests verwenden ausdrücklich Aufträge mit möglichem Quellenbedarf.

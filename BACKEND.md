@@ -1,5 +1,11 @@
 # Backend von Nemo Chat
 
+## Optionaler Cloud-Computer · v31.4
+
+`AGENT_DESKTOP_URL` und das Worker-Secret `AGENT_DESKTOP_KEY` verbinden das Eigentümerkonto mit einem [separat zu installierenden Dienst](cloud-computer/README.md). Ohne Konfiguration bleibt der Zugang geschlossen. Der Worker prüft Herkunft, Bereich, Revision, eigene Freigabe, befristete Ansichtskennung und Parameter. Der Dienst authentifiziert jede signierte Anfrage und verwaltet eine exklusive Steuerung. Eine geänderte Freigabe macht offene Ansichten ungültig. Bereits übermittelte Aktionen können zu Ende laufen.
+
+Es gibt keine allgemeine Prozess- oder Netzwerk-API. Terminal und manuelle Eingaben bleiben im separaten Offline-Container. Der Modellplaner kann dieses Werkzeug nicht aufrufen. Die Anwendung verwaltet keine Hosting-Abrechnung. Die Betreiber begrenzen zusätzliche Containerstarts und müssen Speicher und Kosten auf der Cloud-VM überwachen.
+
 ## Direkte Antworten und Arbeitsanzeige · v31.3
 
 `quickText` erspart eindeutigen kurzen Textfragen die Synchronisation eines Projektchats und die Modellplanung. Der Worker entscheidet unabhängig vom Browser erneut. Keine zusätzlichen Werkzeuge oder Rechte, keine Änderung der automatischen Arbeitsnotiz bei Kurzantworten. Jede Anfrage zählt weiter zum Tageslimit. Für die kurze Antwort stehen regulär zwei Modellversuche mit insgesamt 22 Sekunden je Antwortschritt zur Verfügung. Längenfortsetzungen behalten ihren eigenen Schritt.

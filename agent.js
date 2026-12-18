@@ -1,3 +1,4 @@
+import { desktopReady,desktop } from './agent-desktop.js';
 import { quickText } from './agent-fast.js';
 import { kinds,review,changeCard } from './agent-records.js';
 import { defaults,policy,mode,tariff,usage,blocked,metered,PolicyStop,utcDay } from './agent-control.js';
@@ -49,7 +50,7 @@ async function snapshot(db,row,env){
   const goals=s.goals.map(({fingerprint,...g})=>g);
   const [journal,bill]=await Promise.all([history(db,id),usage(db,id,Date.now())]);
   const retry=id!=='personal'&&!j&&chatRetry(journal.entries);
-  return json({id,rev,catalog,goals,specialists:Object.keys(specialists),control:{...defaults(),...s.control},usage:bill,price:tariff(env),
+  return json({id,rev,catalog,desktopReady:desktopReady(env),goals,specialists:Object.keys(specialists),control:{...defaults(),...s.control},usage:bill,price:tariff(env),
     connections:connectionInfo(env,row),permissions:s.permissions,folderUntil:s.folderUntil||0,watch:s.watch,
     retryChat:retry?{seq:retry.seq,title:retry.title}:null,
     nextCheck:s.nextCheck,lastCheck:s.lastCheck,suggestion:s.suggestion,job,
@@ -114,6 +115,7 @@ export async function handleAgent(req,env){
   if(s.control?.private&&['send','retryChat','check','approve','claim','input','connect','goalCreate','folder'].includes(action))
     return error('Die Modellsperre ist aktiv. Öffne Übersicht → Steuerung.',403);
   switch(action){
+    case 'desktop':return desktop(env,row,input,now);
     case 'calendarReview': {
       if(s.permissions.calendar==='block'||!Array.isArray(input.guests)||input.guests.length>100||
         input.guests.some(v=>!str(v,128)))return error('Kalenderfreigabe prüfen.',403);
@@ -213,6 +215,7 @@ export async function handleAgent(req,env){
       if(input.watch&&id!=='personal'&&(p.project??s.permissions.project)==='block')return error('Projektzugriff ist gesperrt.');
       if(s.job)entry=['notice','Auftrag wegen geänderter Freigaben beendet.'];
       pauseGoal(s);s.job=null;delete s.checkedChat;
+      delete s.views;
       s.permissions=Object.fromEntries(keys.map(k=>[k,p[k]??s.permissions[k]]));
       s.folderUntil=0;
       for(const g of s.goals)if(g.status==='active'&&g.sources.some(({key})=>s.permissions[key]==='block')){
@@ -345,6 +348,7 @@ export async function handleAgent(req,env){
       entry=['notice','Auftrag gestoppt.'];
       break;
     case 'end':
+      delete s.views;
       delete s.checkedChat;
       cancel(s);
       s.watch=0;s.nextCheck=null;s.folderUntil=0;

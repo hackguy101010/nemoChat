@@ -6,3 +6,4 @@ __pycache__/
 office/public/pdfjs/
 office/public/place-map/
 office/public/nemo-ssh-status.py
+cloud-computer/*.sqlite*

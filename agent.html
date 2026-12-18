@@ -252,6 +252,16 @@ dialog .actions{justify-content:flex-end}
 .goalbox progress{width:100%;accent-color:var(--accent)}
 #source-list .parts,#source-list .parts label{min-width:0}
 #source-list .parts select{max-width:100%}
+#desktop{width:min(1040px,96vw);grid-template-columns:minmax(0,1fr)}
+#desktop .stack{grid-template-columns:minmax(0,1fr)}
+#desktop small{color:var(--muted)}
+#desk-view{overflow:auto;background:#111;border-radius:10px;max-height:58dvh}
+#desk-screen{display:block;width:100%;min-width:650px;cursor:default}
+#desk-view[data-control=yes] img{cursor:crosshair}
+#desktop input,#desktop textarea{font-size:16px}
+#desk-text{min-width:130px}
+#desktop summary{cursor:pointer;color:var(--accent)}
+@media(max-width:500px){#desktop{padding:10px}#desktop button{font-size:13px}}
 </style>
 </head>
 <body>
@@ -314,10 +324,49 @@ dialog .actions{justify-content:flex-end}
   <div id="scope-name" class="accent"></div>
   <div id="metrics"></div>
   <div id="summary-state"></div><small id="summary-next"></small>
-  <div class="row"><button id="open-control" class="primary">Steuerung</button><button data-jump="goals">Ziele</button><button data-jump="settings">Freigaben</button><button data-jump="memory">Gedächtnis</button></div>
+  <div class="row"><button id="open-control" class="primary">Steuerung</button><button id="open-desktop">Cloud-Computer</button><button data-jump="goals">Ziele</button><button data-jump="settings">Freigaben</button><button data-jump="memory">Gedächtnis</button></div>
   <button id="review-request" hidden>Aktuelle Anfrage ansehen</button>
   <div id="summary-goals" class="stack"></div>
   <strong>Letzte Aktivität</strong><div id="recent-events" class="stack"></div>
+</dialog>
+<dialog id="desktop" aria-labelledby="desktop-title">
+  <div class="between"><h2 id="desktop-title">Cloud-Computer</h2><button data-close>Schließen</button></div>
+  <div id="desktop-note" role="status"></div>
+  <div id="desktop-access" hidden class="stack">
+    <small>Der separate Linux-Dienst erhält Bildschirmbefehle und die von dir übertragenen Texte. Dein eigener Rechner und Anmeldedaten bleiben getrennt. Es werden keine Bildschirmbilder an das Sprachmodell geschickt.</small>
+    <div class="row"><button data-desk-scope="once">Einmal freigeben</button><button data-desk-scope="agent">Für Agenten freigeben</button><button data-desk-scope="always">Für immer freigeben</button></div>
+  </div>
+  <button id="desk-connect" hidden>Arbeitsplatz öffnen</button>
+  <div id="desktop-stage" hidden class="stack">
+    <div class="row">
+      <button data-desk="start" class="primary">15 Minuten starten</button>
+      <button data-desk="take" class="primary">Kontrolle übernehmen</button>
+      <button data-desk="release">Nur zuschauen</button>
+      <button data-desk="stop" class="danger">Computer stoppen</button>
+      <button data-desk="status">Aktualisieren</button>
+    </div>
+    <small>Speichere Dateien unter /work. Der übrige Desktop ist temporär. Beim Schließen läuft die Sitzung bis zum Zeitlimit weiter. Der Browser hat nur auf den lokalen Entwicklungsserver Zugriff.</small>
+    <div id="desk-view" hidden><img id="desk-screen" alt="Aktuelle Bildschirmansicht des Linux-Arbeitsplatzes" draggable="false"></div>
+    <div id="desk-controls" hidden class="stack">
+      <div class="row"><select id="desk-program" aria-label="Programm"><option value="files">Dateien</option><option value="editor">Editor</option><option value="writer">Writer</option><option value="calc">Calc</option><option value="terminal">Terminal · Python / Node.js</option><option value="browser">Browser</option><option value="preview">Vorschau · Port 8000</option></select><button id="desk-launch">Öffnen</button>
+      <label><input id="desk-double" type="checkbox"> Doppelklick</label></div>
+      <div class="row"><input id="desk-text" class="grow" aria-label="Eingabe" maxlength="250" placeholder="Text für den aktiven Desktop"><button id="desk-type">Eingeben</button>
+      <select aria-label="Taste" id="desk-key"></select><button id="desk-press">Taste senden</button></div>
+      <details id="desk-transfer"><summary>Text nach /work übertragen</summary>
+        <div class="stack"><small>Nur die unten sichtbare Datei wird angelegt. Bestehende Dateien bleiben erhalten. Prüfe den Inhalt vor der Übertragung.</small>
+        <button id="desk-fill">Letzte Agentenantwort einfügen</button>
+        <label>Dateiname <input id="desk-name" value="Nemo.md" maxlength="65"></label>
+        <label>Inhalt<textarea id="desk-file" maxlength="20000" rows="5"></textarea></label>
+        <button data-desk="file">Datei anlegen</button></div>
+      </details>
+    </div>
+    <div id="desk-copies" hidden class="stack">
+      <small>Eine neue Sicherung ersetzt die ältere und zählt zum Startlimit. Wiederherstellen tauscht Projekt und Sicherung. Ein zweiter Tausch macht es rückgängig.</small>
+      <div class="row"><button data-desk="backup">Projekt sichern</button><button data-desk="restore">Wiederherstellen</button></div>
+    </div>
+    <div id="desk-review" hidden class="row"><button id="desk-confirm" class="primary">Bestätigen</button><button id="desk-cancel">Abbrechen</button></div>
+  </div>
+  <div id="desk-error" class="error" role="alert"></div>
 </dialog>
 <dialog id="control" aria-labelledby="control-title">
   <div class="between"><h2 id="control-title">Steuerung</h2><button data-close>Schließen</button></div>
