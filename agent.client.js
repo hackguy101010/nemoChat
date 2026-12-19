@@ -5,6 +5,11 @@
   const post=type=>{if(parent!==window)parent.postMessage('agent-'+type,location.origin)};
   const visible=()=>!document.hidden&&!window.frameElement?.hidden;
   const labels={},details={};
+  // Keep the stored grant visible in settings, but use the effective right for every action.
+  function effectiveRight(key){
+    const services=state?.control?.services;
+    return !state||services&&!services.includes(key)?'block':state.permissions[key];
+  }
   let activeInput,startedRev,retryStep,readFailures=0,nextRead=0;
   let pinnedChat,syncingChatRev;
   const names={user:'Du',answer:'Nemo',step:'Zwischenergebnis',notice:'Status',suggestion:'Vorschlag'};
@@ -158,7 +163,7 @@
     const textRetry=$('retry-text');
     if(textRetry)textRetry.disabled=locked||busy||!!state?.job;
     const retry=$('retry-chat');
-    if(retry)retry.disabled=locked||busy||!!state?.job||state?.permissions.projectChats==='block';
+    if(retry)retry.disabled=locked||busy||!!state?.job||effectiveRight('projectChats')==='block';
     document.querySelectorAll('[data-scope]').forEach(b=>b.disabled=busy);
   }
   function showRetry(){
@@ -181,7 +186,7 @@
     }
     panel.firstChild.textContent=text?
       (text.limit>1?'Schritt '+text.step+' von '+text.limit+' fortsetzen.':'Antwort erneut anfordern.')+' Ohne Werkzeugaufrufe.':
-      state.permissions.projectChats==='block'?
+      effectiveRight('projectChats')==='block'?
       '„Projektchats lesen“ ist unter Freigaben gesperrt.':
       'Der neue Versuch verwendet den aktuellen Stand von „'+retry.title+'“.';
   }
@@ -194,9 +199,10 @@
     const el=$('chat-source');
     el.hidden=space==='personal'||!state;
     if(el.hidden)return;
+    const permission=effectiveRight('projectChats');
+    if(permission==='block'){el.textContent=el.title='Projektchat gesperrt';return}
     const chat=parent!==window&&parent.nemoAgentChatInfo?.(window,space);
-    const permission=state.permissions.projectChats;
-    const scope=permission==='block'?'gesperrt':permission==='ask'?'auf Nachfrage':'freigegeben';
+    const scope=permission==='ask'?'auf Nachfrage':'freigegeben';
     el.textContent=el.title='Projektchat '+scope+' · '+(chat?.title||'Zuletzt synchronisierter Chat');
   }
   function bindAction(name,action){
@@ -516,7 +522,7 @@
     if(sending){activity(null,true);showLatest($('working'))}
     try{
       const automatic=action==='send'&&extra.tool==='auto'&&!quickText(extra.text);
-      if((automatic||action==='retryChat')&&space!=='personal'&&state.permissions.projectChats!=='block'&&parent!==window){
+      if((automatic||action==='retryChat')&&space!=='personal'&&effectiveRight('projectChats')!=='block'&&parent!==window){
         const chat=parent.nemoAgentChatInfo?.(window,space);
         if(chat&&(automatic||chat.title===state.retryChat.title))extra.chatRef={id:chat.id,ts:chat.ts};
       }

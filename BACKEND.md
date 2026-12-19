@@ -1,5 +1,9 @@
 # Backend von Nemo Chat
 
+## Direkte Antworten und wirksame Sperren · v32.3
+
+Vor der Kalenderabfrage wird nach Rückkehr aus der Google-Kontoauswahl die Agentenrevision erneut geprüft. Die Prüfung der Gäste vor der Terminänderung bleibt bestehen. Gespeicherte Rechte werden beim Eingrenzen der Dienste nicht entfernt. Bei vollständig leerer Werkzeugauswahl ist kein Modellaufruf zur Werkzeugwahl nötig. Kurze Übersetzungen und Entfernungsfragen sind eng auf eigenständige Aufträge begrenzt.
+
 ## Isolierte Linux-Tests · v32.2
 
 Die manuell bestätigte Desktop-Operation `check` verbraucht eine Agentenrevision und einen Start aus dem Tageslimit des Brokers. Sie gibt keinen Ansichts- oder Steuerungstoken aus. Worker und Broker prüfen Dateityp, Pfade, Modus und Größe. Der Broker startet einen kurzlebigen Container mit festen Argumenten, ohne Netzwerk und ohne das Projektvolume. Die begrenzte Textausgabe geht nur an den berechtigten Bereich. Dienstdateien und Docker-Image gemeinsam aktualisieren. Siehe [Einrichtung](cloud-computer/README.md).

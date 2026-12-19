@@ -11290,3 +11290,70 @@ test('Coding Linux mobile confirms the exact test selection, renders logs as tex
   assert.equal(runs.length,1);assert.equal(runs[0].args.mode,'python');assert.deepEqual(f.calls,[]);
   await page.fill('#code','print(1)');assert.match(await page.textContent('#out-title'),/inzwischen geändert/);
 });
+
+test('Agent direct distances ask for map access before any lookup and leave mixed requests to the planner',async t=>{
+  const f=await agentFixture(t,()=>({text:'Entfernung',done:true})),travel=attachTripServices(t);
+  let s=await f.get();
+  s=await f.post(s,'control',{control:{...s.control,calls:1,services:['map']}});
+  for(const q of ['Wie weit ist es von Dresden nach Leipzig?', 'Entfernung von Dresden nach Leipzig',
+      'Hallo Nemo, zeige mir die Entfernung von Dresden nach Leipzig auf der Karte.']){
+    s=await f.post(await f.send(s,q,{tool:'auto'}),'advance',{inline:true});
+    assert.equal(s.job.pending,'map',q);assert.equal(f.calls.length,0);assert.equal(travel.calls.length,0);
+    if(q.startsWith('Hallo'))break;
+    s=await f.post(s,'deny');
+  }
+  s=await f.post(s,'approve',{tool:'map',scope:'once'});
+  s=await f.post(s,'advance',{inline:true});s=await f.post(s,'advance',{inline:true});
+  assert.equal(s.entries.at(-1).body,'Entfernung');assert.equal(f.calls.length,1);assert.equal(s.permissions.map,'ask');
+  const id=await f.project('Reise','');
+  await f.post(await f.send(await f.get(id),'Wie weit ist es von Dresden nach Leipzig und wie wird das Wetter?',{tool:'auto'}),'advance');
+  assert.equal(f.calls.at(-1).planning,true);
+});
+
+test('Agent direct quoted translations and a closed service list avoid extra planning requests',async t=>{
+  const f=await agentFixture(t,()=>({text:'Hello',done:true}));
+  let s=await f.get();
+  const job=await f.send(s,'Bitte übersetze „Guten Tag“ ins Englische.',{tool:'auto'});
+  assert.equal(job.job.quick,true);s=await f.post(job,'advance',{inline:true});
+  assert.equal(f.calls.length,1);assert.equal(f.calls[0].planning,undefined);
+  const mixed=await f.send(s,'Übersetze „Hallo“ ins Englische und suche nach Beispielen',{tool:'auto'});
+  assert.equal(mixed.job.planning,true);s=await f.post(mixed,'stop');
+  s=await f.post(s,'control',{control:{...s.control,services:[]}});
+  s=await f.post(await f.send(s,'Gib mir drei Ideen für eine Geschichte.',{tool:'auto'}),'advance',{inline:true});
+  assert.equal(f.calls.length,1);assert.deepEqual(s.job.tools,[]);
+  await f.post(s,'advance');assert.equal(f.calls.length,2);
+});
+
+test('Agent service ceiling hides project metadata, filtered sources and calendar sign-in',async t=>{
+  const f=await agentFixture(t),id=await f.project('Projekt','');
+  let s=await f.post(await f.get(id),'settings',{permissions:{calendar:'always',projectChats:'always',computer:'always'},watch:0});
+  s=await f.post(s,'control',{control:{...s.control,services:['weather']}});
+  const {page}=await openChat(t,true);await f.route(page);
+  let config=0;await page.route(base+'/api/calendar-config',r=>{config++;return r.fulfill({json:{}})});
+  await page.evaluate(id=>{location.hash='agent/'+id},id);
+  const a=page.frameLocator('#agent-frame'),el=id=>a.locator('#'+id);
+  await el('chat-source').filter({hasText:'Projektchat gesperrt'}).waitFor();
+  await el('goals').click();await el('move-open').click();
+  await el('move-note').filter({hasText:'gesperrt'}).waitFor();assert.equal(config,0);
+  await page.keyboard.press('Escape');
+  await el('new-goal').click();await el('add-source').click();
+  assert.deepEqual(await a.locator('#source-list .row select option').evaluateAll(nodes=>nodes.map(n=>n.value)),['weather']);
+  assert.equal((await f.get(id)).permissions.projectChats,'always');
+});
+
+test('Agent calendar review checks the active revision again when the Google chooser returns',async t=>{
+  const f=await agentFixture(t),{page}=await openChat(t);
+  await f.route(page);
+  await page.route(base+'/api/calendar-config',r=>r.fulfill({json:{clientId:'test.apps.googleusercontent.com'}}));
+  await page.route('https://accounts.google.com/gsi/client',r=>r.fulfill({contentType:'text/javascript',
+    body:'window.google={accounts:{oauth2:{hasGrantedAllScopes:()=>true,initTokenClient:o=>({requestAccessToken:()=>window.done=o.callback})}}}'}));
+  let reads=0;
+  await page.route('https://www.googleapis.com/calendar/**',r=>{reads++;return r.fulfill({json:{items:[]}})});
+  await page.click('#agent-open');
+  const frame=page.frameLocator('#agent-frame'),el=id=>frame.locator('#'+id);
+  await el('goals').click();await el('move-open').click();await el('move-load').click();
+  await page.waitForFunction(()=>typeof window.done==='function');
+  const s=await f.get();await f.post(s,'control',{control:{...s.control,services:['weather']}});
+  await page.evaluate(()=>window.done({access_token:'local'}));
+  await el('move-note').filter({hasText:/aktualisiert|gesperrt|geändert/}).waitFor();assert.equal(reads,0);
+});

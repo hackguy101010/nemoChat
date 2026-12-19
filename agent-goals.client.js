@@ -14,7 +14,7 @@
   }
   const needsAttention=g=>['question','error','permission'].includes(g.status);
   function goalStatus(){
-    if(moveSession&&state.permissions.calendar==='block'){
+    if(moveSession&&effectiveRight('calendar')==='block'){
       endMove();$('move-note').textContent='Der Kalender ist unter Freigaben gesperrt.';
     }
     const goals=state.goals||[],count=goals.filter(g=>g.status==='active').length;
@@ -115,7 +115,7 @@
     const used=[...list.querySelectorAll('.row select')].map(e=>e.value);
     const keys=['search','price','browser','weather','traffic','wiki','project','projectChats','team','repoWatch',...state.connections.ready];
     for(const key of keys){
-      if(!labels[key]||state.permissions[key]==='block'||['project','projectChats'].includes(key)&&space==='personal')continue;
+      if(!labels[key]||effectiveRight(key)==='block'||['project','projectChats'].includes(key)&&space==='personal')continue;
       sel.add(new Option(labels[key],key));
     }
     const first=Array.from(sel.options).find(o=>!used.includes(o.value));
@@ -142,7 +142,7 @@
       target.hidden=!needTarget[k];target.placeholder=needTarget[k]||'';target.value=targets.get(k)||'';
       target.setAttribute('aria-label',needTarget[k]||'Ziel');
       target.maxLength=k==='browser'?2400:['weather','traffic'].includes(k)?100:400;
-      hint.textContent=(k==='projectChats'?'Bei jedem Lauf den zuletzt synchronisierten Chat dieses Projekts als Auszug lesen.':details[k])+' · '+({ask:'Nachfragen',agent:'Für Agenten',always:'Immer'})[state.permissions[k]];
+      hint.textContent=(k==='projectChats'?'Bei jedem Lauf den zuletzt synchronisierten Chat dieses Projekts als Auszug lesen.':details[k])+' · '+({ask:'Nachfragen',agent:'Für Agenten',always:'Immer'})[effectiveRight(k)];
     };
     sel.onchange();
     line.append(sel,button('Entfernen',()=>{group.remove();$('add-source').disabled=false;$('source-help').hidden=!!list.childElementCount}));
@@ -335,7 +335,7 @@
             }
           }finally{restore()}
         });
-        b.disabled=!!state.job||state.permissions[k]==='block';box.append(b);
+        b.disabled=!!state.job||effectiveRight(k)==='block';box.append(b);
       }else box.append(node('small',ready?'In Cloudflare eingerichtet.':parent===window?'Öffne den Agenten in der Seitenleiste.':'Noch nicht in Cloudflare eingerichtet.'));
       list.append(box);
     }
@@ -497,7 +497,7 @@
     moveSession?.controller.abort();clearMoveData();moveSession=null;$('move-load').disabled=true;
   }
   function moveAllowed(session){
-    return session&&session===moveSession&&$('move').open&&session.space===space&&state&&state.permissions.calendar!=='block';
+    return session&&session===moveSession&&$('move').open&&session.space===space&&state&&effectiveRight('calendar')!=='block';
   }
   $('move').onclose=()=>{if(!$('move').open)endMove()};
   $('move-open').onclick=async()=>{
@@ -507,7 +507,7 @@
     $('move-note').textContent='Kalender wird vorbereitet …';
     try{
       if(parent===window||!parent.nemoMoveOptions)throw Error('Bitte öffne den Agenten über die Seitenleiste.');
-      if(state.permissions.calendar==='block')throw Error('Der Kalender ist unter Freigaben gesperrt.');
+      if(effectiveRight('calendar')==='block')throw Error('Der Kalender ist unter Freigaben gesperrt.');
       const config=await (await window.nemoFetch('/api/calendar-config')).json();
       if(!config.clientId)throw Error('Google Kalender ist noch nicht eingerichtet.');
       if(!moveAllowed(session))return;
@@ -523,7 +523,7 @@
     clearMoveData();$('move-load').disabled=true;
     $('move-note').textContent='Bitte wähle dein Konto.';
     try{
-      const data=await parent.nemoMoveOptions(window,session.clientId,session.controller.signal);
+      const data=await parent.nemoMoveOptions(window,session.clientId,session.controller.signal,{id:session.space,rev:state.rev});
       if(!moveAllowed(session))return;
       if(data.options.length)session.data=data;
       $('move-item').replaceChildren(...data.options.map((e,i)=>new Option(stamp(e.start)+' · '+e.title,i)));

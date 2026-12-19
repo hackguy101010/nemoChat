@@ -4,6 +4,10 @@ Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) e
 
 **Für die nächste Projektübergabe** stehen die [noch offenen Praxistests für den KI-Agenten](OFFENE_ARBEITEN.md#übergabe-für-ki-agenten) am Anfang der Prüfliste.
 
+## Direkte Antworten und wirksame Sperren · v32.3
+
+Für kurze Übersetzungen eines zitierten Satzes sowie eindeutige Entfernungsfragen zwischen zwei Orten entfällt der zusätzliche Planungsschritt beim Modell. Die Karte behält ihre eigene Freigabe. Unter **KI-Agent → Übersicht → Steuerung** gesperrte Dienste werden auch in Zielauswahl, Verbindungen und Desktop berücksichtigt. Bei einem gesperrten Projektchat wird dessen Titel ausgeblendet.
+
 ## Isolierte Linux-Tests · v32.2
 
 Unter **Coding → Dateien → Linux-Tests** kannst du mit einem eingerichteten [Linux-Dienst](cloud-computer/README.md) bis zu acht ausgewählte Dateien auf Syntax prüfen oder eigene Node.js- und Python-Tests starten. Die Auswahl ist unabhängig von NVIDIA und GitHub. Prüfe den Inhalt vor jedem Start. Das Ergebnis erscheint unter dem Editor und kennzeichnet später geänderte Dateien. Ohne Linux-Dienst bleibt die lokale Bearbeitung verfügbar.

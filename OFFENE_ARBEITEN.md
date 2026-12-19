@@ -1,6 +1,6 @@
 # Offene Praxistests
 
-Stand v32.2 · 19. Dezember 2026
+Stand v32.3 · 19. Dezember 2026
 
 ## v31.0 · Agentensteuerung
 
@@ -91,6 +91,10 @@ Ein verschobener Branch erfordert erneutes Öffnen und Abgleichen. Lokale Entwü
 ## Isolierte Linux-Tests · v32.2
 
 Cloudflare baut den Worker. Für den Desktop und die isolierten Tests fehlen eine bereitgestellte eigene VM, der neue Image-Build sowie der Test von Rootless Docker, Benutzer-Dienst und HTTPS-Eingang. Der lokale Test prüft Auswahl, Begrenzungen, simulierte Containeraufrufe und feste Beispieldateien. Er ersetzt den VM-Test nicht.
+
+## Direkte Antworten und wirksame Sperren · v32.3
+
+Der Widerruf während einer offenen Google-Kontoauswahl ist mit lokaler Antwort getestet. Ein realer Termin wurde nicht verschoben. Die Einsparung betrifft die Zahl der Modellanfragen. Die Antwortzeit des externen Modells bleibt variabel.
 
 ## Übergabe für KI-Agenten
 

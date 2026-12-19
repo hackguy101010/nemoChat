@@ -18,6 +18,8 @@ Stand 19. Dezember 2026. Grundlage sind die bestehenden getrennten Agentenbereic
 - [ ] **Verbindliche Grenzen.** Regeln je Bereich festlegen und technische Sperren, Tagesbudgets, erlaubte Dienste und Empfänger auch bei Hintergrundarbeit und Teilaufträgen serverseitig durchsetzen. Vertrauliche Aufträge bei fehlendem lokalen Modell anhalten. Externe, schreibende oder kritische Aktionen verlangen eine eigene Bestätigung.
 - [ ] **Übergabe an den Coding-Tab.** Freigegebene Fehlerprotokolle und GitHub-Änderungen überwachen, einen abgegrenzten Auftrag mit Projektstand übergeben, Tests und Screenshots prüfen lassen und vor der Veröffentlichung die Zustimmung einholen. Danach Build prüfen und Projektgedächtnis aktualisieren.
 
+**v32.3** vereinheitlicht gesperrte Dienste in den Dialogen und prüft vor der Kalenderabfrage erneut die Berechtigung. Direkte Übersetzungen und Entfernungsfragen sparen einen Planungsschritt beim Modell.
+
 **v32.2** ergänzt getrennte, bestätigte Syntax-, Node.js- und Python-Prüfungen im Coding-Tab und eine Dienstvorlage für die eigene Linux-VM. Der produktive VM-Test ist offen.
 
 **v32.1** ergänzt Branch-Auswahl, Dateibaum, Einzelübernahme und gemeinsame GitHub-Veröffentlichung mit geprüfter Vorschau. Pull Requests, Issues und Konfliktauflösung im Editor sind noch offen.

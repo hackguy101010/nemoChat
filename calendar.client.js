@@ -213,7 +213,7 @@
 
 // Dedicated, foreground-only Google permission. Never put this token, the
 // event identifiers or the list of guests in the agent journal or Worker.
-window.nemoMoveOptions=async(source,clientId,signal)=>{
+window.nemoMoveOptions=async(source,clientId,signal,area)=>{
   const present=()=>!signal.aborted&&agentFrame&&!agentFrame.hidden&&source===agentFrame.contentWindow;
   if(!present()||!navigator.userActivation.isActive)throw Error('Bitte klicke erneut auf „Termine laden“.');
   const scope='https://www.googleapis.com/auth/calendar.events.owned',auth=google.accounts.oauth2;
@@ -224,6 +224,16 @@ window.nemoMoveOptions=async(source,clientId,signal)=>{
     }).requestAccessToken({prompt:'select_account'});
   });
   signal.throwIfAborted();
+  // An OAuth chooser can stay open while a different tab revokes access.
+  // Check again before reading the calendar, and again before each write.
+  async function review(scope,guests){
+    if(!present()||!area?.id||scope?.id!==area.id)throw Error('Kalenderfreigabe abgelaufen.');
+    const receipt=await nemoFetch('/api/agent',{method:'POST',headers:{'content-type':'application/json','x-nemo-agent':'1'},
+      body:JSON.stringify({action:'calendarReview',id:scope.id,rev:scope.rev,guests}),signal:AbortSignal.any([signal,AbortSignal.timeout(12000)])});
+    const resultCheck=await receipt.json();
+    if(!receipt.ok||resultCheck.ok!==true||!present())throw Error(resultCheck.error||'Freigaben haben sich geändert. Bitte erneut prüfen.');
+  }
+  await review(area,[]);
   const url='https://www.googleapis.com/calendar/v3/calendars/primary/events';
   const headers={authorization:'Bearer '+token};
   const query=new URLSearchParams({timeMin:new Date().toISOString(),timeMax:new Date(Date.now()+31*86400000).toISOString(),
@@ -256,10 +266,7 @@ window.nemoMoveOptions=async(source,clientId,signal)=>{
         const data=new TextEncoder().encode(JSON.stringify((p.email||'').trim().toLowerCase()));
         return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data))).join('.');
       }));
-      const receipt=await nemoFetch('/api/agent',{method:'POST',headers:{'content-type':'application/json','x-nemo-agent':'1'},
-        body:JSON.stringify({action:'calendarReview',id:scope.id,rev:scope.rev,guests}),signal:AbortSignal.any([signal,AbortSignal.timeout(12000)])});
-      const resultCheck=await receipt.json();
-      if(!receipt.ok||resultCheck.ok!==true||!present())throw Error(resultCheck.error||'Freigaben haben sich geändert. Bitte erneut prüfen.');
+      await review(scope,guests);
       const result=await fetch(url+'/'+encodeURIComponent(event.id)+'?sendUpdates=all',{method:'PATCH',redirect:'error',
         headers:{...headers,'If-Match':event.etag,'content-type':'application/json'},
         body:JSON.stringify({start:{dateTime:new Date(start).toISOString()},end:{dateTime:new Date(end).toISOString()}}),

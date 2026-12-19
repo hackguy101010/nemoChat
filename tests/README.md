@@ -1,5 +1,9 @@
 # Nemo Chat lokal testen
 
+## Direkte Antworten und wirksame Sperren · v32.3
+
+`Agent direct distances`, `Agent direct quoted`, `Agent service ceiling` und `Agent calendar review` prüfen Modellaufrufe und Einzelfreigabe, kombinierte Fragen, eine leere Diensteliste, gesperrte Projekttitel und einen parallelen Widerruf während der Google-Kontoauswahl.
+
 ## Isolierte Linux-Tests · v32.2
 
 `Coding Linux` prüft einmalige Testfreigaben, Größen- und Pfadgrenzen, ungültige Modi, gesperrte Dienste, verworfene Vorschauen und als Text angezeigte Protokolle. `python3 -m unittest discover -s cloud-computer` testet die Broker-Schnittstelle und feste Programme ohne Docker. `cloud-computer/smoke.py` ist nur für die dedizierte Test-VM bestimmt.

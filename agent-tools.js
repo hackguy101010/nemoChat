@@ -97,6 +97,15 @@ function weatherPlan(goal){
   const day=(m[1]||m[3]||'heute').toLowerCase();
   return {actions:[{tool:'weather',place:m[2],day:['heute','morgen','übermorgen'].indexOf(day)}],limit:1};
 }
+function distancePlan(goal){
+  if(goal.length>145||/[\r\n]/.test(goal))return;
+  const question=goal.replace(/^(?:hallo|hey|hi|moin|servus|guten (?:tag|morgen|abend))(?: nemo)?[,! ]+/iu,'');
+  const match=question.match(/^(?:bitte )?(?:wie weit (?:ist es )?|(?:zeige? (?:mir )?|berechne )?(?:die )?(?:entfernung|luftlinie) )von (.+?) nach (.+?)(?: auf (?:der|einer) karte)?[?!.]?$/iu);
+  // Only a named pair. Ambiguous dates, extra clauses or means of transport require planning.
+  const town=/^\p{Lu}[\p{L}-]{1,39}(?: (?:am|an der|im) \p{Lu}[\p{L}-]{1,29})?$/u;
+  if(!match||!town.test(match[1])||!town.test(match[2])||match[1]===match[2])return;
+  return {actions:[{tool:'map',place:match[1],to:match[2]}],limit:1};
+}
 function tripPlan(goal){
   if(goal.length>400||/\b(?:nicht|ohne|kein\w*|nur|statt|beispiel|niemals|weder|ignorier\w*)\b|[<>@/:"`]/iu.test(goal))return;
   if(!/^(?:bitte\s+)?(?:plane?|organisiere?|erstelle?|zeige?|berechne?)\s/iu.test(goal))return;
@@ -211,7 +220,11 @@ export async function planTools(env,row,active){
 Wähle nur notwendige Werkzeuge, höchstens fünf, jedes einmal. Niemals für verneinte oder nur erklärte Aktionen. Alle Parameter gehen an die jeweiligen Dienste. Keine Geheimnisse, privaten Inhalte oder Kontodaten in öffentlichen Suchanfragen. Keine URLs erfinden. Verwende nur Schlüssel aus der folgenden Liste:
 `+possible.map(k=>k+' = '+catalog[k][0]).join('\n')+`
 search, wiki, price, learn, cloudflare, deepwiki brauchen query. map, traffic und weather brauchen place und optional to, day (0 bis 6 ab heute), hour (0 bis 23). Beispiel für zwei Orte: {"tool":"map","place":"Bonn","to":"Köln"}. Jeder Eintrag ist ein flaches Objekt. mapView nur für die bestehende letzte Karte mit action aus ${views.join(', ')}. image braucht prompt. team braucht parts als Liste von bis zu drei kurzen Teilaufträgen. python braucht ausführbaren Python-Code in code ohne Netzwerk, Datei- oder Systemzugriff. ssh braucht action aus `+readonly.join(', ')+`. gmail optional query wörtlich aus dem Auftrag. calendar optional from und to als Datum YYYY-MM-DD. browser liest direkte Artikel-Links. cloud für interaktive Navigation. memory für gespeicherte Erinnerungen aus normalen Chats, files für frühere Dateianhänge aus Chats. memory, files, github, folder, drive, project, cloud und browser brauchen keine Parameter. Projektkontext nur bei Projektbezug. projectChats ohne Parameter liest frühere Nachrichten und daraus erzeugte Codedateien im Projektchat, auch für Rückfragen und Dateinamen wie Code-1.html. project allein enthält keine Codedateien aus Chatantworten. Nutze dafür weder memory noch files noch folder, sofern keine eigenen Notizen oder Dateien verlangt sind. Persönliche Dienste nur auf ausdrücklichen Wunsch. Kein Werkzeug darf selbst weitere Werkzeuge anfordern.`;
-  let result=weatherPlan(j.goal)||tripPlan(j.goal),outage;
+  let result=weatherPlan(j.goal)||distancePlan(j.goal)||tripPlan(j.goal),outage;
+  if(!possible.length&&!result){
+    j.actions=[];j.tools=[];j.planning=false;j.noServices=true;
+    return;
+  }
   if(!result){
     const planner={...j,profile:'brief'};
     try{

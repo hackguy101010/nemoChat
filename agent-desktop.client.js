@@ -17,7 +17,7 @@
     if(!state)return;
     $('summary').close();revokeView();
     desk={space,rev:state.rev};
-    const perm=state.permissions.computer;
+    const perm=effectiveRight('computer');
     const issue=!state.desktopReady?'Der Linux-Dienst ist noch nicht eingerichtet. Der separate Cloud-Browser bleibt unter Freigaben verfügbar.':
       perm==='block'?'Dieser Bereich sperrt den Cloud-Computer. Prüfe die Freigaben.':state.job?'Warte auf den Abschluss des Auftrags oder stoppe ihn.':'';
     $('desktop-access').hidden=!!issue||perm!=='ask';

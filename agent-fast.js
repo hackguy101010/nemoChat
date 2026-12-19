@@ -9,6 +9,9 @@ export function quickText(input){
   // original message intact for the model, journal and permission checks.
   const t=normalized.replace(/^(?:hallo|hey|hi|moin|servus|huhu|guten (?:tag|morgen|abend))(?: nemo)?(?:[!, ]+|$)/u,'');
   if(!t||/^(?:hallo|hi|hello|gute nacht|tschüss|danke(?: schön| sehr| dir)?|vielen dank|bitte schön|dankeschön|thanks|wie (?:geht es dir|geht['’]?s(?: dir)?|heißt du)|wer bist du|wie ist dein name|kannst du mir(?: kurz)? helfen|was kannst du(?: für mich tun)?|bist du (?:da|noch da)|how are you|who are you|👋|👍)$/u.test(t))return 'small';
+  // A quoted phrase and a named language are complete instructions on their
+  // own. Extra requests before or after the phrase still need normal planning.
+  if(/^(?:bitte )?übersetze? (?:mir )?(?:"[^"]{1,110}"|„[^„“]{1,110}“|«[^«»]{1,110}») (?:ins|auf) (?:deutsch|englisch|französisch|spanisch|italienisch|portugiesisch|niederländisch|polnisch|türkisch)(?:e)?$/u.test(t))return 'brief';
   const arithmetic=t.replace(/\b(?:mal|plus|minus|geteilt durch)\b/g,'+');
   if(/^(?:(?:wie ?viel (?:ist|sind|ergibt)|was (?:ist|ergibt)|berechne|rechne|what is) )?[-+*/×÷:()0-9.,% ^]+$/u.test(arithmetic)&&/\d/.test(arithmetic)&&/[+*/×÷:^%-]/.test(arithmetic))return 'small';
   if(/(?:https?|www\.|@|[/\\]|[?!;:]|\.[a-z\d])/u.test(t))return false;
