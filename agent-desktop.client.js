@@ -13,30 +13,51 @@
     $('desk-name').value='Nemo.md';$('desk-double').checked=false;
   }
   $('desktop').onclose=()=>{if(!$('desktop').open)revokeView()};
-  $('open-desktop').onclick=()=>{
+  function openDesktop(preferSsh=false){
     if(!state)return;
     $('summary').close();revokeView();
-    desk={space,rev:state.rev};
+    const select=$('desktop-target');
+    select.hidden=!(state.desktopReady&&state.desktopSsh);
+    select.disabled=false;
+    select.value=preferSsh||!state.desktopReady&&state.desktopSsh?'ssh':'server';
+    prepareDesktop();
+    if(!$('desktop').open)$('desktop').showModal();
+  }
+  $('open-desktop').onclick=()=>openDesktop();
+  $('desktop-target').onchange=prepareDesktop;
+  function prepareDesktop(){
+    if(!state||desk?.busy||desk?.token)return;
+    const ssh=$('desktop-target').value==='ssh';
+    desk={space,rev:state.rev,ssh:ssh?state.desktopSsh:undefined};
+    $('desktop-source').textContent=ssh?'SSH-Rechner · virtueller Desktop über deinen lokalen Helfer':
+      state.desktopReady?'Separater Linux-Dienst':'';
     const perm=effectiveRight('computer');
-    const issue=!state.desktopReady?'Der Linux-Dienst ist noch nicht eingerichtet. Der separate Cloud-Browser bleibt unter Freigaben verfügbar.':
-      perm==='block'?'Dieser Bereich sperrt den Cloud-Computer. Prüfe die Freigaben.':state.job?'Warte auf den Abschluss des Auftrags oder stoppe ihn.':'';
+    const issue=perm==='block'?'Dieser Bereich sperrt den Cloud-Computer. Prüfe die Freigaben.':
+      ssh&&!state.desktopSsh?'Prüfe die Freigaben für SSH und Cloud-Computer sowie den laufenden Helfer unter + → SSH-Rechner.':
+      !ssh&&!state.desktopReady?'Der Linux-Dienst ist noch nicht eingerichtet. Unter + → SSH-Rechner kannst du deinen eigenen Linux-PC verbinden.':
+      state.job?'Warte auf den Abschluss des Auftrags oder stoppe ihn.':'';
     $('desktop-access').hidden=!!issue||perm!=='ask';
     $('desk-connect').hidden=!!issue||perm==='ask';
     $('desktop-note').textContent=issue||'Öffne den Linux-Arbeitsplatz für diesen Bereich. Der Start erfolgt separat.';
-    $('desk-error').textContent='';$('desktop').showModal();
-  };
+    $('desk-error').textContent='';
+    desk.blocked=!!issue;
+  }
   async function connectDesk(scope){
     const session=desk;
-    if(!currentDesk(session)||session.busy||writing)return;
-    session.busy=true;
+    if(!currentDesk(session)||session.blocked||session.busy||session.token||writing)return;
+    session.busy=true;$('desktop-target').disabled=true;
+    $('desktop-note').textContent='Verbindung wird hergestellt …';
     try{
-      const data=await request('',{action:'desktop',id:session.space,rev:session.rev,op:'authorize',scope});
+      const data=await request('',{action:'desktop',id:session.space,rev:session.rev,op:'authorize',scope,ssh:session.ssh});
       if(!currentDesk(session))return;
       session.token=data.token;session.rev=data.rev;
       $('desktop-access').hidden=$('desk-connect').hidden=true;$('desktop-stage').hidden=false;
       for(const op of ['take','release','start','stop','backup','restore'])deskButton(op).hidden=true;
       session.busy=false;void refresh();await deskAction('status');
-    }catch(e){if(currentDesk(session))$('desk-error').textContent=e.message}
+    }catch(e){if(currentDesk(session)){
+      $('desktop-target').disabled=false;$('desktop-note').textContent='Verbindung fehlgeschlagen.';
+      $('desk-error').textContent=e.message;
+    }}
     finally{session.busy=false}
   }
   $('desk-connect').onclick=()=>connectDesk('once');
@@ -73,7 +94,7 @@
     session.busy=true;session.reading=op==='view';
     let again=false;
     try{
-      const v=await request('',{action:'desktop',op,token:session.token,value,id:session.space,rev:session.rev});
+      const v=await request('',{action:'desktop',op,token:session.token,value,id:session.space,rev:session.rev,ssh:session.ssh});
       if(!currentDesk(session))return;
       paintDesk(session,v);again=v.active;
       if(op==='file')$('desk-error').textContent='Datei unter /work angelegt.';

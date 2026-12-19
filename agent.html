@@ -334,9 +334,11 @@ dialog .actions{justify-content:flex-end}
 </dialog>
 <dialog id="desktop" aria-labelledby="desktop-title">
   <div class="between"><h2 id="desktop-title">Cloud-Computer</h2><button data-close>Schließen</button></div>
+  <select id="desktop-target" aria-label="Linux-Arbeitsplatz auswählen" hidden><option value="server">Separater Linux-Dienst</option><option value="ssh">SSH-Rechner</option></select>
+  <small id="desktop-source"></small>
   <div id="desktop-note" role="status"></div>
   <div id="desktop-access" hidden class="stack">
-    <small>Der separate Linux-Dienst erhält Bildschirmbefehle und die von dir übertragenen Texte. Dein eigener Rechner und Anmeldedaten bleiben getrennt. Es werden keine Bildschirmbilder an das Sprachmodell geschickt.</small>
+    <small>Der gewählte Rechner erhält deine Eingaben und übertragenen Texte. Der virtuelle Desktop hat kein externes Netz. Das Sprachmodell erhält keine Bildschirmbilder.</small>
     <div class="row"><button data-desk-scope="once">Einmal freigeben</button><button data-desk-scope="agent">Für Agenten freigeben</button><button data-desk-scope="always">Für immer freigeben</button></div>
   </div>
   <button id="desk-connect" hidden>Arbeitsplatz öffnen</button>

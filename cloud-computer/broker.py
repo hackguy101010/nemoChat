@@ -117,7 +117,10 @@ def database(path):
 def verify(db, secret, body, signature, now):
     expected = hmac.new(secret, body, hashlib.sha256).hexdigest()
     require(re.fullmatch("[a-f0-9]{64}", signature) and hmac.compare_digest(expected, signature), 403)
-    p = json.loads(body)
+    return validate_packet(db, json.loads(body), now)
+
+
+def validate_packet(db, p, now):
     require(isinstance(p, dict) and isinstance(p.get("args"), dict))
     for k in ("nonce", "token", "space"):
         require(isinstance(p.get(k), str) and str(uuid.UUID(p[k])) == p[k])
@@ -294,14 +297,18 @@ def check_image():
     return image["Id"]
 
 
-def check_engine():
-    global IMAGE
+def check_limits():
     require(os.geteuid() != 0)
     info = json.loads(docker("info", "--format", "{{json .}}"))
     require(any("rootless" in option for option in info.get("SecurityOptions", [])))
     require(str(info.get("CgroupVersion")) == "2" and info.get("CgroupDriver") not in (None, "none"))
     require(all(info.get(k) is True for k in ("MemoryLimit", "PidsLimit")))
     require(info.get("CpuCfsQuota", info.get("CPUCfsQuota")) is True)
+
+
+def check_engine():
+    global IMAGE
+    check_limits()
     # Resolve the deployment tag only at startup. Changing the tag during a
     # session must not silently switch a test or backup helper to another image.
     IMAGE = check_image()

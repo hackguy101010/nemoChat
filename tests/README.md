@@ -1,8 +1,15 @@
 # Nemo Chat lokal testen
 
+## SSH-Desktop · v32.6
+
+- `node --test --test-name-pattern='^SSH |^Agent Linux|^Agent desktop|^Coding Linux|^Release versions' tests/browser.test.mjs` prüft die Kopplung, getrennte Freigaben, alte Helfer, das Öffnen bei 320 Pixel Breite, die Bildrückgabe, doppelte Bestätigung, Widerruf, geänderte Bereichsrechte und die Einzelprüfung im Coding-Tab.
+- `node tests/ssh-exchange.mjs` prüft die Übergabe zwischen parallelen HTTP-Anfragen in einer lokalen workerd-Instanz mit temporärer D1 und einer synthetischen Antwort von 2.200.000 Zeichen.
+- `python3 tests/test_ssh.py` prüft den Helfer einschließlich getrennter CLI-Modi, SSH-Argumenten, Bestätigung und Übertragung über stdin.
+- `python3 -m unittest discover -s cloud-computer -v` prüft zusätzlich den lokalen SSH-Einstieg mit simulierter Docker-Engine, den festen Build-Kontext, die Image-ID und den Wiederholungsschutz über einzelne Aufrufe hinweg. Die Tests benötigen keinen SSH-Zielrechner.
+
 ## HTTP und Startprüfung des Linux-Dienstes
 
-Die zehn Tests unter `cloud-computer` enthalten einen echten lokalen HTTP-Aufruf mit temporärem Schlüssel, eine Wiederholung derselben Anfrage und die Prüfung von Inhaltstyp und Signatur. Die Engine- und Image-Prüfung arbeitet mit Testdaten. Für die dedizierte VM bleiben `python3 broker.py --check` und `python3 smoke.py` erforderlich.
+Die Tests unter `cloud-computer` enthalten einen echten lokalen HTTP-Aufruf mit temporärem Schlüssel, eine Wiederholung derselben Anfrage und die Prüfung von Inhaltstyp und Signatur. Die Engine- und Image-Prüfung arbeitet mit Testdaten. Für die dedizierte VM bleiben `python3 broker.py --check` und `python3 smoke.py` erforderlich.
 
 ## Build-Status zum geprüften Commit · v32.5
 

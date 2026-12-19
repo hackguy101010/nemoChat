@@ -26,9 +26,27 @@
   const levels = $('#ssh-levels');
   const modeSave = $('#ssh-mode-save');
   const removal = $('#ssh-allow-remove');
+  const desktop = $('#ssh-allow-desktop'), deskSave = $('#ssh-desktop-save'), deskOpen = $('#ssh-desktop-open');
+  function showDesktop(reset){
+    const c=state?.catalog,enabled=!!c?.allowDesktop;
+    if(reset)desktop.checked=enabled;
+    $('#ssh-desktop-controls').hidden=!c?.canDesktop;
+    $('#ssh-desktop-state').textContent=enabled?'Freigegeben':c?.canDesktop?'Bereit zur Freigabe':
+      c?.windows?'Linux erforderlich':c?'Helfer ohne Desktop':'Helfer offline';
+    desktop.disabled=deskSave.disabled=pending||!c?.canDesktop;
+    deskSave.hidden=enabled===desktop.checked;
+    deskSave.textContent=enabled?'Desktop sperren':'Desktop freigeben';
+    deskOpen.hidden=!enabled||!desktop.checked;
+    deskOpen.disabled=pending;
+  }
+  desktop.onchange=()=>showDesktop(false);
+  deskOpen.onclick=()=>{
+    if(!pending&&state?.catalog?.allowDesktop&&desktop.checked){dialog.close();openSshComputer()}
+  };
   const choice = () => levels.querySelector('input[type=radio]:checked').value;
   function showMode(reset = false) {
     const current = state?.catalog;
+    showDesktop(reset);
     $('#ssh-permissions').hidden = !state?.access;
     if (reset) {
       levels.querySelector('input[type=radio][value="' + (current?.mode || 'read') + '"]').checked = true;
@@ -50,7 +68,7 @@
     $('#ssh-use-commands').disabled = chatBlocked() || pending || busy || !available || !saved;
     $('#ssh-restart').hidden = available;
     $('#ssh-launch').textContent = 'python3 nemo-ssh-status.py mein-server --jobs' + (value==='read'?'':' --max-mode '+value)
-      + (current?.windows || state?.report?.os==='Windows' ? ' --windows' : '');
+      + (current?.canDesktop?' --desktop':'') + (current?.windows || state?.report?.os==='Windows' ? ' --windows' : '');
     $('#ssh-mode-help').textContent = !available ?
       (current ? 'Die lokale Obergrenze ist „'+modes[current.ceiling]+'“. Für mehr Rechte ist ein Neustart des Helfers nötig.' :
         'Der aktuelle Befehlshelfer ist offline. Aktualisiere ältere Helfer vor dem Start.') :
@@ -58,16 +76,21 @@
       'Lokale Obergrenze · '+modes[current.ceiling]+(current.windows?' · Windows-Ziel ohne Linux-Aktionen und sudo.':'');
   }
   levels.onchange = () => {$('#ssh-mode-status').textContent='';showMode()};
-  modeSave.onclick = async () => {
-    if (pending || modeSave.disabled || !state?.catalog) return;
+  deskSave.onclick = () => updateGrant(true);
+  modeSave.onclick = () => updateGrant(false);
+  async function updateGrant(forDesktop) {
+    if (pending || (forDesktop ? deskSave.disabled : modeSave.disabled) || !state?.catalog) return;
     const {session,revision} = state.catalog;
     const params = new URLSearchParams({pairing:state.pairing,access:state.access});
-    const mode = choice();
+    // Never combine a desktop switch with an unsaved elevation of shell rights.
+    const mode = forDesktop ? state.catalog.mode : choice();
+    const allowRemoval = forDesktop ? !!state.catalog.allowRemoval : removal.checked;
+    const allowDesktop = forDesktop ? desktop.checked : !!state.catalog.allowDesktop;
     pending = true;
     display('Aktualisiert die Freigabe …');
     try {
       const result = await sshApi('/api/ssh-access?'+params, {method:'PATCH',
-        body:JSON.stringify({session,revision,mode,allowRemoval:removal.checked}), signal:AbortSignal.timeout(12000)});
+        body:JSON.stringify({session,revision,mode,allowRemoval,...(state.catalog.canDesktop?{allowDesktop}:{})}), signal:AbortSignal.timeout(12000)});
       state.catalog = result.catalog;
       pending = false;
       display('Freigabe gespeichert.');
@@ -79,6 +102,7 @@
       display();
       showMode(true);
       $('#ssh-mode-status').textContent = error.message+' Bitte aktualisieren.';
+      if(forDesktop)message.textContent=error.message+' Bitte aktualisieren.';
     }
   };
 
@@ -110,7 +134,7 @@
     $('#ssh-use-commands').hidden = !state?.access;
     showMode();
     $('#ssh-helper-state').textContent = state?.access
-      ? (state.catalog ? 'Online · '+modes[state.catalog.mode]+(state.catalog.allowRemoval?' · Deinstallationen erlaubt':'') : 'Befehlshelfer offline oder veraltet') : '';
+      ? (state.catalog ? 'Online · '+modes[state.catalog.mode]+(state.catalog.allowRemoval?' · Deinstallationen erlaubt':'')+(state.catalog.allowDesktop?' · Desktop aktiv':'') : 'Befehlshelfer offline oder veraltet') : '';
     const programNames = state?.access && state.catalog?.programs.filter(p=>p.name.startsWith('local_')).map(p=>p.name.slice(6));
     $('#ssh-program-list').textContent = programNames?.length ? 'Verfügbare eigene Programme: ' + programNames.join(', ') : '';
     maskCodes();

@@ -2,6 +2,18 @@ import { disabled } from './agent-control.js';
 // Optional isolated Linux companion. The endpoint and credentials are only
 // configured by the operator. No generic fetch, process or shell interface.
 import { save } from './agent-store.js';
+import { relay,activeDesktop,matches } from './ssh-desktop.js';
+
+export function desktopSsh(env,s){
+  if(disabled(s,'ssh')||disabled(s,'computer'))return null;
+  return activeDesktop(env);
+}
+async function httpsDesktop(env,body,bytes){
+  const key=await crypto.subtle.importKey('raw',bytes.encode(env.AGENT_DESKTOP_KEY),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+  const sig=Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',key,bytes.encode(body))),b=>b.toString(16).padStart(2,'0')).join('');
+  return fetch(env.AGENT_DESKTOP_URL+'/v1/desktop',{method:'POST',redirect:'error',
+    headers:{'content-type':'application/json','x-nemo-signature':sig},body,signal:AbortSignal.timeout(19000)});
+}
 
 export function desktopReady(env){
   if(typeof env.AGENT_DESKTOP_KEY!=='string'||!/^[a-f0-9]{64}$/.test(env.AGENT_DESKTOP_KEY))return false;
@@ -43,15 +55,23 @@ const message=(data,status=200)=>Response.json(data,{status,headers:{'cache-cont
 const deny=(error,status=403)=>message({error},status);
 export async function desktop(env,row,input,now){
   const s=row.state,{op,token,scope}=input;
-  if(!desktopReady(env))return deny('Der Linux-Dienst ist nicht eingerichtet.');
+  const opening=op==='authorize'||op==='check';
+  const view=opening?null:s.views?.find(g=>g.id===token&&g.until>now);
+  const target=opening?input.ssh:view?.ssh;
+  const ssh=target!==undefined?await desktopSsh(env,s):null;
+  if(target!==undefined&&!matches(ssh,target))return deny('SSH-Desktop nicht mehr freigegeben. Prüfe den Helfer und die Freigaben.');
+  if(!opening&&input.ssh!==undefined&&!matches(input.ssh,ssh))return deny('Anderes Desktop-Ziel.');
+  if(!ssh&&!desktopReady(env))return deny('Der Linux-Dienst ist nicht eingerichtet.');
   if(disabled(s,'computer'))return deny('Der Cloud-Computer ist in diesem Bereich gesperrt.');
   if(op==='authorize'){
     if(!['once','agent','always'].includes(scope))return deny('Freigabe erforderlich.');
     // Enabling or stopping a running job is independent of this manual surface.
     if(s.job)return deny('Bitte zuerst den Agentenauftrag abschließen.',409);
     if(scope!=='once')s.permissions.computer=scope;
-    s.computerId??=crypto.randomUUID();
+    if(ssh)s.sshComputerId??=crypto.randomUUID();
+    else s.computerId??=crypto.randomUUID();
     const grant={id:crypto.randomUUID(),until:now+20*60000};
+    if(ssh)Object.assign(grant,{ssh,remoteToken:crypto.randomUUID()});
     s.views=[...(s.views||[]).filter(g=>g.until>now).slice(-3),grant];
     if(!await save(env.DB,row))return deny('Der Bereich hat sich geändert.',409);
     return message({token:grant.id,rev:row.rev});
@@ -61,23 +81,27 @@ export async function desktop(env,row,input,now){
   if(check){
     if(input.confirmed!==true||scope!=='once')return deny('Für jeden Test ist eine Bestätigung erforderlich.');
     if(s.job)return deny('Bitte den laufenden Agentenauftrag zuerst abschließen.',409);
-  }else if(!s.computerId||!s.views?.some(g=>g.id===token&&g.until>now))return deny('Bitte den Cloud-Computer erneut öffnen.');
+  }else if(!view||!(ssh?s.sshComputerId:s.computerId))return deny('Bitte den Cloud-Computer erneut öffnen.');
   const args=desktopArgs(op,input.value);
   if(!args)return deny('Unzulässige Eingabe.',400);
   const bytes=new TextEncoder();
-  const body=JSON.stringify({space:check?crypto.randomUUID():s.computerId,op,args,
-    token:check?crypto.randomUUID():token,nonce:crypto.randomUUID(),at:now});
+  const packet={space:check?crypto.randomUUID():ssh?s.sshComputerId:s.computerId,op,args,
+    token:check?crypto.randomUUID():ssh?view.remoteToken:token,nonce:crypto.randomUUID(),at:now};
+  const body=JSON.stringify(packet);
   if(check){
     if(bytes.encode(body).length>100000)return deny('Testdaten zu groß.',413);
     if(!await save(env.DB,row))return deny('Der Bereich hat sich geändert.',409);
   }
-  const key=await crypto.subtle.importKey('raw',bytes.encode(env.AGENT_DESKTOP_KEY),{name:'HMAC',hash:'SHA-256'},false,['sign']);
-  const sig=Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',key,bytes.encode(body))),b=>b.toString(16).padStart(2,'0')).join('');
   try{
-    const r=await fetch(env.AGENT_DESKTOP_URL+'/v1/desktop',{method:'POST',redirect:'error',
-      headers:{'content-type':'application/json','x-nemo-signature':sig},body,signal:AbortSignal.timeout(19000)});
+    const r=ssh?await relay(env,ssh,'submit',{area:row.id,rev:row.rev,packet}):await httpsDesktop(env,body,bytes);
+    if(ssh&&!matches(ssh,await desktopSsh(env,s))){
+      await r.body?.cancel();
+      return deny('SSH-Freigabe beendet.');
+    }
     if(!r.ok){
       await r.body?.cancel();
+      if(ssh&&r.status===403)return deny('Die Freigabe hat sich geändert. Öffne den SSH-Desktop erneut.');
+      if(ssh&&r.status===504)return deny('Der SSH-Helfer antwortet nicht. Prüfe die Verbindung und den Desktop-Status vor dem nächsten Versuch.',504);
       if(r.status===429)return deny('Das Startlimit des Linux-Dienstes wurde erreicht.',429);
       if(r.status===409)return deny('Der Zustand hat sich geändert oder der Dateiname ist belegt. Prüfe den Desktop.',409);
       return deny('Der Linux-Dienst konnte die Aktion nicht bestätigen.',502);

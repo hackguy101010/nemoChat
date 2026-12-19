@@ -14,6 +14,59 @@ spec.loader.exec_module(ssh)
 
 
 class TestSSH(unittest.TestCase):
+    def test_desktop_permission_cannot_be_enabled_by_a_poll(self):
+        ticket = {"id": "id", "revision": "rev"}
+        self.request.return_value = {"desktop": ticket}
+        with patch.object(ssh, "desktop_remote") as remote, patch.object(ssh.time, "sleep", side_effect=KeyboardInterrupt), \
+                contextlib.redirect_stdout(io.StringIO()), self.assertRaises(KeyboardInterrupt):
+            ssh.serve_jobs(None, "my-server", "python3", {}, "session", "read", False)
+        remote.assert_not_called()
+        self.assertFalse(self.request.call_args.args[-1]["canDesktop"])
+
+    def test_desktop_ticket_requires_confirmation_with_matching_nonce(self):
+        ticket = {"id": "id", "revision": "rev"}
+        with patch.object(ssh, "desktop_remote") as remote:
+            for answer in ({}, {"packet": {"nonce": "stale"}}):
+                self.request.return_value = answer
+                ssh.handle_desktop(None, "my-server", "sid", ticket)
+                remote.assert_not_called()
+            self.request.return_value = {"packet": {"nonce": "id", "op": "view"}}
+            remote.return_value = {"status": 200, "result": {"active": False}, "type": "poll"}
+            ssh.handle_desktop(None, "my-server", "sid", ticket)
+            remote.assert_called_once_with("my-server", "packet", {"nonce": "id", "op": "view"})
+            result = self.request.call_args.args[-1]
+            self.assertEqual(result["type"], "deskResult")
+            self.assertEqual(result["revision"], "rev")
+            self.assertEqual(result["result"], {"active": False})
+
+    def test_ssh_command_is_independent_of_packet_and_inherits_strict_host_checking(self):
+        data = {"op": "file", "args": {"text": "unique-text-4123"}, "files": {"broker.py": "wrong"}}
+        with patch.object(ssh.subprocess, "run", return_value=MagicMock(stdout=b'{"status":200}')) as run:
+            self.assertEqual(ssh.desktop_remote("my-server", "packet", data)["status"], 200)
+            command = run.call_args.args[0]
+            self.assertIn("StrictHostKeyChecking=yes", command)
+            self.assertIn("ClearAllForwardings=yes", command)
+            self.assertNotIn("unique-text-4123", command[-1])
+            self.assertEqual(command[-2], "my-server")
+            self.assertTrue(command[-1].endswith(" packet"))
+            frame = json.loads(run.call_args.kwargs["input"])
+            self.assertEqual(frame["packet"], data)
+            self.assertEqual(set(frame["files"]), {"broker.py", "check.py"})
+            self.assertNotEqual(frame["files"]["broker.py"], "wrong")
+
+    def test_desktop_setup_is_local_only_and_separate_from_jobs(self):
+        with patch.object(ssh, "read_status", return_value={"os": "Linux"}), \
+                patch.object(ssh, "desktop_remote") as remote, patch.object(ssh.getpass, "getpass") as ask, \
+                patch.object(ssh.sys, "argv", ["helper", "my-server", "--setup-desktop"]), \
+                contextlib.redirect_stdout(io.StringIO()):
+            ssh.main()
+            remote.assert_called_once_with("my-server", "setup")
+            ask.assert_not_called()
+        with contextlib.redirect_stderr(io.StringIO()):
+            for flags in (["--desktop"], ["--jobs", "--windows", "--desktop"], ["--setup-desktop", "--jobs"]):
+                with patch.object(ssh.sys, "argv", ["helper", "host", *flags]), self.assertRaises(SystemExit):
+                    ssh.main()
+
     def setUp(self):
         for name in ("request", "confirm_program", "run_builtin", "run_program"):
             handle = patch.object(ssh, name)

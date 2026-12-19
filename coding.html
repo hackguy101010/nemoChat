@@ -141,6 +141,7 @@ nav{display:none}
       <summary>Linux-Tests</summary>
       <div class="stack">
         <small id="linux-policy"></small>
+        <select id="test-target" aria-label="Testrechner" hidden><option value="server">Separater Linux-Dienst</option><option value="ssh">SSH-Rechner</option></select>
         <select id="suite" aria-label="Testverfahren"><option value="syntax">Syntax prüfen</option><option value="node">Node.js-Tests</option><option value="python">Python unittest</option></select>
         <div id="test-files"></div>
         <small id="suite-help"></small>

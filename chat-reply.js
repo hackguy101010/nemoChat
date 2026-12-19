@@ -1,3 +1,4 @@
+import { desktopExchange } from './ssh-desktop.js';
 import {toolStream} from './reply-tools.js';
 import {sendChat} from './custom-models.js';
 
@@ -53,6 +54,7 @@ export class ChatReply {
   }
 
   async fetch(request){
+    if(new URL(request.url).hostname==='ssh-desktop.internal')return desktopExchange(this,request);
     if(request.method==='POST'){
       const input=await request.text();
       if(this.job)return failure('Antwort-ID schon vergeben.',409);

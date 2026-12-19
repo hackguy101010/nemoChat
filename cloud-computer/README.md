@@ -1,8 +1,36 @@
 # Optionaler Linux-Arbeitsplatz für Nemo
 
-Der Haupt-Worker bleibt ohne diesen Dienst funktionsfähig. Die Cloudflare-Veröffentlichung richtet keine VM ein. Eine eigene, isolierte Linux-VM mit freier Kapazität und einem leeren, separaten Docker-Konto ist nötig. Den Dienst nicht auf dem persönlichen PC oder auf einem Server mit Nutzerdaten installieren.
+Der Haupt-Worker bleibt ohne Desktop funktionsfähig. Die Cloudflare-Veröffentlichung richtet keinen Rechner ein. Wähle zwischen dem vorhandenen SSH-Helfer und einem separaten HTTPS-Dienst. Beide verwenden den gleichen virtuellen Desktop mit Xvfb und Openbox. Ein Monitor, ein Desktop auf dem Host und eine Weiterleitung von X11 sind entbehrlich.
 
-## Einrichtung
+## Einrichtung über SSH
+
+Diese Variante eignet sich für einen eigenen Linux-Rechner, auf den du dich bereits mit einem SSH-Schlüssel anmelden kannst. Für fremden Code oder einen Rechner mit persönlichen Daten zuerst eine isolierte VM einrichten und deren SSH-Alias verwenden. Container teilen den Kernel mit dem Host. Reserviere ausreichend Platz und begrenze den Speicher für Docker-Volumes. Für den ersten Build braucht Docker Internetzugriff.
+
+1. Auf dem Ziel ein eigenes unprivilegiertes Konto mit Python 3, [Rootless Docker](https://docs.docker.com/engine/security/rootless/) und cgroups v2 verwenden. CPU-, Speicher- und Prozesslimits müssen aktiv sein. Die Systemzeit muss stimmen. Prüfe mit `ssh mein-server docker info`, ob dieselbe SSH-Anmeldung die Rootless-Engine erreicht. Bei fehlenden Limits helfen die [Hinweise zu Rootless-Limits](https://docs.docker.com/engine/security/rootless/tips/). Der Helfer setzt kein sudo ein und akzeptiert keinen Root-Zugang.
+2. In Nemo **+ → SSH-Rechner → Desktop einmalig einrichten** öffnen und den aktualisierten Helfer herunterladen. Der öffentliche Download enthält alle nötigen Dateien. Im Git-Checkout muss das Verzeichnis `cloud-computer` neben dem Skript stehen. Im lokalen Downloadordner `mein-server` durch deinen bestehenden SSH-Alias ersetzen. Auf Windows kannst du lokal `py` verwenden.
+
+   ```sh
+   python3 nemo-ssh-status.py mein-server --setup-desktop
+   ```
+
+   Der explizite Aufbau erstellt das Image `nemo-ssh-offline:1`. Er kann mehrere Minuten dauern und benötigt mehrere GB Speicherplatz. Lediglich den Aufbau bei Image-Updates wiederholen. Der Helfer merkt sich die geprüfte Image-ID und verweigert bei einem abweichenden Image den Start.
+3. Beende gegebenenfalls den bisherigen Befehlshelfer mit Strg+C. Verwende den **Befehlscode** deiner bestehenden Kopplung. Falls du bisher nur den Systembericht genutzt hast, richte unter „Programmaufträge aus dem Chat“ den Befehlszugang ein. Starte lokal den Helfer und gib den Code nur bei der verdeckten Eingabe ein.
+
+   ```sh
+   python3 nemo-ssh-status.py mein-server --jobs --desktop
+   ```
+
+   Der Helfer muss während der Bedienung laufen. Bestehende Optionen für lokale Programme und die Befehlsobergrenze bei Bedarf weiter angeben. Ohne weitere Optionen bleiben gewöhnliche Befehle auf „Nur lesen“.
+4. Unter **+ → SSH-Rechner → Aktualisieren** den Desktop separat freigeben. **Cloud-Computer öffnen** führt in den persönlichen Bereich oder das aktuelle Projekt. Freigabe bestätigen, dann **15 Minuten starten** und bei Bedarf **Kontrolle übernehmen**. Im Coding-Tab lassen sich die ausgewählten Dateien nach eigener Prüfung auf demselben SSH-Ziel in einem temporären Container testen.
+5. Mit **Computer stoppen** beenden. Das Schließen des Fensters lässt den Desktop bis zum Ablauf weiterlaufen. Unter `/work` gespeicherte Dateien bleiben je Bereich im Docker-Volume. Ein gestoppter Desktop kann gesichert und zurückgesetzt werden. Der Browser erreicht nur die lokale Vorschau im Container. Das gemeinsame Limit pro UTC-Tag beträgt vier Starts einschließlich Tests und Sicherungen.
+
+Die Einrichtung öffnet keinen weiteren Port. Die SSH-Schlüssel bleiben auf dem Gerät mit dem Helfer. Der angemeldete Browser, Nemo und der Helfer übertragen Bildschirmbilder, Eingaben und ausgewählte Texte. Diese Daten gehen über Cloudflare. Weder der Desktop noch das Sprachmodell erhalten den SSH-Schlüssel oder den Befehlscode. Ohne aktive Desktop-Freigabe liefert der Worker keine Bildschirmaufträge aus. Bei Widerruf, Helferneustart oder abgelaufener Sitzung erneut freigeben. Ein Widerruf löscht keine Nutzerdaten und beendet keinen bereits gestarteten Container.
+
+**Fehlersuche.** Fehlt der Schalter, prüfe, ob der aktuelle Download mit `--jobs --desktop` läuft, und aktualisiere den SSH-Dialog. Bei gesperrtem Zugriff auch die beiden Dienste „Cloud-Computer“ und „SSH-Leseabfragen“ im Agentenbereich prüfen. Bei einem Verbindungsabbruch zuerst den Desktop-Status aktualisieren. Eingaben werden nie automatisch wiederholt. Bewahre das private Verzeichnis `~/.local/state/nemo-ssh-desktop` auf dem Ziel zusammen mit seinen Docker-Volumes auf. Es enthält den Image-Bezug, die Zuordnung der Projektlaufwerke und die Startzähler.
+
+## Einrichtung des separaten HTTPS-Dienstes
+
+Für diese Variante eine isolierte Linux-VM mit einem leeren, separaten Docker-Konto verwenden. Den Dienst nicht auf dem persönlichen PC oder auf einem Server mit Nutzerdaten installieren.
 
 1. Einen eigenen unprivilegierten Benutzer für [Rootless Docker](https://docs.docker.com/engine/security/rootless/) mit cgroup v2, systemd und delegierten CPU-, Speicher- und Prozesslimits anlegen. Die [Hinweise zu Rootless-Limits](https://docs.docker.com/engine/security/rootless/tips/) beachten. Auf dem Host ein eigenes begrenztes Dateisystem für Docker-Volumes, Überwachung und Kostenlimits einrichten. Der Dienst kann unbegrenzten Plattenverbrauch auf dem Host nicht selbst verhindern.
 2. In diesem Verzeichnis mit `docker build --pull -t nemo-offline:1 .` das Image erstellen. `python3 -m unittest -v test_broker` benötigt keinen Container. Zuerst mit `python3 broker.py --check` den Rootless-Dienst, Ressourcenlimits und das lokale Image ohne Start prüfen. Anschließend vor der Freigabe mit `python3 smoke.py` den Start, Bildschirm, Programme, Dateierhalt und Wiederherstellung an einem leeren Testprojekt prüfen. Dieser Test erzeugt und entfernt eigene Test-Volumes. Keine Produktivdaten einsetzen.

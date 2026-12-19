@@ -6,14 +6,17 @@ export const customName = name => typeof name === 'string' && /^local_[a-z][a-z0
 // Store the optional grant atomically with the existing session levels. The wire
 // protocol only accepts read/run/admin and an independent, strictly boolean flag.
 const withRemoval = 'admin+remove';
-export const storedLevel = (level, removal) => level === 'admin' && removal === true ? withRemoval : level;
+export const storedLevel = (level, removal, desktop) =>
+  (level === 'admin' && removal === true ? withRemoval : level) + (desktop === true ? '+desktop' : '');
 export function sshAccess(row) {
-  const canRemove = !row.windows && row.ceiling === withRemoval;
-  return {
-    ceiling: row.ceiling === withRemoval ? 'admin' : row.ceiling,
-    mode: row.mode === withRemoval ? 'admin' : row.mode,
-    canRemove, allowRemoval: canRemove && row.mode === withRemoval
-  };
+  const maximum = row.ceiling.replace(/\+desktop$/, '');
+  const current = row.mode.replace(/\+desktop$/, '');
+  const ceiling = maximum === withRemoval ? 'admin' : maximum;
+  const mode = current === withRemoval ? 'admin' : current;
+  const canRemove = !row.windows && maximum === withRemoval;
+  const canDesktop = !row.windows && maximum !== row.ceiling && permits(ceiling,mode);
+  return {ceiling,mode,canRemove,allowRemoval:canRemove && current === withRemoval,
+    ...(canDesktop?{canDesktop,allowDesktop:current !== row.mode}:{})};
 }
 
 // Only the helper determines the local allowlist. Neither the chat nor the model supplies argv.

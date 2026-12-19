@@ -2201,7 +2201,7 @@ test('GitHub mobile batch retains choices across folders, invalidates a preview 
 });
 
 // Exercises the bundled Worker and its real SQL with an in-memory D1 substitute.
-async function sshFixture(t,ceiling='admin',windows=false,canRemove){
+async function sshFixture(t,ceiling='admin',windows=false,canRemove,canDesktop){
   const db=new DatabaseSync(':memory:');
   t.after(()=>db.close());
   const env={APP_PASSWORD:'test',DB:{
@@ -2228,7 +2228,7 @@ async function sshFixture(t,ceiling='admin',windows=false,canRemove){
   const path='access?pairing='+pairing+'&access='+access;
   const session=crypto.randomUUID();
   const helper=(data,status)=>send('agent','POST',{protocol:2,session,...data},status,token);
-  const announce={type:'poll',ceiling,windows,canRemove,programs:[
+  const announce={type:'poll',ceiling,windows,canRemove,canDesktop,programs:[
     {name:'local_zeitzone',label:'Zeitzone',level:'run'},
     {name:'local_config',label:'Konfiguration',level:'admin'}
   ]};
@@ -11469,4 +11469,161 @@ test('Coding JSON formatting preserves precise numbers, original keys and escape
   await page.fill('#code','{"text":"a\u202eb"}');await page.click('[data-tool=diff]');
   assert.match(await page.textContent('#diff'),/a⟦U\+202E⟧b/);
   assert.equal(await page.inputValue('#code'),'{"text":"a\u202eb"}');
+});
+
+async function sshDesktopFixture(t){
+  const f=await agentFixture(t);
+  const objects=new Map();
+  f.env.CHAT_REPLIES={idFromName:name=>name,get(name){
+    assert.match(name,/^ssh-desktop:/);
+    if(!objects.has(name)){
+      const obj=new ChatReply({storage:{get:async()=>undefined},blockConcurrencyWhile:fn=>fn()},f.env);
+      objects.set(name,obj);
+    }
+    return {fetch:(url,opts)=>objects.get(name).fetch(new Request(url,opts))};
+  }};
+  const send=async(path,method='GET',body,status=200,token)=>{
+    const headers=token?{authorization:'Bearer '+token}:{cookie:f.cookie,origin:base};
+    if(body?.type==='deskResult')headers['x-nemo-desktop']='result';
+    const res=await worker.fetch(new Request(base+'/api/ssh-'+path,{method,headers,body:JSON.stringify(body)}),f.env);
+    const data=await res.json();assert.equal(res.status,status,path+' '+JSON.stringify(data).slice(0,200));
+    return data;
+  };
+  const {pairing}=await send('resource','POST',undefined,201);
+  const {access,token}=await send('access?pairing='+pairing,'POST',undefined,201);
+  const path='access?pairing='+pairing+'&access='+access,session=crypto.randomUUID();
+  const helper=(data,status=200)=>send('agent','POST',{protocol:2,session,...data},status,token);
+  const announce={type:'poll',ceiling:'read',windows:false,programs:[],canDesktop:true};
+  await helper(announce);
+  const catalog=async()=>(await send('resource')).catalog;
+  const grant=async(allowDesktop,status=200)=>send(path,'PATCH',
+    {session,revision:(await catalog()).revision,mode:'read',allowDesktop},status);
+  async function pull(){
+    for(let n=0;n<40;n++){
+      const offer=await helper({type:'poll'});
+      if(offer.desktop)return offer.desktop;
+      await new Promise(resolve=>setTimeout(resolve,10));
+    }
+    assert.fail('Missing SSH desktop offer');
+  }
+  return {f,helper,pull,catalog,grant,announce,session};
+}
+
+test('SSH desktop relays one frame, filters results and fences the target on revocation',async t=>{
+  const {f,helper,pull,catalog,grant,announce,session}=await sshDesktopFixture(t);
+  assert.equal((await f.get()).desktopSsh,undefined);
+  await grant('true',400);
+  const before=await catalog();
+  assert.equal(before.canDesktop,true);assert.equal(before.allowDesktop,false);
+  await grant(true);
+  let s=await f.get();
+  const ssh=s.desktopSsh;
+  assert.equal(ssh.session,session);assert.equal(s.desktopReady,false);
+  assert.deepEqual((await catalog()).programs,before.programs);
+  await f.post(s,'desktop',{op:'authorize',scope:'once',ssh:{...ssh,revision:before.revision}},403);
+  const {token}=await f.post(s,'desktop',{op:'authorize',scope:'once',ssh});
+  s=await f.get();
+  await f.post(s,'desktop',{op:'program',value:'unknown',token},400);
+  const pending=f.post(s,'desktop',{op:'view',token});
+  const ticket=await pull();
+  assert.deepEqual(Object.keys(ticket).sort(),['id','revision']);
+  assert.equal((await helper({type:'poll'})).desktop,undefined);
+  await f.post(s,'desktop',{op:'start',token},409);
+  const {packet}=await helper({type:'deskConfirm',...ticket});
+  assert.equal(packet.op,'view');assert.equal(packet.nonce,ticket.id);assert.notEqual(packet.token,token);
+  assert.equal((await helper({type:'deskConfirm',...ticket})).packet,undefined);
+  const frame='/9j/'+'A'.repeat(65000);
+  const result={type:'deskResult',...ticket,status:200,result:{active:true,take:false,backup:false,until:Date.now()+1000,frame,extra:'omit'}};
+  assert.equal((await helper(result)).ok,true);
+  const view=await pending;assert.equal(view.frame,frame);assert.equal(view.extra,undefined);
+  assert.equal((await helper(result)).ok,undefined);
+  await grant(false);
+  f.env.AGENT_DESKTOP_URL='https://desktop.example.org';f.env.AGENT_DESKTOP_KEY='a'.repeat(64);
+  await f.post(s,'desktop',{op:'view',token},403);
+  await grant(true);
+  await f.post(s,'desktop',{op:'view',token},403);
+  await helper({type:'unregister'});
+  await helper({...announce,session:crypto.randomUUID()});
+  assert.equal((await catalog()).allowDesktop,false);
+  assert.equal(f.calls.length,0);
+});
+
+test('SSH desktop checks are reviewed once, and permission changes fence pending delivery',async t=>{
+  const {f,helper,pull,grant}=await sshDesktopFixture(t);
+  await grant(true);
+  let s=await f.get();
+  const ssh=s.desktopSsh;
+  assert.deepEqual((await f.get('personal','&coding=1')).desktopSsh,ssh);
+  const value={mode:'syntax',files:[{path:'example.py',text:'print(1)'}]};
+  const test={op:'check',scope:'once',confirmed:true,value,ssh};
+  await f.post(s,'desktop',{...test,confirmed:false},403);
+  const pending=f.post(s,'desktop',test),ticket=await pull();
+  const {packet}=await helper({type:'deskConfirm',...ticket});
+  assert.deepEqual(packet.args,value);
+  await helper({type:'deskResult',...ticket,status:200,result:{ok:true,output:'OK'}});
+  assert.equal((await pending).output,'OK');
+  await f.post(s,'desktop',test,409);
+  s=await f.get();
+  const {token}=await f.post(s,'desktop',{op:'authorize',scope:'once',ssh});
+  s=await f.get();
+  const start=f.post(s,'desktop',{op:'start',token},403);
+  const next=await pull();
+  const changed=await f.post(s,'control',{control:{...s.control,services:['computer']}});
+  assert.equal((await helper({type:'deskConfirm',...next})).packet,undefined);
+  await start;
+  await f.post(changed,'desktop',{op:'authorize',scope:'once',ssh},403);
+});
+
+test('SSH desktop opens from Plus on a narrow phone and still requires explicit approval',async t=>{
+  const {f,catalog,helper,pull}=await sshDesktopFixture(t);
+  const {page}=await openChat(t,true);await f.route(page);
+  await page.setViewportSize({width:320,height:680});
+  await page.route(base+'/api/ssh-**',async r=>{
+    const req=r.request();
+    const res=await worker.fetch(new Request(req.url(),{method:req.method(),headers:{...req.headers(),cookie:f.cookie,origin:base},
+      body:req.postData()||undefined}),f.env);
+    await r.fulfill({status:res.status,json:await res.json()});
+  });
+  await page.tap('#toolsToggle');await page.tap('#ssh-tool');
+  await page.waitForSelector('#ssh-allow-desktop:enabled',{timeout:3000});
+  await page.tap('#ssh-desktop-setup summary');
+  assert.equal(await page.locator('#ssh-dialog').evaluate(d=>d.scrollWidth<=d.clientWidth+1),true);
+  await page.check('#ssh-allow-desktop');await page.tap('#ssh-desktop-save');
+  await page.waitForSelector('#ssh-desktop-open:visible',{timeout:3000});
+  assert.equal((await catalog()).mode,'read');
+  await page.tap('#ssh-desktop-open');
+  const dialog=page.frameLocator('#agent-frame').locator('#desktop');
+  await dialog.waitFor({timeout:4000});
+  assert.match(await dialog.innerText(),/SSH-Rechner/);
+  assert.equal((await helper({type:'poll'})).desktop,undefined);
+  await dialog.locator('[data-desk-scope=once]').tap();
+  const ticket=await pull();
+  assert.equal((await helper({type:'deskConfirm',...ticket})).packet.op,'status');
+  await helper({type:'deskResult',...ticket,status:200,result:{active:false,take:false,backup:false,until:0}});
+  await dialog.locator('[data-desk=start]').waitFor({timeout:3000});
+  assert.equal(await dialog.evaluate(d=>d.scrollWidth<=d.clientWidth+1),true);
+});
+
+test('SSH desktop is independent of normal commands, removal permission and old helpers',async t=>{
+  const legacy=await sshFixture(t,'read');
+  await legacy.send(legacy.path,'PATCH',{session:legacy.session,revision:(await legacy.catalog()).revision,mode:'read',allowDesktop:true},403);
+  const win=await sshFixture(t,'read',true);
+  await win.helper({...win.announce,canDesktop:true},409);
+  const f=await sshFixture(t,'admin',false,true,true);
+  async function set(allowRemoval){
+    await f.send(f.path,'PATCH',{session:f.session,revision:(await f.catalog()).revision,mode:'admin',allowDesktop:true,allowRemoval});
+    const c=await f.catalog();
+    assert.equal(c.allowRemoval,allowRemoval);assert.equal(c.allowDesktop,true);
+  }
+  await set(false);
+  await f.submit('remove_package','abc',403);
+  await f.submit('git_version');
+  const first=(await f.helper({type:'poll'})).job;
+  assert.equal((await f.confirm(first)).approved,true);
+  await f.helper({type:'result',id:first.id,revision:first.revision,exitCode:0,stdout:'',stderr:''});
+  await set(true);
+  await f.submit('remove_package','abc');
+  const second=(await f.helper({type:'poll'})).job;
+  assert.equal((await f.confirm(second)).approved,true);
+  assert.equal((await f.confirm(second)).approved,false);
 });

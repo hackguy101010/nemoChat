@@ -6,6 +6,17 @@ Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) e
 
 Für die optionale Linux-VM steht eine [Startprüfung für Docker und das lokale Image](cloud-computer/README.md#versionsprüfung-und-betrieb) bereit. Sie benötigt keine Zugangsdaten zu Nemo.
 
+## Cloud-Computer auf dem SSH-Rechner · v32.6
+
+Unter **+ → SSH-Rechner** kannst du einen Linux-PC ohne grafische Oberfläche nutzen. Lade dort den neuen Python-Helfer herunter. Voraussetzung ist ein eigenes Linux-Konto mit Rootless Docker und aktiven Ressourcenlimits. Ersetze `mein-server` durch deinen SSH-Alias und führe die Befehle lokal aus.
+
+```sh
+python3 nemo-ssh-status.py mein-server --setup-desktop
+python3 nemo-ssh-status.py mein-server --jobs --desktop
+```
+
+Der erste Befehl baut einmalig das Image. Beim zweiten den Befehlscode eingeben, den Helfer laufen lassen und in Nemo **Aktualisieren → Desktop freigeben → Cloud-Computer öffnen** wählen. Die Stufe für gewöhnliche SSH-Befehle kann auf „Nur lesen“ bleiben. Der virtuelle Bildschirm läuft 15 Minuten. Der Container kann auf die lokale Vorschau zugreifen. Dateien unter `/work` bleiben erhalten. [Einrichtung, Voraussetzungen und Grenzen](cloud-computer/README.md#einrichtung-über-ssh).
+
 ## Build-Status zum geprüften Commit · v32.5
 
 Nach dem Öffnen eines öffentlichen Repositorys und nach einem bestätigten Commit kannst du unter **Coding → GitHub → Checks einmal abrufen** den Stand für genau diesen Commit prüfen. Bei noch laufenden Builds später erneut abrufen. Eine Kopie lässt sich im Berichtsentwurf vor der Weitergabe prüfen. Die JSON-Formatierung bewahrt auch lange Zahlen und doppelte Schlüssel. In der Änderungsvorschau kennzeichnet Nemo unsichtbare Richtungswechsel mit ihrem Unicode-Wert.

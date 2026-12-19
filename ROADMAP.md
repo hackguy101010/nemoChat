@@ -20,6 +20,8 @@ Stand 19. Dezember 2026. Grundlage sind die bestehenden getrennten Agentenbereic
 
 Der Linux-Broker prüft vor dem Start die Ressourcenlimits und die lokal installierte Image-Version. Die Inbetriebnahme auf einer eigenen VM ist noch offen.
 
+**v32.6** erweitert **+ → SSH-Rechner** um den Linux-Arbeitsplatz und isolierte Coding-Tests über die bestehende Kopplung. Der lokale Helfer benötigt eine explizite Desktop-Option, die Sitzung eine eigene Freigabe. Die Befehlsrechte bleiben unabhängig. Bei zwei verfügbaren Rechnern wird das gewählte Ziel bei der Bestätigung angezeigt. Der [Praxistest auf einem Linux-Ziel ohne GUI](cloud-computer/README.md#einrichtung-über-ssh) steht noch aus.
+
 **v32.5** zeigt öffentliche GitHub- und Cloudflare-Checks zum ausgewählten oder gerade veröffentlichten Commit im Coding-Tab. Prüfergebnisse können in den Berichtsentwurf übernommen werden. Dafür ist kein Modellaufruf nötig.
 
 **v32.4** verbindet Testausgabe, Bericht und einmaligen Start am Arbeitsziel. Die mobile Werkzeugleiste passt sich dem verfügbaren Platz an. Der Editor kann lange Zeilen auf Wunsch umbrechen.
@@ -423,6 +425,8 @@ Bleibt der Browser begrenzt, kann Nemo den von Tavily mitgelieferten Seitentext 
 Zum Ausprobieren: „Wie löse ich mit einem Cron Trigger einmal täglich einen Cloudflare Worker aus? Zeige mir ein Beispiel aus der offiziellen Dokumentation.“
 
 ## Eigene Rechner über SSH · v13.0
+
+Der [virtuelle Desktop über SSH](cloud-computer/README.md#einrichtung-über-ssh) verwendet den Befehlscode. Eine reine Statuskopplung, die Freigabe einer Chat-Aktion oder „Administration“ allein geben keinen Bildschirm frei.
 
 **Plus → SSH-Rechner** koppelt einen Rechner pro Nemo-Installation. Ein lokaler Python-Helfer ruft Betriebssystem, Kernel-/Systemversion, Architektur und logische CPU-Anzahl per OpenSSH ab und sendet den Bericht über HTTPS an Nemo. Der Helfer läuft unter Windows, macOS oder Linux mit Python 3 und einem eingerichteten SSH-Schlüsselzugang. Ziele sind Linux, macOS und Windows mit OpenSSH und PowerShell. Der SSH-Schlüssel bleibt lokal. D1 speichert den letzten Bericht, seinen Empfangszeitpunkt und einen Hash des separaten Schreibcodes. Der Code lässt sich im erstellenden Tab erneut kopieren. Geht er verloren, kann die Kopplung getrennt und neu erstellt werden.
 

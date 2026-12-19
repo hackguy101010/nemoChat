@@ -229,7 +229,14 @@ dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);bor
 #ssh-dialog .chat-actions{flex-wrap:wrap}
 #ssh-values{background:var(--bg);border-radius:10px;padding:10px;font-size:13px}
 #ssh-commands-panel{margin:16px 0;border-block:1px solid var(--line);padding:12px 0}
-#ssh-commands-panel h4{margin:0}
+#ssh-commands-panel h4,#ssh-desktop-panel h4{margin:0}
+#ssh-desktop-panel{margin:14px 0;padding:14px;border:1px solid var(--line);border-radius:14px;overflow-wrap:anywhere}
+#ssh-desktop-panel .ssh-head{flex-wrap:wrap;justify-content:space-between}
+#ssh-desktop-panel small{color:var(--subtle)}
+#ssh-desktop-panel pre{font-size:13px;user-select:all;line-height:1.55}
+#ssh-desktop-panel label{display:flex;align-items:flex-start;gap:10px;padding:12px 0;cursor:pointer}
+#ssh-desktop-panel input{accent-color:var(--accent);width:18px;height:18px;flex-shrink:0;margin:2px 0}
+#ssh-desktop-panel button{min-height:42px;max-width:100%;white-space:normal}
 #ssh-permissions{margin:12px 0}
 #ssh-levels{border:0;margin:0;padding:0;min-width:0}
 #ssh-levels legend{font-weight:600;padding:0;font-size:15px}
@@ -964,7 +971,7 @@ html[data-member] :is(#agent-open,#coding-open,.task-link,#project-tasks,#share-
   <div id="list"></div>
   <footer>
     <button id="cfgb" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-settings"/></svg>Einstellungen</button>
-    <span class="ver">v32.5</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
+    <span class="ver">v32.6</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
   </footer>
 </aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
@@ -1407,6 +1414,26 @@ html[data-member] :is(#agent-open,#coding-open,.task-link,#project-tasks,#share-
       <li>Füge den Code an der Abfrage im Terminal ein. Wähle nach der Übermittlung „Aktualisieren“. Der letzte Bericht ist nach der Anmeldung abrufbar.</li>
     </ol>
   </details>
+  <section id="ssh-desktop-panel" aria-labelledby="ssh-desktop-title">
+    <div class="ssh-head"><h4 id="ssh-desktop-title">Cloud-Computer über SSH</h4><small id="ssh-desktop-state" role="status"></small></div>
+    <p>Ein eigener Linux-Desktop auf deinem SSH-Rechner. Du brauchst dort weder Monitor noch grafische Oberfläche.</p>
+    <details id="ssh-desktop-setup">
+      <summary>Desktop einmalig einrichten</summary>
+      <ol>
+        <li>Nutze einen eigenen Linux-Benutzer mit Python 3, Rootless Docker und cgroups v2 mit Ressourcenlimits. Verwende für fremden Code eine isolierte VM. Der Bau lädt Pakete und benötigt mehrere GB Speicher.</li>
+        <li>Lade den <a href="/nemo-ssh-status.py" download>aktuellen SSH-Helfer</a> herunter. Im Downloadordner lokal ausführen und <code>mein-server</code> durch deinen SSH-Alias ersetzen. Unter Windows geht auch <code>py</code> statt <code>python3</code>.
+          <pre>python3 nemo-ssh-status.py mein-server --setup-desktop</pre></li>
+        <li>Stoppe einen laufenden Befehlshelfer mit Strg+C. Starte ihn mit dem separaten Befehlscode aus „Programmaufträge aus dem Chat“ und lasse ihn laufen.
+          <pre>python3 nemo-ssh-status.py mein-server --jobs --desktop</pre></li>
+        <li>Wähle „Aktualisieren“ und gib den Desktop für diese Sitzung frei. Die Stufe für normale Befehle kann auf „Nur lesen“ bleiben.</li>
+      </ol>
+    </details>
+    <div id="ssh-desktop-controls" hidden>
+      <label><input id="ssh-allow-desktop" type="checkbox" autocomplete="off"><span>Desktop für diese Verbindung freigeben<br><small>Bildschirm und Eingaben laufen über Nemo und den Helfer. Der Container hat kein externes Netz. Dateien in /work bleiben pro Bereich erhalten. Ein Neustart des Helfers hebt diese Freigabe auf.</small></span></label>
+      <button id="ssh-desktop-save" type="button" class="p" hidden>Desktop freigeben</button>
+      <button id="ssh-desktop-open" type="button" class="p" hidden>Cloud-Computer öffnen</button>
+    </div>
+  </section>
   <section id="ssh-commands-panel" hidden>
     <h4>Programmaufträge aus dem Chat</h4>
     <p id="ssh-helper-state" role="status"></p>
@@ -3789,7 +3816,14 @@ addEventListener('message',e=>{
   if(e.data==='coding-touch'&&sidebar.classList.contains('open'))dismissChatDrawer();
   if(codingSpace(e.data?.agentSpace))location.hash='agent/'+e.data.agentSpace;
 });
-function showAgent(open,keepRoute=false){
+function openSshComputer(){
+  if(nemoMember)return;
+  const id=cur()?.projectId||'personal';
+  if(!codingSpace(id))return;
+  history.pushState(null,'','#agent/'+id);
+  showAgent(true,false,true);
+}
+function showAgent(open,keepRoute=false,sshDesktop=false){
   if(codingFrame)codingFrame.hidden=true;
   $('#coding-open').setAttribute('aria-pressed','false');
   if(!open&&/^#coding(?:\/|$)/.test(location.hash)&&!keepRoute)history.replaceState(null,'',location.pathname+location.search);
@@ -3802,9 +3836,9 @@ function showAgent(open,keepRoute=false){
     const target=(agentRoute()?location.hash.split('/')[1]:null)||cur()?.projectId;
     if(!agentFrame){
       agentFrame=document.createElement('iframe');
-      agentFrame.id='agent-frame';agentFrame.title='KI-Agent';agentFrame.src='/agent'+(target?'#'+target:'');
+      agentFrame.id='agent-frame';agentFrame.title='KI-Agent';agentFrame.src='/agent'+(sshDesktop?'?desktop=ssh':'')+(target?'#'+target:'');
       $('main').before(agentFrame);
-    }else agentFrame.contentWindow.postMessage(target?{agentSpace:target}:'agent-refresh',location.origin);
+    }else agentFrame.contentWindow.postMessage(target?{agentSpace:target,sshDesktop}:'agent-refresh',location.origin);
   }
   if(agentFrame&&!open)agentFrame.contentWindow.postMessage('agent-hidden',location.origin);
   if(agentFrame)agentFrame.hidden=!open;

@@ -17,6 +17,7 @@
   const stamp=t=>new Date(t).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'});
   const validSpace=id=>typeof id==='string'&&/^(?:personal|[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})$/i.test(id);
   let space=validSpace(location.hash.slice(1))?location.hash.slice(1):'personal',state,writing=false,generation=0,busyRead,summaryVersion=0,entries=[],more=false,lastPoll=0;
+  let requestedDesktop=new URLSearchParams(location.search).get('desktop')==='ssh'?space:null;
   let preview=null,handles=[],pickerVersion=0,seenRev,dialogRev;
   const md=window.markdownit?.({html:false,linkify:false,typographer:false}).disable(['image','autolink']);
   function report(e){
@@ -26,7 +27,7 @@
   async function request(query='',body,signal){
     const res=await window.nemoFetch('/api/agent'+query,body?{
       method:'POST',headers:{'content-type':'application/json','x-nemo-agent':'1'},
-      body:JSON.stringify(body),signal:AbortSignal.timeout(body.action==='advance'?185000:25000)
+      body:JSON.stringify(body),signal:AbortSignal.timeout(body.action==='advance'?185000:body.action==='desktop'?35000:25000)
     }:{cache:'no-store',signal:signal&&AbortSignal.any?AbortSignal.any([signal,AbortSignal.timeout(20000)]):AbortSignal.timeout(20000)}).catch(e=>{
       if(e.name==='TimeoutError')throw Object.assign(Error('Zeitüberschreitung. Prüfe den aktuellen Stand im Verlauf.'),{status:408});
       if(e instanceof TypeError)throw Object.assign(Error(e.message),{status:0});
@@ -315,6 +316,10 @@
     bindJobActions(data);
     if(data.control?.private)stopVoice();else onSpeechResult(state,data);
     state=data;reconcileSend(data);goalStatus();showChatSource();
+    if(requestedDesktop===space&&visible()){
+      requestedDesktop=null;
+      openDesktop(true);
+    }
     if(updateApps){
       showAccounts();
       if(!writing)$('app-note').textContent='Der Stand hat sich geändert. Bitte prüfe die Verbindungen erneut.';
@@ -377,7 +382,7 @@
     const read=busyRead=new AbortController(),gen=generation;
     try{
       const newDay=state?.usage&&state.usage.day!==new Date().toISOString().slice(0,10);
-      const data=await request('?space='+space+'&rev='+(newDay?'':state?.rev||''),undefined,read.signal);
+      const data=await request('?space='+space+'&rev='+(newDay||requestedDesktop===space?'':state?.rev||''),undefined,read.signal);
       if(gen!==generation)return;
       if(!data.unchanged&&data.id!==space)throw Error('Der Arbeitsbereich stimmt nicht überein. Bitte öffne ihn erneut.');
       if(!data.unchanged)render(data,!!newDay);
@@ -857,8 +862,11 @@
   /* GOAL CONTROLS */
   window.addEventListener('message',e=>{
     if(e.origin!==location.origin||e.source!==parent)return;
-    if(e.data==='agent-hidden'){stopVoice();$('apps').close();return}
-    if(validSpace(e.data?.agentSpace))changeSpace(e.data.agentSpace);
+    if(e.data==='agent-hidden'){requestedDesktop=null;stopVoice();$('apps').close();$('desktop').close();return}
+    if(validSpace(e.data?.agentSpace)){
+      if(e.data.sshDesktop===true&&!writing){requestedDesktop=e.data.agentSpace;invalidateRead()}
+      changeSpace(e.data.agentSpace);
+    }
     else if(e.data!=='agent-refresh')return;
     showChatSource();void spaces();void refresh();
   });

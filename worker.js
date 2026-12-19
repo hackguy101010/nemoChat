@@ -19,7 +19,7 @@ registerPages(app);
 // Only these endpoints have their own authentication flow. Do not mount
 // additional owner routes here. Add them to the protected group in api.js.
 app.all('/api/shared',c=>chatShares(c.req.raw,c.env,false));
-app.all('/api/ssh-agent',c=>helperSshCommands(c.req.raw,c.env.DB));
+app.all('/api/ssh-agent',c=>helperSshCommands(c.req.raw,c.env.DB,c.env));
 app.all('/api/ssh-report',c=>receiveSshReport(c.req.raw,c.env.DB));
 // Hono maps HEAD to GET. Only an actual GET may exchange an OAuth code.
 app.get('/api/github/callback',(c,next)=>c.req.method==='GET'?finishGitHub(c.req.raw,c.env):next());

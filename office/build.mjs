@@ -38,7 +38,14 @@ await Promise.all([
   copyFile(new URL('LICENSE', leafletRoot), new URL('LICENSE', mapDir))
 ]);
 
-await copyFile(new URL('../nemo-ssh-status.py', import.meta.url), new URL('./public/nemo-ssh-status.py', import.meta.url));
+const helper = await readFile(new URL('../nemo-ssh-status.py', import.meta.url), 'utf8');
+const files = {};
+for(const name of ['ssh_bridge.py','broker.py','check.py','Dockerfile','display.py','session.sh']){
+  files[name] = await readFile(new URL('../cloud-computer/'+name, import.meta.url), 'utf8');
+}
+if(!helper.includes('DESKTOP_FILES = None'))throw Error('Missing SSH desktop bundle marker');
+await writeFile(new URL('./public/nemo-ssh-status.py', import.meta.url),
+  helper.replace('DESKTOP_FILES = None', ()=>'DESKTOP_FILES = '+JSON.stringify(files)));
 
 // Embed the same tool implementation in the chat page and the Worker.
 await build({

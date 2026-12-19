@@ -19,7 +19,7 @@
   }
   for(const n of document.querySelectorAll('nav button'))n.onclick=()=>view(n.dataset.view);
   async function request(query,body){
-    const res=await window.nemoFetch('/api/agent'+query,{cache:'no-store',signal:AbortSignal.timeout(body?.action==='coding'?165000:28000),
+    const res=await window.nemoFetch('/api/agent'+query,{cache:'no-store',signal:AbortSignal.timeout(body?.action==='coding'?165000:body?.action==='desktop'?35000:28000),
       ...(body?{method:'POST',headers:{'content-type':'application/json','x-nemo-agent':'1'},body:JSON.stringify(body)}:{})});
     const v=await res.json().catch(()=>({error:'Bitte melde dich erneut an.'}));
     if(!res.ok||v.error)throw Error(v.error||'Anfrage fehlgeschlagen.');
@@ -374,8 +374,13 @@
   });
   const testBox=$('test-box');
   function testPermissions(){
-    const available=w.info?.desktopReady,locked=w.info?.permissions.computer==='block';
+    const available=w.info?.desktopReady||w.info?.desktopSsh,locked=w.info?.permissions.computer==='block';
+    const target=$('test-target');
+    target.hidden=!(w.info?.desktopReady&&w.info?.desktopSsh);
+    target.disabled=w.busy;
+    if(target.hidden)target.value=w.info?.desktopReady?'server':'ssh';
     $('linux-policy').textContent=!available?'Kein Linux-Dienst eingerichtet.':locked?'Der Cloud-Computer ist in diesem Bereich gesperrt.':
+      target.value==='ssh'?'SSH-Rechner · isolierter Test mit bis zu 8 Dateien und 48 kB.':
       'Separate Auswahl für Linux · bis zu 8 Dateien und 48 kB. Die Modellauswahl bleibt unabhängig.';
     $('review-test').disabled=w.busy||!available||locked||![...w.files.values()].some(f=>f.test);
     $('suite-help').textContent=({syntax:'Syntax von JavaScript, Python und JSON prüfen. Kein Testcode wird ausgeführt.',
@@ -408,7 +413,7 @@
     if(!t||!t.files.every(f=>w.files.get(f.path)?.text===f.text))return;
     insertReport($('out-title').textContent+'\n'+$('log').textContent);
   };
-  $('suite').onchange=testPermissions;
+  $('suite').onchange=$('test-target').onchange=testPermissions;
   $('cancel-test').onclick=()=>testBox.close();
   $('review-test').onclick=()=>{
     const d=w,mode=$('suite').value,label=$('suite').selectedOptions[0].textContent;
@@ -419,7 +424,9 @@
       return announce('Die Testauswahl enthält einen nicht unterstützten Pfad.',true);
     if(mode==='node'&&!files.some(f=>/\.test\.(?:js|mjs|cjs)$/.test(f.path))||
        mode==='python'&&!files.some(f=>/^test\w*\.py$/.test(f.path)))return announce($('suite-help').textContent,true);
-    $('test-preview').replaceChildren();$('test-type').textContent=label+' · '+$('suite-help').textContent;
+    const ssh=$('test-target').value==='ssh'?d.info?.desktopSsh:undefined;
+    if(!ssh&&!d.info?.desktopReady)return announce('Bitte Testrechner aktualisieren.',true);
+    $('test-preview').replaceChildren();$('test-type').textContent=(ssh?'SSH-Rechner · ':'Linux-Dienst · ')+label+' · '+$('suite-help').textContent;
     for(const f of files){
       const box=el('details','');box.append(el('summary',f.path),el('pre',reviewText(f.text),'patch'));$('test-preview').append(box);
     }
@@ -429,7 +436,7 @@
       run(async d=>{
         announce('Linux-Test läuft …');
         try{
-          const r=await api(d,'desktop',{op:'check',scope:'once',confirmed:true,value:{mode,files}});
+          const r=await api(d,'desktop',{op:'check',scope:'once',confirmed:true,ssh,value:{mode,files}});
           d.info.rev=r.rev;d.lastTest={label,files,ok:r.ok,output:r.output};
           if(w===d){
             view('editor');testResult();$('out').open=true;

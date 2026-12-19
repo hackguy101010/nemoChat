@@ -10,6 +10,7 @@ import getpass
 import http.client
 import json
 import re
+import shlex
 import subprocess
 import sys
 import time
@@ -53,7 +54,8 @@ def request(site, path, body, timeout=15):
     connection = http.client.HTTPSConnection(site.hostname, site.port, timeout=timeout)
     try:
         connection.request("POST", path, json.dumps(body, ensure_ascii=False).encode("utf-8"),
-                           {"Authorization": "Bearer " + site.fragment, "Content-Type": "application/json"})
+                           {"Authorization": "Bearer " + site.fragment, "Content-Type": "application/json",
+                            **({"X-Nemo-Desktop": "result"} if body.get("type") == "deskResult" else {})})
         response = connection.getresponse()
         if response.status == 401:
             raise ValueError("Code ungültig oder widerrufen. Prüfe den Zugang in Nemo.")
@@ -63,7 +65,7 @@ def request(site, path, body, timeout=15):
             raise ValueError("Bereits ein anderer Helfer aktiv. Stoppe ihn oder warte eine Minute.")
         if response.status != 200:
             raise OSError("Nemo antwortete mit HTTP %d." % response.status)
-        return json.loads(response.read(32768))
+        return json.loads(response.read(120000 if body.get("type") == "deskConfirm" else 32768))
     finally:
         connection.close()
 
@@ -383,12 +385,61 @@ def keep_online(site, session, job):
         worker.join(timeout=0.2)
 
 
-def serve_jobs(site, host, python, programs, session, ceiling, windows, can_remove=False):
+# The public download embeds these sources at build time. The checkout uses
+# the identical files. Neither the site nor a job can choose the SSH command.
+DESKTOP_FILES = None
+
+
+def desktop_remote(host, mode, packet=None):
+    if mode not in ("setup", "probe", "packet"):
+        raise ValueError("Unbekannter Desktop-Modus.")
+    src = Path(__file__).resolve().parent / "cloud-computer"
+
+    def source(name):
+        return DESKTOP_FILES[name] if DESKTOP_FILES else (src / name).read_text(encoding="utf-8")
+
+    files = {name: source(name) for name in ("broker.py", "check.py")}
+    if mode == "setup":
+        files.update({name: source(name) for name in ("Dockerfile", "display.py", "session.sh")})
+    data = json.dumps(dict(files=files, packet=packet), ensure_ascii=False).encode()
+    command = "python3 -I -X utf8 -c " + shlex.quote(source("ssh_bridge.py")) + " " + mode
+    action = mode == "packet"
+    response = subprocess.run(ssh_command(host, command), input=data, timeout=1800 if mode == "setup" else 21,
+                              stdout=subprocess.PIPE if action else None,
+                              stderr=subprocess.DEVNULL if action else None, check=True)
+    if action:
+        if len(response.stdout) > 2350000:
+            raise ValueError("Desktop-Antwort zu groß.")
+        return json.loads(response.stdout)
+
+
+def handle_desktop(site, host, session, ticket):
+    if not isinstance(ticket, dict) or not all(isinstance(ticket.get(k), str) for k in ("id", "revision")):
+        return
+    ref = dict(session=session, id=ticket["id"], revision=ticket["revision"], protocol=PROTOCOL)
+    reply = request(site, "/api/ssh-agent", dict(ref, type="deskConfirm"), timeout=6)
+    packet = reply.get("packet")
+    if not isinstance(packet, dict) or packet.get("nonce") != ref["id"]:
+        return
+    try:
+        answer = desktop_remote(host, "packet", packet)
+        if not isinstance(answer, dict) or answer.get("status") not in (200, 400, 403, 409, 429, 503):
+            raise ValueError()
+    except (OSError, ValueError, subprocess.SubprocessError):
+        answer = dict(status=503)
+    # A lost response must never execute input or start a container twice.
+    request(site, "/api/ssh-agent", dict(ref, type="deskResult", status=answer["status"], result=answer.get("result")))
+
+
+def serve_jobs(site, host, python, programs, session, ceiling, windows, can_remove=False, desktop=False):
     catalog = [dict(name=name, label=item.label, level=item.level) for name, item in programs.items()]
     announce_at = 0
+    fast_until = 0
     if programs:
         print("Eigene Programme:", ", ".join(name[6:] for name in programs), flush=True)
     print("Befehlshelfer aktiv. Start mit Nur lesen. Lokale Obergrenze:", ceiling, flush=True)
+    if desktop:
+        print("Cloud-Computer vorbereitet. Bildschirm separat im SSH-Dialog freigeben.", flush=True)
     if can_remove:
         print("Deinstallationen erfordern die zusätzliche Freigabe in Nemo und pro Paket einen Terminalcode.", flush=True)
     print("Freigabe unter Plus → SSH-Rechner auswählen. Strg+C beendet den Helfer.", flush=True)
@@ -401,7 +452,7 @@ def serve_jobs(site, host, python, programs, session, ceiling, windows, can_remo
                 outgoing = None
             poll = dict(type="poll", protocol=PROTOCOL, session=session)
             if time.monotonic() >= announce_at:
-                poll.update(programs=catalog, ceiling=ceiling, windows=windows, canRemove=can_remove)
+                poll.update(programs=catalog, ceiling=ceiling, windows=windows, canRemove=can_remove, canDesktop=desktop)
             response = request(site, "/api/ssh-agent", poll)
             if response.get("register"):
                 announce_at = 0
@@ -419,7 +470,11 @@ def serve_jobs(site, host, python, programs, session, ceiling, windows, can_remo
                     result = dict(exitCode=-1, stdout="", stderr=str(error)[:1200])
                 outgoing = dict(result, type="result", protocol=PROTOCOL, id=job["id"], session=session, revision=job["revision"])
                 continue
-            delay = 3
+            if desktop and response.get("desktop"):
+                handle_desktop(site, host, session, response["desktop"])
+                fast_until = time.monotonic() + 8
+                continue
+            delay = 1 if desktop and time.monotonic() < fast_until else 3
         except (OSError, http.client.HTTPException) as error:
             print("Verbindung unterbrochen:", error, flush=True)
             delay = min(delay * 2, 15)
@@ -438,7 +493,13 @@ def main():
                         help="Obergrenze für die Freigabe in Nemo. Standard ist read.")
     parser.add_argument("--allow-remove", action="store_true",
                         help="Zusätzliche Freigabe einzelner Debian-Paketentfernungen in Nemo ermöglichen.")
+    parser.add_argument("--setup-desktop", action="store_true", help="Einmalig das isolierte Desktop-Image auf Linux bauen.")
+    parser.add_argument("--desktop", action="store_true", help="Den virtuellen Bildschirm über --jobs anbieten.")
     args = parser.parse_args()
+    if args.setup_desktop and (args.jobs or args.watch is not None or args.windows or args.desktop):
+        parser.error("--setup-desktop wird auf Linux separat ausgeführt.")
+    if args.desktop and (not args.jobs or args.windows):
+        parser.error("--desktop benötigt --jobs und ein Linux-Ziel.")
     if args.allow_remove and (not args.jobs or args.max_mode != "admin" or args.windows):
         parser.error("--allow-remove benötigt --jobs --max-mode admin und ein Debian-basiertes Ziel.")
     if args.max_mode != "read" and not args.jobs:
@@ -455,6 +516,16 @@ def main():
         parser.error("Gib einen SSH-Alias oder Benutzer@Host ein.")
     if args.watch is not None and args.watch < 60:
         parser.error("Das Meldeintervall muss mindestens 60 Sekunden betragen.")
+    if args.setup_desktop or args.desktop:
+        if read_status(args.host, False)["os"] != "Linux":
+            parser.error("Der virtuelle Desktop benötigt ein Linux-Ziel.")
+        try:
+            desktop_remote(args.host, "setup" if args.setup_desktop else "probe")
+        except subprocess.CalledProcessError:
+            parser.error("Desktop nicht bereit. Prüfe die Meldung des Linux-Ziels und die Einrichtung unter + → SSH-Rechner.")
+        if args.setup_desktop:
+            print("Desktop eingerichtet. Jetzt denselben Helfer mit --jobs --desktop starten.")
+            return
     label = "Befehlscode" if args.jobs else "Kopplungscode"
     prefix = "njob_" if args.jobs else "nssh_"
     site = urlsplit(getpass.getpass(label + " aus Nemo einfügen (Eingabe bleibt verborgen): ").strip())
@@ -466,7 +537,7 @@ def main():
         python = args.python or ("py" if args.windows else "python3")
         session = str(uuid.uuid4())
         try:
-            serve_jobs(site, args.host, "py -3" if python == "py" else python, programs, session, args.max_mode, args.windows, args.allow_remove)
+            serve_jobs(site, args.host, "py -3" if python == "py" else python, programs, session, args.max_mode, args.windows, args.allow_remove, args.desktop)
         finally:
             try:
                 request(site, "/api/ssh-agent", dict(type="unregister", protocol=PROTOCOL, session=session), timeout=2)

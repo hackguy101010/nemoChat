@@ -1,4 +1,4 @@
-import { desktopReady,desktop } from './agent-desktop.js';
+import { desktopReady,desktop,desktopSsh } from './agent-desktop.js';
 import { quickText } from './agent-fast.js';
 import { kinds,review,changeCard } from './agent-records.js';
 import { denied,disabled,defaults,policy,mode,tariff,usage,blocked,metered,PolicyStop,utcDay } from './agent-control.js';
@@ -72,10 +72,10 @@ async function snapshot(db,row,env){
     target:j.actions?Object.values(j.actions.find(a=>a.key===pending(s))?.args||{}).filter(v=>v!==undefined&&v!=='').join(' · ').slice(0,6000):j.target,
     plannedModel:j.chatCheck?'':j.planning?'MiniMax M3.1 Flash':selection(j).primary.name,pending:pending(s),tools:j.tools,due:j.due}:null;
   const goals=s.goals.map(({fingerprint,...g})=>g);
-  const [journal,bill]=await Promise.all([history(db,id),usage(db,id,Date.now())]);
+  const [journal,bill,ssh]=await Promise.all([history(db,id),usage(db,id,Date.now()),desktopSsh(env,s)]);
   const retry=id!=='personal'&&!j&&chatRetry(journal.entries);
   const textRetry=retrySource(s,journal.entries);
-  return json({id,rev,catalog,sendReceipt:s.sendReceipt,desktopReady:desktopReady(env),goals,specialists:Object.keys(specialists),control:{...defaults(),...s.control},usage:bill,price:tariff(env),
+  return json({id,rev,catalog,sendReceipt:s.sendReceipt,desktopReady:desktopReady(env),...(ssh?{desktopSsh:ssh}:{}),goals,specialists:Object.keys(specialists),control:{...defaults(),...s.control},usage:bill,price:tariff(env),
     connections:connectionInfo(env,row),permissions:s.permissions,folderUntil:s.folderUntil||0,watch:s.watch,
     retryText:textRetry?{seq:textRetry.seq,step:s.textCheckpoint.step+1,limit:s.textCheckpoint.limit}:null,
     retryChat:retry?{seq:retry.seq,title:retry.title}:null,
@@ -139,7 +139,8 @@ export async function handleAgent(req,env){
   if(!input){
     if(q.has('coding')){
       const permissions=Object.fromEntries(['coding','github','computer','repoWatch'].map(k=>[k,disabled(s,k)?'block':s.permissions[k]]));
-      return json({id,rev:row.rev,permissions,private:!!s.control?.private,desktopReady:desktopReady(env),
+      const ssh=await desktopSsh(env,s);
+      return json({id,rev:row.rev,permissions,private:!!s.control?.private,desktopReady:desktopReady(env),...(ssh?{desktopSsh:ssh}:{}),
         goals:s.goals.map(g=>({id:g.id,title:g.text.slice(0,100)}))});
     }
     if(q.has('image')){
@@ -220,6 +221,7 @@ export async function handleAgent(req,env){
       if(!Object.hasOwn(input.control,'steps'))value.steps=s.control?.steps??12;
       s.control=value;
       if(denied(s,'computer'))delete s.views;
+      else if(denied(s,'ssh')&&s.views)s.views=s.views.filter(v=>!v.ssh);
       if(denied(s,'folder'))s.folderUntil=0;
       if(denied(s,'projectChats'))delete s.checkedChat;
       if(id!=='personal'&&denied(s,'project')){s.watch=0;s.nextCheck=null}

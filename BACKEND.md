@@ -1,5 +1,16 @@
 # Backend von Nemo Chat
 
+## Linux-Desktop über den SSH-Helfer · v32.6
+
+Der vorhandene Befehlszugang kann optional Bildschirmaktionen übernehmen. `office/build.mjs` bettet den lokalen Broker, den SSH-Einstieg und den festen Docker-Baukontext in den Download `/nemo-ssh-status.py` ein. Nur der lokale Aufruf mit `--setup-desktop` baut das Image. `--jobs --desktop` prüft Linux, Rootless Docker, cgroups v2 und die lokal hinterlegte Image-ID. SSH-Host, Python-Einstieg und Quelldateien stammen aus dem lokalen Helfer. Der Worker liefert ausschließlich ein Datenpaket. Im SSH-Modus gibt es keinen Broker-Port, kein Worker-Secret für den Rechner und keine zusätzliche Cloudflare-Bindung.
+
+- **Kopplung.** Protokoll 2 meldet optional `canDesktop`. Nur die angemeldete Verwaltung kann `allowDesktop` setzen. Der zusätzliche Suffix `+desktop` der gespeicherten Obergrenze und Stufe wird vor der Auswertung gewöhnlicher Befehle abgetrennt. Der Wechsel der Freigabe erzeugt eine neue Revision. Ältere Helfer, Windows und erneute Anmeldungen starten ohne Desktop.
+- **Bereich.** Beide Dienste `computer` und `ssh` müssen zugelassen sein. Der Betrachter ist an die aktuelle Sitzung und Revision gebunden. Die Gegenstelle erhält eine eigene zufällige Steuerkennung. Die Projektlaufwerke der zwei Transportwege haben getrennte IDs. Ein gesperrtes oder verlorenes Ziel löst keinen Wechsel zum anderen Rechner aus. Coding-Tests erfordern pro Lauf eine neue Prüfung der Dateiauswahl.
+- **Transport.** `ssh-desktop.js` verwendet einen eigenen Namensraum der vorhandenen Durable-Object-Klasse `ChatReply`. Ein Objekt hält höchstens einen laufenden Auftrag für 26 Sekunden im Arbeitsspeicher. Normale Antworten verwenden UUIDs und einen anderen internen Host. `poll` übergibt nur die Auftrags-ID und die Freigaberevision. `deskConfirm` prüft zusätzlich die Bereichsrevision und darf das Paket höchstens einmal ausliefern. `deskResult` übermittelt das Ergebnis unter derselben Kennung. Der Worker prüft die Freigabe und Bereichsrevision erneut vor der Anzeige. Eingaben, Dateiinhalte und Bilder landen weder in `ssh_requests` noch im persistenten Objektspeicher. Große Antworten bis 2,4 MB werden ausschließlich für Desktop-Ergebnisse des authentifizierten Helfers akzeptiert.
+- **Linux-Ziel.** `cloud-computer/ssh_bridge.py` verarbeitet pro SSH-Aufruf ein Paket über stdin. Es nutzt das lokale private Zustandsverzeichnis, eine Dateisperre, Zeitfenster und einmalige UUIDs. Der Broker erlaubt nur seine vorhandenen Desktop- und Testaktionen. Rootless-Container haben kein externes Netz, keine Host-Verzeichnisse und keine Docker-Schnittstelle. Nur der explizite Image-Bau lädt Pakete. Der Desktop endet nach 15 Minuten, die Volumes bleiben erhalten. Bei einem Verbindungsabbruch kann ein bereits bestätigter Schritt ausgeführt worden sein.
+
+[Einrichtung und Betriebsgrenzen](cloud-computer/README.md#einrichtung-über-ssh)
+
 ## Startprüfung des Linux-Brokers
 
 `python3 broker.py --check` prüft die Rootless-Engine, Ressourcenlimits und das Image, ohne Container zu starten. Der Broker bindet alle neuen Sitzungen, Sicherungen und Tests bis zu seinem Neustart an die ermittelte Image-ID. Die [Betriebsanleitung](cloud-computer/README.md) beschreibt den aktualisierten Eingang und die gemeinsame Installation von Broker und Image.

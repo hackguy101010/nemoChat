@@ -1,6 +1,8 @@
 import { ensureSshSchema, hex, json, readSshJson, tokenHash } from './ssh-resource.js';
 import { onlineMs, permits, customName, storedLevel, sshAccess, sshCatalog, validInput } from './ssh-policy.js';
 
+import { relay } from './ssh-desktop.js';
+
 const uuid = value => typeof value === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
 const pickupMs = 30000;
 const confirmationMs = 65000;
@@ -33,12 +35,14 @@ async function changeAccess(req, db, url) {
       .bind(pairing,url.searchParams.get('access'),body.session,body.revision,Date.now()-onlineMs).first();
     if (!row) return stale();
     if (body.allowRemoval !== undefined && typeof body.allowRemoval !== 'boolean') return json({error:'Ungültige Deinstallationsfreigabe.'},400);
-    const {ceiling,canRemove} = sshAccess(row);
+    const {ceiling,canRemove,canDesktop} = sshAccess(row);
+    if(body.allowDesktop !== undefined && typeof body.allowDesktop !== 'boolean')return json({error:'Ungültige Bildschirmfreigabe.'},400);
+    if(body.allowDesktop && !canDesktop)return json({error:'Starte den Linux-Helfer mit --jobs --desktop.'},403);
     if (body.allowRemoval && (!canRemove || body.mode !== 'admin'))
       return json({error:'Deinstallationen benötigen Administration und einen Helfer mit --allow-remove.'},403);
     if (!permits(ceiling,body.mode)) return json({error:'Der lokale Helfer erlaubt diese Stufe nicht.'},403);
     const updated = await db.prepare(`UPDATE ssh_sessions SET mode=?, revision=? WHERE access=? AND revision=?
-      AND seen>? RETURNING *`).bind(storedLevel(body.mode,body.allowRemoval),crypto.randomUUID(),row.access,row.revision,Date.now()-onlineMs).first();
+      AND seen>? RETURNING *`).bind(storedLevel(body.mode,body.allowRemoval,body.allowDesktop),crypto.randomUUID(),row.access,row.revision,Date.now()-onlineMs).first();
     return updated ? json({catalog:sshCatalog(updated)}) : stale();
   }
   if (req.method === 'DELETE') {
@@ -103,7 +107,8 @@ async function register(db, access, body, now) {
   if (!permits('admin',ceiling) || !validCatalog(programs) || typeof windows !== 'boolean') return false;
   if (body.canRemove !== undefined && typeof body.canRemove !== 'boolean') return false;
   if (body.canRemove && (ceiling !== 'admin' || windows)) return false;
-  const localLimit = storedLevel(ceiling,body.canRemove);
+  if(body.canDesktop!==undefined && (typeof body.canDesktop!=='boolean'||body.canDesktop&&windows))return false;
+  const localLimit = storedLevel(ceiling,body.canRemove,body.canDesktop);
   const catalog = JSON.stringify(programs.map(({name,label,level})=>({name,label,level})));
   const inserted = await db.prepare(`INSERT INTO ssh_sessions(access,session,revision,ceiling,programs,windows,seen)
     VALUES (?,?,?,?,?,?,?) ON CONFLICT(access) DO UPDATE SET
@@ -118,7 +123,7 @@ async function register(db, access, body, now) {
   return !!same;
 }
 
-export async function helperSshCommands(req, db) {
+export async function helperSshCommands(req, db, env={}) {
   if (req.method !== 'POST') return json({ error: 'POST erforderlich.' }, 405);
   const match = /^Bearer (njob_[a-f0-9]{64})$/.exec(req.headers.get('authorization') || '');
   if (!match) return json({ error: 'Befehlscode fehlt.' }, 401);
@@ -127,7 +132,9 @@ export async function helperSshCommands(req, db) {
     const hash = await tokenHash(match[1]);
     const access = await db.prepare('SELECT id FROM ssh_access WHERE token_hash = ?').bind(hash).first();
     if (!access) return json({ error: 'Befehlszugang widerrufen oder ungültig.' }, 401);
-    const body = await readSshJson(req, 32768);
+    const frame=req.headers.get('x-nemo-desktop')==='result';
+    const body = await readSshJson(req, frame?2400000:32768);
+    if(frame&&body?.type!=='deskResult')return json({error:'Ungültige Desktop-Antwort.'},400);
     const now = Date.now();
     if (!uuid(body?.session) || body.protocol !== 2)
       return json({error:'Bitte den SSH-Helfer aktualisieren.'},426);
@@ -146,10 +153,21 @@ export async function helperSshCommands(req, db) {
         WHERE access=? AND session=? AND revision=? AND created>=? AND state='queued'
         AND EXISTS (SELECT 1 FROM ssh_sessions WHERE access=? AND revision=?)
         RETURNING id,action,input,revision`).bind(access.id,session,grant.revision,now-pickupMs,access.id,grant.revision).first();
-      const {mode,allowRemoval} = sshAccess(grant);
+      const {mode,allowRemoval,allowDesktop} = sshAccess(grant);
+      if(!job&&allowDesktop&&env.CHAT_REPLIES){
+        const offer=await (await relay(env,grant,'pull')).json();
+        return json({job:null,desktop:offer.desktop});
+      }
       return json({job:job?{...job,mode,allowRemoval}:null});
     }
     if (!uuid(body.id) || !uuid(body.revision)) return json({error:'Ungültiger Auftrag.'},400);
+    if(body.type==='deskConfirm'||body.type==='deskResult'){
+      const grant=await db.prepare('SELECT * FROM ssh_sessions WHERE access=? AND session=? AND revision=? AND seen>?')
+        .bind(access.id,session,body.revision,now-onlineMs).first();
+      if(!grant||!sshAccess(grant).allowDesktop||!env.CHAT_REPLIES)return json({ok:false});
+      return await relay(env,grant,body.type==='deskConfirm'?'confirm':'finish',
+        {id:body.id,status:body.status,result:body.result});
+    }
     if (body.type === 'heartbeat') {
       // Keep the connection alive during a long transaction without delivering another job.
       const current = await db.prepare(`UPDATE ssh_sessions SET seen=? WHERE access=? AND session=? AND seen>?
@@ -166,8 +184,8 @@ export async function helperSshCommands(req, db) {
         WHERE access=? AND session=? AND revision=? AND id=? AND state='awaiting'
         AND created>=? AND expires>? AND EXISTS (SELECT 1 FROM ssh_sessions s
           WHERE s.access=ssh_requests.access AND s.revision=ssh_requests.revision AND s.session=ssh_requests.session
-          AND s.mode=? AND s.seen>? AND (ssh_requests.action<>'remove_package'
-            OR (s.mode=? AND s.ceiling=? AND s.windows=0))) RETURNING id`)
+          AND replace(s.mode,'+desktop','')=? AND s.seen>? AND (ssh_requests.action<>'remove_package'
+            OR (replace(s.mode,'+desktop','')=? AND replace(s.ceiling,'+desktop','')=? AND s.windows=0))) RETURNING id`)
         .bind(access.id,session,body.revision,body.id,now-confirmationMs,now,storedLevel(body.mode,body.allowRemoval),
           now-onlineMs,storedLevel('admin',true),storedLevel('admin',true)).first();
       return json({approved:!!job});
