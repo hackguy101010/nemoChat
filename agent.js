@@ -12,7 +12,8 @@ import { search } from './task-model.js';
 import { AgentModelError, agentCompletion, selection, projectAnswer, publicAnswer, answerLease, resumeAnswer } from './agent-model.js';
 import { context, ensureAgent, findEntries, getSpace, history, initial, save } from './agent-store.js';
 
-import { codeAdvice } from './agent-coding.js';
+import { readGitHub } from './github-reader.js';
+import { codeAdvice, codingPath } from './agent-coding.js';
 const HOUR=3600000;
 const json=(data,status=200)=>Response.json(data,{status,headers:{'cache-control':'private, no-store'}});
 const error=(msg='Ungültige Agentenanfrage.',code=400)=>json({error:msg},code);
@@ -162,6 +163,18 @@ export async function handleAgent(req,env){
   if(s.control?.private&&['send','retryChat','retryText','check','approve','claim','input','connect','goalCreate','folder'].includes(action))
     return error('Die Modellsperre ist aktiv. Öffne Übersicht → Steuerung.',403);
   switch(action){
+    case 'codeGit': {
+      const git=input.git;
+      if(disabled(s,'github')||input.confirmed!==true||s.permissions.github==='ask'&&scope!=='once')
+        return error('GitHub ist gesperrt oder die Freigabe fehlt.',403);
+      if(!['open','tree','file','review','commit'].includes(git?.action))return error();
+      if(['review','commit'].includes(git.action)&&(!Array.isArray(git.files)||
+          git.files.some(f=>!codingPath(f?.path)||!['create','edit'].includes(f.operation))))return error('Dateiauswahl prüfen.');
+      const current=async()=>!!await db.prepare('SELECT 1 FROM agent_spaces WHERE id=? AND rev=?').bind(id,row.rev).first();
+      const result=await readGitHub(req,env,{input:git,id,rev:row.rev,current});
+      if(git.action!=='commit'&&!await current())return stale();
+      return result;
+    }
     case 'coding':return codeAdvice(env,row,input);
     case 'codeGrant':
       if(disabled(s,'coding')||s.control?.private||!['agent','always'].includes(scope)||input.confirmed!==true)

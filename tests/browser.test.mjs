@@ -1979,7 +1979,7 @@ function connectedGitHub(t){
     const {repos}=await (await account({action:'list'})).json();
     return account({action:'grant',...repos[0],read:true,...rights});
   }
-  return {env,connect,grant,account,call,calls,writes,opts};
+  return {env,connect,grant,account,call,calls,writes,opts,getCookie:()=>cookie};
 }
 
 const target19={repo:'org/Demo',branch:'main',path:'README.md',commit:ghCommit,instruction:'Test'};
@@ -6127,8 +6127,10 @@ test('Agent browser server refuses foreign origins, saved replies and server too
   assert.equal(page.headers.get('cross-origin-resource-policy'),'same-origin');
 });
 
-async function agentFixture(t,model=()=>({text:'Fertig',done:true})){
-  const {env,login,read}=authFixture(t),[cookie]=cookies(await login());
+async function agentFixture(t,model=()=>({text:'Fertig',done:true}),password){
+  const {env,login,read}=authFixture(t);
+  if(password)env.APP_PASSWORD=password;
+  const [cookie]=cookies(await login());
   env.NVIDIA_API_KEY='local-only';
   env.TAVILY_API_KEY='local-only';
   const calls=[],queries=[],pages=[],models=[];
@@ -11178,4 +11180,63 @@ test('Coding mobile receives a reviewed goal and returns a report without a mode
   assert.equal(result.goals[0].id,s.goals[0].id);
   await c.locator('#agent').click();await a.locator('#goals').waitFor();
   assert.deepEqual(f.calls,[]);
+});
+
+async function codingRepo(t){
+  const f=await agentFixture(t,undefined,'test'),g=connectedGitHub(t);
+  await g.connect();await g.grant({edit:true,create:true});
+  const db=f.env.DB,prepare=db.prepare.bind(db);
+  db.prepare=sql=>sql.includes('github_sessions')?g.env.DB.prepare(sql):prepare(sql);
+  f.env.GITHUB_CLIENT_ID=g.env.GITHUB_CLIENT_ID;f.env.GITHUB_CLIENT_SECRET=g.env.GITHUB_CLIENT_SECRET;
+  f.cookieHeader=f.cookie+'; '+g.getCookie();
+  return {f,g};
+}
+
+test('Coding GitHub checks rights, separates proofs and commits only reviewed files against the expected head',async t=>{
+  const {f,g}=await codingRepo(t);
+  let s=await f.get();
+  const code=(git,status=200,extra={})=>f.post(s,'codeGit',{scope:'once',confirmed:true,git,...extra},status,{cookie:f.cookieHeader});
+  const input={repo:'org/Demo',branch:'main',commit:ghCommit,action:'review',headline:'Titel anpassen',
+    files:[{path:'README.md',operation:'edit',text:'Titel\n'}]};
+  await code(input,403,{confirmed:false});await code({...input,action:'propose'},400);
+  await code({...input,files:[{path:'README.md',operation:'delete'}]},400);
+  g.opts.changed=true;await code(input,409);g.opts.changed=false;
+  const {proposal,reviews}=await code(input);
+  assert.match(JSON.stringify(reviews),/Titel/);assert.equal(g.writes.length,0);
+  const commit={...proposal,action:'commit',confirmed:true};
+  assert.equal((await g.call(commit)).status,403);
+  await code({...commit,headline:'Anderer Titel'},403);
+  await code({...commit,files:[{...input.files[0],text:'Anderer Inhalt'}]},403);
+  await code({...commit,confirmed:false},403);
+  g.opts.conflict=true;await code(commit,409);g.opts.conflict=false;
+  assert.equal(g.writes.length,0);
+  await code(commit);
+  assert.equal(g.writes[0].expectedHeadOid,ghCommit);assert.equal(g.writes[0].message.headline,input.headline);
+  assert.equal(atob(g.writes[0].fileChanges.additions[0].contents),'Titel\n');
+  s=await f.post(s,'settings',{permissions:{github:'block'},watch:0});
+  await code(commit,403);await code({repo:'org/Demo',action:'open'},403);
+  assert.equal(g.writes.length,1);assert.deepEqual(f.calls,[]);
+});
+
+test('Coding GitHub mobile loads a fixed snapshot and waits for a separate publishing confirmation',async t=>{
+  const {f,g}=await codingRepo(t);
+  const {page}=await openChat(t,true);
+  await page.route(base+'/api/agent*',async route=>{
+    const r=route.request();
+    const response=await worker.fetch(new Request(r.url(),{method:r.method(),headers:{...r.headers(),origin:base,cookie:f.cookieHeader},
+      body:r.postData()||undefined}),f.env);
+    await route.fulfill({status:response.status,body:await response.text()});
+  });
+  await page.goto(base+'/coding');
+  await page.click('[data-view=files]');await page.click('#git summary');
+  await page.fill('#repo','org/Demo');await page.click('#git-open');await page.click('#git-tree button');await page.locator('#code').waitFor();
+  assert.equal(await page.inputValue('#code'),'alt\n');
+  await page.fill('#code','Titel\n');await page.click('[data-view=files]');
+  await page.check('#git-files input');await page.fill('#headline','Titel anpassen');
+  await page.click('#review');await page.locator('#commit-box').waitFor();
+  assert.match(await page.textContent('#commit-diff'),/\+Titel/);assert.equal(g.writes.length,0);
+  await page.click('#cancel-commit');assert.equal(g.writes.length,0);
+  await page.click('#review');await page.click('#commit');
+  await page.locator('#commit-box').waitFor({state:'hidden'});
+  assert.equal(g.writes.length,1);
 });

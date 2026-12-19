@@ -1,5 +1,9 @@
 # Backend von Nemo Chat
 
+## GitHub im Coding-Tab · v32.1
+
+`codeGit` prüft die GitHub-Freigabe des Agentenbereichs und nutzt die vorhandene Lese- und Rechteprüfung. Die manuelle Vorschau erfordert die passenden GitHub-Rechte, berücksichtigt den aktuellen Branchstand und erlaubt nur Erstellen und Bearbeiten. Ihre Signatur bindet Sitzung, Bereich, Revision, Titel, Dateien und Ablaufzeit. Der normale Chat und Coding haben getrennte Vorschauen. GitHub erhält eine Mutation mit `expectedHeadOid`. Fehler führen zu keiner automatischen Wiederholung.
+
 ## Coding im Projekt · v32.0
 
 `/coding` ist Eigentümern vorbehalten. Der Browser trennt Entwürfe im Arbeitsspeicher nach Agentenbereich. Die HTML-Vorschau rekonstruiert eine begrenzte Menge von Elementen in einem Sandbox-Frame ohne Skripte oder externe Quellen. `GET /api/agent?coding=1&space=…` liefert die nötigen Rechte und Zielnamen. `coding`, `codeGrant` und `codeReport` prüfen Herkunft, aktiven Bereich und Revision. Der Modellaufruf unterliegt Diensteliste, Modellsperre und Tagesgrenzen. Nur eindeutige Ersetzungen in ausgewählten Dateien sind zulässig. Keine automatischen Datei- oder GitHub-Aktionen. Der Bericht ist ein manueller Eintrag am Ziel und im Verlauf.

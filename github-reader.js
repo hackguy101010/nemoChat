@@ -46,10 +46,10 @@ async function bounded(response,limit){
 }
 
 // OAuth sessions have a per-repository policy. Legacy installation tokens remain read-only.
-export async function readGitHub(req,env){
-  const input=await req.json().catch(()=>null);
+export async function readGitHub(req,env,coding=null){
+  const input=coding?coding.input:await req.json().catch(()=>null);
   const {repo,action,oid,branch=''}=input||{};
-  const changing=action==='propose'||action==='commit';
+  const changing=action==='propose'||action==='commit'||(coding&&action==='review');
   if(!validRepository(repo)||!changing&&!['open','tree','file'].includes(action)||
     (!changing&&action!=='open'&&!sha(oid))||typeof branch!=='string'||branch.length>255||/[\x00-\x20\x7f]/.test(branch))
     return issue(400,'Prüfe Repository und Branch.');
@@ -80,7 +80,7 @@ export async function readGitHub(req,env){
     }else if(changing||input.connected){
       return issue(403,'Die Sitzung fehlt oder ist abgelaufen. Melde dich erneut bei GitHub an.');
     }
-    if(changing)return await change(input,user,env,get,signal);
+    if(changing)return await change(input,user,env,get,signal,coding);
     if(signed){
       const installation=env.GITHUB_INSTALLATION_ID;
       if(!/^[1-9]\d*$/.test(installation)||!env.GITHUB_CLIENT_ID||!env.GITHUB_PRIVATE_KEY)
@@ -103,7 +103,7 @@ export async function readGitHub(req,env){
     if(action==='file'){
       const bytes=await get('/git/blobs/'+oid,true);
       let text;
-      try{text=new TextDecoder('utf-8',{fatal:true}).decode(bytes)}catch{}
+      try{text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:!!coding}).decode(bytes)}catch{}
       if(text===undefined||text.includes('\0'))return issue(415,'Vorschau nur für UTF-8-Textdateien.');
       return json({text});
     }

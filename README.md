@@ -4,6 +4,10 @@ Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) e
 
 **Für die nächste Projektübergabe** stehen die [noch offenen Praxistests für den KI-Agenten](OFFENE_ARBEITEN.md#übergabe-für-ki-agenten) am Anfang der Prüfliste.
 
+## GitHub im Coding-Tab · v32.1
+
+Unter **Coding → Dateien → GitHub** öffnest du ein Repository und bei Bedarf einen Branch. Die Dateien beziehen sich auf einen festen Commit. Zum Veröffentlichen bis zu sechs Änderungen oder neue Dateien auswählen, einen Commit-Titel angeben und die Vorschau prüfen. Erst **Auf GitHub veröffentlichen** schreibt den geprüften Stand. Für private Repositories und Änderungen zuerst die bestehende GitHub-Verbindung im Chat einrichten. Die Freigabe für NVIDIA ist davon unabhängig.
+
 ## Coding im Projekt · v32.0
 
 Öffne **Coding** in der Seitenleiste oder wähle im KI-Agenten unter **Ziele → Coding-Übergabe → In Coding öffnen**. Bearbeite bis zu zwölf UTF-8-Dateien mit Suche, Syntaxfarben, Wortergänzung und Änderungsvergleich. HTML lässt sich statisch mit den geöffneten CSS-Dateien in drei Gerätegrößen prüfen. Die Entwürfe bleiben im Tab. Lade sie vor dem Schließen herunter.

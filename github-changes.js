@@ -163,9 +163,24 @@ function fileChangesFor(files){
 
 const mutation='mutation NemoCommit($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input:$input) { commit { oid } } }';
 
-export async function change(input,user,env,get,signal){
+export async function change(input,user,env,get,signal,coding=null){
   const {repo,branch,commit}=input;
   const files=targets(input,user);
+  const sign=p=>user.proof(coding?['coding',coding.id,coding.rev,p.headline,...proofFields(p)]:proofFields(p));
+  if(coding&&input.action==='review'){
+    if(typeof input.headline!=='string'||!input.headline.trim()||input.headline.length>120||
+      /[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/.test(input.headline))throw issue(400,'Prüfe den Commit-Titel.');
+    if(files.some(f=>typeof f.text!=='string'||f.text.includes('\0')||f.text.length>60000||
+      new TextDecoder('utf-8',{ignoreBOM:true}).decode(encoder.encode(f.text))!==f.text))throw invalid();
+    const sources=await originals(input,files,get);
+    const reviews=sources.map(({path,original},i)=>{
+      if(files[i].operation==='edit'&&files[i].text===original)throw issue(400,'Keine Änderung für '+path);
+      return {hunks:preview(path,original,files[i].text)};
+    });
+    const proposal={repo,branch,commit,headline:input.headline.trim(),files,expires:Date.now()+600000};
+    proposal.proof=await sign(proposal);
+    return json({proposal,reviews});
+  }
   if(input.action==='propose'){
     const sources=await originals(input,files,get);
     const answers=await generate(env,input,sources,signal);
@@ -179,14 +194,15 @@ export async function change(input,user,env,get,signal){
     });
     const batch=Array.isArray(input.files);
     const proposal={repo,branch,commit,...(batch?{files}:files[0]),expires:Date.now()+10*60*1000};
-    proposal.proof=await user.proof(proofFields(proposal));
+    proposal.proof=await sign(proposal);
     return json({proposal,...(batch?{reviews}:reviews[0])});
   }
   if(input.confirmed!==true||files.some(f=>typeof f.text!=='string'||f.text.length>maxBytes)||
-    !Number.isSafeInteger(input.expires)||input.expires<Date.now()||input.proof!==await user.proof(proofFields(input)))
+    !Number.isSafeInteger(input.expires)||input.expires<Date.now()||input.proof!==await sign(input))
     throw issue(403,'Die bestätigte Vorschau fehlt oder ist abgelaufen. Bitte erneut erstellen.');
   // One mutation for the whole signed set. GitHub rejects a changed head atomically.
-  const headline=files.length===1?'Nemo · '+labels[files[0].operation]+' · '+files[0].path:
+  if(coding&&!await coding.current())throw issue(409,'Freigaben geändert. Bitte neu prüfen.');
+  const headline=coding?input.headline:files.length===1?'Nemo · '+labels[files[0].operation]+' · '+files[0].path:
     'Nemo · '+files.length+' Dateien gemeinsam aktualisieren';
   const variables={input:{branch:{repositoryNameWithOwner:repo,branchName:branch},expectedHeadOid:commit,
     message:{headline},fileChanges:fileChangesFor(files)}};

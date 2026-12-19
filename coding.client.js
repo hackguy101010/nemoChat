@@ -34,14 +34,16 @@
     $('ask').disabled=w.busy||locked||s.private||!w.goal.trim();
     $('ask').textContent=w.busy?'Wird bearbeitet …':'An NVIDIA senden';
     $('share').disabled=w.busy||locked||!w.target||!w.report.trim();
-    $('refresh').disabled=w.busy;
+    $('refresh').disabled=w.busy;gitPermissions();
   }
   async function enter(id,task){
+    if(modal.open)modal.close();
+    $('git').open=false;$('headline').value='';$('repo').value='';$('branch').value='';
     if(drafts.get(id)?.busy){
       w=drafts.get(id);version++;$('space').disabled=false;$('path').value='';$('scope').value='once';$('search').value='';
       $('space').value=id;$('goal').value=w.goal;$('report').value=w.report;$('mode').value=w.mode;
       $('target').replaceChildren(new Option('Ziel auswählen',''),...w.info.goals.map(g=>new Option(g.title,g.id)));
-      $('target').value=w.target;render();answer();permissions();announce('Auftrag läuft …');return;
+      $('target').value=w.target;showGit();render();answer();permissions();announce('Auftrag läuft …');return;
     }
     const run=++version;
     const d=drafts.get(id)||fresh(id);
@@ -52,6 +54,7 @@
     $('goal').value=d.goal;$('report').value=d.report;$('mode').value=d.mode;
     $('return').open=false;$('target').replaceChildren();
     d.info=null;
+    $('repo').value=d.git?.repo||'';$('branch').value=d.git?.branch||'';showGit();
     render();answer();permissions();view(d.path||!d.goal?'editor':'agent');
     announce('Arbeitsbereich wird geladen …');
     try{
@@ -123,7 +126,7 @@
   };
   $('close').onclick=()=>{
     if(active(file())&&!confirm('Ungespeicherte Änderungen an '+w.path+' verwerfen?'))return;
-    w.files.delete(w.path);w.path=w.files.keys().next().value||'';w.tool='code';render();
+    w.git?.picks.delete(file());w.files.delete(w.path);w.path=w.files.keys().next().value||'';w.tool='code';render();
   };
   $('reset').onclick=()=>{
     if(active(file())&&confirm('Alle Änderungen an '+w.path+' verwerfen?')){
@@ -205,6 +208,7 @@
       const label=el('label',''),box=el('input','');box.type='checkbox';box.checked=f.selected;
       box.onchange=()=>{f.selected=box.checked};label.append(box,' '+f.path);$('context').append(label);
     }
+    gitTargets();
     if(!w.files.size)$('context').textContent='Keine Dateien ausgewählt';
   }
 
@@ -330,6 +334,119 @@
     d.info.rev=result.rev;
     if(d.report===text)d.report='';
     if(w===d){$('report').value=d.report;announce('Bericht im KI-Agenten gespeichert.')}
+  });
+  function gitPermissions(){
+    const locked=!w.info||w.info.permissions.github==='block';
+    $('git-policy').textContent=locked?'GitHub in diesem Bereich gesperrt.':
+      w.info.permissions.github==='ask'?'Jeder Klick erlaubt nur den betreffenden Zugriff.':'Lesen für diesen Bereich freigegeben.';
+    $('git-open').disabled=locked||w.busy;
+    $('review').disabled=locked||w.busy||!w.git;
+    for(const n of $('git-tree').querySelectorAll('button'))n.disabled=locked||w.busy;
+  }
+  const git=(d,options)=>api(d,'codeGit',{git:options,scope:'once',confirmed:true});
+  const gitText=f=>f.text.replace(/\n/g,f.eol);
+  function gitTargets(){
+    const g=w.git,box=$('git-files');box.replaceChildren();
+    if(!g)return;
+    for(const f of w.files.values()){
+      if(f.source&&(!active(f)||f.source.repo!==g.repo||f.source.branch!==g.branch||f.source.commit!==g.commit))continue;
+      const label=el('label',''),check=el('input','');
+      check.type='checkbox';check.checked=g.picks.has(f);check.onchange=()=>{if(check.checked)g.picks.add(f);else g.picks.delete(f)};
+      label.append(check,(f.source?' Ändern · ':' Neu · ')+f.path);box.append(label);
+    }
+    if(!box.children.length)box.textContent='Öffne eine Datei und bearbeite sie.';
+  }
+  function showGit(){
+    const g=w.git,box=$('git-tree');box.replaceChildren();
+    $('git-head').textContent=g?g.repo+' · '+g.branch+' · '+g.commit.slice(0,8)+' · '+g.title:'';
+    gitTargets();
+    if(!g)return;
+    const folder=g.stack.at(-1);
+    if(g.stack.length>1)box.append(button('↑ '+folder.prefix,()=>{g.stack.pop();showGit()}));
+    for(const item of folder.entries.slice(0,400)){
+      const path=folder.prefix+item.name;
+      if(item.kind==='link'||!validPath(path))continue;
+      box.append(button((item.kind==='tree'?'▸ ':'')+item.name,()=>run(async d=>{
+        if(w!==d||d.git!==g)return;
+        if(item.kind==='file'&&d.files.has(path)){
+          const f=d.files.get(path);
+          if(f.source?.repo!==g.repo||f.source.branch!==g.branch||f.source.commit!==g.commit)
+            throw Error('Gleichnamige Datei aus einem anderen Stand geöffnet. Sichere und schließe sie zuerst.');
+          select(path);return;
+        }
+        if(item.kind==='file'&&item.size>240000)throw Error('Diese Datei ist zu groß.');
+        const part=await git(d,{action:item.kind,repo:g.repo,oid:item.oid});
+        if(w!==d||d.git!==g)return;
+        if(item.kind==='tree'){
+          g.stack.push({...part,prefix:path+'/'});showGit();
+        }else{
+          if(/\r(?!\n)/.test(part.text)||part.text.includes('\r\n')&&/(^|[^\r])\n/.test(part.text))
+            throw Error('Gemischte Zeilenenden. Datei zum Schutz des Originals ausgelassen.');
+          add(path,part.text,{repo:g.repo,branch:g.branch,commit:g.commit});
+        }
+      })));
+    }
+    if(folder.truncated||folder.entries.length>400)box.append(el('small','Verzeichnis nur teilweise angezeigt.'));
+    gitPermissions();
+  }
+  $('git-open').onclick=()=>run(async d=>{
+    const repo=$('repo').value.trim(),branch=$('branch').value.trim();
+    const data=await git(d,{action:'open',repo,branch});
+    if(w!==d)return;
+    d.git={repo,branch:data.ref,commit:data.commit,title:data.title,stack:[{...data,prefix:''}],picks:new Set()};
+    $('branch').value=data.ref;showGit();
+    announce('Geöffnet · '+repo+' / '+data.ref);
+  });
+  const modal=$('commit-box');
+  $('cancel-commit').onclick=()=>modal.close();
+  modal.onclose=()=>{$('commit-diff').replaceChildren();$('commit').onclick=null};
+  $('review').onclick=()=>run(async d=>{
+    const g=d.git;
+    const chosen=[...d.files.values()].filter(f=>g.picks.has(f)&&(!f.source||active(f)));
+    if(!chosen.length||chosen.length>6)throw Error('Bitte eine bis sechs geänderte oder neue Dateien auswählen.');
+    const headline=$('headline').value.trim();
+    if(!headline)throw Error('Bitte einen Commit-Titel angeben.');
+    const files=chosen.map(f=>({path:f.path,operation:f.source?'edit':'create',text:gitText(f)}));
+    if(new TextEncoder().encode(JSON.stringify(files)).length>94000)throw Error('Bitte die Auswahl für den Commit verkleinern.');
+    const {proposal,reviews}=await git(d,{action:'review',repo:g.repo,branch:g.branch,commit:g.commit,files,headline});
+    if(w!==d||g!==w.git)return;
+    const valid=()=>w===d&&w.git===g&&chosen.every((f,i)=>d.files.get(f.path)===f&&gitText(f)===files[i].text&&g.picks.has(f));
+    if(!valid())throw Error('Dateien geändert. Erstelle die Vorschau erneut.');
+    $('commit-where').textContent=g.repo+' / '+g.branch+' · '+g.commit.slice(0,10)+' · '+proposal.headline;
+    $('commit-diff').replaceChildren();
+    reviews.forEach(({hunks},i)=>{
+      const item=proposal.files[i];
+      $('commit-diff').append(el('h3',(item.operation==='edit'?'Ändern · ':'Erstellen · ')+item.path));
+      const pre=el('pre','','patch');
+      for(const h of hunks){
+        pre.append('@@ '+h.oldStart+' → '+h.newStart+' @@\n');
+        for(const line of h.lines)pre.append(el('span',line+'\n',line.startsWith('+')?'add':line.startsWith('-')?'remove':''));
+      }
+      $('commit-diff').append(pre);
+    });
+    $('commit-error').textContent='';$('commit').disabled=false;$('cancel-commit').disabled=false;
+    modal.oncancel=e=>{if($('cancel-commit').disabled)e.preventDefault()};
+    $('commit').onclick=()=>run(async d=>{
+      if(!valid())return modal.close();
+      $('commit').disabled=true;$('cancel-commit').disabled=true;
+      try{
+        const {oid}=await git(d,{...proposal,action:'commit',confirmed:true});
+        chosen.forEach((f,i)=>{
+          f.base=files[i].text.replace(/\r\n/g,'\n');f.source={repo:g.repo,branch:g.branch,commit:oid};
+        });
+        // Unselected files in the exact same snapshot were untouched by this mutation.
+        for(const f of d.files.values()){
+          if(f.source?.repo===g.repo&&f.source.branch===g.branch&&f.source.commit===g.commit)f.source.commit=oid;
+        }
+        d.git=null;
+        if(w===d){
+          modal.close();$('headline').value='';showGit();render();
+          announce('Veröffentlicht · '+oid.slice(0,10)+' · Repository für den neuen Stand erneut öffnen.');
+        }
+      }catch(e){if(w===d)$('commit-error').textContent=e.message+' Prüfe vor einem neuen Versuch den Stand auf GitHub.'}
+      finally{$('cancel-commit').disabled=false}
+    });
+    modal.showModal();
   });
   function launch(){
     const [id,key]=location.hash.slice(1).split('/');

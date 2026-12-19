@@ -1,5 +1,9 @@
 # Nemo Chat lokal testen
 
+## GitHub im Coding-Tab · v32.1
+
+`Coding GitHub` simuliert die OAuth-Sitzung, getrennte Modell- und GitHub-Berechtigungen, unveränderliche Vorschauen, geänderte Branches und die mobile Bestätigung. Auch nach Abbruch wird kein Schreibvorgang ausgelöst.
+
 ## Coding im Projekt · v32.0
 
 `Coding` prüft Dateiauswahl, Berechtigung und Budget, eindeutige Ersetzungen, lokale Änderungen während einer Prüfung, Projektwechsel, gesperrte Vorschauinhalte und eine vollständige mobile Übergabe mit Rückbericht ohne Modellaufruf. Die Sitzungstests prüfen auch `/coding`.

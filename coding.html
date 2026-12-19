@@ -37,7 +37,7 @@ section{display:flex;flex-direction:column;padding:0;overflow:hidden}
 .bar>* ,#tabs>*{flex:none}
 #tabs{background:var(--bg)}
 #tabs button{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#files button,#hits button{display:block;width:100%;text-align:left;border-color:transparent;overflow-wrap:anywhere}
+#git-tree{max-height:30vh;overflow:auto}#git-tree button,#files button,#hits button{display:block;width:100%;text-align:left;border-color:transparent;overflow-wrap:anywhere}
 #files button[aria-pressed=true]{font-weight:600;color:var(--accent)}
 #hits{max-height:25vh;overflow:auto}
 #hits:empty{display:none}
@@ -60,6 +60,11 @@ pre{margin:0;overflow:auto;padding:10px}#answer,.patch,#diff{overflow-wrap:anywh
 #empty p{color:var(--muted)}
 #meta{padding:8px 14px;border-top:1px solid var(--edge);font-size:13px;color:var(--muted);overflow-wrap:anywhere}
 details{border-top:1px solid var(--edge);padding-top:10px}summary{cursor:pointer;font-weight:600;margin-bottom:8px}
+dialog{width:min(720px,94vw);max-height:90dvh;color:var(--ink);background:var(--panel);border:1px solid var(--edge);border-radius:14px;overflow-wrap:anywhere}
+dialog::backdrop{background:#07141e88}
+#commit-diff{max-height:55dvh;overflow:auto;margin:15px 0}
+#commit-diff h3{margin:8px 0}
+#git-files{font-size:13px}
 nav{display:none}
 @media(max-width:980px){
   nav{display:flex;padding:7px 10px}nav button{flex:1}
@@ -85,6 +90,21 @@ nav{display:none}
     <h2>Projektdateien</h2>
     <div class="row"><input id="path" class="grow" maxlength="180" placeholder="index.html" aria-label="Dateipfad"><button id="create">Neu</button></div>
     <button id="open">Textdateien öffnen</button><input id="upload" type="file" multiple hidden>
+    <details id="git">
+      <summary>GitHub</summary>
+      <div class="stack">
+        <input id="repo" aria-label="Repository" placeholder="Eigentümer/Repository" maxlength="160" autocomplete="off">
+        <input id="branch" aria-label="Branch" placeholder="Standardbranch" maxlength="255" autocomplete="off">
+        <small id="git-policy"></small>
+        <button id="git-open">Repository öffnen</button>
+        <small id="git-head"></small>
+        <div id="git-tree"></div>
+        <div id="git-files"></div>
+        <input id="headline" aria-label="Commit-Titel" placeholder="Commit-Titel" maxlength="120">
+        <button id="review">Änderungen prüfen</button>
+        <small>Schreiben erfordert die passenden GitHub-Rechte unter Chat → GitHub und eine separate Bestätigung.</small>
+      </div>
+    </details>
     <input id="search" type="search" placeholder="In Dateien suchen" aria-label="In Dateien suchen">
     <div id="hits"></div><div id="files"></div>
     <small>Entwürfe bleiben in diesem Tab. Vor dem Schließen herunterladen. Maximal 12 Textdateien.</small>
@@ -130,6 +150,13 @@ nav{display:none}
     </details>
   </aside>
 </main>
+<dialog id="commit-box" aria-labelledby="commit-title">
+  <h2 id="commit-title">Änderungen veröffentlichen</h2>
+  <p id="commit-where"></p>
+  <div id="commit-diff"></div>
+  <div id="commit-error" role="status" class="error"></div>
+  <div class="row"><button id="cancel-commit">Abbrechen</button><button id="commit" class="primary">Auf GitHub veröffentlichen</button></div>
+</dialog>
 <footer><span id="status" role="status">Arbeitsbereich wird geladen …</span><button id="refresh">Aktualisieren</button></footer>
 </body>
 </html>

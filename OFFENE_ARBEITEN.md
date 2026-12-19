@@ -1,6 +1,6 @@
 # Offene Praxistests
 
-Stand v32.0 · 19. Dezember 2026
+Stand v32.1 · 19. Dezember 2026
 
 ## v31.0 · Agentensteuerung
 
@@ -83,6 +83,10 @@ Mit lokalen Diensten geprüft. Bei bestehenden Dauerfreigaben die gewünschte Di
 ## Coding im Projekt · v32.0
 
 Die Vorschau führt kein JavaScript aus. Lokale Entwürfe gehen beim Schließen verloren. Vollständige Entwicklungszyklen, Repository-Abgleich, isolierte Ausführung, Teamarbeit und interaktive Website-Tests bleiben separat zu prüfen.
+
+## GitHub im Coding-Tab · v32.1
+
+Ein verschobener Branch erfordert erneutes Öffnen und Abgleichen. Lokale Entwürfe vorher herunterladen. Die Tests verwenden kontrollierte GitHub-Antworten. Es wurde kein Test-Commit in ein fremdes Repository geschrieben.
 
 ## Übergabe für KI-Agenten
 
