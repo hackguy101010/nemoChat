@@ -1,5 +1,9 @@
 # Nemo Chat lokal testen
 
+## HTTP und Startprüfung des Linux-Dienstes
+
+Die zehn Tests unter `cloud-computer` enthalten einen echten lokalen HTTP-Aufruf mit temporärem Schlüssel, eine Wiederholung derselben Anfrage und die Prüfung von Inhaltstyp und Signatur. Die Engine- und Image-Prüfung arbeitet mit Testdaten. Für die dedizierte VM bleiben `python3 broker.py --check` und `python3 smoke.py` erforderlich.
+
 ## Build-Status zum geprüften Commit · v32.5
 
 `Coding public checks` und die mobile GitHub-Strecke prüfen die Zuordnung zum vollständigen Commit, die Trennung von Kontotoken und die Übergabe an einen Entwurf. `Coding JSON formatting` prüft große Zahlen, doppelte Schlüssel, Escapes und sichtbare Markierungen für Richtungswechsel.

@@ -1,17 +1,19 @@
 import hashlib
 import hmac
+import http.client
 import json
 import shutil
 import subprocess
 import tempfile
+import threading
+import time
+import unittest
+import uuid
 from pathlib import Path
 from unittest.mock import patch
 
-import check
-import unittest
-import uuid
-
 import broker
+import check
 
 
 class DeskTest(unittest.TestCase):
@@ -53,6 +55,61 @@ class DeskTest(unittest.TestCase):
         self.assertEqual("status", broker.verify(self.db, key, body, sig, self.now)["op"])
         with self.assertRaises(ValueError):
             broker.verify(self.db, key, body, sig, self.now)
+
+    def test_engine_and_image_preflight_does_not_start_containers(self):
+        image_id = "sha256:" + 64*"a"
+        info = dict(SecurityOptions=["name=rootless"], CgroupVersion="2", CgroupDriver="systemd",
+                    MemoryLimit=True, PidsLimit=True, CpuCfsQuota=True)
+        config = dict(User="1000:1000", WorkingDir="/work", Labels={"dev.nemo.desktop.protocol": "2"})
+        image = dict(Id=image_id, Config=config)
+        def local(*args):
+            self.assertIn(args[0], ("info", "image"))
+            return json.dumps(info if args[0] == "info" else image).encode()
+        with patch.object(broker, "docker", local), patch.object(broker.os, "geteuid", lambda: 1000), \
+                patch.object(broker, "IMAGE", broker.IMAGE_TAG):
+            broker.check_engine()
+            self.assertEqual(image_id, broker.IMAGE)
+            for change in (dict(User="0"), dict(Entrypoint=["sh"]), dict(Volumes={"/data": {}}), dict(Labels={})):
+                image["Config"] = {**config, **change}
+                with self.assertRaises(ValueError):
+                    broker.check_engine()
+            image["Config"] = config
+            info["MemoryLimit"] = False
+            with self.assertRaises(ValueError):
+                broker.check_engine()
+
+    def test_signed_loopback_request_and_replay(self):
+        secret = b"c"*64
+        with patch.multiple(broker, DB=self.db, CAP=4, SECRET=secret, create=True), \
+                broker.DesktopServer(("127.0.0.1", 0), broker.Handler) as server:
+            thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": .01}, daemon=True)
+            thread.start()
+            try:
+                packet = {"space": self.space, "op": "status", "args": {}, "token": self.viewer,
+                          "nonce": str(uuid.uuid4()), "at": time.time_ns()//1000000}
+                data = json.dumps(packet, separators=(",", ":")).encode()
+                signature = hmac.new(secret, data, hashlib.sha256).hexdigest()
+
+                def request(sig, content="application/json"):
+                    client = http.client.HTTPConnection(*server.server_address, timeout=3)
+                    try:
+                        client.request("POST", "/v1/desktop", data, {"Content-Type": content, "X-Nemo-Signature": sig})
+                        response = client.getresponse()
+                        return response.status, response.getheader("Cache-Control"), response.read()
+                    finally:
+                        client.close()
+
+                self.assertEqual(403, request("0"*64)[0])
+                self.assertEqual(400, request(signature, "text/plain")[0])
+                status, cache, body = request(signature)
+                self.assertEqual(200, status)
+                self.assertIn("no-store", cache)
+                self.assertFalse(json.loads(body)["active"])
+                self.assertNotIn(self.viewer.encode(), body)
+                self.assertEqual(409, request(signature)[0])
+            finally:
+                server.shutdown()
+                thread.join(timeout=3)
 
     def test_check_runs_without_desktop_or_project_mount(self):
         def fake(*args, data=None):

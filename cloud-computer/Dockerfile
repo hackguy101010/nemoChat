@@ -1,4 +1,5 @@
 FROM debian:bookworm-slim
+LABEL dev.nemo.desktop.protocol="2"
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
     xvfb xdotool openbox dbus-x11 fonts-dejavu-core xterm pcmanfm mousepad \
     firefox-esr libreoffice-writer libreoffice-calc python3 python3-pil nodejs npm \

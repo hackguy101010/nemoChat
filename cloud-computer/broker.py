@@ -11,16 +11,18 @@ import os
 import re
 import select
 import sqlite3
-import tempfile
-
-from check import validate
 import subprocess
+import sys
+import tempfile
 import threading
 import time
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-IMAGE = "nemo-offline:1"
+from check import validate
+
+IMAGE_TAG = "nemo-offline:1"
+IMAGE = IMAGE_TAG
 LIMITS = ["--rm", "--pull=never", "--network=none", "--read-only",
           "--cap-drop=ALL", "--security-opt=no-new-privileges", "--user=1000:1000",
           "--pids-limit=384", "--cpus=1", "--memory=1536m", "--memory-swap=1536m",
@@ -221,6 +223,30 @@ def control(db, p, now, cap=4, run=docker):
     return dict(active=active, until=until, take=active and owner == token, backup=bool(backup), frame=frame)
 
 
+class DesktopServer(ThreadingHTTPServer):
+    # Bound active requests even while the proxy or another client is slow.
+    def __init__(self, address, handler):
+        self.slots = threading.BoundedSemaphore(12)
+        super().__init__(address, handler)
+
+    def process_request(self, request, client_address):
+        if not self.slots.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        try:
+            request.settimeout(8)
+            super().process_request(request, client_address)
+        except Exception:
+            self.slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self.slots.release()
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *_):
         pass
@@ -229,6 +255,11 @@ class Handler(BaseHTTPRequestHandler):
         try:
             self.connection.settimeout(8)
             require(self.path == "/v1/desktop" and "Transfer-Encoding" not in self.headers)
+            require(len(self.headers.get_all("Content-Length", [])) == 1)
+            require(len(self.headers.get_all("X-Nemo-Signature", [])) == 1, 403)
+            require(len(self.headers.get_all("Content-Type", [])) == 1 and
+                    self.headers.get_content_type() == "application/json")
+            require(re.fullmatch("[0-9]{1,6}", self.headers["Content-Length"]))
             size = int(self.headers["Content-Length"])
             require(0 < size <= 100000)
             body = self.rfile.read(size)
@@ -252,20 +283,41 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(503)
 
 
+def check_image():
+    image = json.loads(docker("image", "inspect", "--format", "{{json .}}", IMAGE_TAG))
+    cfg = image.get("Config") or {}
+    if (not re.fullmatch("sha256:[a-f0-9]{64}", image.get("Id", "")) or
+            cfg.get("User") != "1000:1000" or cfg.get("WorkingDir") != "/work" or
+            cfg.get("Entrypoint") or cfg.get("Volumes") or
+            (cfg.get("Labels") or {}).get("dev.nemo.desktop.protocol") != "2"):
+        raise ValueError("Inkompatibles Nemo-Image. Aktuelles Dockerfile prüfen und neu bauen.")
+    return image["Id"]
+
+
 def check_engine():
+    global IMAGE
     require(os.geteuid() != 0)
     info = json.loads(docker("info", "--format", "{{json .}}"))
     require(any("rootless" in option for option in info.get("SecurityOptions", [])))
     require(str(info.get("CgroupVersion")) == "2" and info.get("CgroupDriver") not in (None, "none"))
     require(all(info.get(k) is True for k in ("MemoryLimit", "PidsLimit")))
     require(info.get("CpuCfsQuota", info.get("CPUCfsQuota")) is True)
+    # Resolve the deployment tag only at startup. Changing the tag during a
+    # session must not silently switch a test or backup helper to another image.
+    IMAGE = check_image()
 
 
 if __name__ == "__main__":
     os.umask(0o077)
     SECRET = os.environ.pop("AGENT_DESKTOP_KEY", "").encode()
+    if sys.argv[1:] == ["--check"]:
+        check_engine()
+        print("Rootless Docker, Ressourcenlimits und Nemo-Image geprüft.")
+        raise SystemExit(0)
+    if len(sys.argv) != 1:
+        raise SystemExit("python3 broker.py [--check]")
     CAP = int(os.environ.get("DESKTOP_STARTS_PER_DAY", "4"))
     require(re.fullmatch(b"[a-f0-9]{64}", SECRET) and 1 <= CAP <= 48)
     check_engine()
     DB = database(os.environ.get("DESKTOP_STATE", "./desktop.sqlite"))
-    ThreadingHTTPServer(("127.0.0.1", 8714), Handler).serve_forever()
+    DesktopServer(("127.0.0.1", 8714), Handler).serve_forever()

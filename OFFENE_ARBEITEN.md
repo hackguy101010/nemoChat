@@ -102,7 +102,7 @@ Die vollständige Testsuite für v32.2 bestand lokal mit 381 Tests. Für v32.3 b
 
 ## Build-Status zum geprüften Commit · v32.5
 
-Die 29 gezielten Tests für v32.4 bestanden. Der neue Abruf öffentlicher Checks ist mit simulierten GitHub-Antworten geprüft. Private Check-Protokolle, automatische Screenshot-Auswertung, Pull Requests und Entwicklungsgruppen sind im Coding-Tab noch offen. Die Linux-Anbindung erfordert weiterhin die eigene VM.
+Die 29 gezielten Tests für v32.4 und die 29 gezielten Tests für v32.5 bestanden. Die zehn lokalen Broker-Tests einschließlich signiertem HTTP-Aufruf und Ablehnung einer Wiederholung sind grün. Die neue Image-Prüfung wurde mit Testdaten geprüft. Die Prüfung mit `python3 broker.py --check` auf der Ziel-VM steht noch aus. Der neue Abruf öffentlicher Checks ist mit simulierten GitHub-Antworten geprüft. Private Check-Protokolle, automatische Screenshot-Auswertung, Pull Requests und Entwicklungsgruppen sind im Coding-Tab noch offen. Die Linux-Anbindung erfordert weiterhin die eigene VM.
 
 ## Übergabe für KI-Agenten
 

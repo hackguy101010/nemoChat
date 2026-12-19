@@ -1,5 +1,9 @@
 # Backend von Nemo Chat
 
+## Startprüfung des Linux-Brokers
+
+`python3 broker.py --check` prüft die Rootless-Engine, Ressourcenlimits und das Image, ohne Container zu starten. Der Broker bindet alle neuen Sitzungen, Sicherungen und Tests bis zu seinem Neustart an die ermittelte Image-ID. Die [Betriebsanleitung](cloud-computer/README.md) beschreibt den aktualisierten Eingang und die gemeinsame Installation von Broker und Image.
+
 ## Build-Status zum geprüften Commit · v32.5
 
 `codeBuild` verlangt eine einzelne Bestätigung sowie die Freigabe der Dienste GitHub und GitHub-Builds. Der Abruf verwendet keine Kontotoken. Nur Ergebnisse für den ausgewählten vollständigen Commit werden übernommen. Maximal zwölf Checks und vier Fehlerhinweise werden angezeigt. Der Bereich wird vor der Abfrage und vor der Rückgabe geprüft. Logs und Fehlerhinweise werden als Text dargestellt. Die Formatierung validiert JSON und ändert nur den Leerraum außerhalb von Zeichenketten.

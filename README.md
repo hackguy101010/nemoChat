@@ -4,6 +4,8 @@ Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) e
 
 **Für die nächste Projektübergabe** stehen die [noch offenen Praxistests für den KI-Agenten](OFFENE_ARBEITEN.md#übergabe-für-ki-agenten) am Anfang der Prüfliste.
 
+Für die optionale Linux-VM steht eine [Startprüfung für Docker und das lokale Image](cloud-computer/README.md#versionsprüfung-und-betrieb) bereit. Sie benötigt keine Zugangsdaten zu Nemo.
+
 ## Build-Status zum geprüften Commit · v32.5
 
 Nach dem Öffnen eines öffentlichen Repositorys und nach einem bestätigten Commit kannst du unter **Coding → GitHub → Checks einmal abrufen** den Stand für genau diesen Commit prüfen. Bei noch laufenden Builds später erneut abrufen. Eine Kopie lässt sich im Berichtsentwurf vor der Weitergabe prüfen. Die JSON-Formatierung bewahrt auch lange Zahlen und doppelte Schlüssel. In der Änderungsvorschau kennzeichnet Nemo unsichtbare Richtungswechsel mit ihrem Unicode-Wert.

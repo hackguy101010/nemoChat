@@ -18,6 +18,8 @@ Stand 19. Dezember 2026. Grundlage sind die bestehenden getrennten Agentenbereic
 - [ ] **Verbindliche Grenzen.** Regeln je Bereich festlegen und technische Sperren, Tagesbudgets, erlaubte Dienste und Empfänger auch bei Hintergrundarbeit und Teilaufträgen serverseitig durchsetzen. Vertrauliche Aufträge bei fehlendem lokalen Modell anhalten. Externe, schreibende oder kritische Aktionen verlangen eine eigene Bestätigung.
 - [ ] **Übergabe an den Coding-Tab.** Freigegebene Fehlerprotokolle und GitHub-Änderungen überwachen, einen abgegrenzten Auftrag mit Projektstand übergeben, Tests und Screenshots prüfen lassen und vor der Veröffentlichung die Zustimmung einholen. Danach Build prüfen und Projektgedächtnis aktualisieren.
 
+Der Linux-Broker prüft vor dem Start die Ressourcenlimits und die lokal installierte Image-Version. Die Inbetriebnahme auf einer eigenen VM ist noch offen.
+
 **v32.5** zeigt öffentliche GitHub- und Cloudflare-Checks zum ausgewählten oder gerade veröffentlichten Commit im Coding-Tab. Prüfergebnisse können in den Berichtsentwurf übernommen werden. Dafür ist kein Modellaufruf nötig.
 
 **v32.4** verbindet Testausgabe, Bericht und einmaligen Start am Arbeitsziel. Die mobile Werkzeugleiste passt sich dem verfügbaren Platz an. Der Editor kann lange Zeilen auf Wunsch umbrechen.
