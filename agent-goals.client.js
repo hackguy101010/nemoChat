@@ -62,6 +62,14 @@
       }
       if(g.codingReport){
         const report=node('details','');report.append(node('summary','Coding-Bericht'),node('p',g.codingReport,'plain'));box.append(report);
+        if(!state.job&&g.mode==='work'&&g.status==='active'&&!state.control?.private&&effectiveRight('coding')!=='block'){
+          const rev=state.rev;
+          const start=button('Mit Bericht an NVIDIA starten',async()=>{
+            if(!start.isConnected||!report.open||state.rev!==rev)return;
+            if(await mutate('goalChange',{goalId:g.id,command:'withReport',confirmed:true,text:g.codingReport},rev)&&state.job)$('routine').close();
+          });
+          report.append(node('small','Gib diesen Bericht für einen Ziellauf frei. Die üblichen Quellen und Freigaben gelten weiter.'),start);
+        }
       }
       if(g.checkpoint){
         const d=node('details','');d.append(node('summary','Arbeitsstand · '+g.runs+' Läufe'),node('p',g.checkpoint,'plain'));box.append(d);

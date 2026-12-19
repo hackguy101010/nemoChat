@@ -1,6 +1,6 @@
 # Offene Praxistests
 
-Stand v32.3 · 19. Dezember 2026
+Stand v32.4 · 19. Dezember 2026
 
 ## v31.0 · Agentensteuerung
 
@@ -20,7 +20,7 @@ Im lokalen Vergleich entfällt bei klaren Kurzfragen ein Modellaufruf. Noch offe
 
 ## v31.4 · Linux-Arbeitsplatz
 
-Noch nicht bereitgestellt. Vor Aktivierung auf einer eigenen Cloud-VM Image bauen, Limits und Isolation überprüfen und die [Praxistests](cloud-computer/README.md) durchführen. Bildschirm, Start und Speicherung wurden hier mit einem Dienstersatz geprüft. Automatische Desktop-Bedienung durch das Modell und der Coding-Rückkanal sind offen.
+Noch nicht bereitgestellt. Vor Aktivierung auf einer eigenen Cloud-VM Image bauen, Limits und Isolation überprüfen und die [Praxistests](cloud-computer/README.md) durchführen. Bildschirm, Start und Speicherung wurden hier mit einem Dienstersatz geprüft. Die Desktop-Übernahme bleibt manuell. Seit v32.4 lässt sich ein geprüfter Coding-Bericht gezielt in einem Arbeitslauf verwenden.
 
 ## v31.5 · Freigabe und Tageslimit im Cloud-Browser
 
@@ -82,7 +82,7 @@ Mit lokalen Diensten geprüft. Bei bestehenden Dauerfreigaben die gewünschte Di
 
 ## Coding im Projekt · v32.0
 
-Die Vorschau führt kein JavaScript aus. Lokale Entwürfe gehen beim Schließen verloren. Vollständige Entwicklungszyklen, Repository-Abgleich, isolierte Ausführung, Teamarbeit und interaktive Website-Tests bleiben separat zu prüfen.
+Die Vorschau führt kein JavaScript aus. Lokale Entwürfe gehen beim Schließen verloren. GitHub und der Linux-Adapter sind seit v32.1 und v32.2 angebunden. Gesamte Entwicklungszyklen, Teamarbeit und interaktive Website-Tests bleiben separat zu prüfen.
 
 ## GitHub im Coding-Tab · v32.1
 
@@ -95,6 +95,10 @@ Cloudflare baut den Worker. Für den Desktop und die isolierten Tests fehlen ein
 ## Direkte Antworten und wirksame Sperren · v32.3
 
 Der Widerruf während einer offenen Google-Kontoauswahl ist mit lokaler Antwort getestet. Ein realer Termin wurde nicht verschoben. Die Einsparung betrifft die Zahl der Modellanfragen. Die Antwortzeit des externen Modells bleibt variabel.
+
+## Mobile Bearbeitung und Coding-Berichte · v32.4
+
+Die vollständige Testsuite für v32.2 bestand lokal mit 381 Tests. Für v32.3 bestanden 46 gezielte Tests. Die mobile Darstellung wurde im Browser bis 320 Pixel Breite geprüft. Die systemd-Vorlage muss auf der VM mit `systemd-analyze --user verify` geprüft werden. Der lokale Aufruf konnte sein Arbeitsverzeichnis nicht einrichten.
 
 ## Übergabe für KI-Agenten
 

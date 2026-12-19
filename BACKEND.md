@@ -1,5 +1,9 @@
 # Backend von Nemo Chat
 
+## Mobile Bearbeitung und Coding-Berichte · v32.4
+
+Der manuelle Zielstart `withReport` prüft Bereich, Revision, aktives Arbeitsziel, übereinstimmenden Bericht und einzelne Bestätigung. Er respektiert Diensteliste, Quellenrechte, Modellsperre und Budgets. Nur dieser Auftrag erhält den Bericht in `goalState.codingReport` als nicht vertrauenswürdige Daten. Automatische Folgeläufe übernehmen das Feld nicht. Der normale Arbeitsstand bleibt erhalten.
+
 ## Direkte Antworten und wirksame Sperren · v32.3
 
 Vor der Kalenderabfrage wird nach Rückkehr aus der Google-Kontoauswahl die Agentenrevision erneut geprüft. Die Prüfung der Gäste vor der Terminänderung bleibt bestehen. Gespeicherte Rechte werden beim Eingrenzen der Dienste nicht entfernt. Bei vollständig leerer Werkzeugauswahl ist kein Modellaufruf zur Werkzeugwahl nötig. Kurze Übersetzungen und Entfernungsfragen sind eng auf eigenständige Aufträge begrenzt.

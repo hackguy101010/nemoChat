@@ -36,13 +36,32 @@ section{display:flex;flex-direction:column;padding:0;overflow:hidden}
 .bar,#tabs{padding:9px;display:flex;align-items:center;gap:6px;overflow:auto;border-bottom:1px solid var(--edge);scrollbar-width:thin;flex:none}
 .bar>* ,#tabs>*{flex:none}
 #tabs{background:var(--bg)}
+#work{container-type:inline-size}
+#actions,#sizes{flex-wrap:wrap;max-height:34dvh}
+#file-options{display:contents}
+#more{display:none;margin-left:auto;min-width:40px;font-weight:700}
+@container(max-width:850px){
+  #more{display:inline-block}
+  #file-options{display:flex;flex-wrap:wrap;gap:6px;flex-basis:100%}
+  #more[aria-expanded=false]+#file-options{display:none}
+}
+@container(max-width:360px){
+  #actions{padding:7px;gap:4px}
+  #actions button{padding:6px 7px;font-size:13px}
+}
+#work.wrap #paint,#work.wrap #code{white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal}
+#surface:focus-within{box-shadow:inset 0 0 0 1px var(--accent)}
+#ask[aria-busy=true]{opacity:1}
+#ask[aria-busy=true]::after{content:' •••';animation:pulse 1.1s ease-in-out infinite alternate}
+@keyframes pulse{from{opacity:.3}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){#ask[aria-busy=true]::after{animation:none}}
 #tabs button{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #git-tree{max-height:30vh;overflow:auto}#git-tree button,#files button,#hits button{display:block;width:100%;text-align:left;border-color:transparent;overflow-wrap:anywhere}
 #files button[aria-pressed=true]{font-weight:600;color:var(--accent)}
 #hits{max-height:25vh;overflow:auto}
 #hits:empty{display:none}
 #surface{flex:1;overflow:auto;position:relative;min-height:0}
-#code,#paint,pre{font:14px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre;tab-size:2}
+#code,#paint,pre{font-variant-ligatures:none;font:14px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre;tab-size:2}
 #code,#paint{position:absolute;inset:0;min-height:0;margin:0;padding:16px;border:0;border-radius:0;height:100%;width:100%;overflow:auto;resize:none;background:transparent}
 #paint{pointer-events:none;overflow:hidden}
 #code{color:transparent;caret-color:var(--ink);outline-offset:-2px}
@@ -78,6 +97,7 @@ nav{display:none}
   header{padding:8px 10px}button{min-height:40px}input,select,textarea,#code,#paint{font-size:16px}
 }
 @media(max-width:560px){
+  #goal{height:110px}
   #space{order:5;flex:1 0 100%;max-width:none}h1{font-size:16px}
   header,nav{gap:5px}button{padding:7px 9px}#meta{padding:5px 10px}footer{padding-top:6px}
 }
@@ -128,8 +148,12 @@ nav{display:none}
     <div id="tabs" aria-label="Offene Dateien" hidden></div>
     <div id="actions" class="bar" hidden>
       <button data-tool="code">Code</button><button data-tool="diff">Änderungen</button><button data-tool="preview">Vorschau</button>
-      <button id="format" hidden>JSON formatieren</button><button id="complete" title="Strg + Leertaste">Ergänzen</button>
-      <button id="reset">Zurücksetzen</button><button id="save">Herunterladen</button><button id="close">Schließen</button>
+      <button id="more" aria-controls="file-options" aria-expanded="false" aria-label="Dateiaktionen" title="Dateiaktionen">•••</button>
+      <div id="file-options">
+        <button id="format" hidden>JSON formatieren</button><button id="complete" title="Strg + Leertaste">Ergänzen</button>
+        <button id="wrap" aria-pressed="false">Umbruch</button>
+        <button id="reset">Zurücksetzen</button><button id="save">Herunterladen</button><button id="close">Schließen</button>
+      </div>
     </div>
     <div class="bar" id="sizes" hidden>
       <select id="width" aria-label="Vorschaugröße"><option value="100%">Anpassen</option><option value="1280px">Desktop</option><option value="768px">Tablet</option><option value="375px">Smartphone</option></select>
@@ -163,8 +187,9 @@ nav{display:none}
     <div id="answer"></div><div id="patches" class="stack"></div>
     <details id="return"><summary>Bericht an den KI-Agenten</summary>
       <div class="stack"><select id="target" aria-label="Ziel im KI-Agenten"></select>
+      <button id="include-test" hidden>Testausgabe in Entwurf übernehmen</button>
       <textarea id="report" maxlength="2400" aria-label="Geprüfter Bericht" placeholder="Ergebnis, Tests und offene Punkte"></textarea>
-      <small>Nur dieser Text wird beim Ziel und im Verlauf gespeichert.</small>
+      <small>Nur dieser Text wird beim Ziel und im Verlauf gespeichert. Entferne vertrauliche Angaben. Du kannst einen Lauf mit dem Bericht am aktiven Arbeitsziel separat starten.</small>
       <button id="share" disabled>Geprüften Bericht übergeben</button></div>
     </details>
   </aside>

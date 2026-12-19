@@ -4,6 +4,10 @@ Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) e
 
 **Für die nächste Projektübergabe** stehen die [noch offenen Praxistests für den KI-Agenten](OFFENE_ARBEITEN.md#übergabe-für-ki-agenten) am Anfang der Prüfliste.
 
+## Mobile Bearbeitung und Coding-Berichte · v32.4
+
+Auf kleinen Bildschirmen findest du Umbruch, Download und weitere Dateiaktionen unter **•••**. Die Auswahl von **Umbruch** ändert nur die Darstellung. Eine aktuelle Linux-Testausgabe lässt sich in den Berichtsentwurf kopieren. Prüfe den Text und speichere ihn beim Ziel. Um den Bericht für einen Lauf zu nutzen, öffne unter **KI-Agent → Ziele** das aktive Arbeitsziel und wähle **Coding-Bericht → Mit Bericht an NVIDIA starten**. Antworten und Arbeitsstand können daraus abgeleitete Angaben enthalten.
+
 ## Direkte Antworten und wirksame Sperren · v32.3
 
 Für kurze Übersetzungen eines zitierten Satzes sowie eindeutige Entfernungsfragen zwischen zwei Orten entfällt der zusätzliche Planungsschritt beim Modell. Die Karte behält ihre eigene Freigabe. Unter **KI-Agent → Übersicht → Steuerung** gesperrte Dienste werden auch in Zielauswahl, Verbindungen und Desktop berücksichtigt. Bei einem gesperrten Projektchat wird dessen Titel ausgeblendet.

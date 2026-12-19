@@ -1,5 +1,9 @@
 # Nemo Chat lokal testen
 
+## Mobile Bearbeitung und Coding-Berichte · v32.4
+
+`Coding narrow editor` prüft das Dateimenü und den Download bei 320 Pixel Breite. `Coding report` und `Coding reviewed report` prüfen die Freigabe am sichtbaren Ziel, den Schutz vor geänderten Berichten und die Trennung von weiteren Läufen.
+
 ## Direkte Antworten und wirksame Sperren · v32.3
 
 `Agent direct distances`, `Agent direct quoted`, `Agent service ceiling` und `Agent calendar review` prüfen Modellaufrufe und Einzelfreigabe, kombinierte Fragen, eine leere Diensteliste, gesperrte Projekttitel und einen parallelen Widerruf während der Google-Kontoauswahl.

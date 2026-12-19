@@ -11288,7 +11288,11 @@ test('Coding Linux mobile confirms the exact test selection, renders logs as tex
   await page.locator('#log').waitFor();
   assert.match(await page.textContent('#log'),/<img src=x>/);assert.equal(await page.locator('#log img').count(),0);
   assert.equal(runs.length,1);assert.equal(runs[0].args.mode,'python');assert.deepEqual(f.calls,[]);
-  await page.fill('#code','print(1)');assert.match(await page.textContent('#out-title'),/inzwischen geändert/);
+  await page.click('[data-view=agent]');await page.click('#return summary');await page.click('#include-test');
+  assert.match(await page.inputValue('#report'),/Test OK/);assert.deepEqual(f.calls,[]);
+  await page.click('[data-view=editor]');await page.fill('#code','print(1)');
+  assert.match(await page.textContent('#out-title'),/inzwischen geändert/);
+  assert.equal(await page.locator('#include-test').isDisabled(),true);
 });
 
 test('Agent direct distances ask for map access before any lookup and leave mixed requests to the planner',async t=>{
@@ -11356,4 +11360,57 @@ test('Agent calendar review checks the active revision again when the Google cho
   const s=await f.get();await f.post(s,'control',{control:{...s.control,services:['weather']}});
   await page.evaluate(()=>window.done({access_token:'local'}));
   await el('move-note').filter({hasText:/aktualisiert|gesperrt|geändert/}).waitFor();assert.equal(reads,0);
+});
+
+test('Coding narrow editor keeps file actions and preview reachable and wraps code without changing it',async t=>{
+  const f=await agentFixture(t),{page}=await openChat(t,true);await f.route(page);
+  await page.setViewportSize({width:320,height:680});await page.goto(base+'/coding');
+  await page.click('#new');await page.click('#create');
+  const source='<h1>'+('Beispiel '.repeat(24))+'</h1>';
+  await page.fill('#code',source);
+  const fit=()=>page.locator('#actions').evaluate(box=>box.scrollWidth<=box.clientWidth);
+  assert.ok(await fit());assert.ok(await page.locator('#save').isHidden());
+  await page.click('#more');assert.ok(await page.locator('#save').isVisible());assert.ok(await fit());
+  await page.click('#wrap');
+  assert.equal(await page.inputValue('#code'),source);
+  assert.ok(await page.locator('#code').evaluate(c=>c.scrollWidth<=c.clientWidth));
+  await page.click('[data-tool=preview]');await page.frameLocator('#preview').locator('h1').waitFor();
+  assert.ok(await page.locator('#sizes').evaluate(box=>box.scrollWidth<=box.clientWidth));
+  await page.click('[data-tool=code]');assert.equal(await page.inputValue('#code'),source);
+  await page.click('#more');
+  const [download]=await Promise.all([page.waitForEvent('download'),page.click('#save')]);
+  assert.equal(readFileSync(await download.path(),'utf8'),source);
+});
+
+test('Coding report needs a separate goal approval, is bound to the displayed text and stays out of later runs',async t=>{
+  const f=await agentFixture(t,()=>({text:'Vorgang geprüft.',done:true,checkpoint:'Prüfung abgeschlossen.'}));
+  let s=await f.post(await f.get(),'goalCreate',{goal:routineSpec({now:false,text:'App testen'})});
+  const goalId=s.goals[0].id,text='Lokaler Testbericht 9802';
+  await f.post(s,'codeReport',{confirmed:true,text,goalId});
+  assert.equal(f.calls.length,0);s=await f.get();
+  const task={goalId,command:'withReport',confirmed:true,text};
+  await f.post(s,'goalChange',{...task,confirmed:false},403);
+  await f.post(s,'goalChange',{...task,text:'Veraltet'},409);
+  s=await f.post(s,'goalChange',task);
+  await f.post(s,'advance');
+  assert.equal(f.calls[0].context.goalState.codingReport,text);
+  s=await f.post(await f.get(),'goalChange',{goalId,command:'start'});
+  await f.post(s,'advance');
+  assert.ok(!JSON.stringify(f.calls[1]).includes(text));
+  s=await f.post(await f.get(),'settings',{permissions:{coding:'block'},watch:0});
+  await f.post(s,'goalChange',task,403);
+  assert.equal(f.calls.length,2);
+});
+
+test('Coding reviewed report is available to the agent only from the displayed goal',async t=>{
+  const f=await agentFixture(t);
+  const s=await f.post(await f.get(),'goalCreate',{goal:routineSpec({now:false,text:'Anmeldung prüfen'})});
+  await f.post(s,'codeReport',{goalId:s.goals[0].id,confirmed:true,text:'Übergabe bereit'});
+  const {page}=await openChat(t,true);await f.route(page);await page.goto(base+'/agent');
+  await page.click('#goals');await page.getByText('Coding-Bericht',{exact:true}).click();
+  assert.equal(f.calls.length,0);
+  await page.getByRole('button',{name:'Mit Bericht an NVIDIA starten'}).click();
+  await page.locator('#routine').waitFor({state:'hidden'});
+  await page.getByText('Fertig',{exact:true}).first().waitFor();
+  assert.equal(f.calls[0].context.goalState.codingReport,'Übergabe bereit');
 });

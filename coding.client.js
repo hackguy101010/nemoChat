@@ -32,7 +32,8 @@
       'Nur der Auftrag, die markierten Texte und deine Agentenregeln gehen an NVIDIA. Geheimnisse vorher entfernen. '+({ask:'',agent:'Für diesen Einsatz freigegeben.',always:'Dauerhaft freigegeben.'}[p.coding]||'');
     $('scope').hidden=locked||s.private||p.coding!=='ask';
     $('ask').disabled=w.busy||locked||s.private||!w.goal.trim();
-    $('ask').textContent=w.busy?'Wird bearbeitet …':'An NVIDIA senden';
+    $('ask').textContent=w.asking?'Wird bearbeitet':'An NVIDIA senden';
+    $('ask').setAttribute('aria-busy',String(!!w.asking));
     $('share').disabled=w.busy||locked||!w.target||!w.report.trim();
     $('refresh').disabled=w.busy;gitPermissions();testPermissions();
   }
@@ -90,8 +91,15 @@
     if([...drafts.values()].some(d=>[...d.files.values()].some(active))){event.preventDefault();event.returnValue=true}
   });
 
+  $('more').onclick=()=>$('more').setAttribute('aria-expanded',String($('more').getAttribute('aria-expanded')!=='true'));
+  $('wrap').onclick=()=>{
+    const wrap=$('work').classList.toggle('wrap');
+    $('wrap').setAttribute('aria-pressed',String(wrap));
+    $('code').wrap=wrap?'soft':'off';paint();
+  };
   function select(path){
     w.path=path;w.tool='code';view('editor');render();
+    $('tabs').querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'});
     $('code').focus();
   }
   function add(path,text,source=null){
@@ -260,6 +268,7 @@
   }
   for(const id of ['width','dark','original'])$(id).onchange=preview;
   function render(){
+    $('more').setAttribute('aria-expanded','false');
     list();search();
     const f=file(),html=/\.html?$/i.test(w.path);
     if(w.tool==='preview'&&!html)w.tool='code';
@@ -270,12 +279,13 @@
     for(const id of ['actions','tabs'])$(id).hidden=!f;
     $('empty').hidden=!!f;
     for(const id of ['code','diff','preview'])$(id).hidden=!f||w.tool!==id;
-    $('paint').hidden=$('complete').hidden=$('code').hidden;
+    $('paint').hidden=$('complete').hidden=$('wrap').hidden=$('code').hidden;
     $('format').hidden=$('code').hidden||!/\.json$/i.test(w.path);
     $('sizes').hidden=$('preview').hidden;
     if($('preview').hidden)$('preview').removeAttribute('srcdoc');
     if(!f){$('meta').textContent='Lokal im Browser';$('code').value='';$('paint').replaceChildren();$('diff').replaceChildren();return}
-    $('code').value=f.text;$('diff').replaceChildren();paint();
+    if($('code').value!==f.text)$('code').value=f.text;
+    $('diff').replaceChildren();paint();
     if(w.tool==='diff')difference($('diff'),f.base,f.text);
     else if(w.tool==='preview')preview();
   }
@@ -307,7 +317,7 @@
     d.busy=true;permissions();
     try{await action(d)}
     catch(e){if(w===d)fail(e)}
-    finally{d.busy=false;if(w===d)permissions()}
+    finally{d.busy=false;d.asking=false;if(w===d)permissions()}
   }
   $('ask').onclick=()=>run(async d=>{
     if(d.changes.length&&!confirm('Offene Vorschläge durch die nächste Antwort ersetzen?'))return;
@@ -317,7 +327,7 @@
     if(files.reduce((n,f)=>n+f.text.length,0)>48000||new TextEncoder().encode(JSON.stringify(payload)).length>98000)
       throw Error('Auswahl zu groß. Maximal 48.000 Zeichen in den Dateien.');
     const scope=$('scope').value;
-    announce('Ich bearbeite den Auftrag …');
+    d.asking=true;permissions();announce('Ich bearbeite den Auftrag …');
     if(d.info.permissions.coding==='ask'&&scope!=='once'){
       const grant=await api(d,'codeGrant',{scope,confirmed:true});
       if(w!==d||!d.info)return;
@@ -361,13 +371,24 @@
   }
   function testResult(){
     const t=w.lastTest;
-    $('out').hidden=!t;
+    $('out').hidden=!t;$('include-test').hidden=!t;
     if(!t){$('log').textContent='';return}
     const current=t.files.every(f=>w.files.get(f.path)?.text===f.text);
+    $('include-test').disabled=!current;
     $('out').classList.toggle('passed',t.ok&&current);
     $('out-title').textContent=t.label+' · '+(t.ok?'Bestanden':'Fehlgeschlagen')+(current?'':' · Dateien inzwischen geändert');
     $('log').textContent=t.files.map(f=>f.path).join(', ')+'\n'+t.output;
   }
+  $('include-test').onclick=()=>{
+    const t=w.lastTest;
+    if(!t||!t.files.every(f=>w.files.get(f.path)?.text===f.text))return;
+    if(w.report&&!confirm('Den Berichtsentwurf durch die Testausgabe ersetzen?'))return;
+    const full=$('out-title').textContent+'\n'+$('log').textContent;
+    const truncated=full.length>2400;
+    w.report=truncated?full.slice(0,2360)+'\n… Testausgabe gekürzt':full;
+    $('report').value=w.report;$('report').focus();permissions();
+    announce(truncated?'Auszug übernommen. Vor der Weitergabe prüfen.':'Entwurf übernommen. Vor der Weitergabe prüfen.');
+  };
   $('suite').onchange=testPermissions;
   $('cancel-test').onclick=()=>testBox.close();
   $('review-test').onclick=()=>{
