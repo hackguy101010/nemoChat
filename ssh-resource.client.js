@@ -29,19 +29,27 @@
   const desktop = $('#ssh-allow-desktop'), deskSave = $('#ssh-desktop-save'), deskOpen = $('#ssh-desktop-open');
   function showDesktop(reset){
     const c=state?.catalog,enabled=!!c?.allowDesktop;
-    if(reset)desktop.checked=enabled;
+    if(reset){
+      desktop.checked=enabled;
+      $('#ssh-desktop-warning').hidden=true;
+    }
+    $('#ssh-desktop-intro').hidden=!!c?.canDesktop;
+    $('#ssh-desktop-state').toggleAttribute('data-active',enabled);
     $('#ssh-desktop-controls').hidden=!c?.canDesktop;
     $('#ssh-desktop-state').textContent=enabled?'Freigegeben':c?.canDesktop?'Bereit zur Freigabe':
       c?.windows?'Linux erforderlich':c?'Helfer ohne Desktop':'Helfer offline';
     desktop.disabled=deskSave.disabled=pending||!c?.canDesktop;
-    deskSave.hidden=enabled===desktop.checked;
-    deskSave.textContent=enabled?'Desktop sperren':'Desktop freigeben';
+    deskSave.hidden=enabled||!desktop.checked;
     deskOpen.hidden=!enabled||!desktop.checked;
     deskOpen.disabled=pending;
   }
-  desktop.onchange=()=>showDesktop(false);
+  desktop.onchange=()=>{
+    showDesktop(false);
+    if(!desktop.checked&&state?.catalog?.allowDesktop)void updateGrant(true);
+    else if(!deskSave.hidden)deskSave.scrollIntoView({block:'nearest'});
+  };
   deskOpen.onclick=()=>{
-    if(!pending&&state?.catalog?.allowDesktop&&desktop.checked){dialog.close();openSshComputer()}
+    if(!pending&&state?.catalog?.allowDesktop&&desktop.checked){returnToChat(true);openSshComputer()}
   };
   const choice = () => levels.querySelector('input[type=radio]:checked').value;
   function showMode(reset = false) {
@@ -102,7 +110,12 @@
       display();
       showMode(true);
       $('#ssh-mode-status').textContent = error.message+' Bitte aktualisieren.';
-      if(forDesktop)message.textContent=error.message+' Bitte aktualisieren.';
+      if(forDesktop){
+        const warning=$('#ssh-desktop-warning');
+        warning.textContent=allowDesktop?'Freigabe nicht bestätigt. Bitte aktualisieren.':
+          'Sperre nicht bestätigt. Beende den lokalen Helfer mit Strg+C und aktualisiere die Ansicht.';
+        warning.hidden=false;
+      }
     }
   };
 
@@ -185,11 +198,13 @@
   function chatBlocked(){
     return cfg.sshEnabled===false || ($('#dg').open && !$('#ssh-enabled').checked);
   }
-  function returnToChat(){
+  function returnToChat(desktopRequested=false){
     dialog.close();
     if ($('#dg').open) {
       if (settingsDirty) {
-        $('#ssh-draft-status').textContent = 'Der Chat ist vorbereitet. Speichere oder verwirf deine Änderungen, um zum Chat zurückzukehren.';
+        $('#ssh-draft-status').textContent = desktopRequested?
+          'Speichere oder verwirf die Änderungen in den Einstellungen, um den Cloud-Computer zu sehen.':
+          'Der Chat ist vorbereitet. Speichere oder verwirf deine Änderungen, um zum Chat zurückzukehren.';
         return;
       }
       $('#dg').close();

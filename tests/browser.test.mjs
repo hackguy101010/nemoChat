@@ -11591,6 +11591,12 @@ test('SSH desktop opens from Plus on a narrow phone and still requires explicit 
   await page.check('#ssh-allow-desktop');await page.tap('#ssh-desktop-save');
   await page.waitForSelector('#ssh-desktop-open:visible',{timeout:3000});
   assert.equal((await catalog()).mode,'read');
+  await page.uncheck('#ssh-allow-desktop');
+  await page.waitForSelector('#ssh-allow-desktop:enabled',{timeout:3000});
+  assert.equal((await catalog()).allowDesktop,false);
+  assert.equal(await page.isVisible('#ssh-desktop-open'),false);
+  await page.check('#ssh-allow-desktop');await page.tap('#ssh-desktop-save');
+  await page.waitForSelector('#ssh-desktop-open:visible',{timeout:3000});
   await page.tap('#ssh-desktop-open');
   const dialog=page.frameLocator('#agent-frame').locator('#desktop');
   await dialog.waitFor({timeout:4000});
@@ -11654,4 +11660,26 @@ test('SSH desktop selection in Coding binds the review to the selected host, inc
   await page.click('#run-test');assert.equal((await response).status(),403);
   assert.equal((await helper({type:'poll'})).desktop,undefined);
   assert.equal(f.calls.length,0);
+});
+
+test('SSH desktop warns on an unconfirmed revocation and opens from clean settings after refresh',async t=>{
+  const {f,grant,catalog}=await sshDesktopFixture(t);
+  await grant(true);
+  const {page}=await openChat(t,true);await f.route(page);
+  await page.route(base+'/api/ssh-resource*',async r=>{
+    const res=await worker.fetch(new Request(r.request().url(),{headers:{cookie:f.cookie,origin:base}}),f.env);
+    await r.fulfill({status:res.status,json:await res.json()});
+  });
+  await page.route(base+'/api/ssh-access*',r=>r.fulfill({status:503,json:{error:'offline'}}));
+  await page.click('#menu');await page.click('#cfgb');await page.click('#tools-tab');await page.click('#ssh-settings');
+  await page.waitForSelector('#ssh-allow-desktop:checked',{timeout:3000});
+  await page.uncheck('#ssh-allow-desktop');
+  await page.waitForSelector('#ssh-desktop-warning:visible',{timeout:3000});
+  assert.match(await page.textContent('#ssh-desktop-warning'),/Sperre nicht bestätigt/);
+  assert.equal((await catalog()).allowDesktop,true);
+  await page.click('#ssh-refresh');await page.waitForSelector('#ssh-allow-desktop:checked',{timeout:3000});
+  assert.equal(await page.isVisible('#ssh-desktop-warning'),false);
+  await page.click('#ssh-desktop-open');
+  await page.frameLocator('#agent-frame').locator('#desktop').waitFor({timeout:4000});
+  assert.equal(await page.isVisible('#dg'),false);
 });
