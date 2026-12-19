@@ -4,7 +4,7 @@ Stand v32.6 · 19. Dezember 2026
 
 ## v32.6 · SSH-Rechner ohne grafische Oberfläche
 
-Lokal bestanden die gezielten SSH-, Desktop- und Coding-Prüfungen sowie die Python-Tests. Der separate workerd-Test übertrug eine synthetische Bildantwort mit 2,2 Millionen Zeichen. Keine Verbindung zu einem echten Benutzerrechner, keine Freigabeänderung in Produktion und kein Docker-Build auf dem Ziel.
+Lokal bestanden die gezielten SSH-, Desktop- und Coding-Prüfungen sowie 29 Python-Tests. Ein zusätzlicher Handytest prüft die Zielwahl im Coding-Tab und sperrt die Übertragung nach einem Widerruf zwischen Vorschau und Bestätigung. Der Download funktioniert als einzelne Datei mit sechs eingebetteten Quellen. Der separate workerd-Test übertrug eine synthetische Bildantwort mit 2,2 Millionen Zeichen. Keine Verbindung zu einem echten Benutzerrechner, keine Freigabeänderung in Produktion und kein Docker-Build auf dem Ziel.
 
 Offen bleibt der [Praxistest](cloud-computer/README.md#einrichtung-über-ssh) mit eigenem SSH-Alias auf einem isolierten Linux-Ziel. Den aktuellen Download mit `--setup-desktop` einrichten, dann mit `--jobs --desktop` betreiben. Mit „Nur lesen“ und separater Bildschirmfreigabe ein leeres Projekt öffnen. Desktop starten, Bild und Eingaben prüfen, eine Testdatei unter `/work` speichern, stoppen und erneut öffnen. Die Kopplung anschließend mit neu gestartetem Helfer auf zurückgesetzte Rechte prüfen. Einen bestätigten Syntaxlauf aus Coding und die Abgrenzung der Projektlaufwerke prüfen. Vier gemeinsame Starts pro UTC-Tag berücksichtigen.
 

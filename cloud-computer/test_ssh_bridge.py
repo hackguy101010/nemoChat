@@ -65,7 +65,18 @@ class SSHBridgeTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "409"):
             self.invoke("packet", packet)
         self.image = "sha256:" + 64*"b"
-        with self.assertRaisesRegex(ValueError, "409"):
+        with self.assertRaisesRegex(broker.EngineError, "Image-ID"):
+            self.invoke("probe")
+
+    def test_setup_errors_have_specific_local_hints_without_command_or_path(self):
+        for error, hint in ((FileNotFoundError(2, "missing", "docker"), "Docker fehlt"),
+                            (ssh_bridge.subprocess.CalledProcessError(1, ["docker", "info", "/private"]), "Rootless"),
+                            (ssh_bridge.subprocess.CalledProcessError(1, ["docker", "build", "/private"]), "Image-Bau"),
+                            (PermissionError("/private"), "Zugriffsrechte")):
+            message = ssh_bridge.setup_hint(error)
+            self.assertIn(hint, message)
+            self.assertNotIn("/private", message)
+        with self.assertRaisesRegex(SystemExit, "setup-desktop"):
             self.invoke("probe")
 
     def test_root_cannot_start_setup(self):

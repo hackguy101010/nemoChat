@@ -378,7 +378,8 @@
     const target=$('test-target');
     target.hidden=!(w.info?.desktopReady&&w.info?.desktopSsh);
     target.disabled=w.busy;
-    if(target.hidden)target.value=w.info?.desktopReady?'server':'ssh';
+    // Loading a workspace must not preselect SSH when both targets are online.
+    target.value=target.hidden?(w.info?.desktopSsh?'ssh':'server'):(w.testTarget||'server');
     $('linux-policy').textContent=!available?'Kein Linux-Dienst eingerichtet.':locked?'Der Cloud-Computer ist in diesem Bereich gesperrt.':
       target.value==='ssh'?'SSH-Rechner · isolierter Test mit bis zu 8 Dateien und 48 kB.':
       'Separate Auswahl für Linux · bis zu 8 Dateien und 48 kB. Die Modellauswahl bleibt unabhängig.';
@@ -413,7 +414,8 @@
     if(!t||!t.files.every(f=>w.files.get(f.path)?.text===f.text))return;
     insertReport($('out-title').textContent+'\n'+$('log').textContent);
   };
-  $('suite').onchange=$('test-target').onchange=testPermissions;
+  $('suite').onchange=testPermissions;
+  $('test-target').onchange=()=>{w.testTarget=$('test-target').value;testPermissions()};
   $('cancel-test').onclick=()=>testBox.close();
   $('review-test').onclick=()=>{
     const d=w,mode=$('suite').value,label=$('suite').selectedOptions[0].textContent;
@@ -437,7 +439,7 @@
         announce('Linux-Test läuft …');
         try{
           const r=await api(d,'desktop',{op:'check',scope:'once',confirmed:true,ssh,value:{mode,files}});
-          d.info.rev=r.rev;d.lastTest={label,files,ok:r.ok,output:r.output};
+          d.info.rev=r.rev;d.lastTest={label:(ssh?'SSH-Rechner · ':'Linux-Dienst · ')+label,files,ok:r.ok,output:r.output};
           if(w===d){
             view('editor');testResult();$('out').open=true;
             announce('Testausgabe verfügbar. Prüfe die Ergebnisse vor der Weitergabe.');

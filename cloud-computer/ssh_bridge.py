@@ -11,6 +11,29 @@ import tempfile
 import time
 
 
+def setup_hint(exc):
+    # Avoid leaking command arguments, SSH connection details or local paths.
+    engine_error = getattr(sys.modules.get("broker"), "EngineError", None)
+    if engine_error and isinstance(exc, engine_error):
+        return str(exc)
+    if isinstance(exc, FileNotFoundError) and exc.filename == "docker":
+        return "Docker fehlt auf dem Linux-Ziel oder ist über diesen SSH-Zugang nicht im PATH."
+    if isinstance(exc, BlockingIOError):
+        return "Ein anderer Desktop-Vorgang läuft. Warte kurz und versuche es erneut."
+    if isinstance(exc, subprocess.CalledProcessError) and isinstance(exc.cmd, list):
+        if exc.cmd[:2] == ["docker", "info"]:
+            return "Docker ist für dieses SSH-Konto nicht erreichbar. Prüfe mit docker info den Rootless-Dienst."
+        if exc.cmd[:2] == ["docker", "build"]:
+            return "Image-Bau fehlgeschlagen. Prüfe die Build-Ausgabe, freien Speicher und den Paketdownload."
+        if exc.cmd[:2] == ["docker", "image"]:
+            return "Desktop-Image fehlt. Führe den Helfer einmal mit --setup-desktop aus."
+    if isinstance(exc, subprocess.TimeoutExpired):
+        return "Zeitlimit für Docker erreicht. Prüfe den Zustand des Dienstes auf dem Ziel."
+    if isinstance(exc, PermissionError):
+        return "Prüfe die Zugriffsrechte des SSH-Kontos für Docker und das private Zustandsverzeichnis."
+    return "Desktop-Prüfung fehlgeschlagen. Prüfe die Linux-Voraussetzungen unter + → SSH-Rechner."
+
+
 def main(mode):
     os.umask(0o077)
     if os.geteuid() == 0 or sys.platform != "linux":
@@ -42,8 +65,11 @@ def main(mode):
             tmp.write_text(broker.IMAGE, encoding="ascii")
             tmp.replace(pin)
             return
+        if mode == "probe" and not pin.is_file():
+            raise SystemExit("Für dieses SSH-Konto einmal --setup-desktop ausführen.")
         broker.check_engine()
-        broker.require(broker.IMAGE == pin.read_text(encoding="ascii"), 409)
+        if broker.IMAGE != pin.read_text(encoding="ascii"):
+            raise broker.EngineError("Die lokale Image-ID hat sich geändert. Prüfe das Image und wiederhole --setup-desktop.")
         if mode == "probe":
             return
         broker.require(mode == "packet" and len(json.dumps(data["packet"], ensure_ascii=False,
@@ -63,7 +89,6 @@ if __name__ == "__main__":
         main(sys.argv[1])
     except Exception as exc:
         if sys.argv[1] != "packet":
-            raise SystemExit("Prüfe Rootless Docker, cgroups v2 mit CPU-, Speicher- und PID-Limits "
-                             "und das Nemo-Image. Bei Bedarf --setup-desktop ausführen.")
+            raise SystemExit(setup_hint(exc)) from None
         code = exc.args[0] if isinstance(exc, ValueError) and exc.args else None
         print(json.dumps({"status": code if code in (400, 403, 409, 429) else 503}))

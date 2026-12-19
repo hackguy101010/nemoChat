@@ -74,9 +74,11 @@ class DeskTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     broker.check_engine()
             image["Config"] = config
-            info["MemoryLimit"] = False
-            with self.assertRaises(ValueError):
-                broker.check_engine()
+            for field, value, hint in (("MemoryLimit", False, "Arbeitsspeicher"), ("PidsLimit", False, "Prozesse"),
+                                       ("CpuCfsQuota", False, "CPU"), ("SecurityOptions", [], "Rootless"),
+                                       ("CgroupVersion", "1", "cgroups v2")):
+                with patch.dict(info, {field: value}), self.assertRaisesRegex(broker.EngineError, hint):
+                    broker.check_engine()
 
     def test_signed_loopback_request_and_replay(self):
         secret = b"c"*64

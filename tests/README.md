@@ -4,7 +4,7 @@
 
 - `node --test --test-name-pattern='^SSH |^Agent Linux|^Agent desktop|^Coding Linux|^Release versions' tests/browser.test.mjs` prüft die Kopplung, getrennte Freigaben, alte Helfer, das Öffnen bei 320 Pixel Breite, die Bildrückgabe, doppelte Bestätigung, Widerruf, geänderte Bereichsrechte und die Einzelprüfung im Coding-Tab.
 - `node tests/ssh-exchange.mjs` prüft die Übergabe zwischen parallelen HTTP-Anfragen in einer lokalen workerd-Instanz mit temporärer D1 und einer synthetischen Antwort von 2.200.000 Zeichen.
-- `python3 tests/test_ssh.py` prüft den Helfer einschließlich getrennter CLI-Modi, SSH-Argumenten, Bestätigung und Übertragung über stdin.
+- `node office/build.mjs` und anschließend `python3 tests/test_ssh.py` prüfen den Helfer einschließlich getrennter CLI-Modi, SSH-Argumenten, Bestätigung und Übertragung über stdin. Der Download wird einzeln in ein temporäres Verzeichnis kopiert. Alle sechs eingebetteten Dateien müssen den geprüften Quellen entsprechen.
 - `python3 -m unittest discover -s cloud-computer -v` prüft zusätzlich den lokalen SSH-Einstieg mit simulierter Docker-Engine, den festen Build-Kontext, die Image-ID und den Wiederholungsschutz über einzelne Aufrufe hinweg. Die Tests benötigen keinen SSH-Zielrechner.
 
 ## HTTP und Startprüfung des Linux-Dienstes

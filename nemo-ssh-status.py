@@ -396,7 +396,12 @@ def desktop_remote(host, mode, packet=None):
     src = Path(__file__).resolve().parent / "cloud-computer"
 
     def source(name):
-        return DESKTOP_FILES[name] if DESKTOP_FILES else (src / name).read_text(encoding="utf-8")
+        if DESKTOP_FILES:
+            return DESKTOP_FILES[name]
+        try:
+            return (src / name).read_text(encoding="utf-8")
+        except FileNotFoundError:
+            raise ValueError("Desktop-Dateien fehlen. Lade den vollständigen Helfer unter + → SSH-Rechner herunter.") from None
 
     files = {name: source(name) for name in ("broker.py", "check.py")}
     if mode == "setup":
@@ -519,6 +524,8 @@ def main():
     if args.setup_desktop or args.desktop:
         if read_status(args.host, False)["os"] != "Linux":
             parser.error("Der virtuelle Desktop benötigt ein Linux-Ziel.")
+        print("Prüfe Linux und baue das Desktop-Image. Der erste Download kann mehrere Minuten dauern."
+              if args.setup_desktop else "Prüfe den Desktop auf dem Linux-Ziel …", flush=True)
         try:
             desktop_remote(args.host, "setup" if args.setup_desktop else "probe")
         except subprocess.CalledProcessError:

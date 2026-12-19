@@ -11627,3 +11627,31 @@ test('SSH desktop is independent of normal commands, removal permission and old 
   assert.equal((await f.confirm(second)).approved,true);
   assert.equal((await f.confirm(second)).approved,false);
 });
+
+test('SSH desktop selection in Coding binds the review to the selected host, including a stale session',async t=>{
+  const {f,helper,pull,grant}=await sshDesktopFixture(t);
+  await grant(true);
+  f.env.AGENT_DESKTOP_URL='https://desktop.example.org';f.env.AGENT_DESKTOP_KEY='d'.repeat(64);
+  const {page}=await openChat(t,true);await f.route(page);
+  await page.goto(base+'/coding');
+  await page.click('[data-view=files]');await page.fill('#path','test_local.py');await page.click('#create');
+  await page.fill('#code','import unittest');await page.click('[data-view=files]');
+  await page.click('#linux summary');await page.check('#test-files input');
+  assert.equal(await page.inputValue('#test-target'),'server');
+  await page.selectOption('#test-target','ssh');
+  await page.selectOption('#suite','python');
+  await page.click('#review-test');
+  assert.match(await page.textContent('#test-type'),/SSH-Rechner/);
+  await page.click('#run-test');
+  const ticket=await pull(),{packet}=await helper({type:'deskConfirm',...ticket});
+  assert.equal(packet.args.files[0].text,'import unittest');
+  await helper({type:'deskResult',...ticket,status:200,result:{ok:true,output:'OK'}});
+  await page.locator('#log').waitFor({timeout:3000});
+  assert.match(await page.textContent('#out-title'),/SSH-Rechner/);
+  await page.click('[data-view=files]');await page.click('#review-test');
+  await grant(false);
+  const response=page.waitForResponse(r=>r.url().endsWith('/api/agent')&&r.request().method()==='POST',{timeout:3000});
+  await page.click('#run-test');assert.equal((await response).status(),403);
+  assert.equal((await helper({type:'poll'})).desktop,undefined);
+  assert.equal(f.calls.length,0);
+});

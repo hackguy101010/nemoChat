@@ -14,6 +14,30 @@ spec.loader.exec_module(ssh)
 
 
 class TestSSH(unittest.TestCase):
+    def test_download_is_self_contained_and_no_ssh_data_is_interpreted_as_code(self):
+        root = Path(__file__).resolve().parents[1]
+        download = root / "office" / "public" / "nemo-ssh-status.py"
+        if not download.is_file():
+            self.skipTest("Run node office/build.mjs before checking the public helper.")
+        with tempfile.TemporaryDirectory() as tmp:
+            single = Path(tmp) / download.name
+            single.write_bytes(download.read_bytes())
+            spec = importlib.util.spec_from_file_location("nemo_download", single)
+            helper = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(helper)
+            for name in ("ssh_bridge.py", "broker.py", "check.py", "Dockerfile", "display.py", "session.sh"):
+                self.assertEqual(helper.DESKTOP_FILES[name], (root / "cloud-computer" / name).read_text(encoding="utf-8"))
+            with patch.object(helper.subprocess, "run", return_value=MagicMock(stdout=b'{"status":200}')) as run:
+                helper.desktop_remote("my-server", "setup")
+                files = json.loads(run.call_args.kwargs["input"])["files"]
+                self.assertIn("Dockerfile", files)
+                command = helper.shlex.split(run.call_args.args[0][-1])
+                self.assertEqual(command[-2], helper.DESKTOP_FILES["ssh_bridge.py"])
+                self.assertEqual(command[-1], "setup")
+                helper.desktop_remote("my-server", "packet", {"op": "setup", "mode": "setup"})
+                self.assertNotIn("Dockerfile", json.loads(run.call_args.kwargs["input"])["files"])
+                self.assertTrue(run.call_args.args[0][-1].endswith(" packet"))
+
     def test_desktop_permission_cannot_be_enabled_by_a_poll(self):
         ticket = {"id": "id", "revision": "rev"}
         self.request.return_value = {"desktop": ticket}

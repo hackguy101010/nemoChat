@@ -286,6 +286,10 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(503)
 
 
+class EngineError(ValueError):
+    """Fixed installation hint safe to show in the local terminal."""
+
+
 def check_image():
     image = json.loads(docker("image", "inspect", "--format", "{{json .}}", IMAGE_TAG))
     cfg = image.get("Config") or {}
@@ -293,17 +297,23 @@ def check_image():
             cfg.get("User") != "1000:1000" or cfg.get("WorkingDir") != "/work" or
             cfg.get("Entrypoint") or cfg.get("Volumes") or
             (cfg.get("Labels") or {}).get("dev.nemo.desktop.protocol") != "2"):
-        raise ValueError("Inkompatibles Nemo-Image. Aktuelles Dockerfile prüfen und neu bauen.")
+        raise EngineError("Inkompatibles Nemo-Image. Aktuelles Dockerfile prüfen und neu bauen.")
     return image["Id"]
 
 
 def check_limits():
-    require(os.geteuid() != 0)
+    if os.geteuid() == 0:
+        raise EngineError("Ein Linux-Benutzer ohne Root-Rechte ist erforderlich.")
     info = json.loads(docker("info", "--format", "{{json .}}"))
-    require(any("rootless" in option for option in info.get("SecurityOptions", [])))
-    require(str(info.get("CgroupVersion")) == "2" and info.get("CgroupDriver") not in (None, "none"))
-    require(all(info.get(k) is True for k in ("MemoryLimit", "PidsLimit")))
-    require(info.get("CpuCfsQuota", info.get("CPUCfsQuota")) is True)
+    if not any("rootless" in option for option in info.get("SecurityOptions", [])):
+        raise EngineError("Der aktive Docker-Kontext muss die Rootless-Engine des Linux-Benutzers verwenden.")
+    if str(info.get("CgroupVersion")) != "2" or info.get("CgroupDriver") in (None, "none"):
+        raise EngineError("Für die Rootless-Engine cgroups v2 und einen aktiven cgroup-Treiber einrichten.")
+    limits = {"Arbeitsspeicher": info.get("MemoryLimit"), "Prozesse": info.get("PidsLimit"),
+              "CPU": info.get("CpuCfsQuota", info.get("CPUCfsQuota"))}
+    missing = [key for key, value in limits.items() if value is not True]
+    if missing:
+        raise EngineError("Für diese Ressourcen fehlen aktive Docker-Limits – " + ", ".join(missing) + ".")
 
 
 def check_engine():

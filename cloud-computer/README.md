@@ -26,7 +26,11 @@ Diese Variante eignet sich für einen eigenen Linux-Rechner, auf den du dich ber
 
 Die Einrichtung öffnet keinen weiteren Port. Die SSH-Schlüssel bleiben auf dem Gerät mit dem Helfer. Der angemeldete Browser, Nemo und der Helfer übertragen Bildschirmbilder, Eingaben und ausgewählte Texte. Diese Daten gehen über Cloudflare. Weder der Desktop noch das Sprachmodell erhalten den SSH-Schlüssel oder den Befehlscode. Ohne aktive Desktop-Freigabe liefert der Worker keine Bildschirmaufträge aus. Bei Widerruf, Helferneustart oder abgelaufener Sitzung erneut freigeben. Ein Widerruf löscht keine Nutzerdaten und beendet keinen bereits gestarteten Container.
 
-**Fehlersuche.** Fehlt der Schalter, prüfe, ob der aktuelle Download mit `--jobs --desktop` läuft, und aktualisiere den SSH-Dialog. Bei gesperrtem Zugriff auch die beiden Dienste „Cloud-Computer“ und „SSH-Leseabfragen“ im Agentenbereich prüfen. Bei einem Verbindungsabbruch zuerst den Desktop-Status aktualisieren. Eingaben werden nie automatisch wiederholt. Bewahre das private Verzeichnis `~/.local/state/nemo-ssh-desktop` auf dem Ziel zusammen mit seinen Docker-Volumes auf. Es enthält den Image-Bezug, die Zuordnung der Projektlaufwerke und die Startzähler.
+### Fehlersuche am SSH-Ziel
+
+Der Helfer unterscheidet im lokalen Terminal zwischen einem fehlenden Docker-Befehl, einer nicht erreichbaren Engine, einem falschen Docker-Kontext und fehlenden Ressourcenlimits. Er nennt betroffene Limits einzeln. Prüfe bei einem Fehler mit der gleichen SSH-Anmeldung `ssh mein-server docker info` und kontrolliere insbesondere den aktiven Kontext, `rootless`, den cgroup-Treiber und die Warnungen zu CPU, Speicher und Prozesszahl. Wenn sich die gespeicherte Image-ID geändert hat, prüfe die Ursache und wiederhole bei einem beabsichtigten Update den lokalen Aufbau.
+
+Fehlt der Schalter, prüfe, ob der aktuelle Download mit `--jobs --desktop` läuft, und aktualisiere den SSH-Dialog. Bei gesperrtem Zugriff auch die beiden Dienste „Cloud-Computer“ und „SSH-Leseabfragen“ im Agentenbereich prüfen. Bei einem Verbindungsabbruch zuerst den Desktop-Status aktualisieren. Eingaben werden nie automatisch wiederholt. Bewahre das private Verzeichnis `~/.local/state/nemo-ssh-desktop` auf dem Ziel zusammen mit seinen Docker-Volumes auf. Es enthält den Image-Bezug, die Zuordnung der Projektlaufwerke und die Startzähler.
 
 ## Einrichtung des separaten HTTPS-Dienstes
 
