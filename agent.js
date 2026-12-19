@@ -1,7 +1,7 @@
 import { desktopReady,desktop } from './agent-desktop.js';
 import { quickText } from './agent-fast.js';
 import { kinds,review,changeCard } from './agent-records.js';
-import { defaults,policy,mode,tariff,usage,blocked,metered,PolicyStop,utcDay } from './agent-control.js';
+import { denied,disabled,defaults,policy,mode,tariff,usage,blocked,metered,PolicyStop,utcDay } from './agent-control.js';
 import { specialists,nextRun, dueGoal, goalSpec, goalJob, pauseGoal, goalPrompt, finishRun } from './agent-goals.js';
 import { connectGoogle, connectionInfo, feeds, readFeed, connected } from './agent-feeds.js';
 import { catalog, keys, interactive, exclusions, planTools, publicSources } from './agent-tools.js';
@@ -27,7 +27,7 @@ function schedule(s,now){
   s.job.due=pending(s)||live(s)?null:now;
 }
 function enqueue(s,job,now){
-  s.job={...job,key:crypto.randomUUID(),once:[],step:0,next:'',running:false,due:now};
+  s.job={...job,limit:Math.min(job.limit,s.control?.steps??12),key:crypto.randomUUID(),once:[],step:0,next:'',running:false,due:now};
   if(pending(s))s.job.due=null;
 }
 function watchJob(row,now,automatic){
@@ -89,7 +89,7 @@ export async function reserveBrowserModel(env,req){
   if(!env.DB||id!=='personal'&&!validId(id)||!validId(rev))return error('Öffne den Cloud-Browser erneut im Agenten.',403);
   await ensureAgent(env.DB);
   const row=await getSpace(env.DB,id),s=row?.state;
-  if(!s||rev!==row.rev||!s.job?.claimed||live(s)?.key!=='cloud'||s.permissions.cloud==='block'||
+  if(!s||rev!==row.rev||!s.job?.claimed||live(s)?.key!=='cloud'||disabled(s,'cloud')||
     !allowed(s,'cloud')&&!s.job.once.includes('cloud'))return stale();
   try{await metered(env,row).reserveAgentCall()}
   catch(e){
@@ -158,7 +158,7 @@ export async function handleAgent(req,env){
   switch(action){
     case 'desktop':return desktop(env,row,input,now);
     case 'calendarReview': {
-      if(s.permissions.calendar==='block'||!Array.isArray(input.guests)||input.guests.length>100||
+      if(disabled(s,'calendar')||!Array.isArray(input.guests)||input.guests.length>100||
         input.guests.some(v=>!str(v,128)))return error('Kalenderfreigabe prüfen.',403);
       if(s.control?.restrict){
         const allowed=new Set(await Promise.all(s.control.recipients.split('\n').filter(Boolean).map(digest)));
@@ -168,18 +168,26 @@ export async function handleAgent(req,env){
     }
     case 'control': {
       const value=policy(input.control);
-      if(!value)return error('Prüfe Stufe, Zuständigkeit, Gäste, Grenzen und Ruhezeit.');
+      if(!value||value.services?.some(k=>!keys.includes(k)))return error('Prüfe Stufe, Zuständigkeit, Gäste, Grenzen und Ruhezeit.');
       if(value.cents&&!tariff(env))return error('Die Preisobergrenze ist nicht eingerichtet.');
       if(s.job)return error('Stoppe zuerst den laufenden Auftrag oder warte auf seinen Abschluss.',409);
       const old=mode(s);
+      // A settings form opened by an older client cannot lift these restrictions.
+      if(!Object.hasOwn(input.control,'services'))value.services=s.control?.services??null;
+      if(!Object.hasOwn(input.control,'steps'))value.steps=s.control?.steps??12;
       s.control=value;
+      if(denied(s,'computer'))delete s.views;
+      if(denied(s,'folder'))s.folderUntil=0;
+      if(denied(s,'projectChats'))delete s.checkedChat;
+      if(id!=='personal'&&denied(s,'project')){s.watch=0;s.nextCheck=null}
+      for(const g of s.goals)if(g.status==='active'&&g.sources.some(a=>denied(s,a.key))){g.status='paused';g.next=null}
       if(!mode(s)){s.watch=0;s.nextCheck=null}
       if(mode(s)<2&&old>=2)for(const g of s.goals)if(g.status==='active'){g.status='paused';g.next=null}
       entry=['notice','Steuerung gespeichert · '+(value.private?'Externe Modellaufrufe gesperrt':'Stufe '+value.level)];
       break;
     }
     case 'connect': {
-      if(s.job||s.connections?.[input.key]||s.permissions[input.key]==='block')return stale();
+      if(s.job||s.connections?.[input.key]||disabled(s,input.key))return stale();
       try{await connectGoogle(env,row,input.key,input.code,url.origin)}
       catch{return error('Kein Offlinezugriff. Prüfe Einrichtung und Google-Einwilligung.',400)}
       break;
@@ -214,7 +222,7 @@ export async function handleAgent(req,env){
         if(command==='remove')s.goals=s.goals.filter(x=>x.id!==g.id);
       }else if(command==='start'||command==='reply'||command==='resume'){
         if(s.job||g.status==='done'&&g.milestones?.length)return stale();
-        if(g.sources.some(({key})=>s.permissions[key]==='block'||Object.hasOwn(feeds,key)&&!connected(env,row,key)))
+        if(g.sources.some(({key})=>disabled(s,key)||Object.hasOwn(feeds,key)&&!connected(env,row,key)))
           return error('Quelle gesperrt oder nicht verbunden. Prüfe die Freigaben.');
         if(command==='reply'){
           if(!g.question||!str(input.text,2000)||!input.text.trim())return error();
@@ -253,14 +261,15 @@ export async function handleAgent(req,env){
     case 'settings': {
       const p=input.permissions;
       if(!p||keys.some(k=>!['ask','agent','always','block'].includes(p[k]??s.permissions[k]))||![0,1,6,24].includes(input.watch))return error();
+      if(keys.some(k=>denied(s,k)&&p[k]!==s.permissions[k]&&['always','agent'].includes(p[k])))return error('Dienst in der Steuerung gesperrt.',403);
       if(input.watch&&!mode(s))return error('Wähle für Hintergrundprüfungen mindestens Stufe 1.',403);
-      if(input.watch&&id!=='personal'&&(p.project??s.permissions.project)==='block')return error('Projektzugriff ist gesperrt.');
+      if(input.watch&&id!=='personal'&&(denied(s,'project')||(p.project??s.permissions.project)==='block'))return error('Projektzugriff ist gesperrt.');
       if(s.job)entry=['notice','Auftrag wegen geänderter Freigaben beendet.'];
       pauseGoal(s);s.job=null;delete s.checkedChat;
       delete s.views;
       s.permissions=Object.fromEntries(keys.map(k=>[k,p[k]??s.permissions[k]]));
       s.folderUntil=0;
-      for(const g of s.goals)if(g.status==='active'&&g.sources.some(({key})=>s.permissions[key]==='block')){
+      for(const g of s.goals)if(g.status==='active'&&g.sources.some(({key})=>disabled(s,key))){
         g.status='paused';g.next=null;
       }
       s.watch=input.watch;
@@ -282,7 +291,7 @@ export async function handleAgent(req,env){
       s.remember=input.remember;
       break;
     case 'folder':
-      if(!validScope(scope)||s.permissions.folder==='block')return error('Ordnerzugriff gesperrt.',403);
+      if(!validScope(scope)||disabled(s,'folder'))return error('Ordnerzugriff gesperrt.',403);
       if(s.job)return stale();
       if(scope==='once')s.folderUntil=now+10*60000;
       else s.permissions.folder=scope;
@@ -303,7 +312,7 @@ export async function handleAgent(req,env){
     }
     case 'retryChat': {
       if(s.job||id==='personal')return stale();
-      if(s.permissions.projectChats==='block')return error('Projektchats lesen ist für diesen Agenten gesperrt. Prüfe die Freigaben.',403);
+      if(disabled(s,'projectChats'))return error('Projektchats lesen ist für diesen Agenten gesperrt. Prüfe die Freigaben.',403);
       const retry=chatRetry((await history(db,id)).entries);
       if(!retry||retry.seq!==input.seq)return stale();
       const ref=input.chatRef;
@@ -340,8 +349,8 @@ export async function handleAgent(req,env){
         const cycle=/\b(?:im loop|in (?:einer )?schleife|immer weiter|immer wiederholen|wiederhole (?:diesen |den )?ablauf)\b/iu.test(goal)&&
           /(?:arbeit|prüf|fixen|entwick|verbesser|test|kontroll)/iu.test(goal);
         const direct=chatCheck||followChat;
-        if(direct&&s.permissions.projectChats==='block')return error('Projektchats lesen ist für diesen Agenten gesperrt. Prüfe die Freigaben.',403);
-        const chatRef=ref&&s.permissions.projectChats!=='block'?{id:ref.id,ts:ref.ts}:followChat?checked:undefined;
+        if(direct&&disabled(s,'projectChats'))return error('Projektchats lesen ist für diesen Agenten gesperrt. Prüfe die Freigaben.',403);
+        const chatRef=ref&&!disabled(s,'projectChats')?{id:ref.id,ts:ref.ts}:followChat?checked:undefined;
         const actions=followChat?[{key:'projectChats',args:{}}]:undefined;
         enqueue(s,{kind:'work',cycle,planning:!direct,chatCheck,followChat,actions,goal,tools:direct?['projectChats']:[],limit:1,chatRef},now);
         entry=['user',text.trim()];
@@ -353,7 +362,7 @@ export async function handleAgent(req,env){
       if(tool==='browser'&&!articleUrl(target))return error('Verwende einen direkten HTTPS-Link zu Wikipedia, MDN, Microsoft Learn, Geizhals oder Idealo.');
       if(tool==='search'&&(!str(target,400)||!target.trim()))return error('Gib einen Suchbegriff mit höchstens 400 Zeichen an.');
       if(tool!=='none')tools.push(tool);
-      if(tools.some(k=>s.permissions[k]==='block'))return error('Diese Funktion ist unter Freigaben gesperrt.',403);
+      if(tools.some(k=>disabled(s,k)))return error('Diese Funktion ist unter Freigaben gesperrt.',403);
       if(file!==undefined){
         if(!allowed(s,'folder')&&!(s.folderUntil>now))return error('Bitte gib die lokale Auswahl erneut frei.',403);
         if(!str(file,8200)||!file.trim())return error();
@@ -367,7 +376,7 @@ export async function handleAgent(req,env){
     }
     case 'approve': {
       const k=pending(s);
-      if(!k||k!==input.tool||!validScope(scope)||s.permissions[k]==='block')return error();
+      if(!k||k!==input.tool||!validScope(scope)||disabled(s,k))return error();
       if(scope==='once')s.job.once.push(k);
       else s.permissions[k]=scope;
       schedule(s,now);
@@ -375,7 +384,7 @@ export async function handleAgent(req,env){
     }
     case 'claim': {
       const action=live(s);
-      if(!action||action.key!==input.tool||s.job.claimed||s.job.key!==input.key)return stale();
+      if(!action||disabled(s,action.key)||action.key!==input.tool||s.job.claimed||s.job.key!==input.key)return stale();
       if(action.key==='mapView'){
         const last=await db.prepare('SELECT places FROM agent_outputs JOIN agent_entries USING(seq) WHERE space=? AND places IS NOT NULL ORDER BY seq DESC LIMIT 1').bind(id).first();
         action.args.points=last?JSON.parse(last.places):[];
@@ -386,7 +395,7 @@ export async function handleAgent(req,env){
     }
     case 'input': {
       const action=live(s);
-      if(!action||!s.job.claimed||action.key!==input.tool||s.job.key!==input.key)return stale();
+      if(!action||disabled(s,action.key)||!s.job.claimed||action.key!==input.tool||s.job.key!==input.key)return stale();
       if(!str(input.data,16000)||!input.data.trim())return error();
       (s.job.inputs??={})[action.key]=input.data;
       if(action.key==='mapView')delete action.args.points;
@@ -416,7 +425,7 @@ export async function handleAgent(req,env){
       break;
     case 'check':
       if(s.job||s.suggestion)return stale();
-      if(id!=='personal'&&s.permissions.project==='block')return error('Projektzugriff gesperrt.',403);
+      if(id!=='personal'&&disabled(s,'project'))return error('Projektzugriff gesperrt.',403);
       watchJob(row,now,false);
       break;
     case 'dismiss':
@@ -598,6 +607,10 @@ async function advance(env,row,now){
     }
   }
   const j=s.job;
+  if(j.tools.some(k=>disabled(s,k))){
+    cancel(s);
+    return save(db,row,{notify:true,entry:['notice','Auftrag gestoppt. Eine Quelle ist in diesem Bereich gesperrt.']});
+  }
   const reason=await budgetStop(env,row);
   if(reason&&!j.chatCheck&&!j.data){
     cancel(s);
@@ -651,6 +664,7 @@ async function advance(env,row,now){
       if(j.cycle&&!j.actions.length&&!j.noValidTool){
         j.limit=3;j.profile='check';
       }
+      j.limit=Math.min(j.limit,s.control?.steps??12);
       if(j.noValidTool){
         s.job=null;
         return save(db,row,{notify:true,entry:['notice','Werkzeugwahl · Kein vorgeschlagener Aufruf war gültig und freigegeben. Prüfe die Freigaben und nenne das Werkzeug und sein Ziel.']});

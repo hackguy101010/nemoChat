@@ -650,6 +650,10 @@
         help.id=select.id+'-help';help.textContent=details[k];select.setAttribute('aria-describedby',help.id);
         for(const [v,text] of Object.entries({ask:'Nachfragen',agent:'Für Agenten',always:'Immer',block:'Sperren'}))select.add(new Option(text,v));
         select.value=state.permissions[k];
+        if(state.control?.services&&!state.control.services.includes(k)){
+          help.textContent='In der Steuerung gesperrt. '+help.textContent;
+          for(const option of select.options)if(['always','agent'].includes(option.value))option.disabled=true;
+        }
         select.onchange=()=>{select.dataset.mode=select.value};select.onchange();
         row.append(label,help,select);section.append(row);
       }

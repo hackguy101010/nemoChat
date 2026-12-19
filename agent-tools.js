@@ -1,5 +1,5 @@
 import { feeds } from './agent-feeds.js';
-import { PolicyStop } from './agent-control.js';
+import { PolicyStop,disabled } from './agent-control.js';
 import { agentCompletion, AgentModelError } from './agent-model.js';
 import { createChatTools } from './shared-tools.js';
 import { cleanProductText, productProblem } from './browser-reader.js';
@@ -87,9 +87,15 @@ function parameters(key,raw,goal,tools){
   if(['memory','files','folder','drive','project','projectChats'].includes(key))return {};
   return q?{query:q}:null;
 }
-// A small deterministic path for explicit trips between two named places.
-// No model is needed to extract this pair. Ambiguous phrases stay with the
-// normal planner. Every proposed action still passes the same permission gate.
+// Explicit weather questions and trips do not need a model to select tools.
+// Ambiguous phrases stay with the planner. All proposals use the same grants.
+function weatherPlan(goal){
+  if(goal.length>110||/[\r\n]/.test(goal))return;
+  const m=goal.match(/^(?:(?:wie (?:ist|wird) (?:das )?)|(?:zeige? (?:mir )?(?:das )?))?wetter(?: (heute|morgen|übermorgen))? (?:in|für) ([\p{L}-]+(?: (?:am|an der|im) [\p{L}-]+)?)(?: (heute|morgen|übermorgen))?[?.!]?$/iu);
+  if(!m||m[1]&&m[3]||!/^\p{Lu}[\p{L}-]{1,60}(?: (?:am|an der|im) \p{Lu}[\p{L}-]{1,35})?$/u.test(m[2]))return;
+  const day=(m[1]||m[3]||'heute').toLowerCase();
+  return {actions:[{tool:'weather',place:m[2],day:['heute','morgen','übermorgen'].indexOf(day)}],limit:1};
+}
 function tripPlan(goal){
   if(goal.length>400||/\b(?:nicht|ohne|kein\w*|nur|statt|beispiel|niemals|weder|ignorier\w*)\b|[<>@/:"`]/iu.test(goal))return;
   if(!/^(?:bitte\s+)?(?:plane?|organisiere?|erstelle?|zeige?|berechne?)\s/iu.test(goal))return;
@@ -190,13 +196,13 @@ export function exclusions(goal){
 }
 
 export async function planTools(env,row,active){
-  const {job:j,permissions}=row.state;
+  const {job:j}=row.state;
   const skip=exclusions(j.goal);
   if(skip.all){
     j.actions=[];j.tools=[];j.planning=false;
     return;
   }
-  const possible=keys.filter(k=>k!=='computer'&&!Object.hasOwn(feeds,k)&&permissions[k]!=='block'&&!skip.denied.has(k)&&
+  const possible=keys.filter(k=>k!=='computer'&&!Object.hasOwn(feeds,k)&&!disabled(row.state,k)&&!skip.denied.has(k)&&
     (k!=='project'||row.id!=='personal'&&!skip.project)&&
     (k!=='projectChats'||row.id!=='personal'&&!skip.chat));
   const system=`Wähle die passenden Werkzeuge für Nemos KI-Agenten. Plane nur für den aktuellen Nutzerauftrag. Antworte ausschließlich als JSON:
@@ -204,7 +210,7 @@ export async function planTools(env,row,active){
 Wähle nur notwendige Werkzeuge, höchstens fünf, jedes einmal. Niemals für verneinte oder nur erklärte Aktionen. Alle Parameter gehen an die jeweiligen Dienste. Keine Geheimnisse, privaten Inhalte oder Kontodaten in öffentlichen Suchanfragen. Keine URLs erfinden. Verwende nur Schlüssel aus der folgenden Liste:
 `+possible.map(k=>k+' = '+catalog[k][0]).join('\n')+`
 search, wiki, price, learn, cloudflare, deepwiki brauchen query. map, traffic und weather brauchen place und optional to, day (0 bis 6 ab heute), hour (0 bis 23). Beispiel für zwei Orte: {"tool":"map","place":"Bonn","to":"Köln"}. Jeder Eintrag ist ein flaches Objekt. mapView nur für die bestehende letzte Karte mit action aus ${views.join(', ')}. image braucht prompt. team braucht parts als Liste von bis zu drei kurzen Teilaufträgen. python braucht ausführbaren Python-Code in code ohne Netzwerk, Datei- oder Systemzugriff. ssh braucht action aus `+readonly.join(', ')+`. gmail optional query wörtlich aus dem Auftrag. calendar optional from und to als Datum YYYY-MM-DD. browser liest direkte Artikel-Links. cloud für interaktive Navigation. memory für gespeicherte Erinnerungen aus normalen Chats, files für frühere Dateianhänge aus Chats. memory, files, github, folder, drive, project, cloud und browser brauchen keine Parameter. Projektkontext nur bei Projektbezug. projectChats ohne Parameter liest frühere Nachrichten und daraus erzeugte Codedateien im Projektchat, auch für Rückfragen und Dateinamen wie Code-1.html. project allein enthält keine Codedateien aus Chatantworten. Nutze dafür weder memory noch files noch folder, sofern keine eigenen Notizen oder Dateien verlangt sind. Persönliche Dienste nur auf ausdrücklichen Wunsch. Kein Werkzeug darf selbst weitere Werkzeuge anfordern.`;
-  let result=tripPlan(j.goal),outage;
+  let result=weatherPlan(j.goal)||tripPlan(j.goal),outage;
   if(!result){
     const planner={...j,profile:'brief'};
     try{

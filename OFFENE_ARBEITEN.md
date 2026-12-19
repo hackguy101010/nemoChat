@@ -1,6 +1,6 @@
 # Offene Praxistests
 
-Stand v31.17 · 19. Dezember 2026
+Stand v31.18 · 19. Dezember 2026
 
 ## v31.0 · Agentensteuerung
 
@@ -75,6 +75,10 @@ Die Bearbeitungsanzeige wurde in Chromium mit wechselnden Fenstergrößen, einem
 ## v31.17 · Antwortzeit mit Begrüßung
 
 Fünf kurze Testfragen nach einer Begrüßung benötigen lokal je einen Modellaufruf. Die tatsächliche Wartezeit beim Anbieter und die Qualität der Antworten unter Last sind offen.
+
+## Dienste und Laufgrenzen · v31.18
+
+Mit lokalen Diensten geprüft. Bei bestehenden Dauerfreigaben die gewünschte Diensteliste vor und nach einem Wechsel des Geräts kontrollieren.
 
 ## Übergabe für KI-Agenten
 

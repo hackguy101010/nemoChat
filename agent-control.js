@@ -1,11 +1,15 @@
 // Policy is private to one owner space. Natural-language instructions cannot
 // grant a tool, change a budget or select an endpoint.
-export const defaults=()=>({level:3,mission:'',rules:'',recipients:'',restrict:false,calls:0,cents:0,private:false,
+export const denied=(s,k)=>s.control?.services!=null&&!s.control.services.includes(k);
+export const disabled=(s,k)=>denied(s,k)||s.permissions[k]==='block';
+export const defaults=()=>({level:3,steps:12,services:null,mission:'',rules:'',recipients:'',restrict:false,calls:0,cents:0,private:false,
   quiet:false,from:'22:00',until:'07:00',zone:'Europe/Berlin',alerts:'all',gap:0});
 const time=v=>typeof v==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 const number=(n,max)=>Number.isInteger(n)&&n>=0&&n<=max;
 export function policy(value){
   if(!value||typeof value!=='object'||Array.isArray(value))return;
+  const {steps=12,services=null}=value;
+  if(!Number.isInteger(steps)||steps<1||steps>12||services!==null&&(!Array.isArray(services)||services.length>64||new Set(services).size!==services.length))return;
   const {level,mission,rules,recipients='',restrict=false,calls,cents,quiet,from,until,zone,alerts,gap}=value;
   if(!number(level,4)||!number(calls,5000)||!number(cents,100000)||
     typeof rules!=='string'||rules.length>1600||typeof mission!=='string'||mission.length>600||
@@ -16,7 +20,7 @@ export function policy(value){
   const addresses=recipients.split('\n').map(s=>s.trim().toLowerCase()).filter(Boolean);
   if(addresses.length>30||addresses.some(a=>!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(a)))return;
   try{new Intl.DateTimeFormat('de',{timeZone:zone})}catch{return}
-  return {level,restrict,recipients:[...new Set(addresses)].join('\n'),mission:mission.trim(),rules:rules.trim(),calls,cents,private:value.private,quiet,from,until,zone,alerts,gap};
+  return {level,steps,services,restrict,recipients:[...new Set(addresses)].join('\n'),mission:mission.trim(),rules:rules.trim(),calls,cents,private:value.private,quiet,from,until,zone,alerts,gap};
 }
 export function mode(s){return s.control?.private?0:s.control?.level??3}
 export const utcDay=at=>new Date(at).toISOString().slice(0,10);

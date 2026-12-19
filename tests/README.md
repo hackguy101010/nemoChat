@@ -1,5 +1,9 @@
 # Nemo Chat lokal testen
 
+## Dienste und Laufgrenzen · v31.18
+
+`Agent direct weather` prüft die Antwort bei nur einer verbleibenden Modellanfrage. `Agent service` prüft eine aktive Diensteliste, erhaltene Dauerrechte, pausierte Ziele, ältere Clients, Projekttrennung und mobile Bedienung.
+
 ## Fragen mit Begrüßung · v31.17
 
 `Agent direct questions after greetings` zählt Modellaufrufe und kontrolliert den unveränderten Auftrag. Gegenbeispiele enthalten Kalender-, Wetter- und Projektfragen, eine zusätzliche Recherche oder eine Anweisung in der zweiten Zeile.

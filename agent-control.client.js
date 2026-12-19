@@ -47,7 +47,18 @@
   $('open-control').onclick=()=>{
     controlRev=state.rev;
     const p=state.control;
+    const limit=$('ctl-limit-services'),list=$('ctl-services');
+    limit.checked=Array.isArray(p.services);
+    limit.onchange=()=>{list.hidden=!limit.checked};
+    list.replaceChildren();limit.onchange();
+    for(const k of Object.keys(state.catalog)){
+      if(state.id==='personal'&&['project','projectChats'].includes(k))continue;
+      const label=node('label',''),box=node('input','');
+      box.type='checkbox';box.value=k;box.checked=!!p.services?.includes(k);
+      label.append(box,' '+labels[k]);list.append(label);
+    }
     for(const key of Object.keys(p)){
+      if(key==='services')continue;
       const el=$('ctl-'+key);
       if(el.type==='checkbox')el.checked=p[key];else el.value=p[key];
     }
@@ -58,11 +69,13 @@
     $('summary').close();$('control').showModal();$('control').scrollTop=0;
   };
   $('save-control').onclick=async()=>{
-    const control={};
+    const control={services:$('ctl-limit-services').checked?
+      Array.from($('ctl-services').querySelectorAll('input:checked'),el=>el.value):null};
     for(const key of Object.keys(state.control)){
+      if(key==='services')continue;
       const el=$('ctl-'+key);
       if(!el.reportValidity())return;
-      control[key]=el.type==='checkbox'?el.checked:['calls','level','gap','cents'].includes(key)?Number(el.value):el.value;
+      control[key]=el.type==='checkbox'?el.checked:['calls','level','gap','cents','steps'].includes(key)?Number(el.value):el.value;
     }
     if(await mutate('control',{control},controlRev))$('control').close();
   };

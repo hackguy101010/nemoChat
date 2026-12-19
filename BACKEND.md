@@ -1,5 +1,9 @@
 # Backend von Nemo Chat
 
+## Dienste und Laufgrenzen · v31.18
+
+Das optionale Feld `control.services` begrenzt die Werkzeuge eines Agentenbereichs zusätzlich zu `permissions`. `null` lässt die bisherige Auswahl bestehen, `[]` sperrt alle Dienste. Gesperrte Ziele pausieren. Die Liste gilt bei Planung, Quellen, Einmalrechten und Hintergrundläufen. `steps` begrenzt einen Lauf auf 1 bis 12 Arbeitsschritte. Modellversuche einschließlich Ersatzmodellen zählen weiterhin separat gegen das Tagesbudget.
+
 ## Begrüßungen bei Kurzfragen · v31.17
 
 `quickText` berücksichtigt eine kurze vorangestellte Begrüßung jetzt bei allen Arten von Kurzantworten. Die Klassifikation prüft die verbleibende Frage einschließlich der Ausschlüsse. Der ursprüngliche Wortlaut bleibt im Verlauf und in der Anfrage an das Modell erhalten. Die Entscheidung fällt weiterhin im Worker.

@@ -384,6 +384,12 @@ dialog .actions{justify-content:flex-end}
   <label><input id="ctl-restrict" type="checkbox"> Kalendergäste einschränken</label>
   <label class="stack">Erlaubte E-Mail-Adressen<textarea id="ctl-recipients" rows="2" maxlength="2000" placeholder="Eine Adresse pro Zeile"></textarea></label>
   <small>Bis zu 30 Adressen. Wenn die Einschränkung aktiv und die Liste leer ist, lassen sich nur Termine ohne weitere Gäste verschieben. Jede Änderung braucht deine Bestätigung.</small>
+  <label class="stack">Höchstens so viele Arbeitsschritte pro Lauf<input id="ctl-steps" type="number" min="1" max="12" value="12" required></label>
+  <details><summary>Dienste pro Bereich begrenzen</summary>
+    <label><input id="ctl-limit-services" type="checkbox"> Nur ausgewählte Dienste zulassen</label>
+    <small>Auch für Hintergrundaufträge. Die Auswahl erteilt keine Freigabe. Bereits erteilte Rechte bleiben gespeichert und gelten wieder, wenn du die Einschränkung aufhebst.</small>
+    <div id="ctl-services" class="stack"></div>
+  </details>
   <strong>Tageslimits · UTC</strong>
   <div class="row"><label class="stack">Modellanfragen<input id="ctl-calls" type="number" min="0" max="5000" required></label><label class="stack">Budget in Cent<input id="ctl-cents" type="number" min="0" max="100000" required></label></div>
   <small id="price-note"></small>

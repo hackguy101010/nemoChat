@@ -9875,7 +9875,7 @@ test('Agent direct answers decline current, private and mixed tasks, including f
     const task=await f.send(s,text,{tool:'auto',quick:'small',inline:true});
     assert.equal(task.job.planning,true,text);
     await f.post(task,'advance',{inline:true});s=await f.get();
-    assert.equal(s.job.pending,'search',text);
+    assert.equal(s.job.pending,text==='Wie ist das Wetter in Dresden?'?'weather':'search',text);
     s=await f.post(s,'deny');
   }
   assert.equal(f.queries.length,0);
@@ -11054,4 +11054,50 @@ test('Agent direct questions after greetings use the short path without dropping
     assert.equal(job.job.quick,false,q);
     assert.ok(job.job.planning||job.job.pending,q);s=await f.post(job,'stop');
   }
+});
+
+test('Agent direct weather checks approvals without a planner and uses the only available model call for the answer',async t=>{
+  const f=await agentFixture(t,()=>({text:'Wetterbericht',done:true})),travel=attachTripServices(t);
+  let s=await f.get();
+  s=await f.post(s,'control',{control:{...s.control,calls:1,services:['weather']}});
+  s=await f.post(await f.send(s,'Wie ist das Wetter in Dresden?',{tool:'auto'}),'advance',{inline:true});
+  assert.equal(s.job.pending,'weather');assert.equal(f.calls.length,0);assert.equal(travel.calls.length,0);
+  s=await f.post(s,'approve',{tool:'weather',scope:'once'});
+  s=await f.post(s,'advance',{inline:true});s=await f.post(s,'advance',{inline:true});
+  assert.equal(s.entries.at(-1).body,'Wetterbericht');assert.equal(f.calls.length,1);
+  assert.match(f.calls[0].context.sources.weather.text,/Dresden/);assert.equal(s.permissions.weather,'ask');
+});
+test('Agent service ceiling blocks stored grants, pauses scheduled work and caps manual and planned steps',async t=>{
+  const f=await agentFixture(t,d=>d.planning?{actions:[{tool:'search',query:'Museen'},{tool:'gmail'},{tool:'weather',place:'Berlin'}],limit:12}:{text:'Plan',done:true});
+  let s=await f.get();
+  s=await f.post(s,'settings',{watch:0,permissions:{search:'always',gmail:'agent'}});
+  const goal=routineSpec({now:false,sources:[{key:'search',target:'Kultur'}]});
+  s=await f.post(s,'goalCreate',{goal});const due=s.goals[0].next;
+  for(const services of ['search',['invalid'],['search','search'],[{}]])await f.post(s,'control',{control:{...s.control,services}},400);
+  s=await f.post(s,'control',{control:{...s.control,services:['weather'],steps:2}});
+  assert.equal(s.goals[0].status,'paused');assert.equal(s.permissions.search,'always');
+  await f.tick(due);assert.deepEqual(f.queries,[]);
+  await f.post(s,'goalCreate',{goal},400);await f.post(s,'goalChange',{goalId:s.goals[0].id,command:'start'},400);
+  await f.post(s,'folder',{scope:'once'},403);
+  await f.send(s,'Suche',{tool:'search',target:'Kultur'},403);
+  await f.post(s,'settings',{watch:0,permissions:{folder:'always'}},403);
+  await f.post(s,'calendarReview',{guests:[]},403);
+  const old={...s.control};delete old.services;delete old.steps;
+  s=await f.post(s,'control',{control:old});assert.deepEqual(s.control.services,['weather']);
+  s=await f.post(await f.send(s,'Prüfe meine Anfrage',{tool:'auto'}),'advance',{inline:true});
+  assert.deepEqual(s.job.tools,['weather']);assert.equal(s.job.pending,'weather');assert.equal(s.job.limit,2);
+  s=await f.post(s,'deny');s=await f.send(s,'Erstelle einen Plan',{limit:12});assert.equal(s.job.limit,2);
+  assert.equal((await f.get(await f.project('Getrennt',''))).control.services,null);
+});
+test('Agent service selection on mobile is independent of stored grants',async t=>{
+  const f=await agentFixture(t),{page}=await openChat(t,true);await f.route(page);
+  await page.setViewportSize({width:320,height:530});await page.goto(base+'/agent');
+  await page.click('#overview');await page.click('#open-control');
+  await page.click('#control details summary');await page.check('#ctl-limit-services');
+  await page.check('#ctl-services input[value=weather]');await page.fill('#ctl-steps','2');
+  await page.click('#save-control');await page.locator('#control').waitFor({state:'hidden'});
+  const s=await f.get();assert.deepEqual(s.control.services,['weather']);assert.equal(s.permissions.weather,'ask');
+  await page.click('#settings');assert.match(await page.textContent('#right-search-help'),/Steuerung gesperrt/);
+  assert.ok(await page.locator('#right-search option[value=always]').isDisabled());
+  assert.equal(await page.inputValue('#right-weather'),'ask');
 });

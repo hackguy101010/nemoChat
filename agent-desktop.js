@@ -1,3 +1,4 @@
+import { disabled } from './agent-control.js';
 // Optional isolated Linux companion. The endpoint and credentials are only
 // configured by the operator. No generic fetch, process or shell interface.
 import { save } from './agent-store.js';
@@ -27,7 +28,7 @@ const deny=(error,status=403)=>message({error},status);
 export async function desktop(env,row,input,now){
   const s=row.state,{op,token,scope}=input;
   if(!desktopReady(env))return deny('Der Linux-Dienst ist nicht eingerichtet.');
-  if(s.permissions.computer==='block')return deny('Der Cloud-Computer ist in diesem Bereich gesperrt.');
+  if(disabled(s,'computer'))return deny('Der Cloud-Computer ist in diesem Bereich gesperrt.');
   if(op==='authorize'){
     if(!['once','agent','always'].includes(scope))return deny('Freigabe erforderlich.');
     // Enabling or stopping a running job is independent of this manual surface.

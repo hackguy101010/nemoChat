@@ -1,5 +1,5 @@
 import { validRepository } from './docs-mcp.js';
-import { mode } from './agent-control.js';
+import { mode,disabled } from './agent-control.js';
 import { nextOccurrence } from './task-clock.js';
 import { articleUrl } from './browser-reader.js';
 import { connected, feeds } from './agent-feeds.js';
@@ -42,7 +42,7 @@ export function goalSpec(env,row,p,now){
   for(const src of p.sources){
     const key=src?.key;
     if(typeof key!=='string'||!['project','projectChats','team','search','price','browser','weather','traffic','wiki',...Object.keys(feeds)].includes(key)||
-      g.sources.some(x=>x.key===key)||row.state.permissions[key]==='block')return;
+      g.sources.some(x=>x.key===key)||disabled(row.state,key))return;
     if(['project','projectChats'].includes(key)&&row.id==='personal')return;
     const target=typeof src.target==='string'?src.target.trim():'';
     if(Object.hasOwn(feeds,key)&&!connected(env,row,key))return;

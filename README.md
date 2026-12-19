@@ -4,6 +4,10 @@ Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) e
 
 **Für die nächste Projektübergabe** stehen die [noch offenen Praxistests für den KI-Agenten](OFFENE_ARBEITEN.md#übergabe-für-ki-agenten) am Anfang der Prüfliste.
 
+## Dienste und Laufgrenzen · v31.18
+
+Unter KI-Agent → Übersicht → Steuerung kannst du pro Bereich die Arbeitsschritte eines Laufs begrenzen und „Nur ausgewählte Dienste zulassen“ aktivieren. Eine leere Auswahl sperrt alle Werkzeuge des Agenten. Beim Aufheben gelten bestehende Freigaben wieder. Bei eindeutigen Fragen wie „Wie ist das Wetter in Dresden?“ entfällt die Modellanfrage zur Werkzeugwahl.
+
 ## Kurze Fragen mit Begrüßung · v31.17
 
 Auch „Hallo, was ist HTML?“ oder „Guten Morgen Nemo! Wie viel ist 17 plus 5?“ gehen direkt an das Antwortmodell. Bei Fragen zu Wetter, Kalender oder Projektchats prüft Nemo weiterhin die benötigten Werkzeuge und Freigaben.
