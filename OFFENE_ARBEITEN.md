@@ -1,6 +1,6 @@
 # Offene Praxistests
 
-Stand v32.1 · 19. Dezember 2026
+Stand v32.2 · 19. Dezember 2026
 
 ## v31.0 · Agentensteuerung
 
@@ -87,6 +87,10 @@ Die Vorschau führt kein JavaScript aus. Lokale Entwürfe gehen beim Schließen 
 ## GitHub im Coding-Tab · v32.1
 
 Ein verschobener Branch erfordert erneutes Öffnen und Abgleichen. Lokale Entwürfe vorher herunterladen. Die Tests verwenden kontrollierte GitHub-Antworten. Es wurde kein Test-Commit in ein fremdes Repository geschrieben.
+
+## Isolierte Linux-Tests · v32.2
+
+Cloudflare baut den Worker. Für den Desktop und die isolierten Tests fehlen eine bereitgestellte eigene VM, der neue Image-Build sowie der Test von Rootless Docker, Benutzer-Dienst und HTTPS-Eingang. Der lokale Test prüft Auswahl, Begrenzungen, simulierte Containeraufrufe und feste Beispieldateien. Er ersetzt den VM-Test nicht.
 
 ## Übergabe für KI-Agenten
 

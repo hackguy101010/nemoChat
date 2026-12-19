@@ -1,7 +1,13 @@
 import hashlib
 import hmac
 import json
+import shutil
 import subprocess
+import tempfile
+from pathlib import Path
+from unittest.mock import patch
+
+import check
 import unittest
 import uuid
 
@@ -47,6 +53,67 @@ class DeskTest(unittest.TestCase):
         self.assertEqual("status", broker.verify(self.db, key, body, sig, self.now)["op"])
         with self.assertRaises(ValueError):
             broker.verify(self.db, key, body, sig, self.now)
+
+    def test_check_runs_without_desktop_or_project_mount(self):
+        def fake(*args, data=None):
+            self.calls.append((args, data))
+            return b'{"ok": true, "output": "OK", "private": "do not forward"}'
+
+        args = dict(mode="syntax", files=[dict(path="lib/name.py", text="answer = 42")])
+        self.assertEqual(self.request("check", args, run=fake), dict(ok=True, output="OK"))
+        cmd, data = self.calls.pop()
+        self.assertEqual(args, json.loads(data))
+        self.assertIn("--network=none", cmd)
+        self.assertIn("--read-only", cmd)
+        self.assertIn("--cap-drop=ALL", cmd)
+        self.assertIn("/opt/nemo/check.py", cmd)
+        self.assertNotIn("--volume", cmd)
+        self.assertFalse(any("answer" in a for a in cmd))
+        self.assertEqual(0, self.db.execute("SELECT COUNT(*) FROM desks").fetchone()[0])
+        for _ in range(3):
+            self.request("check", args, run=fake)
+        with self.assertRaisesRegex(ValueError, "429"):
+            self.request("check", args, run=fake)
+
+    def test_malformed_files_never_start_a_check(self):
+        files = [dict(path="test_demo.py", text="a = 1")]
+        for mode, items in [("shell", files), ("node", files), ("syntax", files*2), ("python", []),
+                            ("syntax", [dict(path="a.py", text="ä"*25000)])]:
+            with self.assertRaises(ValueError):
+                self.request("check", dict(mode=mode, files=items))
+        for path in ("../a.py", "a/.env", "/tmp/file.js", "a.txt", "--help.js", "node_modules/a.js"):
+            with self.assertRaises(ValueError):
+                self.request("check", dict(mode="syntax", files=[dict(path=path, text="")]))
+        self.assertEqual([], self.calls)
+
+    def test_syntax_does_not_execute_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result = check.examine(dict(mode="syntax", files=[
+                dict(path="lib/test.py", text="raise RuntimeError('never')"),
+                dict(path="sample.json", text="{}")]), Path(directory))
+            self.assertTrue(result["ok"])
+            result = check.examine(dict(mode="syntax", files=[
+                dict(path="invalid.py", text="if"), dict(path="data.json", text="NaN")]), Path(directory))
+            self.assertFalse(result["ok"])
+            self.assertIn("invalid.py", result["output"])
+
+    def test_fixed_sample_suites(self):
+        # Only known test fixtures. Resolve tools from the development machine.
+        invoke = subprocess.run
+        def local(cmd, **kwargs):
+            return invoke([shutil.which(cmd[0]), *cmd[1:]], **kwargs)
+        samples = [
+            ("python", "test_basic.py", "import unittest\nclass Test(unittest.TestCase):\n def test_sum(self): self.assertEqual(1+1, 2)", True),
+            ("python", "test_empty.py", "pass", False),
+        ]
+        if shutil.which("node"):
+            samples.extend([("syntax", "a.js", "throw Error('not executed')", True),
+                            ("node", "nemo.test.js", "require('node:assert').equal(6*7,42)", True),
+                            ("node", "fail.test.js", "require('node:assert').equal(1,2)", False)])
+        for mode, path, text, expected in samples:
+            with self.subTest(path=path), tempfile.TemporaryDirectory() as directory, patch.object(check.subprocess, "run", local):
+                result = check.examine(dict(mode=mode, files=[dict(path=path, text=text)]), Path(directory))
+                self.assertEqual(expected, result["ok"], result["output"])
 
     def test_control_and_project_isolation(self):
         job = self.request("start")

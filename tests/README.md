@@ -1,5 +1,9 @@
 # Nemo Chat lokal testen
 
+## Isolierte Linux-Tests · v32.2
+
+`Coding Linux` prüft einmalige Testfreigaben, Größen- und Pfadgrenzen, ungültige Modi, gesperrte Dienste, verworfene Vorschauen und als Text angezeigte Protokolle. `python3 -m unittest discover -s cloud-computer` testet die Broker-Schnittstelle und feste Programme ohne Docker. `cloud-computer/smoke.py` ist nur für die dedizierte Test-VM bestimmt.
+
 ## GitHub im Coding-Tab · v32.1
 
 `Coding GitHub` simuliert die OAuth-Sitzung, getrennte Modell- und GitHub-Berechtigungen, unveränderliche Vorschauen, geänderte Branches und die mobile Bestätigung. Auch nach Abbruch wird kein Schreibvorgang ausgelöst.

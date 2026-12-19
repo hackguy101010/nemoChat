@@ -4,6 +4,10 @@ Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) e
 
 **Für die nächste Projektübergabe** stehen die [noch offenen Praxistests für den KI-Agenten](OFFENE_ARBEITEN.md#übergabe-für-ki-agenten) am Anfang der Prüfliste.
 
+## Isolierte Linux-Tests · v32.2
+
+Unter **Coding → Dateien → Linux-Tests** kannst du mit einem eingerichteten [Linux-Dienst](cloud-computer/README.md) bis zu acht ausgewählte Dateien auf Syntax prüfen oder eigene Node.js- und Python-Tests starten. Die Auswahl ist unabhängig von NVIDIA und GitHub. Prüfe den Inhalt vor jedem Start. Das Ergebnis erscheint unter dem Editor und kennzeichnet später geänderte Dateien. Ohne Linux-Dienst bleibt die lokale Bearbeitung verfügbar.
+
 ## GitHub im Coding-Tab · v32.1
 
 Unter **Coding → Dateien → GitHub** öffnest du ein Repository und bei Bedarf einen Branch. Die Dateien beziehen sich auf einen festen Commit. Zum Veröffentlichen bis zu sechs Änderungen oder neue Dateien auswählen, einen Commit-Titel angeben und die Vorschau prüfen. Erst **Auf GitHub veröffentlichen** schreibt den geprüften Stand. Für private Repositories und Änderungen zuerst die bestehende GitHub-Verbindung im Chat einrichten. Die Freigabe für NVIDIA ist davon unabhängig.

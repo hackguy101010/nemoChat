@@ -1,5 +1,9 @@
 # Backend von Nemo Chat
 
+## Isolierte Linux-Tests · v32.2
+
+Die manuell bestätigte Desktop-Operation `check` verbraucht eine Agentenrevision und einen Start aus dem Tageslimit des Brokers. Sie gibt keinen Ansichts- oder Steuerungstoken aus. Worker und Broker prüfen Dateityp, Pfade, Modus und Größe. Der Broker startet einen kurzlebigen Container mit festen Argumenten, ohne Netzwerk und ohne das Projektvolume. Die begrenzte Textausgabe geht nur an den berechtigten Bereich. Dienstdateien und Docker-Image gemeinsam aktualisieren. Siehe [Einrichtung](cloud-computer/README.md).
+
 ## GitHub im Coding-Tab · v32.1
 
 `codeGit` prüft die GitHub-Freigabe des Agentenbereichs und nutzt die vorhandene Lese- und Rechteprüfung. Die manuelle Vorschau erfordert die passenden GitHub-Rechte, berücksichtigt den aktuellen Branchstand und erlaubt nur Erstellen und Bearbeiten. Ihre Signatur bindet Sitzung, Bereich, Revision, Titel, Dateien und Ablaufzeit. Der normale Chat und Coding haben getrennte Vorschauen. GitHub erhält eine Mutation mit `expectedHeadOid`. Fehler führen zu keiner automatischen Wiederholung.

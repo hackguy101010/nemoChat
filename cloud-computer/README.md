@@ -18,3 +18,31 @@ Der Haupt-Worker bleibt ohne diesen Dienst funktionsfähig. Die Cloudflare-Verö
 - **Leistung.** Ein CPU-Kern, 1.536 MiB Speicher, 384 Prozesse und höchstens vier Starts pro Host und UTC-Tag als Standard. `DESKTOP_STARTS_PER_DAY` erlaubt 1 bis 48 Starts. Der Sicherungshelfer zählt ebenfalls. Ein fehlgeschlagener Start kann das Kontingent verbrauchen. Laufende VM-, Speicher- und Übertragungskosten sind nicht Teil des Modellbudgets.
 - **Daten.** Nur `/work` ist dauerhaft. „Projekt sichern“ kopiert das gestoppte Projekt in ein neues Volume. Erst nach erfolgreicher Kopie wird die bisherige Sicherung ersetzt. „Wiederherstellen“ tauscht Projekt und Sicherung. Zum Rückgängigmachen erneut tauschen. Diese Sicherung auf demselben Host ersetzt kein unabhängiges Backup. Nach einem Reset oder Archivieren wird die Kennung bei Nemo entfernt. Das Volume bleibt auf dem Host, bis der Betreiber es nach Prüfung löscht. SQLite-Metadaten gemeinsam mit den Volumes sichern.
 - **Ausfälle.** Bei Verbindungsfehlern vor einem erneuten Befehl den aktuellen Zustand prüfen. Die Oberfläche sendet keine Eingaben automatisch erneut. Der Host muss Image und Betriebssystem aktuell halten. Vor der Freigabe mit zwei Testbereichen und zwei Tabs insbesondere Kontrolle, Trennung, Widerruf, Ablauf und Rücksicherung ausprobieren. Die Isolierung eines Containers genügt nicht zum Ausführen unbekannter Software aus unzuverlässiger Quelle.
+
+## Tests aus Coding
+
+Ab v32.2 die aktuellen Dateien von Broker und Image gemeinsam einspielen. Öffne **Coding → Dateien → Linux-Tests**, prüfe die Dateiauswahl und bestätige den einzelnen Start. Wähle höchstens acht Dateien und insgesamt 48.000 UTF-8-Bytes. Der Modus Syntax prüft JavaScript, Python und JSON, ohne die geprüften Programme zu starten. Node führt die ausgewählten Dateien mit der Endung `.test.js`, `.test.mjs` oder `.test.cjs` aus. Python sucht per unittest nach `test*.py` im Stammverzeichnis. Benötigte Module mit auswählen. Pakete werden nicht heruntergeladen.
+
+Jeder Lauf nutzt einen eigenen kurzlebigen Container ohne Netzwerk und ohne Desktop-Volume. Er benötigt einen Start aus demselben Tageslimit. Für die Prüfprogramme sind sieben Sekunden vorgesehen, der Containerbefehl endet nach spätestens zehn Sekunden. Das Protokoll ist begrenzt und stammt aus potenziell fremdem Code. Es erteilt keine Freigaben. Die Startgrenzen und die Vertrauensgrenze der isolierten VM gelten auch hier.
+
+## Optionaler Autostart als unprivilegierter Benutzer
+
+Die mitgelieferte `nemo-desktop.service` ist für eine systemd-Benutzersitzung mit lokalem Rootless-Docker-Socket und einer eigenen VM vorgesehen. Die Einrichtung oben und der erfolgreiche Test mit `python3 smoke.py` gehen der Aktivierung voraus. Verwende bei einer bestehenden Installation unbedingt denselben SQLite-Pfad wie bisher. Beende den bisherigen Broker vor der Umschaltung. Die Vorlage nimmt eine Neuinstallation unter `~/.local/state/nemo-desktop` an.
+
+```sh
+umask 077
+install -d -m 700 ~/.config/nemo-desktop ~/.local/state/nemo-desktop ~/nemo-desktop ~/.config/systemd/user
+install -m 600 broker.py check.py ~/nemo-desktop/
+install -m 600 nemo-desktop.service ~/.config/systemd/user/
+```
+
+Hinterlege mit dem lokalen Secret-Manager eine nur für diesen Benutzer lesbare Datei `~/.config/nemo-desktop/desktop.env` (Modus 0600) mit der Zeile `AGENT_DESKTOP_KEY=…`. Ergänze bei Bedarf `DESKTOP_STATE` und `DESKTOP_STARTS_PER_DAY`. Niemals echte Schlüssel im Repository oder im Chat ablegen. Danach als Docker-Benutzer prüfen und aktivieren.
+
+```sh
+systemd-analyze --user verify ~/.config/systemd/user/nemo-desktop.service
+systemctl --user daemon-reload
+systemctl --user enable --now nemo-desktop.service
+systemctl --user status nemo-desktop.service
+```
+
+Für den Betrieb ohne aktive Anmeldung muss der Betreiber die Benutzersitzung auf der VM entsprechend einrichten. Kontrolliere nach dem Neustart zuerst den Status und führe einen Test mit unkritischen Beispieldaten aus. Mit `systemctl --user disable --now nemo-desktop.service` wird nur der Dienst abgeschaltet. Projekt- und Sicherungsvolumes bleiben erhalten.

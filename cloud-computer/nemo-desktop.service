@@ -1,0 +1,27 @@
+[Unit]
+Description=Nemo Linux-Arbeitsplatz
+After=docker.service
+Requires=docker.service
+StartLimitIntervalSec=120
+StartLimitBurst=3
+
+[Service]
+Type=simple
+WorkingDirectory=%h/nemo-desktop
+Environment=DOCKER_HOST=unix://%t/docker.sock
+Environment=DESKTOP_STATE=%h/.local/state/nemo-desktop/desktop.sqlite
+EnvironmentFile=%h/.config/nemo-desktop/desktop.env
+ExecStart=/usr/bin/python3 -B -u broker.py
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=25
+UMask=0077
+NoNewPrivileges=yes
+LimitCORE=0
+TasksMax=96
+MemoryMax=384M
+RestrictAddressFamilies=AF_UNIX AF_INET AF_NETLINK
+RestrictSUIDSGID=yes
+
+[Install]
+WantedBy=default.target

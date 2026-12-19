@@ -6,6 +6,7 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
     && install -d -o nemo -g nemo /work && touch /work/.nemo && chown nemo:nemo /work/.nemo
 COPY session.sh /opt/nemo/session.sh
 COPY display.py /opt/nemo/display.py
+COPY check.py /opt/nemo/check.py
 ENV DISPLAY=:99 HOME=/home/nemo LANG=C.UTF-8
 USER 1000:1000
 WORKDIR /work

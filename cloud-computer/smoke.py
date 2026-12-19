@@ -25,6 +25,12 @@ def main():
         return broker.docker("exec", name, "cat", path).strip()
 
     try:
+        for mode, path, text in (
+            ("node", "nemo.test.js", "require('node:assert').equal(6*7,42)"),
+            ("python", "test_nemo.py", "import unittest\nclass Test(unittest.TestCase):\n def test_ok(self): self.assertEqual(6*7,42)"),
+        ):
+            result = send("check", mode=mode, files=[{"path": path, "text": text}])
+            verify(result["ok"], mode+" fehlgeschlagen")
         verify(send("start")["active"], "Start fehlgeschlagen")
         for _ in range(20):
             try:

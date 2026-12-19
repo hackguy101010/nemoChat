@@ -9,7 +9,11 @@ import hmac
 import json
 import os
 import re
+import select
 import sqlite3
+import tempfile
+
+from check import validate
 import subprocess
 import threading
 import time
@@ -41,6 +45,56 @@ def require(flag, code=400):
 def docker(*args, data=None):
     return subprocess.run(["docker", *args], input=data or b"", timeout=12,
                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True).stdout
+
+
+def bounded_run(*args, data):
+    # A test cannot stream unlimited data to the host, even if it writes
+    # directly to the container's output instead of the test log.
+    with tempfile.TemporaryFile() as packet:
+        packet.write(data)
+        packet.seek(0)
+        limit = time.monotonic() + 13
+        with subprocess.Popen(["docker", *args], stdin=packet, stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL) as proc:
+            try:
+                output = bytearray()
+                while True:
+                    left = limit-time.monotonic()
+                    require(left > 0 and select.select([proc.stdout], [], [], left)[0], 409)
+                    chunk = os.read(proc.stdout.fileno(), 16384)
+                    if not chunk:
+                        break
+                    output.extend(chunk)
+                    require(len(output) <= 80000, 409)
+                require(proc.wait(timeout=max(.01, limit-time.monotonic())) == 0, 409)
+                return bytes(output)
+            finally:
+                if proc.poll() is None:
+                    proc.kill()
+
+
+def check_files(db, args, now, cap, run):
+    mode, files = validate(args)
+    name = "nemo-test-" + uuid.uuid4().hex
+    data = json.dumps({"mode": mode, "files": [{"path": k, "text": v} for k, v in files.items()]},
+                      ensure_ascii=False).encode()
+    reserve(db, now, cap)
+    # No workspace volume, desktop, inherited credentials or download.
+    try:
+        runner = bounded_run if run is docker else run
+        raw = runner("run", "-i", "--name", name, *LIMITS, "--ulimit=fsize=1048576:1048576",
+                     "--ulimit=nofile=256:256", IMAGE, "timeout", "-s", "KILL", "10",
+                     "python3", "-I", "-B", "/opt/nemo/check.py", data=data)
+        result = json.loads(raw)
+        require(isinstance(result, dict) and type(result.get("ok")) is bool and
+                isinstance(result.get("output"), str) and len(result["output"]) <= 12000, 409)
+        return {"ok": result["ok"], "output": result["output"]}
+    except Exception:
+        try:
+            run("rm", "-f", name)
+        except (OSError, subprocess.SubprocessError):
+            pass
+        raise
 
 
 def uid():
@@ -83,6 +137,8 @@ def reserve(db, now, cap):
 
 def control(db, p, now, cap=4, run=docker):
     op, a, space, token = p["op"], p["args"], p["space"], p["token"]
+    if op == "check":
+        return check_files(db, a, now, cap, run)
     name = "nemo-desk-" + uuid.UUID(space).hex
     with db:
         db.execute("INSERT OR IGNORE INTO desks VALUES(?,?,'','',0)", (space, uid()))

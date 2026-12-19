@@ -11240,3 +11240,53 @@ test('Coding GitHub mobile loads a fixed snapshot and waits for a separate publi
   await page.locator('#commit-box').waitFor({state:'hidden'});
   assert.equal(g.writes.length,1);
 });
+
+async function codingLinux(t){
+  const f=await agentFixture(t);
+  const runs=[];
+  f.env.AGENT_DESKTOP_URL='https://desktop.example.org';f.env.AGENT_DESKTOP_KEY='d'.repeat(64);
+  t.mock.method(globalThis,'fetch',async(url,init)=>{
+    assert.equal(url,'https://desktop.example.org/v1/desktop');
+    assert.match(init.headers['x-nemo-signature'],/^[0-9a-f]{64}$/);
+    const packet=JSON.parse(init.body);runs.push(packet);
+    return Response.json({ok:true,output:'Test OK <img src=x>',secret:'intern'});
+  });
+  return {f,runs};
+}
+test('Coding Linux consumes one review, rejects invalid paths or missing consent and respects service blocks',async t=>{
+  const {f,runs}=await codingLinux(t);
+  let s=await f.get();
+  const file={path:'a.test.js',text:'const a=1'};
+  const body={op:'check',scope:'once',confirmed:true,value:{mode:'node',files:[file]}};
+  await f.post(s,'desktop',{...body,confirmed:false},403);
+  await f.post(s,'desktop',{...body,scope:'always'},403);
+  for(const path of ['../test.js','node_modules/a.test.js','/tmp/a.js','--help.test.js','.env','a.txt']){
+    await f.post(s,'desktop',{...body,value:{mode:'syntax',files:[{...file,path}]}},400);
+  }
+  for(const value of [{mode:'shell',files:[file]},{mode:'python',files:[file]},{mode:'node',files:[file,file]},
+      {mode:'node',files:[{...file,text:'ä'.repeat(25000)}]}])await f.post(s,'desktop',{...body,value},400);
+  assert.equal(runs.length,0);
+  const result=await f.post(s,'desktop',body);
+  assert.equal(result.ok,true);assert.equal(result.secret,undefined);assert.notEqual(s.rev,result.rev);
+  assert.deepEqual(runs[0].args,body.value);assert.equal(runs[0].op,'check');
+  await f.post(s,'desktop',body,409);
+  s=await f.get();assert.equal(s.permissions.computer,'ask');
+  await f.post(s,'desktop',{op:'view',token:runs[0].token},403);
+  s=await f.post(s,'control',{control:{...s.control,services:['coding']}});
+  await f.post(s,'desktop',body,403);assert.equal(runs.length,1);
+});
+
+test('Coding Linux mobile confirms the exact test selection, renders logs as text and marks changes',async t=>{
+  const {f,runs}=await codingLinux(t),{page}=await openChat(t,true);await f.route(page);
+  await page.goto(base+'/coding');
+  await page.click('[data-view=files]');await page.fill('#path','test_local.py');await page.click('#create');
+  await page.fill('#code','import unittest');await page.click('[data-view=files]');
+  await page.click('#linux summary');await page.check('#test-files input');await page.selectOption('#suite','python');
+  await page.click('#review-test');assert.match(await page.textContent('#test-preview'),/import unittest/);
+  await page.click('#cancel-test');assert.equal(runs.length,0);
+  await page.click('#review-test');await page.click('#run-test');
+  await page.locator('#log').waitFor();
+  assert.match(await page.textContent('#log'),/<img src=x>/);assert.equal(await page.locator('#log img').count(),0);
+  assert.equal(runs.length,1);assert.equal(runs[0].args.mode,'python');assert.deepEqual(f.calls,[]);
+  await page.fill('#code','print(1)');assert.match(await page.textContent('#out-title'),/inzwischen geändert/);
+});

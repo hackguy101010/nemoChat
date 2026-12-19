@@ -15,6 +15,22 @@ const programs=['browser','writer','calc','terminal','files','preview','editor']
 const keys=['Return','Escape','Tab','BackSpace','Delete','Up','Down','Left','Right','ctrl+s','ctrl+a','ctrl+c','ctrl+v','ctrl+l','alt+F4'];
 export function desktopArgs(op,v){
   if(controls.has(op))return {};
+  if(op==='check'){
+    if(!['syntax','node','python'].includes(v?.mode)||!Array.isArray(v.files)||!v.files.length||v.files.length>8)return;
+    const files=[],bytes=new TextEncoder();
+    let size=0;
+    for(const f of v.files){
+      const path=f?.path;
+      if(typeof path!=='string'||path.length>160||path.split('/').includes('node_modules')||
+        !/^(?:[a-zA-Z0-9_][a-zA-Z0-9_-]{0,40}\/){0,5}[a-zA-Z0-9_][a-zA-Z0-9._-]{0,70}\.(?:js|mjs|cjs|py|json)$/.test(path)||
+        typeof f.text!=='string'||f.text.includes('\0')||(size+=bytes.encode(f.text).length)>48000||
+        files.some(x=>x.path===path||x.path.startsWith(path+'/')||path.startsWith(x.path+'/')))return;
+      files.push({path,text:f.text});
+    }
+    if(v.mode==='node'&&!files.some(f=>/\.test\.(?:js|mjs|cjs)$/.test(f.path)))return;
+    if(v.mode==='python'&&!files.some(f=>/^test\w*\.py$/.test(f.path)))return;
+    return {mode:v.mode,files};
+  }
   if(op==='program'&&programs.includes(v))return {program:v};
   if(op==='key'&&keys.includes(v))return {key:v};
   if(op==='type'&&typeof v==='string'&&v.length&&v.length<=250&&!/[\x00-\x1f\x7f]/.test(v))return {text:v};
@@ -40,11 +56,21 @@ export async function desktop(env,row,input,now){
     if(!await save(env.DB,row))return deny('Der Bereich hat sich geändert.',409);
     return message({token:grant.id,rev:row.rev});
   }
-  if(!s.computerId||!s.views?.some(g=>g.id===token&&g.until>now))return deny('Bitte den Cloud-Computer erneut öffnen.');
+  // A test consumes a revision and never obtains a desktop viewer token.
+  const check=op==='check';
+  if(check){
+    if(input.confirmed!==true||scope!=='once')return deny('Für jeden Test ist eine Bestätigung erforderlich.');
+    if(s.job)return deny('Bitte den laufenden Agentenauftrag zuerst abschließen.',409);
+  }else if(!s.computerId||!s.views?.some(g=>g.id===token&&g.until>now))return deny('Bitte den Cloud-Computer erneut öffnen.');
   const args=desktopArgs(op,input.value);
   if(!args)return deny('Unzulässige Eingabe.',400);
   const bytes=new TextEncoder();
-  const body=JSON.stringify({space:s.computerId,op,args,token,nonce:crypto.randomUUID(),at:now});
+  const body=JSON.stringify({space:check?crypto.randomUUID():s.computerId,op,args,
+    token:check?crypto.randomUUID():token,nonce:crypto.randomUUID(),at:now});
+  if(check){
+    if(bytes.encode(body).length>100000)return deny('Testdaten zu groß.',413);
+    if(!await save(env.DB,row))return deny('Der Bereich hat sich geändert.',409);
+  }
   const key=await crypto.subtle.importKey('raw',bytes.encode(env.AGENT_DESKTOP_KEY),{name:'HMAC',hash:'SHA-256'},false,['sign']);
   const sig=Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',key,bytes.encode(body))),b=>b.toString(16).padStart(2,'0')).join('');
   try{
@@ -66,6 +92,11 @@ export async function desktop(env,row,input,now){
       raw+=decoder.decode(value,{stream:true});
     }
     const v=JSON.parse(raw);
+    if(check){
+      if(typeof v.ok!=='boolean'||typeof v.output!=='string'||v.output.length>24000)throw Error();
+      if(!await env.DB.prepare('SELECT 1 FROM agent_spaces WHERE id=? AND rev=?').bind(row.id,row.rev).first())return deny('Bereich geändert.',409);
+      return message({ok:v.ok,output:v.output,rev:row.rev});
+    }
     if(typeof v.active!=='boolean'||typeof v.take!=='boolean'||typeof v.backup!=='boolean'||!Number.isSafeInteger(v.until))throw Error();
     if(op==='view'&&v.active&&!(typeof v.frame==='string'&&/^\/9j\/[a-zA-Z0-9+/]+=*$/.test(v.frame)))throw Error();
     // A revocation, project archive or reset while in flight fences results.

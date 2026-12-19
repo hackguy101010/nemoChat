@@ -10,7 +10,7 @@ import { toolRoutes } from './tool-routes.js';
 export const catalog={
   ...feeds,
   coding:['Coding','Nur im Coding-Tab ausgewählte Texte an NVIDIA senden und geprüfte Berichte am Ziel hinterlegen. Keine Schreibrechte für GitHub.'],
-  computer:['Cloud-Computer','Separater Linux-Arbeitsplatz. Bildschirm und Eingaben nur im geöffneten Dialog. Kein Zugriff auf deinen PC.'],
+  computer:['Cloud-Computer','Separater Linux-Arbeitsplatz. Eingaben nur im Desktop-Dialog. Jeder Coding-Test braucht eine eigene Bestätigung. Kein Zugriff auf deinen PC.'],
   project:['Projektkontext','Projektfakten und bis zu sechs Dateiauszüge für NVIDIA. Für Nachrichten gibt es „Projektchats lesen“.'],
   projectChats:['Projektchats lesen','Sichtbare Texte und Code im geöffneten Chat dieses Projekts, sonst im zuletzt synchronisierten Projektchat. Bis zu 24 Beiträge und 64.000 Zeichen an NVIDIA. Eigene Freigabe unabhängig von normalen Chats.'],
   search:['Websuche','Suchbegriff an Tavily.'],

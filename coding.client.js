@@ -34,10 +34,12 @@
     $('ask').disabled=w.busy||locked||s.private||!w.goal.trim();
     $('ask').textContent=w.busy?'Wird bearbeitet …':'An NVIDIA senden';
     $('share').disabled=w.busy||locked||!w.target||!w.report.trim();
-    $('refresh').disabled=w.busy;gitPermissions();
+    $('refresh').disabled=w.busy;gitPermissions();testPermissions();
   }
   async function enter(id,task){
     if(modal.open)modal.close();
+    if(testBox.open)testBox.close();
+    $('linux').open=false;$('out').open=false;$('suite').value='syntax';
     $('git').open=false;$('headline').value='';$('repo').value='';$('branch').value='';
     if(drafts.get(id)?.busy){
       w=drafts.get(id);version++;$('space').disabled=false;$('path').value='';$('scope').value='once';$('search').value='';
@@ -179,6 +181,7 @@
   $('code').oninput=()=>{
     const f=file(),changed=active(f);f.text=$('code').value;paint();
     if(changed!==active(f))list();
+    else testResult();
     search();
   };
   $('format').onclick=()=>{
@@ -208,7 +211,7 @@
       const label=el('label',''),box=el('input','');box.type='checkbox';box.checked=f.selected;
       box.onchange=()=>{f.selected=box.checked};label.append(box,' '+f.path);$('context').append(label);
     }
-    gitTargets();
+    gitTargets();testFiles();
     if(!w.files.size)$('context').textContent='Keine Dateien ausgewählt';
   }
 
@@ -335,6 +338,69 @@
     if(d.report===text)d.report='';
     if(w===d){$('report').value=d.report;announce('Bericht im KI-Agenten gespeichert.')}
   });
+  const testBox=$('test-box');
+  function testPermissions(){
+    const available=w.info?.desktopReady,locked=w.info?.permissions.computer==='block';
+    $('linux-policy').textContent=!available?'Kein Linux-Dienst eingerichtet.':locked?'Der Cloud-Computer ist in diesem Bereich gesperrt.':
+      'Separate Auswahl für Linux · bis zu 8 Dateien und 48 kB. Die Modellauswahl bleibt unabhängig.';
+    $('review-test').disabled=w.busy||!available||locked||![...w.files.values()].some(f=>f.test);
+    $('suite-help').textContent=({syntax:'Syntax von JavaScript, Python und JSON prüfen. Kein Testcode wird ausgeführt.',
+      node:'Führt ausgewählte *.test.js, *.test.mjs und *.test.cjs mit node --test aus.',
+      python:'Führt unittest mit test*.py im Stammverzeichnis aus. Wähle benötigte Module mit aus.'})[$('suite').value];
+  }
+  function testFiles(){
+    const box=$('test-files');box.replaceChildren();
+    for(const f of w.files.values()){
+      if(!/\.(?:js|mjs|cjs|py|json)$/.test(f.path))continue;
+      const label=el('label',''),check=el('input','');check.type='checkbox';check.checked=!!f.test;
+      check.onchange=()=>{f.test=check.checked;testPermissions()};
+      label.append(check,' '+f.path);box.append(label);
+    }
+    if(!box.children.length)box.textContent='Öffne eine JS-, Python- oder JSON-Datei.';
+    testPermissions();testResult();
+  }
+  function testResult(){
+    const t=w.lastTest;
+    $('out').hidden=!t;
+    if(!t){$('log').textContent='';return}
+    const current=t.files.every(f=>w.files.get(f.path)?.text===f.text);
+    $('out').classList.toggle('passed',t.ok&&current);
+    $('out-title').textContent=t.label+' · '+(t.ok?'Bestanden':'Fehlgeschlagen')+(current?'':' · Dateien inzwischen geändert');
+    $('log').textContent=t.files.map(f=>f.path).join(', ')+'\n'+t.output;
+  }
+  $('suite').onchange=testPermissions;
+  $('cancel-test').onclick=()=>testBox.close();
+  $('review-test').onclick=()=>{
+    const d=w,mode=$('suite').value,label=$('suite').selectedOptions[0].textContent;
+    const files=[...d.files.values()].filter(f=>f.test).map(({path,text})=>({path,text}));
+    if(files.length>8||files.reduce((n,f)=>n+new TextEncoder().encode(f.text).length,0)>48000)
+      return announce('Wähle maximal acht Dateien mit zusammen 48 kB.',true);
+    if(files.some(f=>!(/^(?:[a-zA-Z0-9_][a-zA-Z0-9_-]{0,40}\/){0,5}[a-zA-Z0-9_][a-zA-Z0-9._-]{0,70}\.(?:js|mjs|cjs|py|json)$/.test(f.path))||f.path.length>160))
+      return announce('Die Testauswahl enthält einen nicht unterstützten Pfad.',true);
+    if(mode==='node'&&!files.some(f=>/\.test\.(?:js|mjs|cjs)$/.test(f.path))||
+       mode==='python'&&!files.some(f=>/^test\w*\.py$/.test(f.path)))return announce($('suite-help').textContent,true);
+    $('test-preview').replaceChildren();$('test-type').textContent=label+' · '+$('suite-help').textContent;
+    for(const f of files){
+      const box=el('details','');box.append(el('summary',f.path),el('pre',f.text,'patch'));$('test-preview').append(box);
+    }
+    $('run-test').onclick=()=>{
+      testBox.close();
+      if(d!==w||!files.every(f=>w.files.get(f.path)?.text===f.text&&w.files.get(f.path)?.test))return;
+      run(async d=>{
+        announce('Linux-Test läuft …');
+        try{
+          const r=await api(d,'desktop',{op:'check',scope:'once',confirmed:true,value:{mode,files}});
+          d.info.rev=r.rev;d.lastTest={label,files,ok:r.ok,output:r.output};
+          if(w===d){
+            view('editor');testResult();$('out').open=true;
+            announce('Testausgabe verfügbar. Prüfe die Ergebnisse vor der Weitergabe.');
+          }
+        }catch(e){throw Error(e.message+' Bitte vor dem nächsten Versuch aktualisieren.')}
+      });
+    };
+    testBox.showModal();
+  };
+  testBox.onclose=()=>{$('test-preview').replaceChildren();$('run-test').onclick=null};
   function gitPermissions(){
     const locked=!w.info||w.info.permissions.github==='block';
     $('git-policy').textContent=locked?'GitHub in diesem Bereich gesperrt.':
