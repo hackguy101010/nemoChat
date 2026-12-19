@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Coding · Nemo Chat</title>
+<script src="/assets/nemo-session.js"></script>
+<script defer src="/assets/nemo-coding.js"></script>
+<style>
+:root{color-scheme:light;--bg:#f3f5f8;--panel:#fff;--ink:#151a22;--muted:#586575;--edge:#d9e0e8;--accent:#0b6e78;--on:#fff;--tint:#e1f1f1;--danger:#b42318}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0e1217;--panel:#151b23;--ink:#e7eaf0;--muted:#a3afbf;--edge:#323d4b;--accent:#52c3cb;--on:#06222a;--tint:#173237;--danger:#ff948b}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;display:flex;flex-direction:column;height:100dvh;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,sans-serif}
+header,footer,.row,nav{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+header,footer,nav{background:var(--panel);padding:10px 14px;border-bottom:1px solid var(--edge)}
+footer{border:0;border-top:1px solid var(--edge);font-size:13px;color:var(--muted);max-height:24vh;overflow:auto;padding-bottom:max(10px,env(safe-area-inset-bottom))}
+#status{flex:1;overflow-wrap:anywhere}
+h1,h2,h3,p{margin:0}h1{font-size:18px}h2{font-size:15px}h3{font-size:14px}
+small,.hint{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+button,select,input,textarea{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--edge);border-radius:8px;padding:7px 10px;max-width:100%}
+button,select,input[type=checkbox]{cursor:pointer}
+button:hover:enabled,button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:var(--tint)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+button.primary{background:var(--accent);color:var(--on);border-color:var(--accent);font-weight:600}
+button:disabled{opacity:.5;cursor:default}
+textarea{width:100%;resize:vertical;min-height:84px}
+label{display:block;overflow-wrap:anywhere}
+input[type=checkbox]{width:17px;height:17px;vertical-align:middle;accent-color:var(--accent)}
+.grow{flex:1}.wide{width:100%}#space{flex:1;max-width:340px}#back{margin-left:auto}
+main{min-height:0;flex:1;display:grid;grid-template-columns:clamp(195px,19%,280px) 1fr clamp(270px,25%,370px);gap:1px;background:var(--edge)}
+section,aside{background:var(--panel);padding:14px;overflow:auto;min-height:0;scrollbar-width:thin}
+.stack{display:flex;flex-direction:column;gap:12px}
+.stack>*{flex-shrink:0}
+section{display:flex;flex-direction:column;padding:0;overflow:hidden}
+.bar,#tabs{padding:9px;display:flex;align-items:center;gap:6px;overflow:auto;border-bottom:1px solid var(--edge);scrollbar-width:thin;flex:none}
+.bar>* ,#tabs>*{flex:none}
+#tabs{background:var(--bg)}
+#tabs button{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#files button,#hits button{display:block;width:100%;text-align:left;border-color:transparent;overflow-wrap:anywhere}
+#files button[aria-pressed=true]{font-weight:600;color:var(--accent)}
+#hits{max-height:25vh;overflow:auto}
+#hits:empty{display:none}
+#surface{flex:1;overflow:auto;position:relative;min-height:0}
+#code,#paint,pre{font:14px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre;tab-size:2}
+#code,#paint{position:absolute;inset:0;min-height:0;margin:0;padding:16px;border:0;border-radius:0;height:100%;width:100%;overflow:auto;resize:none;background:transparent}
+#paint{pointer-events:none;overflow:hidden}
+#code{color:transparent;caret-color:var(--ink);outline-offset:-2px}
+#code::selection{background:color-mix(in srgb,var(--accent) 32%,transparent);color:transparent}
+@media(forced-colors:active){#paint{display:none}#code{color:var(--ink)}}
+.kw{color:var(--accent)}.str{color:#8e520b}.comment{color:var(--muted)}
+[data-theme=dark] .str{color:#f5bc76}
+pre{margin:0;overflow:auto;padding:10px}#answer,.patch,#diff{overflow-wrap:anywhere;white-space:pre-wrap}
+.patch,#answer{background:var(--bg);padding:10px;border-radius:8px;max-height:50vh;overflow:auto}
+#answer:empty,#patches:empty{display:none}
+.add{color:var(--accent);background:var(--tint)}.remove,.error{color:var(--danger)}
+#preview{display:block;border:0;background:white;min-height:100%;margin:auto}
+#empty{margin:clamp(16px,12vh,140px) auto;padding:16px;max-width:390px}
+#empty strong{font-size:22px;letter-spacing:-.4px}
+#empty p{color:var(--muted)}
+#meta{padding:8px 14px;border-top:1px solid var(--edge);font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+details{border-top:1px solid var(--edge);padding-top:10px}summary{cursor:pointer;font-weight:600;margin-bottom:8px}
+nav{display:none}
+@media(max-width:980px){
+  nav{display:flex;padding:7px 10px}nav button{flex:1}
+  main{display:block}main>*{height:100%}
+  main:not([data-view=files]) #explorer,main:not([data-view=editor]) #work,main:not([data-view=agent]) #assistant{display:none}
+  header{padding:8px 10px}button{min-height:40px}input,select,textarea,#code,#paint{font-size:16px}
+}
+@media(max-width:560px){
+  #space{order:5;flex:1 0 100%;max-width:none}h1{font-size:16px}
+  header,nav{gap:5px}button{padding:7px 9px}#meta{padding:5px 10px}footer{padding-top:6px}
+}
+</style>
+</head>
+<body>
+<header>
+  <button id="menu" aria-label="Seitenleiste">☰</button><h1>Coding</h1>
+  <select id="space" aria-label="Arbeitsbereich" disabled><option>Wird geladen …</option></select>
+  <button id="back">Zum Chat</button><button id="agent">KI-Agent</button>
+</header>
+<nav aria-label="Arbeitsflächen"><button data-view="files">Dateien</button><button data-view="editor">Editor</button><button data-view="agent">Assistent</button></nav>
+<main data-view="editor">
+  <aside class="stack" id="explorer">
+    <h2>Projektdateien</h2>
+    <div class="row"><input id="path" class="grow" maxlength="180" placeholder="index.html" aria-label="Dateipfad"><button id="create">Neu</button></div>
+    <button id="open">Textdateien öffnen</button><input id="upload" type="file" multiple hidden>
+    <input id="search" type="search" placeholder="In Dateien suchen" aria-label="In Dateien suchen">
+    <div id="hits"></div><div id="files"></div>
+    <small>Entwürfe bleiben in diesem Tab. Vor dem Schließen herunterladen. Maximal 12 Textdateien.</small>
+  </aside>
+  <section id="work" aria-label="Arbeitsfläche">
+    <div id="tabs" aria-label="Offene Dateien" hidden></div>
+    <div id="actions" class="bar" hidden>
+      <button data-tool="code">Code</button><button data-tool="diff">Änderungen</button><button data-tool="preview">Vorschau</button>
+      <button id="format" hidden>JSON formatieren</button><button id="complete" title="Strg + Leertaste">Ergänzen</button>
+      <button id="reset">Zurücksetzen</button><button id="save">Herunterladen</button><button id="close">Schließen</button>
+    </div>
+    <div class="bar" id="sizes" hidden>
+      <select id="width" aria-label="Vorschaugröße"><option value="100%">Anpassen</option><option value="1280px">Desktop</option><option value="768px">Tablet</option><option value="375px">Smartphone</option></select>
+      <label><input id="dark" type="checkbox"> Dunkel</label><label><input id="original" type="checkbox"> Vorher</label>
+      <small>Statisch · ohne Skripte und Netzwerk</small>
+    </div>
+    <div id="surface">
+      <div id="empty" class="stack">
+        <strong>Woran arbeitest du?</strong>
+        <p>Öffne eine Textdatei oder erstelle eine neue. Deinen Code kannst du hier bearbeiten, vergleichen und prüfen.</p>
+        <div class="row"><button id="start" class="primary">Datei öffnen</button><button id="new">Neue Datei</button></div>
+      </div>
+      <pre id="paint" aria-hidden="true" hidden></pre>
+      <textarea id="code" spellcheck="false" wrap="off" autocomplete="off" autocapitalize="off" maxlength="60000" aria-label="Quelltext" hidden></textarea>
+      <pre id="diff" hidden></pre>
+      <iframe id="preview" title="Isolierte HTML-Vorschau" sandbox="" referrerpolicy="no-referrer" hidden></iframe>
+    </div>
+    <div id="meta">Lokal im Browser</div>
+  </section>
+  <aside id="assistant" class="stack">
+    <div class="row"><h2 class="grow">Coding-Assistent</h2><select id="mode" aria-label="Arbeitsmodus"><option>Fragen</option><option>Planen</option><option>Bearbeiten</option><option>Agent</option><option>Debugging</option><option>Review</option><option>Sicherheit</option><option>Design</option><option>Optimieren</option></select></div>
+    <label>Auftrag<textarea id="goal" rows="6" maxlength="18000" placeholder="Was möchtest du prüfen oder ändern?"></textarea></label>
+    <div><h3>Dateien für NVIDIA</h3><div id="context"></div></div>
+    <small id="policy"></small>
+    <select id="scope" aria-label="Coding-Freigabe"><option value="once">Einmal freigeben</option><option value="agent">Für Assistent freigeben</option><option value="always">Für immer freigeben</option></select>
+    <button id="ask" class="primary" disabled>An NVIDIA senden</button>
+    <div id="answer"></div><div id="patches" class="stack"></div>
+    <details id="return"><summary>Bericht an den KI-Agenten</summary>
+      <div class="stack"><select id="target" aria-label="Ziel im KI-Agenten"></select>
+      <textarea id="report" maxlength="2400" aria-label="Geprüfter Bericht" placeholder="Ergebnis, Tests und offene Punkte"></textarea>
+      <small>Nur dieser Text wird beim Ziel und im Verlauf gespeichert.</small>
+      <button id="share" disabled>Geprüften Bericht übergeben</button></div>
+    </details>
+  </aside>
+</main>
+<footer><span id="status" role="status">Arbeitsbereich wird geladen …</span><button id="refresh">Aktualisieren</button></footer>
+</body>
+</html>

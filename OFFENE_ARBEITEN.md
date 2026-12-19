@@ -1,6 +1,6 @@
 # Offene Praxistests
 
-Stand v31.18 · 19. Dezember 2026
+Stand v32.0 · 19. Dezember 2026
 
 ## v31.0 · Agentensteuerung
 
@@ -12,7 +12,7 @@ Die lokale Prüfung nutzt simulierte Modellantworten. Offen bleibt die Qualität
 
 ## v31.2 · Öffentliche Builds und Kalendergäste
 
-Offen bleiben Tests an einem echten Repository mit externem Check-Anbieter und die Zustellung von Google-Kalenderbenachrichtigungen. Die Coding-Übergabe ist lokal, bis der Coding-Tab angebunden ist.
+Offen bleiben Tests an einem echten Repository mit externem Check-Anbieter und die Zustellung von Google-Kalenderbenachrichtigungen. Seit v32.0 kann der geprüfte Auftrag direkt im Coding-Tab geöffnet werden.
 
 ## v31.3 · Wartezeit und Rückmeldung
 
@@ -79,6 +79,10 @@ Fünf kurze Testfragen nach einer Begrüßung benötigen lokal je einen Modellau
 ## Dienste und Laufgrenzen · v31.18
 
 Mit lokalen Diensten geprüft. Bei bestehenden Dauerfreigaben die gewünschte Diensteliste vor und nach einem Wechsel des Geräts kontrollieren.
+
+## Coding im Projekt · v32.0
+
+Die Vorschau führt kein JavaScript aus. Lokale Entwürfe gehen beim Schließen verloren. Vollständige Entwicklungszyklen, Repository-Abgleich, isolierte Ausführung, Teamarbeit und interaktive Website-Tests bleiben separat zu prüfen.
 
 ## Übergabe für KI-Agenten
 

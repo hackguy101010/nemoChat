@@ -4,6 +4,12 @@ Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) e
 
 **Für die nächste Projektübergabe** stehen die [noch offenen Praxistests für den KI-Agenten](OFFENE_ARBEITEN.md#übergabe-für-ki-agenten) am Anfang der Prüfliste.
 
+## Coding im Projekt · v32.0
+
+Öffne **Coding** in der Seitenleiste oder wähle im KI-Agenten unter **Ziele → Coding-Übergabe → In Coding öffnen**. Bearbeite bis zu zwölf UTF-8-Dateien mit Suche, Syntaxfarben, Wortergänzung und Änderungsvergleich. HTML lässt sich statisch mit den geöffneten CSS-Dateien in drei Gerätegrößen prüfen. Die Entwürfe bleiben im Tab. Lade sie vor dem Schließen herunter.
+
+Wähle rechts einen Modus und markiere nur die Dateien, die NVIDIA für den Auftrag erhalten darf. Prüfe jede Änderung vor der lokalen Übernahme. Unter **Bericht an den KI-Agenten** kannst du ein Ziel und einen eigenen Ergebnistext auswählen. Der Bericht startet keinen Modellaufruf.
+
 ## Dienste und Laufgrenzen · v31.18
 
 Unter KI-Agent → Übersicht → Steuerung kannst du pro Bereich die Arbeitsschritte eines Laufs begrenzen und „Nur ausgewählte Dienste zulassen“ aktivieren. Eine leere Auswahl sperrt alle Werkzeuge des Agenten. Beim Aufheben gelten bestehende Freigaben wieder. Bei eindeutigen Fragen wie „Wie ist das Wetter in Dresden?“ entfällt die Modellanfrage zur Werkzeugwahl.

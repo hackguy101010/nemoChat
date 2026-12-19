@@ -18,6 +18,8 @@ Stand 19. Dezember 2026. Grundlage sind die bestehenden getrennten Agentenbereic
 - [ ] **Verbindliche Grenzen.** Regeln je Bereich festlegen und technische Sperren, Tagesbudgets, erlaubte Dienste und Empfänger auch bei Hintergrundarbeit und Teilaufträgen serverseitig durchsetzen. Vertrauliche Aufträge bei fehlendem lokalen Modell anhalten. Externe, schreibende oder kritische Aktionen verlangen eine eigene Bestätigung.
 - [ ] **Übergabe an den Coding-Tab.** Freigegebene Fehlerprotokolle und GitHub-Änderungen überwachen, einen abgegrenzten Auftrag mit Projektstand übergeben, Tests und Screenshots prüfen lassen und vor der Veröffentlichung die Zustimmung einholen. Danach Build prüfen und Projektgedächtnis aktualisieren.
 
+**v32.0** verbindet den Coding-Tab mit Zielen, geprüfter Übergabe und manuellem Rückbericht. Projektgetrennte Entwürfe, neun Modi, lokale Bearbeitung, statische HTML-Vorschau und einzeln bestätigte Änderungen sind verfügbar.
+
 **v31.18** begrenzt Agentendienste und Arbeitsschritte je Bereich. Eindeutige Wetterfragen brauchen keine Modellplanung.
 
 **v31.17** erkennt einfache Fragen auch nach einer kurzen Begrüßung und vermeidet eine zusätzliche Modellanfrage für die Werkzeugwahl.
@@ -58,11 +60,11 @@ Stand 19. Dezember 2026. Grundlage sind die bestehenden getrennten Agentenbereic
 
 ### Entwicklungsplan für den Coding-Tab
 
-Der folgende Plan präzisiert den [Coding-Tab](#coding-tab). Die Umsetzung ist ein eigener Arbeitsschritt.
+Der folgende Plan präzisiert den [Coding-Tab](#coding-tab). Die ersten Funktionen sind seit v32.0 verfügbar. Teilweise umgesetzte Punkte bleiben offen.
 
 - [ ] **Arbeitsfläche.** Explorer und Git links, Editor mit Tabs, Änderungsvorschau und Website in der Mitte, Agent, Planung und Freigaben rechts. Unten Build-, Test- und Terminalausgaben der Cloud-Umgebung anzeigen. Auf dem Handy zwischen den Ansichten wechseln.
 - [ ] **Werkzeuge.** Syntaxhervorhebung, Vervollständigung, Formatierung, projektweite Suche, Änderungen an mehreren Dateien, Refactoring, Fehleranalyse, Dokumentation, Abhängigkeiten, ungenutzten Code und Entwicklungsdatenbanken unterstützen.
-- [ ] **Arbeitsmodi.** Fragen, Planen, Bearbeiten, Agent, Debugging, Review, defensive Sicherheitsprüfung, Design und Optimierung mit passenden Rechten anbieten.
+- [x] **Arbeitsmodi.** Fragen, Planen, Bearbeiten, Agent, Debugging, Review, defensive Sicherheitsprüfung, Design und Optimierung mit passenden Rechten anbieten.
 - [ ] **Entwicklungszyklen.** Auftrag und Dokumentation lesen, Problem auswählen, Änderungen umsetzen, Build und Tests ausführen, Fehler korrigieren und Fortschritt sichern. Zeit-, Token- und Kostenlimits, erlaubte Pfade, Änderungsarten, Commit-Regeln und Abbruch bei wiederholten Fehlern beachten.
 - [ ] **Live-Vorschau.** Desktop, Tablet, Smartphone, helle und dunkle Darstellung, Vorher-Nachher-Vergleich, Überlappungen, Konsole, Formulare und Interaktionen prüfen. Nutzer können Elemente markieren und Änderungen beschreiben.
 - [ ] **Git und Veröffentlichung.** Branches, Pull Requests, Issues, Konflikte, teilweise Übernahme, Wiederherstellung, aussagekräftige Commits, GitHub Actions und Cloudflare-Builds unterstützen. Vor jedem Schreiben den aktuellen Stand prüfen.
@@ -222,6 +224,7 @@ Die [Übergabe für KI-Agenten](OFFENE_ARBEITEN.md#übergabe-für-ki-agenten) fa
 
 ### Coding-Tab
 
+- [x] **v32.0** · Eigener Tab mit projektgetrennten Entwürfen, Übergabe vom Agentenziel, Codeprüfung und Rückbericht. Der Agent-Modus erstellt einen Vorschlag pro Auftrag. Weiterarbeit und Anwendung erfordern eine Entscheidung.
 - [ ] Einen eigenen Arbeitsbereich für Softwareprojekte anbieten. Dort kann die KI den freigegebenen Projektstand erfassen, Arbeitsschritte planen, mehrere Dateien bearbeiten, Tests in einer isolierten Entwicklungsumgebung ausführen und Fehler beheben. Änderungen und Prüfergebnisse sollen vor der Übernahme nachvollziehbar sein.
 - [ ] Eine optionale Anbindung an Visual Studio Code prüfen. Der Coding-Tab erhält dadurch keinen allgemeinen Zugriff auf den Nutzer-PC.
 

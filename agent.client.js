@@ -632,7 +632,7 @@
     const groups=[
       ['Projekt und Gedächtnis',['project','projectChats','memory','files','folder']],
       ['Recherche und Karten',['search','wiki','price','weather','traffic','map','mapView','learn','deepwiki','cloudflare']],
-      ['Browser und Werkzeuge',['browser','cloud','computer','python','ssh','team','image']],
+      ['Browser und Werkzeuge',['browser','cloud','computer','coding','python','ssh','team','image']],
       ['Verbundene Dienste',['github','gmail','calendar','drive']],
       ['Hintergrundaufträge',Object.keys(labels).filter(k=>k.endsWith('Watch'))],
       ['Weitere Freigaben',Object.keys(labels)]

@@ -1,5 +1,9 @@
 # Backend von Nemo Chat
 
+## Coding im Projekt · v32.0
+
+`/coding` ist Eigentümern vorbehalten. Der Browser trennt Entwürfe im Arbeitsspeicher nach Agentenbereich. Die HTML-Vorschau rekonstruiert eine begrenzte Menge von Elementen in einem Sandbox-Frame ohne Skripte oder externe Quellen. `GET /api/agent?coding=1&space=…` liefert die nötigen Rechte und Zielnamen. `coding`, `codeGrant` und `codeReport` prüfen Herkunft, aktiven Bereich und Revision. Der Modellaufruf unterliegt Diensteliste, Modellsperre und Tagesgrenzen. Nur eindeutige Ersetzungen in ausgewählten Dateien sind zulässig. Keine automatischen Datei- oder GitHub-Aktionen. Der Bericht ist ein manueller Eintrag am Ziel und im Verlauf.
+
 ## Dienste und Laufgrenzen · v31.18
 
 Das optionale Feld `control.services` begrenzt die Werkzeuge eines Agentenbereichs zusätzlich zu `permissions`. `null` lässt die bisherige Auswahl bestehen, `[]` sperrt alle Dienste. Gesperrte Ziele pausieren. Die Liste gilt bei Planung, Quellen, Einmalrechten und Hintergrundläufen. `steps` begrenzt einen Lauf auf 1 bis 12 Arbeitsschritte. Modellversuche einschließlich Ersatzmodellen zählen weiterhin separat gegen das Tagesbudget.

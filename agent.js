@@ -12,6 +12,7 @@ import { search } from './task-model.js';
 import { AgentModelError, agentCompletion, selection, projectAnswer, publicAnswer, answerLease, resumeAnswer } from './agent-model.js';
 import { context, ensureAgent, findEntries, getSpace, history, initial, save } from './agent-store.js';
 
+import { codeAdvice } from './agent-coding.js';
 const HOUR=3600000;
 const json=(data,status=200)=>Response.json(data,{status,headers:{'cache-control':'private, no-store'}});
 const error=(msg='Ungültige Agentenanfrage.',code=400)=>json({error:msg},code);
@@ -135,6 +136,11 @@ export async function handleAgent(req,env){
   s.goals??=[];
   for(const key of keys)s.permissions[key]??='ask';
   if(!input){
+    if(q.has('coding')){
+      const permissions=Object.fromEntries(['coding','github','computer'].map(k=>[k,disabled(s,k)?'block':s.permissions[k]]));
+      return json({id,rev:row.rev,permissions,private:!!s.control?.private,desktopReady:desktopReady(env),
+        goals:s.goals.map(g=>({id:g.id,title:g.text.slice(0,100)}))});
+    }
     if(q.has('image')){
       const seq=Number(q.get('image'));
       if(!Number.isSafeInteger(seq)||seq<1)return error();
@@ -156,6 +162,20 @@ export async function handleAgent(req,env){
   if(s.control?.private&&['send','retryChat','retryText','check','approve','claim','input','connect','goalCreate','folder'].includes(action))
     return error('Die Modellsperre ist aktiv. Öffne Übersicht → Steuerung.',403);
   switch(action){
+    case 'coding':return codeAdvice(env,row,input);
+    case 'codeGrant':
+      if(disabled(s,'coding')||s.control?.private||!['agent','always'].includes(scope)||input.confirmed!==true)
+        return error('Coding-Freigabe nicht möglich.',403);
+      s.permissions.coding=scope;
+      return await save(db,row)?json({rev:row.rev}):stale();
+    case 'codeReport': {
+      if(disabled(s,'coding')||input.confirmed!==true)return error('Coding ist gesperrt.',403);
+      const g=s.goals.find(g=>g.id===input.goalId);
+      if(!g||!str(input.text,2400)||!input.text.trim())return error('Ziel oder Bericht fehlt.');
+      g.codingReport=input.text.trim();
+      entry=['notice','Coding · '+g.text.slice(0,100)+'\n'+g.codingReport];
+      return await save(db,row,{entry,notify:true})?json({rev:row.rev}):stale();
+    }
     case 'desktop':return desktop(env,row,input,now);
     case 'calendarReview': {
       if(disabled(s,'calendar')||!Array.isArray(input.guests)||input.guests.length>100||

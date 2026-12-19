@@ -60,6 +60,9 @@
         if(!b.checks.length)box.append(node('small',b.available?'Keine Checks gemeldet.':'Checks nicht abrufbar.'));
         for(const c of b.checks)box.append(node('small',c.name+' · '+(c.conclusion||c.status)));
       }
+      if(g.codingReport){
+        const report=node('details','');report.append(node('summary','Coding-Bericht'),node('p',g.codingReport,'plain'));box.append(report);
+      }
       if(g.checkpoint){
         const d=node('details','');d.append(node('summary','Arbeitsstand · '+g.runs+' Läufe'),node('p',g.checkpoint,'plain'));box.append(d);
       }

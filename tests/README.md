@@ -1,5 +1,9 @@
 # Nemo Chat lokal testen
 
+## Coding im Projekt · v32.0
+
+`Coding` prüft Dateiauswahl, Berechtigung und Budget, eindeutige Ersetzungen, lokale Änderungen während einer Prüfung, Projektwechsel, gesperrte Vorschauinhalte und eine vollständige mobile Übergabe mit Rückbericht ohne Modellaufruf. Die Sitzungstests prüfen auch `/coding`.
+
 ## Dienste und Laufgrenzen · v31.18
 
 `Agent direct weather` prüft die Antwort bei nur einer verbleibenden Modellanfrage. `Agent service` prüft eine aktive Diensteliste, erhaltene Dauerrechte, pausierte Ziele, ältere Clients, Projekttrennung und mobile Bedienung.

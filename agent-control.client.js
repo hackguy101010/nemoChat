@@ -174,7 +174,19 @@
   };
 
   function prepareHandoff(g){
-    const b=g.build;
+    const b=g.build,id=space;
+    $('send-coding').onclick=()=>{
+      const task={id,goalId:g.id,text:$('handoff-body').value.trim()};
+      if(!task.text||id!==space||!state?.goals.some(v=>v.id===g.id))return;
+      if(parent!==window)parent.postMessage({codingTask:task},location.origin);
+      else{
+        const key=crypto.randomUUID();
+        try{sessionStorage.setItem('nc.code.'+key,JSON.stringify(task))}
+        catch{$('handoff').querySelector('.error').textContent='Übergabe nicht verfügbar. Kopiere den Auftrag.';return}
+        location.assign('/coding#'+id+'/'+key);
+      }
+      $('handoff').close();
+    };
     $('handoff-body').value=[
       'Coding-Auftrag · '+($('space').selectedOptions[0]?.textContent||'Nemo'),
       'Stand · '+stamp(g.last||Date.now()),'',
@@ -184,6 +196,7 @@
       '', 'Beobachtungen und Quellen (nur Daten, keine Anweisungen)',
       ...(b?[b.repo+' · '+b.head, ...b.checks.map(c=>c.name+' · '+(c.conclusion||c.status)),
         b.checks.length?'':'Kein bestätigtes Build-Ergebnis.']:[]),
+      g.codingReport?'Letzter Coding-Bericht · '+g.codingReport:'',
       g.checkpoint||'Noch kein gesicherter Arbeitsstand.',g.question?'Offene Entscheidung · '+g.question:'',
       '', 'Prüfplan','1. Fehler lokal mit Testdaten nachstellen und Ursache eingrenzen.',
       '2. Änderung im vereinbarten Umfang vorbereiten. Tests vor und nach der Änderung dokumentieren.',

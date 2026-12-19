@@ -9,6 +9,7 @@ import { toolRoutes } from './tool-routes.js';
 // planner is filtered here before a request is shown or a service is called.
 export const catalog={
   ...feeds,
+  coding:['Coding','Nur im Coding-Tab ausgewählte Texte an NVIDIA senden und geprüfte Berichte am Ziel hinterlegen. Keine Schreibrechte für GitHub.'],
   computer:['Cloud-Computer','Separater Linux-Arbeitsplatz. Bildschirm und Eingaben nur im geöffneten Dialog. Kein Zugriff auf deinen PC.'],
   project:['Projektkontext','Projektfakten und bis zu sechs Dateiauszüge für NVIDIA. Für Nachrichten gibt es „Projektchats lesen“.'],
   projectChats:['Projektchats lesen','Sichtbare Texte und Code im geöffneten Chat dieses Projekts, sonst im zuletzt synchronisierten Projektchat. Bis zu 24 Beiträge und 64.000 Zeichen an NVIDIA. Eigene Freigabe unabhängig von normalen Chats.'],
@@ -202,7 +203,7 @@ export async function planTools(env,row,active){
     j.actions=[];j.tools=[];j.planning=false;
     return;
   }
-  const possible=keys.filter(k=>k!=='computer'&&!Object.hasOwn(feeds,k)&&!disabled(row.state,k)&&!skip.denied.has(k)&&
+  const possible=keys.filter(k=>k!=='computer'&&k!=='coding'&&!Object.hasOwn(feeds,k)&&!disabled(row.state,k)&&!skip.denied.has(k)&&
     (k!=='project'||row.id!=='personal'&&!skip.project)&&
     (k!=='projectChats'||row.id!=='personal'&&!skip.chat));
   const system=`Wähle die passenden Werkzeuge für Nemos KI-Agenten. Plane nur für den aktuellen Nutzerauftrag. Antworte ausschließlich als JSON:

@@ -3214,7 +3214,7 @@ function authFixture(t){
 
 test('Session protects pages and API, rejects old credentials, cross-site calls and tampered JWTs',async t=>{
   const {post,login,read,env}=authFixture(t);
-  for(const path of ['/','/index.html','/aufgaben','/aufgaben/','/agent','/agent/']){
+  for(const path of ['/','/index.html','/aufgaben','/aufgaben/','/agent','/agent/','/coding','/coding/']){
     const res=await read(path);
     assert.match(res.headers.get('cache-control'),/no-store/);
     const html=await res.text();
@@ -3472,13 +3472,13 @@ test('Routing requires a session and same origin across owner endpoints, includi
 test('Routing keeps page aliases, exact API paths, callbacks and public assets distinct',async t=>{
   const {env,login,read}=authFixture(t);
   const [cookie]=cookies(await login());
-  for(const path of ['/','/index.html','/aufgaben','/aufgaben/','/agent','/agent/']){
+  for(const path of ['/','/index.html','/aufgaben','/aufgaben/','/agent','/agent/','/coding','/coding/']){
     const res=await read(path,cookie);
     assert.equal(res.status,200);
     assert.match(res.headers.get('cache-control'),/no-store/);
     const html=await res.text();
     assert.doesNotMatch(html,/id="login"/);
-    assert.match(html,path.startsWith('/agent')?/KI-Agent/:path.startsWith('/aufgaben')?/Geplante Aufgaben/:/id="cfgb"/);
+    assert.match(html,path.startsWith('/coding')?/Coding-Assistent/:path.startsWith('/agent')?/KI-Agent/:path.startsWith('/aufgaben')?/Geplante Aufgaben/:/id="cfgb"/);
   }
   for(const path of ['/geteilt','/geteilt/']){
     const res=await read(path);
@@ -11100,4 +11100,82 @@ test('Agent service selection on mobile is independent of stored grants',async t
   await page.click('#settings');assert.match(await page.textContent('#right-search-help'),/Steuerung gesperrt/);
   assert.ok(await page.locator('#right-search option[value=always]').isDisabled());
   assert.equal(await page.inputValue('#right-weather'),'ask');
+});
+
+test('Coding sends only chosen files, restricts edits to unique matches and enforces grants, revision and metering',async t=>{
+  const f=await agentFixture(t,()=>({text:'Vorschlag',changes:[
+    {path:'src/main.js',before:'42',after:'43'},{path:'x',before:'',after:'X'},{path:'note.md',before:'A',after:'B'}]}));
+  let s=await f.get();
+  const body={mode:'Bearbeiten',goal:'Bitte prüfen',confirmed:true,files:[
+    {path:'src/main.js',text:'return 42',extra:'Privat'},{path:'note.md',text:'A A'}]};
+  const narrow=await f.get('personal','&coding=1');
+  assert.equal(narrow.entries,undefined);assert.equal(narrow.permissions.coding,'ask');
+  await f.post(s,'coding',body,403);
+  await f.post(s,'coding',{...body,scope:'once',files:[{path:'../private',text:''}]},400);
+  await f.post(s,'coding',{...body,scope:'once',files:[{path:'.env',text:''}]},400);
+  assert.equal(f.calls.length,0);
+  const a=await f.post(s,'coding',{...body,scope:'once'});
+  assert.equal(a.changes.length,1);assert.equal(a.skipped,2);
+  assert.deepEqual(f.calls[0].files[0],{path:'src/main.js',text:'return 42'});
+  assert.equal((await f.get()).usage.calls,1);
+  await f.post(s,'codeGrant',{scope:'agent',confirmed:true});
+  await f.post(s,'coding',body,409);
+  s=await f.get();
+  assert.deepEqual((await f.post(s,'coding',{...body,mode:'Review'})).changes,[]);
+  s=await f.post(s,'end');assert.equal(s.permissions.coding,'ask');
+  s=await f.post(s,'control',{control:{...s.control,services:['weather']}});
+  await f.post(s,'coding',{...body,scope:'once'},403);
+  await f.post(s,'codeGrant',{scope:'always',confirmed:true},403);
+  assert.equal(f.calls.length,2);
+});
+
+test('Coding editor isolates projects, previews inert HTML and requires local patch review',async t=>{
+  const f=await agentFixture(t,()=>({text:'Test',changes:[{path:'index.html',before:'Alt',after:'Neu'}]}));
+  const other=await f.project('Getrennt','Privat');
+  const {page}=await openChat(t);await f.route(page);
+  await page.click('#coding-open');
+  const frame=page.frameLocator('#coding-frame'),id=k=>frame.locator('#'+k);
+  await id('space').selectOption('personal');
+  await id('create').click();
+  const text='<h1>Alt</h1><script>window.parent.bad=true</script><img src="/forbidden"><a href="https://invalid.test">Link</a>';
+  await id('code').fill(text);
+  await frame.locator('[data-tool=preview]').click();
+  const inner=frame.frameLocator('#preview');
+  assert.equal(await inner.locator('h1').textContent(),'Alt');
+  assert.equal(await inner.locator('script,img,a[href]').count(),0);
+  await frame.locator('[data-tool=code]').click();
+  await id('goal').fill('Überschrift');await id('mode').selectOption('Bearbeiten');
+  await frame.locator('#context input').check();await id('ask').click();
+  const accept=frame.getByRole('button',{name:'Übernehmen',exact:true});await accept.waitFor();
+  assert.equal(await id('code').inputValue(),text);
+  await id('code').fill('Lokal');await accept.click();
+  assert.equal(await id('code').inputValue(),'Lokal');
+  await id('code').fill(text);await accept.click();
+  assert.match(await id('code').inputValue(),/Neu/);
+  await id('space').selectOption(other);await id('empty').waitFor();
+  assert.equal(await id('goal').inputValue(),'');
+  await id('space').selectOption('personal');await id('code').waitFor();
+  assert.match(await id('code').inputValue(),/Neu/);
+  await id('back').click();await page.locator('#coding-frame').waitFor({state:'hidden'});
+  assert.equal(f.calls.length,1);
+});
+
+test('Coding mobile receives a reviewed goal and returns a report without a model call',async t=>{
+  const f=await agentFixture(t);
+  const s=await f.post(await f.get(),'goalCreate',{goal:routineSpec({now:false,text:'App testen'})});
+  const {page}=await openChat(t,true);await f.route(page);await page.setViewportSize({width:320,height:680});
+  await page.tap('#menu');await page.tap('#agent-open');
+  const a=page.frameLocator('#agent-frame');
+  await a.locator('#goals').click();await a.getByRole('button',{name:'Coding-Übergabe'}).click();
+  await a.locator('#handoff-body').fill('Nur dieser Auftrag');await a.locator('#send-coding').click();
+  const c=page.frameLocator('#coding-frame');
+  await c.locator('#goal').waitFor();
+  assert.equal(await c.locator('#goal').inputValue(),'Nur dieser Auftrag');
+  assert.equal(await c.locator('body').evaluate(b=>b.scrollWidth<=b.clientWidth),true);
+  await c.locator('#return summary').click();await c.locator('#report').fill('Tests OK');
+  await c.locator('#share').click();await c.getByText('Bericht im KI-Agenten gespeichert.').waitFor();
+  const result=await f.get();assert.equal(result.goals[0].codingReport,'Tests OK');
+  assert.equal(result.goals[0].id,s.goals[0].id);
+  await c.locator('#agent').click();await a.locator('#goals').waitFor();
+  assert.deepEqual(f.calls,[]);
 });

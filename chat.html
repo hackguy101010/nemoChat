@@ -626,7 +626,7 @@ button.p:hover{filter:brightness(1.09)}
 #nvidia-status{overflow-wrap:anywhere}
 #nvidia-remove,#nvidia-status[data-error]{color:var(--err)}
 html[data-model-access=own] :is(#im,#image-data){display:none!important}
-html[data-member] :is(#agent-open,.task-link,#project-tasks,#share-chat,#background-tool,#cloud-tool,#cloud-permissions,#github-tool,#gmail-tool,#drive-tool,#calendar-tool,#ssh-tool,#tools-pane label[for=plugins-enabled],#tools-pane label[for=cloud-enabled],#tools-pane>div:has(#ssh-settings),#toolsPanel .tool-section:has(+ #github-tool),#toolsPanel .tool-section:has(+ #ssh-tool)){display:none!important}
+html[data-member] :is(#agent-open,#coding-open,.task-link,#project-tasks,#share-chat,#background-tool,#cloud-tool,#cloud-permissions,#github-tool,#gmail-tool,#drive-tool,#calendar-tool,#ssh-tool,#tools-pane label[for=plugins-enabled],#tools-pane label[for=cloud-enabled],#tools-pane>div:has(#ssh-settings),#toolsPanel .tool-section:has(+ #github-tool),#toolsPanel .tool-section:has(+ #ssh-tool)){display:none!important}
 #st:empty{display:none}
 #st:not(:empty){font-size:13px;margin-top:10px;color:var(--subtle);overflow-wrap:anywhere}
 #st[data-state=error]{color:var(--err)}
@@ -797,12 +797,12 @@ html[data-member] :is(#agent-open,.task-link,#project-tasks,#share-chat,#backgro
 #model-data summary{cursor:pointer;color:var(--accent);font-size:13px;margin-top:8px}
 #model-data small{overflow-wrap:anywhere}
 #speech-bar [hidden]{display:none}
-#agent-open{display:flex;align-items:center;gap:8px;margin:0 8px 6px;padding:8px;font-size:14px;border:0;text-align:left;background:transparent}
-#agent-open .ui-icon{color:var(--accent)}
-#agent-open:hover,#agent-open[aria-pressed=true]{color:var(--accent);background:var(--wash)}
+#coding-open,#agent-open{display:flex;align-items:center;gap:8px;margin:0 8px 6px;padding:8px;font-size:14px;border:0;text-align:left;background:transparent}
+#coding-open .ui-icon,#agent-open .ui-icon{color:var(--accent)}
+#coding-open:hover,#coding-open[aria-pressed=true],#agent-open:hover,#agent-open[aria-pressed=true]{color:var(--accent);background:var(--wash)}
 #agent-badge{margin-left:auto;background:var(--accent);color:var(--on);border-radius:20px;padding:1px 8px;font-size:12px}
-#agent-frame{flex:1;min-width:0;height:100%;border:0}
-#app.agent-visible main,#agent-frame[hidden]{display:none}
+#coding-frame,#agent-frame{flex:1;min-width:0;height:100%;border:0}
+#app.agent-visible main,#coding-frame[hidden],#agent-frame[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -957,13 +957,14 @@ html[data-member] :is(#agent-open,.task-link,#project-tasks,#share-chat,#backgro
 <div id="app">
 <aside id="side">
   <header><button id="close-sidebar" type="button" aria-label="Chatliste schließen"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-x"/></svg></button><h1>Nemo Chat</h1><button id="nw" class="p"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-plus"/></svg>Neuer Chat</button></header>
+  <button type="button" id="coding-open" aria-pressed="false"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 6-6 6 6 6m8-12 6 6-6 6M14 4l-4 16"/></svg>Coding</button>
   <button type="button" id="agent-open" aria-pressed="false"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v4m-7 0h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Zm3 5v2m8-2v2m-6 3h4"/></svg>KI-Agent<span id="agent-badge" hidden>Neu</span></button>
   <a class="task-link" href="/aufgaben" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-clock"/></svg>Geplante Aufgaben</a>
   <button type="button" id="new-project"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-folder"/></svg>Neues Projekt</button>
   <div id="list"></div>
   <footer>
     <button id="cfgb" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-settings"/></svg>Einstellungen</button>
-    <span class="ver">v31.18</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
+    <span class="ver">v32.0</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
   </footer>
 </aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
@@ -3755,7 +3756,43 @@ window.nemoAgentInput=async(source,goal,{key,args},signal,space,rev)=>{
   throw Error('Unbekannte Agentenaktion.');
 };
 const agentRoute=()=>/^#agent(?:\/(?:personal|[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}))?$/i.test(location.hash);
-function showAgent(open){
+let codingFrame,codingTask,codingReady=false;
+const codingSpace=id=>typeof id==='string'&&/^(?:personal|[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})$/i.test(id);
+function openCoding(){
+  if(nemoMember)return;
+  showAgent(false,true);
+  closePreview(false);
+  if(!codingFrame){
+    codingFrame=document.createElement('iframe');
+    codingFrame.id='coding-frame';codingFrame.title='Coding';codingFrame.src='/coding';
+    $('main').before(codingFrame);
+  }
+  codingFrame.hidden=false;
+  app.classList.add('agent-visible');
+  $('#coding-open').setAttribute('aria-pressed','true');
+  codingFrame.focus();
+  syncCoding();
+}
+function syncCoding(){
+  if(!codingReady||codingFrame.hidden)return;
+  const id=location.hash.split('/')[1]||cur()?.projectId||'personal';
+  if(!codingSpace(id))return;
+  codingFrame.contentWindow.postMessage({codingSpace:id,task:codingTask?.id===id?codingTask:null},location.origin);
+  codingTask=null;
+}
+addEventListener('message',e=>{
+  if(e.origin!==location.origin||!codingFrame||e.source!==codingFrame.contentWindow)return;
+  if(e.data==='coding-ready'){codingReady=true;syncCoding();return}
+  if(codingFrame.hidden)return;
+  if(e.data==='coding-menu')toggleChatList();
+  if(e.data==='coding-back')showAgent(false);
+  if(e.data==='coding-touch'&&sidebar.classList.contains('open'))dismissChatDrawer();
+  if(codingSpace(e.data?.agentSpace))location.hash='agent/'+e.data.agentSpace;
+});
+function showAgent(open,keepRoute=false){
+  if(codingFrame)codingFrame.hidden=true;
+  $('#coding-open').setAttribute('aria-pressed','false');
+  if(!open&&/^#coding(?:\/|$)/.test(location.hash)&&!keepRoute)history.replaceState(null,'',location.pathname+location.search);
   if(nemoMember){
     if(agentRoute())history.replaceState(null,'',location.pathname+location.search);
     return;
@@ -3778,7 +3815,12 @@ function showAgent(open){
   (open?agentFrame:$('#menu')).focus();
 }
 $('#agent-open').onclick=()=>{if(location.hash!=='#agent')location.hash='agent';else showAgent(true)};
-addEventListener('hashchange',()=>showAgent(agentRoute()));
+$('#coding-open').onclick=()=>{if(location.hash!=='#coding')location.hash='coding';else openCoding()};
+function routeWorkspace(){
+  const [name,id]=location.hash.split('/');
+  if(name==='#coding'&&(!id||codingSpace(id)))openCoding();else showAgent(agentRoute());
+}
+addEventListener('hashchange',routeWorkspace);
 async function agentBadge(){
   if(document.hidden||nemoMember)return;
   try{
@@ -3790,6 +3832,10 @@ addEventListener('message',event=>{
   if(!agentFrame||event.source!==agentFrame.contentWindow||event.origin!==location.origin)return;
   if(event.data==='agent-seen')return void agentBadge();
   if(agentFrame.hidden)return;
+  const task=event.data?.codingTask;
+  if(codingSpace(task?.id)&&typeof task.text==='string'&&task.text.length<=18000){
+    codingTask=task;location.hash='coding/'+task.id;return;
+  }
   if(event.data==='agent-back')showAgent(false);
   if(event.data==='agent-menu')toggleChatList();
   if(event.data==='agent-touch'&&sidebar.classList.contains('open'))dismissChatDrawer();
@@ -3797,7 +3843,7 @@ addEventListener('message',event=>{
 addEventListener('visibilitychange',agentBadge);
 setInterval(agentBadge,60000);
 void agentBadge();
-if(agentRoute())showAgent(true);
+if(agentRoute()||location.hash.startsWith('#coding'))routeWorkspace();
 $('#close-sidebar').onclick=()=>{dismissChatDrawer();$('#menu').focus()};
 $('main').addEventListener('click',e=>{if(sidebar.classList.contains('open')&&!e.target.closest('#menu'))dismissChatDrawer()});
 window.addEventListener('resize',panelLayout);
