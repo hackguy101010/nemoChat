@@ -179,7 +179,7 @@
     $('code').onscroll();
     let info=text.split('\n').length+' Zeilen · '+text.length.toLocaleString('de-DE')+' Zeichen';
     if(/\.json$/i.test(f.path)){
-      try{JSON.parse(text);info+=' · JSON gültig'}catch{info+=' · JSON ungültig'}
+      try{JSON.parse(text.replace(/^\uFEFF/,''));info+=' · JSON gültig'}catch{info+=' · JSON ungültig'}
     }
     $('meta').textContent=f.path+' · '+info;
     $('reset').disabled=!active(f);
@@ -192,9 +192,29 @@
     else testResult();
     search();
   };
+  function formatJSON(raw){
+    // Validate, then change whitespace only. Re-serializing parsed objects
+    // would round large integers, reorder keys and drop duplicate properties.
+    const bom=raw.startsWith('\uFEFF')?'\uFEFF':'';
+    const value=raw.slice(bom.length);
+    JSON.parse(value);
+    const tokens=value.match(/"(?:\\[\s\S]|[^"\\])*"|[{}\[\],:]|[^\s{}\[\],:"]+/g);
+    let out=bom,depth=0;
+    for(let i=0;i<tokens.length;i++){
+      const token=tokens[i],next=tokens[i+1];
+      if(token==='{'||token==='['){
+        if(next==='}'||next===']'){out+=token+next;i++}
+        else out+=token+'\n'+'  '.repeat(++depth);
+      }else if(token==='}'||token===']')out+='\n'+'  '.repeat(--depth)+token;
+      else if(token===',')out+=',\n'+'  '.repeat(depth);
+      else out+=token===':'?': ':token;
+      if(out.length>=60000)break;
+    }
+    return out+'\n';
+  }
   $('format').onclick=()=>{
     try{
-      const text=JSON.stringify(JSON.parse(file().text),null,2)+'\n';
+      const text=formatJSON(file().text);
       if(text.length>60000)return announce('Formatiertes JSON wäre zu groß.',true);
       file().text=text;render();
     }
@@ -223,6 +243,10 @@
     if(!w.files.size)$('context').textContent='Keine Dateien ausgewählt';
   }
 
+  // Reveal directional overrides and invisible formatting characters in
+  // review views without modifying the actual file or the signed proposal.
+  const reviewText=text=>text.replace(/[\u061c\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,
+    ch=>'⟦U+'+ch.charCodeAt(0).toString(16).toUpperCase().padStart(4,'0')+'⟧');
   function difference(box,base,text){
     box.replaceChildren();
     if(base===text){box.textContent='Keine Änderungen';return}
@@ -233,7 +257,7 @@
     box.append('Ab Zeile '+(start+1)+'\n');
     for(const [lines,prefix,cls] of [[a,'− ','remove'],[b,'+ ','add']]){
       const part=lines.slice(start,lines.length-end);
-      if(part.length)box.append(el('span',prefix+part.join('\n'+prefix)+'\n',cls));
+      if(part.length)box.append(el('span',prefix+reviewText(part.join('\n'+prefix))+'\n',cls));
     }
   }
   function preview(){
@@ -382,12 +406,7 @@
   $('include-test').onclick=()=>{
     const t=w.lastTest;
     if(!t||!t.files.every(f=>w.files.get(f.path)?.text===f.text))return;
-    if(w.report&&!confirm('Den Berichtsentwurf durch die Testausgabe ersetzen?'))return;
-    const full=$('out-title').textContent+'\n'+$('log').textContent;
-    const truncated=full.length>2400;
-    w.report=truncated?full.slice(0,2360)+'\n… Testausgabe gekürzt':full;
-    $('report').value=w.report;$('report').focus();permissions();
-    announce(truncated?'Auszug übernommen. Vor der Weitergabe prüfen.':'Entwurf übernommen. Vor der Weitergabe prüfen.');
+    insertReport($('out-title').textContent+'\n'+$('log').textContent);
   };
   $('suite').onchange=testPermissions;
   $('cancel-test').onclick=()=>testBox.close();
@@ -402,7 +421,7 @@
        mode==='python'&&!files.some(f=>/^test\w*\.py$/.test(f.path)))return announce($('suite-help').textContent,true);
     $('test-preview').replaceChildren();$('test-type').textContent=label+' · '+$('suite-help').textContent;
     for(const f of files){
-      const box=el('details','');box.append(el('summary',f.path),el('pre',f.text,'patch'));$('test-preview').append(box);
+      const box=el('details','');box.append(el('summary',f.path),el('pre',reviewText(f.text),'patch'));$('test-preview').append(box);
     }
     $('run-test').onclick=()=>{
       testBox.close();
@@ -422,7 +441,47 @@
     testBox.showModal();
   };
   testBox.onclose=()=>{$('test-preview').replaceChildren();$('run-test').onclick=null};
+  function showBuild(){
+    const build=w.build;
+    $('build').hidden=!build;
+    $('build-title').textContent=build?build.repo+' · '+build.head.slice(0,10):'';
+    $('build-log').textContent=build?.log||'';
+    const p=w.info?.permissions;
+    const locked=!p||p.github==='block'||p.repoWatch==='block';
+    $('check-build').disabled=w.busy||locked;
+    $('build-policy').textContent=locked?'Prüfe die Freigaben für GitHub und GitHub-Builds.':
+      'Nur öffentlich. Dieser Abruf übermittelt Repository und Commit an GitHub. Kein Kontozugriff.';
+    $('include-build').hidden=!build?.log;
+  }
+  $('check-build').onclick=()=>run(async d=>{
+    const b=d.build;
+    if(!b)return;
+    const {repo,head}=b;
+    announce('Prüfe öffentliche Checks für '+head.slice(0,10)+' …');
+    const data=await api(d,'codeBuild',{repo,head,scope:'once',confirmed:true});
+    if(data.repo!==repo||data.head!==head||b!==d.build)throw Error('Stand geändert. Bitte erneut prüfen.');
+    const labels={completed:'Abgeschlossen',success:'Erfolgreich',failure:'Fehlgeschlagen',cancelled:'Abgebrochen',
+      queued:'Eingereiht',in_progress:'Läuft',timed_out:'Zeitlimit erreicht',skipped:'Übersprungen',action_required:'Eingriff erforderlich'};
+    const rows=data.checks.map(c=>[c.name+' · '+(Object.hasOwn(labels,c.conclusion||c.status)?labels[c.conclusion||c.status]:c.conclusion||c.status),
+      ...(c.errors||[]).map(e=>'  '+e.path+' ('+e.line+') · '+e.description)].join('\n'));
+    b.log=[new Date().toLocaleString('de-DE'),...(!data.available?['Keine öffentlichen Checks abrufbar.']:
+      rows.length?rows:['Noch keine Checks gemeldet. Später erneut prüfen.'])].join('\n');
+    if(w===d){showBuild();announce('Stand der GitHub-Checks aktualisiert.')}
+  });
+  $('include-build').onclick=()=>{
+    if(!w.build?.log)return;
+    const b=w.build;
+    insertReport(b.repo+' · '+b.head+'\n'+b.log);
+  };
+  function insertReport(full){
+    if(w.report&&!confirm('Den Berichtsentwurf durch diese Ausgabe ersetzen?'))return;
+    const truncated=full.length>2400;
+    w.report=truncated?full.slice(0,2360)+'\n… Ausgabe gekürzt':full;
+    $('report').value=w.report;$('report').focus();permissions();
+    announce(truncated?'Auszug übernommen. Vor der Weitergabe prüfen.':'Entwurf übernommen. Vor der Weitergabe prüfen.');
+  }
   function gitPermissions(){
+    showBuild();
     const locked=!w.info||w.info.permissions.github==='block';
     $('git-policy').textContent=locked?'GitHub in diesem Bereich gesperrt.':
       w.info.permissions.github==='ask'?'Jeder Klick erlaubt nur den betreffenden Zugriff.':'Lesen für diesen Bereich freigegeben.';
@@ -480,6 +539,7 @@
     const repo=$('repo').value.trim(),branch=$('branch').value.trim();
     const data=await git(d,{action:'open',repo,branch});
     if(w!==d)return;
+    d.build={repo,head:data.commit};
     d.git={repo,branch:data.ref,commit:data.commit,title:data.title,stack:[{...data,prefix:''}],picks:new Set()};
     $('branch').value=data.ref;showGit();
     announce('Geöffnet · '+repo+' / '+data.ref);
@@ -507,7 +567,7 @@
       const pre=el('pre','','patch');
       for(const h of hunks){
         pre.append('@@ '+h.oldStart+' → '+h.newStart+' @@\n');
-        for(const line of h.lines)pre.append(el('span',line+'\n',line.startsWith('+')?'add':line.startsWith('-')?'remove':''));
+        for(const line of h.lines)pre.append(el('span',reviewText(line)+'\n',line.startsWith('+')?'add':line.startsWith('-')?'remove':''));
       }
       $('commit-diff').append(pre);
     });
@@ -525,7 +585,7 @@
         for(const f of d.files.values()){
           if(f.source?.repo===g.repo&&f.source.branch===g.branch&&f.source.commit===g.commit)f.source.commit=oid;
         }
-        d.git=null;
+        d.git=null;d.build={repo:g.repo,head:oid};
         if(w===d){
           modal.close();$('headline').value='';showGit();render();
           announce('Veröffentlicht · '+oid.slice(0,10)+' · Repository für den neuen Stand erneut öffnen.');

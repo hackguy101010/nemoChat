@@ -1928,6 +1928,10 @@ function connectedGitHub(t){
       }
       return Response.json({choices:[{message:{content:JSON.stringify(result)}}]});
     }
+    if(opts.testChecks&&p==='/repos/org/Demo/commits/'+ghFolder+'/check-runs'){
+      assert.equal(init.headers.Authorization,undefined);assert.equal(init.headers.authorization,undefined);
+      return Response.json({check_runs:[{head_sha:ghFolder,name:'Workers Builds: Test',status:'completed',conclusion:'success'}]});
+    }
     if(u.origin!=='https://api.github.com'||init.headers.Authorization!=='Bearer '+token)errors.push(url);
     if(p==='/user')return Response.json({login:'nemo-tester'});
     if(p==='/user/installations')return Response.json({installations:[{id:7,permissions:{contents:opts.readOnly?'read':'write'}}]});
@@ -11239,6 +11243,12 @@ test('Coding GitHub mobile loads a fixed snapshot and waits for a separate publi
   await page.click('#review');await page.click('#commit');
   await page.locator('#commit-box').waitFor({state:'hidden'});
   assert.equal(g.writes.length,1);
+  assert.equal(g.calls.filter(path=>path.endsWith('/check-runs')).length,0);
+  g.opts.testChecks=true;await page.click('#check-build');
+  await page.locator('#build-log').filter({hasText:'Erfolgreich'}).waitFor();
+  await page.click('[data-view=agent]');await page.click('#return summary');await page.click('#include-build');
+  assert.match(await page.inputValue('#report'),/Workers Builds: Test/);
+  assert.ok((await page.inputValue('#report')).includes(ghFolder));assert.equal(g.writes.length,1);
 });
 
 async function codingLinux(t){
@@ -11413,4 +11423,50 @@ test('Coding reviewed report is available to the agent only from the displayed g
   await page.locator('#routine').waitFor({state:'hidden'});
   await page.getByText('Fertig',{exact:true}).first().waitFor();
   assert.equal(f.calls[0].context.goalState.codingReport,'Übergabe bereit');
+});
+
+test('Coding public checks stay pinned to the selected commit, require consent and filter other heads',async t=>{
+  const f=await agentFixture(t);
+  let s=await f.get(),access=false;
+  const calls=[];
+  t.mock.method(globalThis,'fetch',async(url,init)=>{
+    assert.equal(init.redirect,'error');
+    assert.ok(!new Headers(init.headers).has('authorization'));
+    calls.push(url);
+    if(!access)return new Response('',{status:403});
+    if(url.endsWith('/check-runs/89/annotations?per_page=4'))
+      return Response.json([{path:'index.js',start_line:5,message:'Syntaxfehler'}]);
+    assert.equal(url,'https://api.github.com/repos/org/Demo/commits/'+ghCommit+'/check-runs?per_page=12');
+    return Response.json({check_runs:[
+      {head_sha:ghRoot,id:88,conclusion:'success',name:'Andere Version'},
+      {head_sha:ghCommit,id:89,conclusion:'failure',status:'completed',name:'Tests',output:{annotations_count:1}}
+    ]});
+  });
+  const body={repo:'org/Demo',head:ghCommit,scope:'once',confirmed:true};
+  await f.post(s,'codeBuild',{...body,confirmed:false},403);
+  await f.post(s,'codeBuild',{...body,head:'main'},400);
+  assert.equal(calls.length,0);
+  assert.equal((await f.post(s,'codeBuild',body)).available,false);
+  access=true;
+  const r=await f.post(s,'codeBuild',body);
+  assert.equal(r.head,ghCommit);assert.equal(r.checks.length,1);
+  assert.equal(r.checks[0].errors[0].description,'Syntaxfehler');assert.equal(r.checks[0].conclusion,'failure');
+  assert.ok(!JSON.stringify(r).includes('Andere Version'));
+  s=await f.post(s,'settings',{watch:0,permissions:{repoWatch:'block'}});
+  await f.post(s,'codeBuild',body,403);assert.equal(calls.length,3);assert.deepEqual(f.calls,[]);
+});
+
+test('Coding JSON formatting preserves precise numbers, original keys and escapes, and reviews reveal direction controls',async t=>{
+  const f=await agentFixture(t),{page}=await openChat(t,true);await f.route(page);
+  await page.goto(base+'/coding');await page.click('#new');
+  await page.fill('#path','data.json');await page.click('#create');
+  const raw='{"k":900719925474099312345,"k":-0.00,"2":3e+99,"n":[{},[],{"s":"\\u0041, [ ] \\""}]}';
+  await page.fill('#code',raw);await page.click('#more');await page.click('#format');
+  const result=await page.inputValue('#code');
+  assert.match(result,/\n  "k"/);
+  assert.equal(result.replace(/\s+/g,''),raw.replace(/\s+/g,''));
+  assert.ok(result.includes('\\u0041, [ ]'));
+  await page.fill('#code','{"text":"a\u202eb"}');await page.click('[data-tool=diff]');
+  assert.match(await page.textContent('#diff'),/a⟦U\+202E⟧b/);
+  assert.equal(await page.inputValue('#code'),'{"text":"a\u202eb"}');
 });

@@ -132,7 +132,7 @@ export async function readFeed(env,row,{key,args},active,now){
 }
 // Public metadata only. Never reuse chat credentials, follow URLs from
 // responses or accept a branch, target or URL chosen by the model.
-async function repoStatus(repo,active){
+export async function repoStatus(repo,active,exact=null){
   if(!validRepository(repo))throw Error();
   const base='https://api.github.com/repos/'+repo;
   const get=async(path,optional=false)=>{
@@ -153,9 +153,10 @@ async function repoStatus(repo,active){
     return JSON.parse(data+decoder.decode());
   };
   const id=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v);
-  const recent=await get('/commits?per_page=3');
-  if(!Array.isArray(recent)||!id(recent[0]?.sha))throw Error();
-  const head=recent[0].sha;
+  if(exact!==null&&!id(exact))throw Error();
+  const recent=exact?[]:await get('/commits?per_page=3');
+  if(!Array.isArray(recent)||!exact&&!id(recent[0]?.sha))throw Error();
+  const head=exact||recent[0].sha;
   const commits=recent.filter(c=>id(c.sha)).slice(0,3).map(c=>({sha:c.sha,title:clip(c.commit?.message?.split('\n')[0],200)}));
   const result=await get('/commits/'+head+'/check-runs?per_page=12',true);
   const checks=[];
@@ -169,5 +170,5 @@ async function repoStatus(repo,active){
     }
     checks.push(c);
   }
-  return {repo,head,commits,checks,available:!!result};
+  return {repo,head,commits,checks,available:Array.isArray(result?.check_runs)};
 }

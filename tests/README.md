@@ -1,5 +1,9 @@
 # Nemo Chat lokal testen
 
+## Build-Status zum geprüften Commit · v32.5
+
+`Coding public checks` und die mobile GitHub-Strecke prüfen die Zuordnung zum vollständigen Commit, die Trennung von Kontotoken und die Übergabe an einen Entwurf. `Coding JSON formatting` prüft große Zahlen, doppelte Schlüssel, Escapes und sichtbare Markierungen für Richtungswechsel.
+
 ## Mobile Bearbeitung und Coding-Berichte · v32.4
 
 `Coding narrow editor` prüft das Dateimenü und den Download bei 320 Pixel Breite. `Coding report` und `Coding reviewed report` prüfen die Freigabe am sichtbaren Ziel, den Schutz vor geänderten Berichten und die Trennung von weiteren Läufen.

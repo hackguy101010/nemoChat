@@ -71,7 +71,7 @@ section{display:flex;flex-direction:column;padding:0;overflow:hidden}
 [data-theme=dark] .str{color:#f5bc76}
 pre{margin:0;overflow:auto;padding:10px}#answer,.patch,#diff{overflow-wrap:anywhere;white-space:pre-wrap}
 .patch,#answer{background:var(--bg);padding:10px;border-radius:8px;max-height:50vh;overflow:auto}
-#answer:empty,#patches:empty{display:none}
+#build-log:empty,#answer:empty,#patches:empty{display:none}
 .add{color:var(--accent);background:var(--tint)}.remove,.error{color:var(--danger)}
 #preview{display:block;border:0;background:white;min-height:100%;margin:auto}
 #empty{margin:clamp(16px,12vh,140px) auto;padding:16px;max-width:390px}
@@ -84,6 +84,7 @@ dialog::backdrop{background:#07141e88}
 #commit-diff{max-height:55dvh;overflow:auto;margin:15px 0}
 #commit-diff h3{margin:8px 0}
 #git-files,#test-files{font-size:13px}
+#build{overflow-wrap:anywhere}
 #test-preview{margin:12px 0;max-height:42dvh;overflow:auto}
 #out{flex:none;padding:8px 12px;max-height:37%;overflow:auto;background:var(--bg)}
 #out summary{margin:0}
@@ -123,6 +124,12 @@ nav{display:none}
         <small id="git-policy"></small>
         <button id="git-open">Repository öffnen</button>
         <small id="git-head"></small>
+        <div id="build" class="stack" hidden>
+          <strong id="build-title"></strong>
+          <small id="build-policy"></small>
+          <button id="check-build">Checks einmal abrufen</button>
+          <pre class="patch" id="build-log"></pre>
+        </div>
         <div id="git-tree"></div>
         <div id="git-files"></div>
         <input id="headline" aria-label="Commit-Titel" placeholder="Commit-Titel" maxlength="120">
@@ -187,6 +194,7 @@ nav{display:none}
     <div id="answer"></div><div id="patches" class="stack"></div>
     <details id="return"><summary>Bericht an den KI-Agenten</summary>
       <div class="stack"><select id="target" aria-label="Ziel im KI-Agenten"></select>
+      <button id="include-build" hidden>GitHub-Checks in Entwurf übernehmen</button>
       <button id="include-test" hidden>Testausgabe in Entwurf übernehmen</button>
       <textarea id="report" maxlength="2400" aria-label="Geprüfter Bericht" placeholder="Ergebnis, Tests und offene Punkte"></textarea>
       <small>Nur dieser Text wird beim Ziel und im Verlauf gespeichert. Entferne vertrauliche Angaben. Du kannst einen Lauf mit dem Bericht am aktiven Arbeitsziel separat starten.</small>

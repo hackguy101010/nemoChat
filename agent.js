@@ -3,7 +3,7 @@ import { quickText } from './agent-fast.js';
 import { kinds,review,changeCard } from './agent-records.js';
 import { denied,disabled,defaults,policy,mode,tariff,usage,blocked,metered,PolicyStop,utcDay } from './agent-control.js';
 import { specialists,nextRun, dueGoal, goalSpec, goalJob, pauseGoal, goalPrompt, finishRun } from './agent-goals.js';
-import { connectGoogle, connectionInfo, feeds, readFeed, connected } from './agent-feeds.js';
+import { connectGoogle, connectionInfo, feeds, readFeed, connected, repoStatus } from './agent-feeds.js';
 import { catalog, keys, interactive, exclusions, planTools, publicSources } from './agent-tools.js';
 import { readProjectChat, chatUnchanged, isChatCheck, chatReceipt, codeLabels, chatRetry } from './agent-project-chat.js';
 import { validId } from './projects.js';
@@ -138,7 +138,7 @@ export async function handleAgent(req,env){
   for(const key of keys)s.permissions[key]??='ask';
   if(!input){
     if(q.has('coding')){
-      const permissions=Object.fromEntries(['coding','github','computer'].map(k=>[k,disabled(s,k)?'block':s.permissions[k]]));
+      const permissions=Object.fromEntries(['coding','github','computer','repoWatch'].map(k=>[k,disabled(s,k)?'block':s.permissions[k]]));
       return json({id,rev:row.rev,permissions,private:!!s.control?.private,desktopReady:desktopReady(env),
         goals:s.goals.map(g=>({id:g.id,title:g.text.slice(0,100)}))});
     }
@@ -163,6 +163,16 @@ export async function handleAgent(req,env){
   if(s.control?.private&&['send','retryChat','retryText','check','approve','claim','input','connect','goalCreate','folder'].includes(action))
     return error('Die Modellsperre ist aktiv. Öffne Übersicht → Steuerung.',403);
   switch(action){
+    case 'codeBuild': {
+      if(disabled(s,'repoWatch')||disabled(s,'github')||input.confirmed!==true||scope!=='once')
+        return error('GitHub und GitHub-Builds müssen freigegeben sein.',403);
+      if(!str(input.head,40)||!/^[a-f0-9]{40}$/.test(input.head))return error('Commit fehlt.');
+      const current=async()=>!!await db.prepare('SELECT 1 FROM agent_spaces WHERE id=? AND rev=?').bind(id,row.rev).first();
+      try{
+        const result=await repoStatus(input.repo,current,input.head);
+        return await current()?json(result):stale();
+      }catch{return error('Öffentliche Checks nicht abrufbar. Prüfe Repository und Commit.',502)}
+    }
     case 'codeGit': {
       const git=input.git;
       if(disabled(s,'github')||input.confirmed!==true||s.permissions.github==='ask'&&scope!=='once')

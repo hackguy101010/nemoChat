@@ -1,5 +1,9 @@
 # Backend von Nemo Chat
 
+## Build-Status zum geprüften Commit · v32.5
+
+`codeBuild` verlangt eine einzelne Bestätigung sowie die Freigabe der Dienste GitHub und GitHub-Builds. Der Abruf verwendet keine Kontotoken. Nur Ergebnisse für den ausgewählten vollständigen Commit werden übernommen. Maximal zwölf Checks und vier Fehlerhinweise werden angezeigt. Der Bereich wird vor der Abfrage und vor der Rückgabe geprüft. Logs und Fehlerhinweise werden als Text dargestellt. Die Formatierung validiert JSON und ändert nur den Leerraum außerhalb von Zeichenketten.
+
 ## Mobile Bearbeitung und Coding-Berichte · v32.4
 
 Der manuelle Zielstart `withReport` prüft Bereich, Revision, aktives Arbeitsziel, übereinstimmenden Bericht und einzelne Bestätigung. Er respektiert Diensteliste, Quellenrechte, Modellsperre und Budgets. Nur dieser Auftrag erhält den Bericht in `goalState.codingReport` als nicht vertrauenswürdige Daten. Automatische Folgeläufe übernehmen das Feld nicht. Der normale Arbeitsstand bleibt erhalten.

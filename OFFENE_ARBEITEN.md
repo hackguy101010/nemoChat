@@ -1,6 +1,6 @@
 # Offene Praxistests
 
-Stand v32.4 · 19. Dezember 2026
+Stand v32.5 · 19. Dezember 2026
 
 ## v31.0 · Agentensteuerung
 
@@ -99,6 +99,10 @@ Der Widerruf während einer offenen Google-Kontoauswahl ist mit lokaler Antwort 
 ## Mobile Bearbeitung und Coding-Berichte · v32.4
 
 Die vollständige Testsuite für v32.2 bestand lokal mit 381 Tests. Für v32.3 bestanden 46 gezielte Tests. Die mobile Darstellung wurde im Browser bis 320 Pixel Breite geprüft. Die systemd-Vorlage muss auf der VM mit `systemd-analyze --user verify` geprüft werden. Der lokale Aufruf konnte sein Arbeitsverzeichnis nicht einrichten.
+
+## Build-Status zum geprüften Commit · v32.5
+
+Die 29 gezielten Tests für v32.4 bestanden. Der neue Abruf öffentlicher Checks ist mit simulierten GitHub-Antworten geprüft. Private Check-Protokolle, automatische Screenshot-Auswertung, Pull Requests und Entwicklungsgruppen sind im Coding-Tab noch offen. Die Linux-Anbindung erfordert weiterhin die eigene VM.
 
 ## Übergabe für KI-Agenten
 
