@@ -48,6 +48,20 @@ class TestSSH(unittest.TestCase):
         self.assertEqual([body["type"] for body in bodies], ["deskConfirm", "deskResult", "deskResult"])
         self.assertEqual(bodies[1], bodies[2])
 
+    def test_manual_check_never_requests_a_token_or_runs_as_a_job(self):
+        with patch.object(ssh, "read_status", return_value={"os": "Linux"}), \
+                patch.object(ssh, "desktop_remote") as remote, patch.object(ssh.getpass, "getpass") as ask, \
+                patch.object(ssh.sys, "argv", ["helper", "my-server", "--check-desktop"]), \
+                contextlib.redirect_stdout(io.StringIO()):
+            ssh.main()
+            remote.assert_called_once_with("my-server", "diagnose")
+            ask.assert_not_called()
+            self.request.assert_not_called()
+        for flags in (["--jobs"], ["--desktop"], ["--setup-desktop"], ["--windows"], ["--watch", "60"]):
+            with patch.object(ssh.sys, "argv", ["helper", "host", "--check-desktop", *flags]), \
+                    contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                ssh.main()
+
     def test_desktop_permission_cannot_be_enabled_by_a_poll(self):
         ticket = {"id": "id", "revision": "rev"}
         self.request.return_value = {"desktop": ticket}

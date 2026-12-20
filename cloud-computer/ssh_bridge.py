@@ -5,6 +5,7 @@ import fcntl
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -23,6 +24,10 @@ def setup_hint(exc):
     if isinstance(exc, subprocess.CalledProcessError) and isinstance(exc.cmd, list):
         if exc.cmd[:2] == ["docker", "info"]:
             return "Docker ist für dieses SSH-Konto nicht erreichbar. Prüfe mit docker info den Rootless-Dienst."
+        if exc.cmd[:2] == ["docker", "run"]:
+            return "Testcontainer konnte nicht starten. Prüfe Image und Rootless-Ressourcenlimits."
+        if exc.cmd[:2] == ["docker", "exec"]:
+            return "Testcontainer nicht bereit. Prüfe Bildschirm und Programme im Desktop-Image."
         if exc.cmd[:2] == ["docker", "build"]:
             return "Image-Bau fehlgeschlagen. Prüfe die Build-Ausgabe, freien Speicher und den Paketdownload."
         if exc.cmd[:2] == ["docker", "image"]:
@@ -32,6 +37,68 @@ def setup_hint(exc):
     if isinstance(exc, PermissionError):
         return "Prüfe die Zugriffsrechte des SSH-Kontos für Docker und das private Zustandsverzeichnis."
     return "Desktop-Prüfung fehlgeschlagen. Prüfe die Linux-Voraussetzungen unter + → SSH-Rechner."
+
+
+def diagnose(broker, db):
+    """Explicit local CLI self-test. No project volume, viewer, token or HTTP call."""
+    try:
+        broker.reserve(db, time.time_ns() // 1000000, 4)
+    except ValueError as exc:
+        if exc.args == (429,):
+            raise SystemExit("Das Tageslimit ist erreicht. Der Test wurde nicht gestartet.") from None
+        raise
+    print("Ein Start reserviert. Prüfe isolierten Testcontainer …", flush=True)
+    # The hard timeout is also in effect if SSH disconnects before cleanup.
+    ident = broker.docker("run", "-d", *broker.LIMITS,
+                          "--tmpfs=/work:rw,nosuid,nodev,size=16m,uid=1000,gid=1000",
+                          broker.IMAGE, "timeout", "--signal=KILL", "60", "/bin/sh",
+                          "/opt/nemo/session.sh").decode("ascii").strip()
+    if not re.fullmatch("[a-f0-9]{64}", ident):
+        raise SystemExit("Docker hat den Testcontainer nicht bestätigt.")
+
+    def inside(*args):
+        return broker.docker("exec", ident, *args)
+
+    def verify(flag, description):
+        if not flag:
+            raise SystemExit("Desktop-Test fehlgeschlagen – " + description)
+
+    try:
+        memory = inside("cat", "/sys/fs/cgroup/memory.max").strip()
+        pids = inside("cat", "/sys/fs/cgroup/pids.max").strip()
+        cpu = inside("cat", "/sys/fs/cgroup/cpu.max").split()
+        verify(memory == b"1610612736" and pids == b"384" and len(cpu) == 2 and
+               cpu[0].isdigit() and cpu[0] == cpu[1], "Ressourcenlimits prüfen.")
+        interfaces = [line.split(b":", 1)[0].strip() for line in inside("cat", "/proc/net/dev").splitlines()
+                      if b":" in line]
+        verify(interfaces == [b"lo"], "Netzwerkisolation prüfen.")
+        print("CPU-, Speicher- und Prozesslimits sowie Netzwerkisolation bestätigt.", flush=True)
+        for _ in range(24):
+            try:
+                if inside("xdotool", "getdisplaygeometry").strip() == b"1280 800":
+                    break
+            except subprocess.CalledProcessError:
+                pass
+            time.sleep(.5)
+        else:
+            raise SystemExit("Der virtuelle Bildschirm ist nicht bereit. Prüfe Xvfb und das Image.")
+        frame = inside("python3", "/opt/nemo/display.py", "frame")
+        verify(frame.startswith(b"\xff\xd8\xff") and frame.endswith(b"\xff\xd9") and
+               0 < len(frame) <= 1650000, "Bildübertragung prüfen.")
+        point = inside("xdotool", "mousemove", "64", "48", "getmouselocation", "--shell").splitlines()
+        verify(b"X=64" in point and b"Y=48" in point, "Maussteuerung prüfen.")
+        print("Bildschirm mit 1280 × 800 Pixeln, JPEG und virtuelle Maus geprüft.", flush=True)
+        tools = ("node", "python3", "firefox-esr", "libreoffice", "xterm", "pcmanfm", "mousepad")
+        absent = inside("python3", "-I", "-c",
+                        "import shutil,sys; print(','.join(t for t in sys.argv[1:] if not shutil.which(t)))",
+                        *tools).strip()
+        verify(not absent, "Programme fehlen. Prüfe das Desktop-Image.")
+    finally:
+        try:
+            broker.docker("rm", "-f", ident)
+        except (OSError, subprocess.SubprocessError):
+            raise SystemExit("Das Aufräumen wurde nicht bestätigt. Der Testcontainer ist auf 60 Sekunden begrenzt.") from None
+    print("Programme gefunden. Testcontainer entfernt. Desktop-Test bestanden.")
 
 
 def main(mode):
@@ -65,17 +132,19 @@ def main(mode):
             tmp.write_text(broker.IMAGE, encoding="ascii")
             tmp.replace(pin)
             return
-        if mode == "probe" and not pin.is_file():
+        if mode in ("probe", "diagnose") and not pin.is_file():
             raise SystemExit("Für dieses SSH-Konto einmal --setup-desktop ausführen.")
         broker.check_engine()
         if broker.IMAGE != pin.read_text(encoding="ascii"):
             raise broker.EngineError("Die lokale Image-ID hat sich geändert. Prüfe das Image und wiederhole --setup-desktop.")
         if mode == "probe":
             return
-        broker.require(mode == "packet" and len(json.dumps(data["packet"], ensure_ascii=False,
-                       separators=(",", ":")).encode()) <= 100000)
         db = broker.database(state / "desktop.sqlite")
         try:
+            if mode == "diagnose":
+                return diagnose(broker, db)
+            broker.require(mode == "packet" and len(json.dumps(data["packet"], ensure_ascii=False,
+                           separators=(",", ":")).encode()) <= 100000)
             now = time.time_ns() // 1000000
             packet = broker.validate_packet(db, data["packet"], now)
             result = broker.control(db, packet, now)

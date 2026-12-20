@@ -20,6 +20,8 @@ Stand 19. Dezember 2026. Grundlage sind die bestehenden getrennten Agentenbereic
 
 Der Linux-Broker prüft vor dem Start die Ressourcenlimits und die lokal installierte Image-Version. Die Inbetriebnahme auf einer eigenen VM ist noch offen.
 
+**v32.7** ergänzt einen [optionalen Test für den SSH-Rechner ohne grafische Oberfläche](cloud-computer/README.md#optionaler-selbsttest-auf-dem-linux-ziel). Der Aufruf prüft die virtuelle Anzeige, die Maus und die Isolation in einem eigenen Container ohne Projektlaufwerk.
+
 **v32.7** zeigt den Desktop eingepasst oder in Originalgröße. Bei Verbindungsverlust blendet Nemo alte Bilder aus, verwirft wartende Eingaben und lädt nur die Ansicht erneut. Der SSH-Helfer fängt verlorene Abholantworten und unterbrochene Ergebnisübertragungen beim SSH-Desktop ab. Die lokale Prüfung verwendet eine echte OpenSSH-Verbindung mit Einmalschlüsseln und eine simulierte Docker-CLI.
 
 **v32.6** erweitert **+ → SSH-Rechner** um den Linux-Arbeitsplatz und isolierte Coding-Tests über die bestehende Kopplung. Der lokale Helfer benötigt eine explizite Desktop-Option, die Sitzung eine eigene Freigabe. Die Befehlsrechte bleiben unabhängig. Bei zwei verfügbaren Rechnern wird das gewählte Ziel bei der Bestätigung angezeigt. Der [Praxistest auf einem Linux-Ziel ohne GUI](cloud-computer/README.md#einrichtung-über-ssh) steht noch aus.

@@ -2,6 +2,12 @@
 
 Stand v32.7 · 20. Dezember 2026
 
+## v32.7 · Selbsttest und Abschlussprüfung
+
+Für [die aktualisierte Desktop-Ansicht](https://github.com/hackguy101010/nemoChat/commit/76a7934d935b22d10a92febb9d27c742bd57e2d0) bestanden alle 403 Tests der vollständigen Suite. Mit den letzten Anpassungen an Helfer und Einrichtung bestanden 40 gezielte Worker- und Browserprüfungen, 34 Python-Tests sowie der lokale workerd-Test mit der produktiven Klasse `ChatReply` und einer temporären D1. Die gezielten Prüfungen überschneiden sich mit der vollständigen Suite.
+
+**Offen bleibt der reale Containerstart.** Die lokale OpenSSH-Verbindung war echt. Der Test ersetzte Docker durch eine Simulation. Der [optionale Selbsttest](cloud-computer/README.md#optionaler-selbsttest-auf-dem-linux-ziel) mit `--check-desktop` verbraucht einen Start und prüft auf dem eingerichteten Ziel die virtuelle Anzeige, die Maus, die Programme sowie Ressourcen- und Netzwerkgrenzen. Er berührt keine Projektlaufwerke. Danach mit einem leeren Testprojekt die Browser-Steuerung und den Dateierhalt prüfen.
+
 ## v32.7 · Desktop-Ansicht und Wiederverbindung
 
 19 gezielte Prüfungen bestanden. Das eingepasste Bild, die Originalgröße und die Steuerung wurden mit einem erzeugten JPEG bei 320 Pixel Breite geprüft. Die Ansicht blendet ungültige, pausierte oder veraltete Bilder aus. Ausstehende Klicks werden bei einem Bildfehler verworfen. Ein Verbindungsfehler bei einer Eingabe führt zu keiner automatischen Wiederholung.

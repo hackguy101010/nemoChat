@@ -1425,7 +1425,9 @@ html[data-member] :is(#agent-open,#coding-open,.task-link,#project-tasks,#share-
       <ol>
         <li>Nutze einen eigenen Linux-Benutzer mit Python 3, Rootless Docker und cgroups v2 mit Ressourcenlimits. Verwende für fremden Code eine isolierte VM. Der Bau lädt Pakete und benötigt mehrere GB Speicher.</li>
         <li>Lade den <a href="/nemo-ssh-status.py" download>aktuellen SSH-Helfer</a> herunter. Im Downloadordner lokal ausführen und <code>mein-server</code> durch deinen SSH-Alias ersetzen. Unter Windows geht auch <code>py</code> statt <code>python3</code>.
-          <pre>python3 nemo-ssh-status.py mein-server --setup-desktop</pre></li>
+          <pre>python3 nemo-ssh-status.py mein-server --setup-desktop</pre>
+          Optional kannst du den Bildschirm und die Maus vor der Freigabe prüfen. Der Test nutzt einen der vier täglichen Starts und hat keinen Zugriff auf Projektdateien.
+          <pre>python3 nemo-ssh-status.py mein-server --check-desktop</pre></li>
         <li>Stoppe einen laufenden Befehlshelfer mit Strg+C. Starte ihn mit dem separaten Befehlscode aus „Programmaufträge aus dem Chat“ und lasse ihn laufen.
           <pre>python3 nemo-ssh-status.py mein-server --jobs --desktop</pre></li>
         <li>Wähle „Aktualisieren“ und gib den Desktop für diese Sitzung frei. Die Stufe für normale Befehle kann auf „Nur lesen“ bleiben.</li>

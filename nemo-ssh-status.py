@@ -391,7 +391,7 @@ DESKTOP_FILES = None
 
 
 def desktop_remote(host, mode, packet=None):
-    if mode not in ("setup", "probe", "packet"):
+    if mode not in ("setup", "probe", "diagnose", "packet"):
         raise ValueError("Unbekannter Desktop-Modus.")
     src = Path(__file__).resolve().parent / "cloud-computer"
 
@@ -409,7 +409,8 @@ def desktop_remote(host, mode, packet=None):
     data = json.dumps(dict(files=files, packet=packet), ensure_ascii=False).encode()
     command = "python3 -I -X utf8 -c " + shlex.quote(source("ssh_bridge.py")) + " " + mode
     action = mode == "packet"
-    response = subprocess.run(ssh_command(host, command), input=data, timeout=1800 if mode == "setup" else 21,
+    timeout = {"setup": 1800, "diagnose": 85}.get(mode, 21)
+    response = subprocess.run(ssh_command(host, command), input=data, timeout=timeout,
                               stdout=subprocess.PIPE if action else None,
                               stderr=subprocess.DEVNULL if action else None, check=True)
     if action:
@@ -506,10 +507,13 @@ def main():
     parser.add_argument("--allow-remove", action="store_true",
                         help="Zusätzliche Freigabe einzelner Debian-Paketentfernungen in Nemo ermöglichen.")
     parser.add_argument("--setup-desktop", action="store_true", help="Einmalig das isolierte Desktop-Image auf Linux bauen.")
+    parser.add_argument("--check-desktop", action="store_true",
+                        help="Einmaliger Desktop-Test ohne Projektdateien. Verbraucht einen Start aus dem Tageslimit.")
     parser.add_argument("--desktop", action="store_true", help="Den virtuellen Bildschirm über --jobs anbieten.")
     args = parser.parse_args()
-    if args.setup_desktop and (args.jobs or args.watch is not None or args.windows or args.desktop):
-        parser.error("--setup-desktop wird auf Linux separat ausgeführt.")
+    if (args.setup_desktop or args.check_desktop) and (args.jobs or args.watch is not None or args.windows
+                                                     or args.desktop or args.setup_desktop and args.check_desktop):
+        parser.error("--setup-desktop und --check-desktop werden auf Linux einzeln ausgeführt.")
     if args.desktop and (not args.jobs or args.windows):
         parser.error("--desktop benötigt --jobs und ein Linux-Ziel.")
     if args.allow_remove and (not args.jobs or args.max_mode != "admin" or args.windows):
@@ -528,15 +532,19 @@ def main():
         parser.error("Gib einen SSH-Alias oder Benutzer@Host ein.")
     if args.watch is not None and args.watch < 60:
         parser.error("Das Meldeintervall muss mindestens 60 Sekunden betragen.")
-    if args.setup_desktop or args.desktop:
+    if args.setup_desktop or args.check_desktop or args.desktop:
         if read_status(args.host, False)["os"] != "Linux":
             parser.error("Der virtuelle Desktop benötigt ein Linux-Ziel.")
-        print("Prüfe Linux und baue das Desktop-Image. Der erste Download kann mehrere Minuten dauern."
-              if args.setup_desktop else "Prüfe den Desktop auf dem Linux-Ziel …", flush=True)
+        mode = "setup" if args.setup_desktop else "diagnose" if args.check_desktop else "probe"
+        print({"setup": "Prüfe Linux und baue das Desktop-Image. Der erste Download kann mehrere Minuten dauern.",
+               "diagnose": "Teste den Desktop ohne Projektlaufwerk. Der Test zählt als ein Start.",
+               "probe": "Prüfe den Desktop auf dem Linux-Ziel …"}[mode], flush=True)
         try:
-            desktop_remote(args.host, "setup" if args.setup_desktop else "probe")
+            desktop_remote(args.host, mode)
         except subprocess.CalledProcessError:
             parser.error("Desktop nicht bereit. Prüfe die Meldung des Linux-Ziels und die Einrichtung unter + → SSH-Rechner.")
+        if args.check_desktop:
+            return
         if args.setup_desktop:
             print("Desktop eingerichtet. Jetzt denselben Helfer mit --jobs --desktop starten.")
             return

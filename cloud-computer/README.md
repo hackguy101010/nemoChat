@@ -26,6 +26,18 @@ Diese Variante eignet sich für einen eigenen Linux-Rechner, auf den du dich ber
 
 Die Einrichtung öffnet keinen weiteren Port. Die SSH-Schlüssel bleiben auf dem Gerät mit dem Helfer. Der angemeldete Browser, Nemo und der Helfer übertragen Bildschirmbilder, Eingaben und ausgewählte Texte. Diese Daten gehen über Cloudflare. Weder der Desktop noch das Sprachmodell erhalten den SSH-Schlüssel oder den Befehlscode. Ohne aktive Desktop-Freigabe liefert der Worker keine Bildschirmaufträge aus. Zum Sperren unter **+ → SSH-Rechner** das Häkchen entfernen. Die Sperre wird sofort angefordert. Falls Nemo sie nicht bestätigen kann, den lokalen Befehlshelfer mit Strg+C beenden und den Dialog aktualisieren. Bei Widerruf, Helferneustart oder abgelaufener Sitzung erneut freigeben. Ein Widerruf löscht keine Nutzerdaten und beendet keinen bereits gestarteten Container.
 
+### Optionaler Selbsttest auf dem Linux-Ziel
+
+Mit dem neuen Download kannst du nach dem Aufbau und vor dem Start des Befehlshelfers die vorhandene Einrichtung prüfen. Ersetze `mein-server` durch deinen SSH-Alias. **Der Test verbraucht einen der vier täglichen Starts** und benötigt keinen Kopplungs- oder Befehlscode.
+
+```sh
+python3 nemo-ssh-status.py mein-server --check-desktop
+```
+
+Der Test verwendet das lokal geprüfte Image und einen eigenen kurzlebigen Container. Er prüft die tatsächlichen CPU-, Speicher- und Prozesslimits im Container, die Netzwerkisolation, den virtuellen Bildschirm mit 1280 × 800 Pixeln, die JPEG-Ausgabe, eine virtuelle Mausbewegung und das Vorhandensein der Programme. Auf dem Host wird der Mauszeiger nicht bewegt. Es wird kein Projektlaufwerk eingebunden. Der Helfer zeigt den Fortschritt im Terminal und übermittelt keine Bildschirmbilder an Nemo. Der Container wird danach entfernt und hat für den Fall eines Verbindungsabbruchs ein eigenes Zeitlimit von 60 Sekunden.
+
+Der Test ist eine lokale Betriebsprüfung. Die Freigabe und Steuerung im Web-Dialog sowie das Speichern von Projektdateien solltest du anschließend mit einem leeren Testprojekt überprüfen. Ein automatischer Start durch den Agenten ist ausgeschlossen.
+
 ### Fehlersuche am SSH-Ziel
 
 Der Helfer unterscheidet im lokalen Terminal zwischen einem fehlenden Docker-Befehl, einer nicht erreichbaren Engine, einem falschen Docker-Kontext und fehlenden Ressourcenlimits. Er nennt betroffene Limits einzeln. Prüfe bei einem Fehler mit der gleichen SSH-Anmeldung `ssh mein-server docker info` und kontrolliere insbesondere den aktiven Kontext, `rootless`, den cgroup-Treiber und die Warnungen zu CPU, Speicher und Prozesszahl. Wenn sich die gespeicherte Image-ID geändert hat, prüfe die Ursache und wiederhole bei einem beabsichtigten Update den lokalen Aufbau.

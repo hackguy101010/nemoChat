@@ -1,5 +1,11 @@
 # Backend von Nemo Chat
 
+## Selbsttest des SSH-Desktops · v32.7
+
+Der lokale Aufruf `--check-desktop` wählt im festen SSH-Einstieg den Modus `diagnose`. Ein Paket von Nemo wird ausschließlich im Modus `packet` verarbeitet. Der Selbsttest ist weder als Agentenwerkzeug noch als Desktop-Operation erreichbar und wird nicht automatisch ausgeführt.
+
+Nach der Prüfung von Engine und Image-ID reserviert der Test einen Start in derselben SQLite-Datenbank wie die normalen SSH-Desktop-Sitzungen. Der Container verwendet die regulären Limits, ein leeres `tmpfs` unter `/work` und eine maximale Laufzeit von 60 Sekunden. Das Aufräumen bezieht sich nur auf die vollständige, geprüfte ID des gestarteten Testcontainers. Der Test meldet keine Bilddaten an den Worker.
+
 ## Verbindungsabbrüche beim SSH-Desktop · v32.7
 
 Bei Verlust der ersten Abholantwort darf der Helfer nach vier Sekunden dieselbe Auftragsnummer erneut erhalten. Sobald die Prüfung der Bestätigung beginnt, ist die Übergabe gesperrt. Der aktualisierte Helfer darf nach einem frühen Transportfehler nur das Ergebnis einmal erneut übermitteln. SSH-Eingaben und Containerstarts werden nie automatisch wiederholt.

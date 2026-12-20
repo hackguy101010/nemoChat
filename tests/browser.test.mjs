@@ -11588,6 +11588,7 @@ test('SSH desktop opens from Plus on a narrow phone and still requires explicit 
   await page.tap('#toolsToggle');await page.tap('#ssh-tool');
   await page.waitForSelector('#ssh-allow-desktop:enabled',{timeout:3000});
   await page.tap('#ssh-desktop-setup summary');
+  assert.match(await page.textContent('#ssh-desktop-setup'),/vier täglichen Starts[\s\S]*--check-desktop/);
   assert.equal(await page.locator('#ssh-dialog').evaluate(d=>d.scrollWidth<=d.clientWidth+1),true);
   await page.check('#ssh-allow-desktop');await page.tap('#ssh-desktop-save');
   await page.waitForSelector('#ssh-desktop-open:visible',{timeout:3000});

@@ -70,7 +70,8 @@
       state.desktopReady?'Separater Linux-Dienst':'';
     const perm=effectiveRight('computer');
     const issue=perm==='block'?'Dieser Bereich sperrt den Cloud-Computer. Prüfe die Freigaben.':
-      ssh&&!state.desktopSsh?'Prüfe die Freigaben für SSH und Cloud-Computer sowie den laufenden Helfer unter + → SSH-Rechner.':
+      ssh&&effectiveRight('ssh')==='block'?'Dieser Bereich sperrt SSH-Leseabfragen und damit auch den SSH-Desktop. Prüfe die Freigaben.':
+      ssh&&!state.desktopSsh?'Prüfe den laufenden Helfer und die Desktop-Freigabe unter + → SSH-Rechner.':
       !ssh&&!state.desktopReady?'Der Linux-Dienst ist noch nicht eingerichtet. Unter + → SSH-Rechner kannst du deinen eigenen Linux-PC verbinden.':
       state.job?'Warte auf den Abschluss des Auftrags oder stoppe ihn.':'';
     $('desktop-access').hidden=!!issue||perm!=='ask';

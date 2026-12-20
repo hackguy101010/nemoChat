@@ -79,6 +79,34 @@ class SSHBridgeTest(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "setup-desktop"):
             self.invoke("probe")
 
+    def test_check_always_cleans_its_own_container_and_respects_the_shared_budget(self):
+        db = broker.database(":memory:")
+        self.addCleanup(db.close)
+        ident = "c" * 64
+        with patch.object(broker, "docker") as cmd, contextlib.redirect_stdout(io.StringIO()):
+            for trial in range(4):
+                cmd.reset_mock()
+                cmd.side_effect = [ident.encode(), b"1610612736", b"384", b"100000 100000",
+                                   b"lo: 0\neth0: 0", b""]
+                with self.assertRaisesRegex(SystemExit, "Netzwerkisolation"):
+                    ssh_bridge.diagnose(broker, db)
+                cmd.assert_called_with("rm", "-f", ident)
+                self.assertNotIn("--volume", cmd.call_args_list[0].args)
+                self.assertFalse(any("mousemove" in row.args for row in cmd.call_args_list))
+            cmd.reset_mock()
+            with self.assertRaisesRegex(SystemExit, "Tageslimit"):
+                ssh_bridge.diagnose(broker, db)
+            cmd.assert_not_called()
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM desks").fetchone()[0], 0)
+
+    def test_check_rejects_an_invalid_container_id_without_removing_anything(self):
+        db = broker.database(":memory:")
+        self.addCleanup(db.close)
+        with patch.object(broker, "docker", return_value=b"unexpected") as cmd, \
+                contextlib.redirect_stdout(io.StringIO()), self.assertRaisesRegex(SystemExit, "nicht bestätigt"):
+            ssh_bridge.diagnose(broker, db)
+        cmd.assert_called_once()
+
     def test_root_cannot_start_setup(self):
         with patch.object(os, "geteuid", return_value=0), patch.object(ssh_bridge.subprocess, "run") as run:
             with self.assertRaises(SystemExit):

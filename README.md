@@ -12,6 +12,8 @@ Das Bildschirmbild passt sich dem Fenster an. **Originalgröße** vergrößert e
 
 Nemo kann verlorene Abholantworten nachholen und beendet wartende Desktop-Anfragen bei Widerruf. Für die erneute Zustellung eines Ergebnisses den aktuellen Helfer aus **+ → SSH-Rechner** laden und mit `--jobs --desktop` neu starten. Bei vorhandener Einrichtung bleibt das Desktop-Image unverändert.
 
+Der [optionale Selbsttest](cloud-computer/README.md#optionaler-selbsttest-auf-dem-linux-ziel) läuft mit `python3 nemo-ssh-status.py mein-server --check-desktop`. Er überprüft auf dem SSH-Ziel den Bildschirm, die virtuelle Maus, die verfügbaren Programme und die Containergrenzen. Er verbraucht einen der vier täglichen Starts und verwendet kein Projektlaufwerk.
+
 ## Cloud-Computer auf dem SSH-Rechner · v32.6
 
 Unter **+ → SSH-Rechner** kannst du einen Linux-PC ohne grafische Oberfläche nutzen. Lade dort den neuen Python-Helfer herunter. Voraussetzung ist ein eigenes Linux-Konto mit Rootless Docker und aktiven Ressourcenlimits. Ersetze `mein-server` durch deinen SSH-Alias und führe die Befehle lokal aus.

@@ -10,7 +10,7 @@ import { toolRoutes } from './tool-routes.js';
 export const catalog={
   ...feeds,
   coding:['Coding','Nur im Coding-Tab ausgewählte Texte an NVIDIA senden und geprüfte Berichte am Ziel hinterlegen. Keine Schreibrechte für GitHub.'],
-  computer:['Cloud-Computer','Separater Linux-Arbeitsplatz. Eingaben nur im Desktop-Dialog. Jeder Coding-Test braucht eine eigene Bestätigung. Kein Zugriff auf deinen PC.'],
+  computer:['Cloud-Computer','Isolierter Linux-Desktop auf dem freigegebenen SSH-Rechner oder einem separaten Dienst. Eingaben nur im Desktop-Dialog. Jeder Coding-Test braucht eine eigene Bestätigung.'],
   project:['Projektkontext','Projektfakten und bis zu sechs Dateiauszüge für NVIDIA. Für Nachrichten gibt es „Projektchats lesen“.'],
   projectChats:['Projektchats lesen','Sichtbare Texte und Code im geöffneten Chat dieses Projekts, sonst im zuletzt synchronisierten Projektchat. Bis zu 24 Beiträge und 64.000 Zeichen an NVIDIA. Eigene Freigabe unabhängig von normalen Chats.'],
   search:['Websuche','Suchbegriff an Tavily.'],
@@ -33,7 +33,7 @@ export const catalog={
   gmail:['Gmail','Eine E-Mail im Gmail-Dialog auswählen. Kein Versand.'],
   calendar:['Google Kalender','Termine im Kalenderdialog auswählen.'],
   drive:['Google Drive','Datei im Google-Dialog auswählen.'],
-  ssh:['SSH-Leseabfragen','Systembericht oder freigegebene Versionsabfrage am gekoppelten Rechner.'],
+  ssh:['SSH-Leseabfragen','Systembericht und freigegebene Versionsabfragen am gekoppelten Rechner. Eine Sperre blockiert auch den SSH-Desktop. Seine Freigabe erfolgt separat unter + → SSH-Rechner.'],
   python:['Python','Python im geöffneten Browser in einer eigenen Sitzung ausführen.'],
   cloud:['Cloud-Browser','Im geöffneten Browser eine angegebene Website bedienen. Aktionen einzeln bestätigen.']
 };

@@ -24,7 +24,7 @@ import os, shlex, sys
 root = Path(__file__).parent
 command = shlex.split(os.environ["SSH_ORIGINAL_COMMAND"])
 source = (root / "bridge").read_text(encoding="utf-8")
-if command[:-1] != ["python3", "-I", "-X", "utf8", "-c", source] or command[-1] not in ("setup", "probe", "packet"):
+if command[:-1] != ["python3", "-I", "-X", "utf8", "-c", source] or command[-1] not in ("setup", "probe", "diagnose", "packet"):
     raise SystemExit(2)
 os.chdir(root)
 os.execve(sys.executable, [sys.executable, *command[1:]], {"HOME": str(root), "PATH": str(root), "TMPDIR": str(root)})
@@ -47,7 +47,29 @@ elif args[:2] == ["image", "inspect"]:
                           "Labels": {"dev.nemo.desktop.protocol": "2"}})))
 elif args[:2] == ["run", "-d"]:
     assert "--network=none" in args and "--read-only" in args
-    active.write_text(args[args.index("--name")+1])
+    if "--name" in args:
+        active.write_text(args[args.index("--name")+1])
+    else:
+        assert "--volume" not in args and any(x.startswith("--tmpfs=/work:") for x in args)
+        assert args[-5:] == ["timeout", "--signal=KILL", "60", "/bin/sh", "/opt/nemo/session.sh"]
+        Path("diagnostic").touch()
+        print("c"*64)
+elif args[:2] == ["exec", "c"*64]:
+    cmd = args[2:]
+    if cmd[0] == "cat":
+        print({"memory.max":"1610612736", "pids.max":"384", "cpu.max":"100000 100000",
+               "dev":"lo: 0 0 0 0"}[Path(cmd[1]).name])
+    elif cmd[:2] == ["xdotool", "getdisplaygeometry"]:
+        print("1280 800")
+    elif cmd[:2] == ["xdotool", "mousemove"]:
+        print("X=64\nY=48\nSCREEN=0")
+    elif cmd[-1] == "frame":
+        sys.stdout.buffer.write(b"\xff\xd8\xfftest\xff\xd9")
+    else:
+        assert cmd[:3] == ["python3", "-I", "-c"] and "firefox-esr" in cmd
+elif args == ["rm", "-f", "c"*64]:
+    Path("diagnostic").unlink()
+    Path("cleaned").touch()
 elif args[0] == "ps":
     if active.exists():
         print(active.read_text())
@@ -116,6 +138,9 @@ ForceCommand /usr/bin/python3 -I {shlex.quote(str(root / 'gate.py'))}
             with patch.object(client, "ssh_command", isolated):
                 client.desktop_remote("nemo-check", "setup")
                 client.desktop_remote("nemo-check", "probe")
+                client.desktop_remote("nemo-check", "diagnose")
+                self.assertTrue((root / "cleaned").exists())
+                self.assertFalse((root / "diagnostic").exists())
                 space, token = str(uuid.uuid4()), str(uuid.uuid4())
 
                 def send(op, expected=200, **args):
