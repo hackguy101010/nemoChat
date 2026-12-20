@@ -20,6 +20,8 @@ Stand 19. Dezember 2026. Grundlage sind die bestehenden getrennten Agentenbereic
 
 Der Linux-Broker prüft vor dem Start die Ressourcenlimits und die lokal installierte Image-Version. Die Inbetriebnahme auf einer eigenen VM ist noch offen.
 
+**v32.7** fängt verlorene Abholantworten und unterbrochene Ergebnisübertragungen beim SSH-Desktop ab. Die lokale Prüfung verwendet eine echte OpenSSH-Verbindung mit Einmalschlüsseln und eine simulierte Docker-CLI.
+
 **v32.6** erweitert **+ → SSH-Rechner** um den Linux-Arbeitsplatz und isolierte Coding-Tests über die bestehende Kopplung. Der lokale Helfer benötigt eine explizite Desktop-Option, die Sitzung eine eigene Freigabe. Die Befehlsrechte bleiben unabhängig. Bei zwei verfügbaren Rechnern wird das gewählte Ziel bei der Bestätigung angezeigt. Der [Praxistest auf einem Linux-Ziel ohne GUI](cloud-computer/README.md#einrichtung-über-ssh) steht noch aus.
 
 **v32.5** zeigt öffentliche GitHub- und Cloudflare-Checks zum ausgewählten oder gerade veröffentlichten Commit im Coding-Tab. Prüfergebnisse können in den Berichtsentwurf übernommen werden. Dafür ist kein Modellaufruf nötig.

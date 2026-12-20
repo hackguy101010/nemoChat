@@ -103,8 +103,8 @@ api.get('/drive-config',({env})=>{
 });
 
 api.all('/project-files',c=>handleProjectFiles(c.req.raw,c.env));
-api.on('ALL',['/ssh-job','/ssh-access'],c=>chatSshCommands(c.req.raw,c.env.DB));
-api.all('/ssh-resource',c=>manageSshResource(c.req.raw,c.env.DB));
+api.on('ALL',['/ssh-job','/ssh-access'],c=>chatSshCommands(c.req.raw,c.env.DB,c.env));
+api.all('/ssh-resource',c=>manageSshResource(c.req.raw,c.env.DB,c.env));
 api.all('/projects',c=>handleProjects(c.req.raw,c.env));
 api.all('/task-push',c=>handleTaskPush(c.req.raw,c.env));
 api.all('/task-plans',c=>handleTaskPlans(c.req.raw,c.env));

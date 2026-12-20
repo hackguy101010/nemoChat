@@ -11506,7 +11506,7 @@ async function sshDesktopFixture(t){
     }
     assert.fail('Missing SSH desktop offer');
   }
-  return {f,helper,pull,catalog,grant,announce,session};
+  return {f,helper,pull,catalog,grant,announce,session,send,path,pairing};
 }
 
 test('SSH desktop relays one frame, filters results and fences the target on revocation',async t=>{
@@ -11683,3 +11683,43 @@ test('SSH desktop warns on an unconfirmed revocation and opens from clean settin
   await page.frameLocator('#agent-frame').locator('#desktop').waitFor({timeout:4000});
   assert.equal(await page.isVisible('#dg'),false);
 });
+
+test('SSH desktop re-offers only an unclaimed ticket after a dropped poll',async t=>{
+  const {f,helper,pull,grant}=await sshDesktopFixture(t);
+  await grant(true);
+  const s=await f.get(),ssh=s.desktopSsh;
+  const {token}=await f.post(s,'desktop',{op:'authorize',scope:'once',ssh});
+  const pending=f.post(await f.get(),'desktop',{op:'start',token});
+  const offer=await pull();
+  assert.equal((await helper({type:'poll'})).desktop,undefined);
+  const now=Date.now();let delta=5000;
+  t.mock.method(Date,'now',()=>now+delta);
+  const replacement=(await helper({type:'poll'})).desktop;
+  assert.deepEqual(replacement,offer);
+  const confirmations=await Promise.all([offer,replacement].map(item=>helper({type:'deskConfirm',...item})));
+  assert.equal(confirmations.filter(v=>v.packet).length,1);
+  delta=11000;
+  assert.equal((await helper({type:'poll'})).desktop,undefined);
+  await helper({type:'deskResult',...offer,status:200,result:{active:true,take:false,backup:false,until:now+900000}});
+  assert.equal((await pending).active,true);
+});
+
+for(const mode of ['switch','disconnect','remove','unpair']){
+  test('SSH desktop stops a pending request on '+mode+' without waiting for the helper timeout',{timeout:5000}, async t=>{
+    const {f,helper,pull,grant,send,path,pairing}=await sshDesktopFixture(t);
+    await grant(true);
+    const s=await f.get(),ssh=s.desktopSsh;
+    const {token}=await f.post(s,'desktop',{op:'authorize',scope:'once',ssh});
+    const pending=f.post(await f.get(),'desktop',{op:'view',token},403);
+    const offer=await pull();
+    if(mode==='switch'){
+      await grant(false);
+      assert.equal((await helper({type:'deskConfirm',...offer})).packet,undefined);
+    }
+    if(mode==='disconnect')await helper({type:'unregister'});
+    if(mode==='remove')await send(path,'DELETE');
+    if(mode==='unpair')await send('resource?pairing='+pairing,'DELETE');
+    assert.equal((await pending).frame,undefined);
+    assert.equal((await f.get()).desktopSsh,undefined);
+  });
+}

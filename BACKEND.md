@@ -1,5 +1,11 @@
 # Backend von Nemo Chat
 
+## Verbindungsabbrüche beim SSH-Desktop · v32.7
+
+Bei Verlust der ersten Abholantwort darf der Helfer nach vier Sekunden dieselbe Auftragsnummer erneut erhalten. Sobald die Prüfung der Bestätigung beginnt, ist die Übergabe gesperrt. Der aktualisierte Helfer darf nach einem frühen Transportfehler nur das Ergebnis einmal erneut übermitteln. SSH-Eingaben und Containerstarts werden nie automatisch wiederholt.
+
+Bei einer geänderten Freigabe, dem Abmelden des Helfers, einem entfernten Befehlszugang oder einer gelösten Kopplung wird ein wartender Abruf für die betroffene Sitzungsrevision zusätzlich abgebrochen. Die Berechtigungsprüfung in D1 bleibt maßgeblich. Eine bereits übergebene Aktion kann am Ziel weiterlaufen.
+
 ## Linux-Desktop über den SSH-Helfer · v32.6
 
 Der vorhandene Befehlszugang kann optional Bildschirmaktionen übernehmen. `office/build.mjs` bettet den lokalen Broker, den SSH-Einstieg und den festen Docker-Baukontext in den Download `/nemo-ssh-status.py` ein. Nur der lokale Aufruf mit `--setup-desktop` baut das Image. `--jobs --desktop` prüft Linux, Rootless Docker, cgroups v2 und die lokal hinterlegte Image-ID. SSH-Host, Python-Einstieg und Quelldateien stammen aus dem lokalen Helfer. Der Worker liefert ausschließlich ein Datenpaket. Im SSH-Modus gibt es keinen Broker-Port, kein Worker-Secret für den Rechner und keine zusätzliche Cloudflare-Bindung.

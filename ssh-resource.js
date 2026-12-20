@@ -1,3 +1,4 @@
+import { activeDesktop,cancelDesktop } from './ssh-desktop.js';
 import { onlineMs, sshCatalog } from './ssh-policy.js';
 
 export const json = (body, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
@@ -92,7 +93,7 @@ export function ensureSshSchema(db) {
 }
 
 // All management requests have already passed the chat's normal password check.
-export async function manageSshResource(req, db) {
+export async function manageSshResource(req, db, env) {
   if (!db) return json({ error: 'D1 ist nicht eingerichtet.' }, 503);
   try {
     await ensureSshSchema(db);
@@ -115,7 +116,9 @@ export async function manageSshResource(req, db) {
     if (req.method === 'DELETE') {
       const pairing = new URL(req.url).searchParams.get('pairing');
       if (!pairing) return json({ error: 'Kopplung fehlt.' }, 400);
+      const previous=await activeDesktop(env);
       const deleted = await db.prepare('DELETE FROM ssh_resource WHERE slot = 1 AND pairing = ?').bind(pairing).run();
+      if(deleted.meta.changes)await cancelDesktop(env,previous);
       if (!deleted.meta.changes) return json({ error: 'Die Kopplung hat sich geändert. Aktualisiere die Ansicht.' }, 409);
       return json({ ok: true });
     }

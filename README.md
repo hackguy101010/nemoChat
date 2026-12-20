@@ -6,6 +6,10 @@ Nemo Chat läuft als Web-App auf Cloudflare Workers. Die [Roadmap](ROADMAP.md) e
 
 Für die optionale Linux-VM steht eine [Startprüfung für Docker und das lokale Image](cloud-computer/README.md#versionsprüfung-und-betrieb) bereit. Sie benötigt keine Zugangsdaten zu Nemo.
 
+## Zuverlässigere SSH-Verbindung · v32.7
+
+Nemo kann verlorene Abholantworten nachholen und beendet wartende Desktop-Anfragen bei Widerruf. Für die erneute Zustellung eines Ergebnisses den aktuellen Helfer aus **+ → SSH-Rechner** laden und mit `--jobs --desktop` neu starten. Bei vorhandener Einrichtung bleibt das Desktop-Image unverändert.
+
 ## Cloud-Computer auf dem SSH-Rechner · v32.6
 
 Unter **+ → SSH-Rechner** kannst du einen Linux-PC ohne grafische Oberfläche nutzen. Lade dort den neuen Python-Helfer herunter. Voraussetzung ist ein eigenes Linux-Konto mit Rootless Docker und aktiven Ressourcenlimits. Ersetze `mein-server` durch deinen SSH-Alias und führe die Befehle lokal aus.

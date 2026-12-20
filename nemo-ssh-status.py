@@ -422,6 +422,7 @@ def handle_desktop(site, host, session, ticket):
     if not isinstance(ticket, dict) or not all(isinstance(ticket.get(k), str) for k in ("id", "revision")):
         return
     ref = dict(session=session, id=ticket["id"], revision=ticket["revision"], protocol=PROTOCOL)
+    started = time.monotonic()
     reply = request(site, "/api/ssh-agent", dict(ref, type="deskConfirm"), timeout=6)
     packet = reply.get("packet")
     if not isinstance(packet, dict) or packet.get("nonce") != ref["id"]:
@@ -432,8 +433,14 @@ def handle_desktop(site, host, session, ticket):
             raise ValueError()
     except (OSError, ValueError, subprocess.SubprocessError):
         answer = dict(status=503)
-    # A lost response must never execute input or start a container twice.
-    request(site, "/api/ssh-agent", dict(ref, type="deskResult", status=answer["status"], result=answer.get("result")))
+    # Only the result may be sent again. Never repeat confirmation or SSH input.
+    result = dict(ref, type="deskResult", status=answer["status"], result=answer.get("result"))
+    try:
+        request(site, "/api/ssh-agent", result, timeout=12)
+    except (OSError, http.client.HTTPException):
+        if time.monotonic() - started >= 18:
+            raise
+        request(site, "/api/ssh-agent", result, timeout=5)
 
 
 def serve_jobs(site, host, python, programs, session, ceiling, windows, can_remove=False, desktop=False):

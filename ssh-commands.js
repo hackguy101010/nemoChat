@@ -1,7 +1,7 @@
 import { ensureSshSchema, hex, json, readSshJson, tokenHash } from './ssh-resource.js';
 import { onlineMs, permits, customName, storedLevel, sshAccess, sshCatalog, validInput } from './ssh-policy.js';
 
-import { relay } from './ssh-desktop.js';
+import { relay,activeDesktop,cancelDesktop } from './ssh-desktop.js';
 
 const uuid = value => typeof value === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
 const pickupMs = 30000;
@@ -15,7 +15,7 @@ function validCatalog(items) {
     && new Set(items.map(item => item.name)).size === items.length;
 }
 
-async function changeAccess(req, db, url) {
+async function changeAccess(req, db, url, env) {
   const pairing = url.searchParams.get('pairing');
   if (!uuid(pairing)) return json({ error: 'Wähle die bestehende Kopplung aus.' }, 400);
   if (req.method === 'POST') {
@@ -43,23 +43,26 @@ async function changeAccess(req, db, url) {
     if (!permits(ceiling,body.mode)) return json({error:'Der lokale Helfer erlaubt diese Stufe nicht.'},403);
     const updated = await db.prepare(`UPDATE ssh_sessions SET mode=?, revision=? WHERE access=? AND revision=?
       AND seen>? RETURNING *`).bind(storedLevel(body.mode,body.allowRemoval,body.allowDesktop),crypto.randomUUID(),row.access,row.revision,Date.now()-onlineMs).first();
+    if(updated&&sshAccess(row).allowDesktop)await cancelDesktop(env,row);
     return updated ? json({catalog:sshCatalog(updated)}) : stale();
   }
   if (req.method === 'DELETE') {
+    const previous=await activeDesktop(env);
     const result = await db.prepare('DELETE FROM ssh_access WHERE pairing = ? AND id = ?').bind(pairing, url.searchParams.get('access')).run();
+    if(result.meta.changes)await cancelDesktop(env,previous);
     return result.meta.changes ? json({ ok: true }) : json({ error: 'Der Zugang hat sich geändert.' }, 409);
   }
   return json({ error: 'Methode nicht unterstützt.' }, 405);
 }
 
-export async function chatSshCommands(req, db) {
+export async function chatSshCommands(req, db, env) {
   if (!db) return json({ error: 'D1 ist nicht eingerichtet.' }, 503);
   try {
     await ensureSshSchema(db);
     const url = new URL(req.url);
     const origin = req.headers.get('origin');
     if (origin && origin !== url.origin) return json({error:'Ungültige Anfrage.'},403);
-    if (url.pathname === '/api/ssh-access') return await changeAccess(req, db, url);
+    if (url.pathname === '/api/ssh-access') return await changeAccess(req, db, url, env);
     const now = Date.now();
     if (req.method === 'POST') {
       const job = await readSshJson(req, 18000);
@@ -141,7 +144,8 @@ export async function helperSshCommands(req, db, env={}) {
     await ensureSshSchema(db);
     const session = body.session;
     if (body.type === 'unregister') {
-      await db.prepare('DELETE FROM ssh_sessions WHERE access=? AND session=?').bind(access.id,session).run();
+      const removed=await db.prepare('DELETE FROM ssh_sessions WHERE access=? AND session=? RETURNING *').bind(access.id,session).first();
+      if(removed&&sshAccess(removed).allowDesktop)await cancelDesktop(env,removed);
       return json({ok:true});
     }
     if (body.type === 'poll') {

@@ -38,6 +38,16 @@ class TestSSH(unittest.TestCase):
                 self.assertNotIn("Dockerfile", json.loads(run.call_args.kwargs["input"])["files"])
                 self.assertTrue(run.call_args.args[0][-1].endswith(" packet"))
 
+    def test_retry_only_the_result_on_a_dropped_connection(self):
+        ticket = {"id": "id", "revision": "rev"}
+        self.request.side_effect = [{"packet": {"nonce": "id", "op": "click"}}, OSError("offline"), {"ok": True}]
+        with patch.object(ssh, "desktop_remote", return_value={"status": 200, "result": {}}) as remote:
+            ssh.handle_desktop(None, "my-server", "sid", ticket)
+            remote.assert_called_once()
+        bodies = [entry.args[2] for entry in self.request.call_args_list]
+        self.assertEqual([body["type"] for body in bodies], ["deskConfirm", "deskResult", "deskResult"])
+        self.assertEqual(bodies[1], bodies[2])
+
     def test_desktop_permission_cannot_be_enabled_by_a_poll(self):
         ticket = {"id": "id", "revision": "rev"}
         self.request.return_value = {"desktop": ticket}

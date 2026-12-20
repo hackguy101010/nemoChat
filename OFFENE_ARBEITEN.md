@@ -1,6 +1,10 @@
 # Offene Praxistests
 
-Stand v32.6 · 19. Dezember 2026
+Stand v32.7 · 20. Dezember 2026
+
+## v32.7 · SSH-Transport
+
+26 gezielte Worker- und Browserprüfungen, 31 Python-Prüfungen einschließlich des lokalen OpenSSH-Tests und die Übergabe von 2,2 Millionen Zeichen unter workerd bestanden. Offen bleibt der Test mit einem echten Rootless-Docker-Dienst und einem virtuellen Bildschirm auf dem Ziel. Die Transportprüfung nutzt ein temporäres Benutzerverzeichnis und simuliert Docker.
 
 ## v32.6 · SSH-Rechner ohne grafische Oberfläche
 
