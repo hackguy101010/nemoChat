@@ -8,6 +8,8 @@ Für die optionale Linux-VM steht eine [Startprüfung für Docker und das lokale
 
 ## Zuverlässigere SSH-Verbindung · v32.7
 
+Das Bildschirmbild passt sich dem Fenster an. **Originalgröße** vergrößert es für präzise Klicks. Eine verlorene Verbindung blendet veraltete Bilder und Eingabefelder aus. Mit **Verbindung erneut prüfen** aktualisierst du die Freigabeansicht. Ein Start oder eine Eingabe wird dadurch nicht wiederholt.
+
 Nemo kann verlorene Abholantworten nachholen und beendet wartende Desktop-Anfragen bei Widerruf. Für die erneute Zustellung eines Ergebnisses den aktuellen Helfer aus **+ → SSH-Rechner** laden und mit `--jobs --desktop` neu starten. Bei vorhandener Einrichtung bleibt das Desktop-Image unverändert.
 
 ## Cloud-Computer auf dem SSH-Rechner · v32.6

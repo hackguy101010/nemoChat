@@ -10008,13 +10008,14 @@ test('Agent desktop in Chromium requires explicit start and takeover before a re
   const {page}=await openChat(t,true);await f.route(page);
   f.env.AGENT_DESKTOP_URL='https://desktop.example.org';f.env.AGENT_DESKTOP_KEY='f'.repeat(64);
   let active=false,take=false;
+  const frame=(await imageFixture(page,1280,800,true)).buffer.toString('base64');
   const calls=[];
   t.mock.method(globalThis,'fetch',async(url,init)=>{
     const call=JSON.parse(init.body);calls.push(call);
     if(call.op==='start')active=true;
     if(call.op==='take')take=true;
     if(call.op==='stop'){active=false;take=false}
-    return Response.json({active,take,until:Date.now()+10000,backup:false,frame:'/9j/YQ=='});
+    return Response.json({active,take,until:Date.now()+10000,backup:false,frame});
   });
   await page.setViewportSize({width:320,height:680});await page.goto(base+'/agent');
   await page.locator('#intro').waitFor();
@@ -11499,7 +11500,7 @@ async function sshDesktopFixture(t){
   const grant=async(allowDesktop,status=200)=>send(path,'PATCH',
     {session,revision:(await catalog()).revision,mode:'read',allowDesktop},status);
   async function pull(){
-    for(let n=0;n<40;n++){
+    for(let n=0;n<110;n++){
       const offer=await helper({type:'poll'});
       if(offer.desktop)return offer.desktop;
       await new Promise(resolve=>setTimeout(resolve,10));
@@ -11723,3 +11724,94 @@ for(const mode of ['switch','disconnect','remove','unpair']){
     assert.equal((await f.get()).desktopSsh,undefined);
   });
 }
+
+test('SSH desktop mobile screen fits, zooms and locks immediately after a lost grant',async t=>{
+  const {f,helper,pull,grant}=await sshDesktopFixture(t);
+  const {page}=await openChat(t,true);await f.route(page);
+  await page.setViewportSize({width:320,height:680});
+  await page.goto(base+'/agent?desktop=ssh');
+  await page.locator('#desk-recheck').waitFor({timeout:3000});
+  assert.equal(await page.isVisible('#desktop-access'),false);
+  await grant(true);
+  await page.click('#desk-recheck');
+  await page.locator('[data-desk-scope=once]').waitFor({timeout:3000});
+  assert.equal((await helper({type:'poll'})).desktop,undefined);
+  const frame=(await imageFixture(page,1280,800,true)).buffer.toString('base64');
+  const respond=async(op,take)=>{
+    const ticket=await pull(),{packet}=await helper({type:'deskConfirm',...ticket});
+    assert.equal(packet.op,op);
+    const result={active:true,take,until:Date.now()+800000,backup:false,frame:op==='view'?frame:undefined};
+    await helper({type:'deskResult',...ticket,status:200,result});
+    return packet;
+  };
+  await page.click('[data-desk-scope=once]');await respond('status',false);
+  await page.locator('[data-desk=take]').waitFor({timeout:2500});
+  await respond('view',false);
+  await page.waitForSelector('#desk-screen:visible',{timeout:3000});
+  const fits=()=>page.locator('#desk-view').evaluate(e=>e.scrollWidth<=e.clientWidth+1);
+  assert.equal(await fits(),true);
+  await page.tap('#desk-zoom');assert.equal(await fits(),false);
+  assert.equal(await page.locator('#desk-screen').evaluate(e=>e.clientWidth),1280);
+  assert.ok(await page.locator('#desktop').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+  await page.tap('#desk-zoom');assert.equal(await fits(),true);
+  await page.tap('[data-desk=take]');await respond('take',true);
+  await page.waitForSelector('#desk-controls:visible',{timeout:2500});
+  await page.locator('#desk-screen').tap();
+  const click=await respond('click',true);
+  assert.ok(Math.abs(click.args.x-640)<=6&&Math.abs(click.args.y-400)<=6);
+  await grant(false);
+  await page.waitForSelector('#desk-recheck:visible',{timeout:3000});
+  assert.equal(await page.locator('#desk-screen').getAttribute('src'),null);
+  assert.equal(await page.isVisible('#desk-controls'),false);
+  assert.equal(await page.isVisible('#desk-frame-info'),false);
+});
+
+test('Agent desktop recovers a broken frame, discards queued clicks and never replays input',{timeout:18000},async t=>{
+  const f=await agentFixture(t);
+  const {page}=await openChat(t,true);await f.route(page);
+  f.env.AGENT_DESKTOP_URL='https://desktop.example.org';f.env.AGENT_DESKTOP_KEY='f'.repeat(64);
+  const frame=(await imageFixture(page,1280,800,true)).buffer.toString('base64');
+  const seen=[],reading=Promise.withResolvers(),release=Promise.withResolvers();
+  let count=0,take=false;
+  t.mock.method(globalThis,'fetch',async(url,init)=>{
+    const {op}=JSON.parse(init.body);seen.push(op);
+    if(op==='take')take=true;
+    if(op==='view'&&++count===2){
+      reading.resolve();await release.promise;
+      return Response.json({active:true,take,until:Date.now()+800000,backup:false,frame:'/9j/YQ=='});
+    }
+    if(op==='type')return new Response('unexpected',{status:503});
+    return Response.json({active:true,take,until:Date.now()+800000,backup:false,frame});
+  });
+  await page.goto(base+'/agent');
+  await page.click('#overview');await page.click('#open-desktop');await page.click('[data-desk-scope=once]');
+  await page.click('[data-desk=take]');
+  await page.waitForSelector('#desk-screen:visible',{timeout:3000});
+  await reading.promise;
+  await page.locator('#desk-screen').tap();release.resolve();
+  await page.locator('#desktop-note').filter({hasText:'Neuer Versuch'}).waitFor({timeout:2200});
+  assert.equal(await page.locator('#desk-screen').getAttribute('src'),null);
+  await page.waitForSelector('#desk-screen:visible',{timeout:4000});
+  assert.equal(seen.includes('click'),false);
+  await page.fill('#desk-text','Eine Eingabe');await page.click('#desk-type');
+  await page.locator('#desk-error').filter({hasText:'nicht wiederholt'}).waitFor({timeout:2000});
+  assert.equal(await page.isVisible('#desk-controls'),false);
+  await page.click('[data-desk=status]');
+  await page.waitForSelector('#desk-screen:visible',{timeout:3000});
+  assert.equal(seen.filter(op=>op==='type').length,1);
+  assert.equal(await page.inputValue('#desk-text'),'Eine Eingabe');
+  // Simulate the tab leaving the foreground while a live screen is present.
+  await page.evaluate(()=>{
+    Object.defineProperty(document,'hidden',{value:true,configurable:true});
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  assert.equal(await page.locator('#desk-screen').getAttribute('src'),null);
+  assert.equal(await page.isVisible('#desk-controls'),false);
+  await page.evaluate(()=>{
+    delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await page.waitForSelector('#desk-screen:visible',{timeout:3000});
+  assert.equal(seen.at(-1),'view');
+  assert.equal(seen.at(-2),'status');
+  assert.equal(seen.filter(op=>op==='type').length,1);
+});

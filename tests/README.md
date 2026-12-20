@@ -4,7 +4,7 @@
 
 Nach `node office/build.mjs` mit `python3 tests/test_ssh_transport.py -v` starten. Auf Linux braucht der Test einen Benutzer ohne Root-Rechte, Python unter `/usr/bin/python3` und die Programme `ssh`, `sshd` und `ssh-keygen`. Der SSH-Server läuft mit `-i` über private Prozessleitungen und temporäre Schlüssel. Es gibt keinen Netzwerk-Listener und keine Verbindung zu einem echten Benutzerrechner. Der unveränderte Download spricht über OpenSSH mit dem echten Broker, einer temporären SQLite-Datenbank und einer simulierten Docker-CLI. Getestet werden Einrichtung, Start, Bilddaten, Kontrollwechsel, UTF-8-Datei, Schutz vor wiederholter Ausführung und Stopp.
 
-Die Worker-Tests unter `SSH desktop` decken verlorene Abholantworten und vier Widerrufswege ab. `python3 tests/test_ssh.py` prüft zusätzlich die erneute Übertragung eines Ergebnisses nach einem Verbindungsfehler.
+Die Worker-Tests unter `SSH desktop` decken verlorene Abholantworten und vier Widerrufswege ab. Die Chromium-Tests mit erzeugten JPEGs prüfen eingepasste Bilder und Klickkoordinaten bei 320 Pixel Breite, das Ausblenden beim Tabwechsel, beschädigte Bilder, die Wiederaufnahme nach einem Fehler und das Verwerfen unsicherer Eingaben. `python3 tests/test_ssh.py` prüft zusätzlich die erneute Übertragung eines Ergebnisses nach einem Verbindungsfehler.
 
 ## SSH-Desktop · v32.6
 

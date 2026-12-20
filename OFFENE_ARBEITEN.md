@@ -2,6 +2,10 @@
 
 Stand v32.7 · 20. Dezember 2026
 
+## v32.7 · Desktop-Ansicht und Wiederverbindung
+
+19 gezielte Prüfungen bestanden. Das eingepasste Bild, die Originalgröße und die Steuerung wurden mit einem erzeugten JPEG bei 320 Pixel Breite geprüft. Die Ansicht blendet ungültige, pausierte oder veraltete Bilder aus. Ausstehende Klicks werden bei einem Bildfehler verworfen. Ein Verbindungsfehler bei einer Eingabe führt zu keiner automatischen Wiederholung.
+
 ## v32.7 · SSH-Transport
 
 26 gezielte Worker- und Browserprüfungen, 31 Python-Prüfungen einschließlich des lokalen OpenSSH-Tests und die Übergabe von 2,2 Millionen Zeichen unter workerd bestanden. Offen bleibt der Test mit einem echten Rootless-Docker-Dienst und einem virtuellen Bildschirm auf dem Ziel. Die Transportprüfung nutzt ein temporäres Benutzerverzeichnis und simuliert Docker.
