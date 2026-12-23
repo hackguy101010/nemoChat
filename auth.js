@@ -6,6 +6,7 @@ import {
 
 const ACCESS='__Host-nemo-access', REFRESH='__Secure-nemo-refresh', CHALLENGE='__Secure-nemo-challenge';
 const ACCESS_TIME=600, SESSION_TIME=30*86400, CHALLENGE_TIME=180;
+const INVITE_UNLOCK_TIME=300;
 const enc=new TextEncoder();
 const now=()=>Math.floor(Date.now()/1000);
 const random=()=>base64url.encode(crypto.getRandomValues(new Uint8Array(32)));
@@ -46,6 +47,7 @@ async function installation(db){
       "CREATE TABLE IF NOT EXISTS auth_sessions (id TEXT PRIMARY KEY, token TEXT UNIQUE, created INTEGER, expires INTEGER, credential TEXT, principal TEXT NOT NULL DEFAULT 'owner')",
       'CREATE TABLE IF NOT EXISTS auth_members (id TEXT PRIMARY KEY, username TEXT UNIQUE NOT NULL COLLATE NOCASE, handle TEXT UNIQUE NOT NULL, salt TEXT NOT NULL, verifier TEXT NOT NULL, created INTEGER NOT NULL,'+accessColumn+')',
       'CREATE TABLE IF NOT EXISTS auth_invites (id TEXT PRIMARY KEY, digest TEXT UNIQUE NOT NULL, expires INTEGER NOT NULL,'+accessColumn+')',
+      'CREATE TABLE IF NOT EXISTS auth_invite_grants (digest TEXT PRIMARY KEY, sid TEXT NOT NULL, credential TEXT, expires INTEGER NOT NULL)',
       'CREATE TABLE IF NOT EXISTS auth_password_locks (principal TEXT PRIMARY KEY)',
       'CREATE TABLE IF NOT EXISTS auth_browsers (handle TEXT PRIMARY KEY, sid TEXT, session TEXT, target TEXT, mobile INTEGER, step INTEGER, busy INTEGER, expires INTEGER)',
       'CREATE TABLE IF NOT EXISTS auth_spent (token TEXT PRIMARY KEY, sid TEXT, expires INTEGER)',
@@ -223,14 +225,17 @@ async function complete(req,ctx,kind,sid,body){
     if(!user)return unauthorized();
     ctx=memberContext(ctx,user);
   }
+  // Rejecting an invitation proof must not trigger the session refresh path.
+  const denied=()=>kind==='invite'?fail('Passkey konnte nicht bestätigt werden.',403):unauthorized();
   const stored=await db.prepare('SELECT * FROM auth_keys WHERE owner=? AND id=?').bind(ctx.owner,response.id).first();
-  if(!stored||((kind==='login'||response.response?.userHandle)&&response.response?.userHandle!==ctx.owner))return unauthorized();
+  if(!stored||((kind==='login'||response.response?.userHandle)&&response.response?.userHandle!==ctx.owner))return denied();
   const result=await verifyAuthenticationResponse({...expected,credential:{id:stored.id,
     publicKey:base64url.decode(stored.public_key),counter:stored.counter}}).catch(()=>null);
-  if(!result?.verified)return unauthorized();
+  if(!result?.verified)return denied();
   const changed=await db.prepare('UPDATE auth_keys SET counter=? WHERE owner=? AND id=? AND counter=?')
     .bind(result.authenticationInfo.newCounter,ctx.owner,stored.id,stored.counter).run();
-  if(!changed.meta.changes)return unauthorized();
+  if(!changed.meta.changes)return denied();
+  if(kind==='invite')return unlockInvites(ctx,sid,stored.id);
   if(kind==='lock'||kind==='unlock'){
     const {principal}=ctx;
     const proof='EXISTS(SELECT 1 FROM auth_sessions JOIN auth_keys ON auth_keys.id=? AND auth_keys.owner=? WHERE auth_sessions.id=? AND principal=? AND expires>?)';
@@ -239,6 +244,7 @@ async function complete(req,ctx,kind,sid,body){
       db.prepare('UPDATE auth_sessions SET credential=? WHERE id=? AND '+proof).bind(stored.id,sid,...args),
       kind==='lock'?db.prepare('INSERT OR IGNORE INTO auth_password_locks(principal) SELECT ? WHERE '+proof).bind(principal,...args):
         db.prepare('DELETE FROM auth_password_locks WHERE principal=? AND '+proof).bind(principal,...args),
+      ...(kind==='lock'&&principal==='owner'?[db.prepare('DELETE FROM auth_invite_grants WHERE credential IS NULL AND '+proof).bind(...args)]:[]),
       db.prepare('DELETE FROM auth_sessions WHERE principal=? AND credential IS NULL AND EXISTS(SELECT 1 FROM auth_password_locks WHERE principal=?)').bind(principal,principal)
     ]);
     if(!bound.meta.changes)return unauthorized();
@@ -338,24 +344,73 @@ async function join(req,ctx,body){
   if(!inserted.meta.changes)return await valid()?fail('Dieser Benutzername ist bereits vergeben.',409):invalid();
   return start(memberContext(ctx,{id,username,handle}));
 }
-async function manageInvites(ctx,action,body,session){
+// A grant belongs to one open settings pane. It never renews the session or
+// authorizes passkey management, even if the session is refreshed meanwhile.
+const inviteLocked=()=>fail('Bitte entsperre die Einladungen erneut.',403);
+async function unlockInvites(ctx,sid,credential=null){
+  const grant=random(),time=now();
+  const created=await ctx.db.prepare(`INSERT INTO auth_invite_grants(digest,sid,credential,expires)
+    SELECT ?,id,?,MIN(expires,?) FROM auth_sessions WHERE id=? AND principal='owner' AND expires>?
+    AND ((? IS NULL AND NOT EXISTS(SELECT 1 FROM auth_password_locks WHERE principal='owner'))
+      OR EXISTS(SELECT 1 FROM auth_keys WHERE owner=? AND id=?))`)
+    .bind(await digest(grant),credential,time+INVITE_UNLOCK_TIME,sid,time,credential,ctx.owner,credential).run();
+  if(!created.meta.changes)return inviteLocked();
+  return reply({grant,ttl:INVITE_UNLOCK_TIME},200,credential?[setCookie(CHALLENGE,'',0)]:[]);
+}
+async function manageInvites(req,ctx,action,body,session,appPassword){
   if(ctx.principal!=='owner')return fail('Nur der Eigentümer darf Einladungen verwalten.',403);
-  const db=ctx.db;
+  const db=ctx.db,sid=session.id;
+  if(action==='invites/password'){
+    if(await passwordDisabled(ctx))return fail('Das Passwort ist gesperrt. Verwende deinen Passkey.',403);
+    // Share both limits with ordinary owner logins.
+    await rateLimit(req,ctx,'password-total',60);
+    const bucket=await rateLimit(req,ctx,'password/nemo',10);
+    const {password}=body;
+    if(typeof password!=='string'||!password||password.length>4096||
+      !crypto.subtle.timingSafeEqual(await hash(password),await hash(appPassword)))
+      return fail('Das Passwort stimmt nicht.',403);
+    await db.prepare('DELETE FROM auth_attempts WHERE bucket=?').bind(bucket).run();
+    return unlockInvites(ctx,sid);
+  }
+  if(action==='invites/options'){
+    await rateLimit(req,ctx,'passkey',40);
+    return options(ctx,'invite',sid);
+  }
+  if(action==='invites/finish')return complete(req,ctx,'invite',sid,body);
+  if(!validKey(body.grant))return inviteLocked();
+  const grantHash=await digest(body.grant);
+  if(action==='invites/lock'){
+    await db.prepare('DELETE FROM auth_invite_grants WHERE digest=? AND sid=?').bind(grantHash,sid).run();
+    return reply({ok:true});
+  }
+  // Check authorization inside the statement too, so a concurrent logout,
+  // manual lock or removed credential cannot leave a window for a write.
+  const allowed=`EXISTS(SELECT 1 FROM auth_invite_grants g JOIN auth_sessions s ON s.id=g.sid
+    WHERE g.digest=? AND g.sid=? AND s.principal='owner' AND g.expires>? AND s.expires>?
+    AND ((g.credential IS NULL AND NOT EXISTS(SELECT 1 FROM auth_password_locks WHERE principal='owner'))
+      OR EXISTS(SELECT 1 FROM auth_keys WHERE owner=? AND id=g.credential)))`;
+  const scope=[grantHash,sid,now(),now(),ctx.owner];
+  async function authorized(statement){
+    const [check,result]=await db.batch([db.prepare('SELECT 1 WHERE '+allowed).bind(...scope),statement]);
+    if(!check.results.length)throw inviteLocked();
+    return result;
+  }
   if(action==='invites'){
-    const {results}=await db.prepare('SELECT id,expires,model_access AS modelAccess FROM auth_invites WHERE expires>? ORDER BY expires DESC').bind(now()).all();
+    const {results}=await authorized(db.prepare(`SELECT id,expires,model_access AS modelAccess FROM auth_invites
+      WHERE expires>? AND ${allowed} ORDER BY expires DESC`).bind(now(),...scope));
     return reply({invites:results});
   }
-  if(now()-session.created>300)return fail('Bitte melde dich erneut an, um Einladungen zu erstellen oder zu widerrufen.',403);
   if(action==='invites/revoke'&&typeof body.id==='string'){
-    const removed=await db.prepare('DELETE FROM auth_invites WHERE id=? AND expires>?').bind(body.id,now()).run();
+    const removed=await authorized(db.prepare('DELETE FROM auth_invites WHERE id=? AND expires>? AND '+allowed).bind(body.id,now(),...scope));
     return reply({ok:true,revoked:removed.meta.changes===1});
   }
   if(action!=='invites/create')return fail('Ungültige Einladung.');
   const {modelAccess}=body;
   if(!['own','shared'].includes(modelAccess))return fail('Wähle den Modellzugang. Lade bei Bedarf die Seite neu.');
   const token=random(),id=crypto.randomUUID(),expires=now()+86400;
-  const result=await db.prepare(`INSERT INTO auth_invites(id,digest,expires,model_access)
-    SELECT ?,?,?,? WHERE (SELECT COUNT(*) FROM auth_invites WHERE expires>?)<30`).bind(id,await digest(token),expires,modelAccess,now()).run();
+  const result=await authorized(db.prepare(`INSERT INTO auth_invites(id,digest,expires,model_access)
+    SELECT ?,?,?,? WHERE (SELECT COUNT(*) FROM auth_invites WHERE expires>?)<30 AND ${allowed}`)
+    .bind(id,await digest(token),expires,modelAccess,now(),...scope));
   if(!result.meta.changes)return fail('Es sind bereits 30 Einladungen offen. Widerrufe zuerst einen Link.',409);
   return reply({token,id,expires,modelAccess},201);
 }
@@ -410,7 +465,7 @@ export async function authApi(req,env,action){
         .concat(['__Host-nemo-gh','__Host-nemo-gh-flow'].map(name=>name+'=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax')));
     }
     if(!session)return unauthorized();
-    if(action==='invites'||action.startsWith('invites/'))return await manageInvites(ctx,action,body,session);
+    if(action==='invites'||action.startsWith('invites/'))return await manageInvites(req,ctx,action,body,session,env.APP_PASSWORD);
     if(action==='keys'){
       const keys=(await db.prepare('SELECT id,created,name FROM auth_keys WHERE owner=? ORDER BY created').bind(owner).all()).results;
       return reply({keys,fresh:now()-session.created<=300,username:ctx.username,account:principal,passwordDisabled:await passwordDisabled(ctx)});
@@ -448,6 +503,6 @@ export async function cleanAuth(env){
   if(!env.DB||!env.APP_PASSWORD)return;
   // Run once per hour, including on installations with no active sessions.
   await installation(env.DB);
-  await env.DB.batch(['auth_browsers','auth_spent','auth_sessions','auth_attempts','auth_challenges','auth_invites'].map(
+  await env.DB.batch(['auth_browsers','auth_spent','auth_sessions','auth_attempts','auth_challenges','auth_invites','auth_invite_grants'].map(
     table=>env.DB.prepare('DELETE FROM '+table+' WHERE expires<=?').bind(now())));
 }

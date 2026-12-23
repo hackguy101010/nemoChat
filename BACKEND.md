@@ -147,6 +147,12 @@ Nemo filtert Dienstnamen aus der automatischen Planung und prüft die normalisie
 
 Der Agent verarbeitet `function_call` und Vorschlagslisten ausschließlich in der Planungsphase. `planTools` prüft die normalisierten Vorschläge. Eine Antwort mit einem Aufrufsignal in der Ergebnisphase wird nicht als Text übernommen. Es werden keine zusätzlichen Werkzeuge registriert.
 
+## Freigabe für Einladungen · v32.9
+
+Auch eine gerade erfolgte Anmeldung schaltet die Einladungen nicht automatisch frei. Unter `/api/auth/invites/` prüft `password` das Eigentümerpasswort mit denselben Versuchslimits wie beim Login. Bei gesperrtem Passwort ist diese Methode nicht verfügbar. Für einen Passkey verwenden `options` und `finish` eine einmalige WebAuthn-Anfrage mit dem Zweck `invite`, gebunden an die aktuelle Sitzung. Beide Wege lassen Sitzung, Anmeldezeit und Berechtigung zur Passkey-Verwaltung unverändert.
+
+Der Tab hält die zufällige Freigabe nur im Arbeitsspeicher. D1 speichert in `auth_invite_grants` deren Hash, Sitzungs-ID, gegebenenfalls die Passkey-ID und den Ablaufzeitpunkt. Für Liste, Erstellung und Widerruf prüft der Worker auch innerhalb der Datenbankabfrage die Freigabe, die Sitzung und die weiter erlaubte Anmeldemethode. `lock` widerruft nur diese Freigabe. Beim Schließen entfernt der Tab sofort Link, Liste und Freigabe. Auch wenn der Server dabei nicht erreichbar ist, endet die Freigabe spätestens nach fünf Minuten. Ausgestellte Einladungen bleiben davon unabhängig.
+
 ## Einladungen bei langsamer Verbindung · v30.18
 
 `POST /api/auth/invites/revoke` löscht nur eine noch offene Einladung. Das zusätzliche Feld `revoked` ist bei abgelaufenen, bereits eingelösten oder zuvor entfernten Links falsch. Die Eigentümerprüfung und die Grenze von fünf Minuten gelten weiterhin.
@@ -173,7 +179,7 @@ Die Installation ergänzt bestehende Sitzungen in D1 um `principal` mit dem Vorg
 
 `auth_password_locks` sperrt die Passwortanmeldung pro Konto. Der Wechsel zwischen beiden Modi erfordert eine neue WebAuthn-Bestätigung für die Sitzung und die gewünschte Aktion. Abmelden und das Entfernen eines Passkeys widerrufen betroffene Sitzungen.
 
-Nur das Eigentümerkonto darf innerhalb von fünf Minuten nach der Anmeldung Links ausstellen oder widerrufen. Der Browser entfernt das Fragment von `/einladung#…` aus der Adresszeile und sendet den Wert erst beim Absenden des Formulars an `/api/auth/join`. D1 enthält nur den Hash des zufälligen Tokens. Das Anlegen des Kontos und das Einlösen der Einladung erfolgen in einer D1-Transaktion.
+Nur das Eigentümerkonto darf in einem freigeschalteten Einladungsbereich Links ausstellen oder widerrufen. Der Browser entfernt das Fragment von `/einladung#…` aus der Adresszeile und sendet den Wert erst beim Absenden des Formulars an `/api/auth/join`. D1 enthält nur den Hash des zufälligen Tokens. Das Anlegen des Kontos und das Einlösen der Einladung erfolgen in einer D1-Transaktion.
 
 In [api.js](api.js) bleiben neue Routen standardmäßig dem Eigentümer vorbehalten. Für freigegebene Routen erhalten Mitglieder eingeschränkte Bindungen und eigene Tabellen mit dem Präfix `member_<UUID ohne Bindestriche>_`. Neue Tabellennamen, Indexe und Trigger der freigegebenen Routen müssen in der Zuordnung berücksichtigt werden. Werte aus Anfragen bleiben gebundene Parameter. Eigene Modellschlüssel verwenden einen kontospezifischen Ableitungskontext. Der Browser verwendet für neue Konten separate Namen für lokalen Speicher und IndexedDB. Für Geräte mit mehreren Personen sind separate Browserprofile erforderlich, um den Zugriff auf lokale Kopien über die Browserwerkzeuge zu trennen.
 

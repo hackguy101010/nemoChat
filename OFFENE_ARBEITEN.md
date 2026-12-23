@@ -1,6 +1,11 @@
 # Offene Praxistests
 
-Stand v32.8 · 23. Dezember 2026
+Stand v32.9 · 23. Dezember 2026
+
+## v32.9 · Geschützte Einladungen
+
+- [x] Passwort und virtuellen Passkey in Chromium geprüft. Die Sitzung bleibt bestehen, die Freigabe gilt nur für Einladungen und endet beim Sperren, Bereichswechsel oder nach fünf Minuten. Bei gesperrtem Passwort ist nur der Passkey verfügbar.
+- [ ] Auf dem eigenen Gerät nach mehr als fünf Minuten unter **Einstellungen → Verbindung → Einladungen** entsperren, einen Link erstellen und kopieren. Einstellungen schließen und erneut öffnen. Die Einladungsliste soll erst nach erneuter Bestätigung erscheinen. Auch mit dem Geräte-Passkey prüfen.
 
 ## v32.8 · Einladungen auf Workers Free
 

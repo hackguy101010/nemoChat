@@ -93,7 +93,7 @@ const nemoTheme=(()=>{
   addEventListener('pageshow',event=>{if(event.persisted)location.reload()});
   const lock=fn=>navigator.locks?navigator.locks.request('nemo-auth',fn):fn();
   const post=(action,body={},account=nemoAccount)=>fetch('/api/auth/'+action,{
-    method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',
+    method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',keepalive:action==='invites/lock',
     headers:{'content-type':'application/json','x-nemo-auth':'1','x-nemo-account':account},
     body:JSON.stringify(body),signal:AbortSignal.timeout(15000)
   });
@@ -149,7 +149,7 @@ const nemoTheme=(()=>{
     const send=()=>post(action,body);
     const res=secure?await withSession(send):checkAccount(await send());
     const data=await res.json();
-    if(!res.ok)throw Error(data.error||'Anmeldung fehlgeschlagen.');
+    if(!res.ok)throw Object.assign(Error(data.error||'Anmeldung fehlgeschlagen.'),{status:res.status});
     return data;
   }
   const get=id=>document.getElementById(id);
@@ -300,31 +300,109 @@ const nemoTheme=(()=>{
     };
     const pane=get('connection-pane'),dialog=get('dg'),change=get('password-change');
     const inviteBox=get('account-invites'),inviteLink=get('invite-link'),invStatus=get('invite-status');
+    const unlock=get('invite-unlock'),gate=get('invite-verify'),controls=get('invite-controls');
+    const passkey=get('invite-passkey'),passwordForm=get('invite-password-form'),pw=get('invite-password');
     const access=get('invite-access');
     const accessLabel=mode=>mode==='shared'?'Geteilter Zugang':'Eigene Schlüssel';
     access.onchange=clearInvite;
-    let revision=0,disabled=false,working=false,inviting=false,issued,inviteRead=0;
+    let revision=0,disabled=false,working=false,issued,inviteRead=0;
+    let grant=null,unlocking=null,deadline=0,expiryTimer;
     const retired=new Set();
     const visible=id=>id===revision&&dialog.open&&!pane.hidden;
     const date=seconds=>new Date(seconds*1000).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'});
     function clearInvite(){
       inviteLink.value='';get('invite-result').hidden=true;issued=null;invStatus.textContent='';
+      invStatus.removeAttribute('data-error');
     }
-    function close(){
-      revision++;retired.clear();clearInvite();name.value='';list.replaceChildren();get('invite-list').replaceChildren();
+    function release(value){
+      // Discard the local grant synchronously. An unreachable server will
+      // expire its copy even if the best-effort lock never arrives.
+      if(value)void post('invites/lock',{grant:value}).catch(()=>{});
+    }
+    function lockInvites(note=''){
+      const old=grant;
+      grant=unlocking=null;deadline=0;clearTimeout(expiryTimer);
+      inviteRead++;retired.clear();clearInvite();
+      pw.value='';pw.disabled=true;
+      gate.hidden=controls.hidden=true;
+      unlock.hidden=false;unlock.setAttribute('aria-expanded','false');
+      get('invite-list').replaceChildren();get('invite-until').textContent='';
+      get('invite-info').textContent='Einladungslink';
       get('invite-own').checked=true;
+      access.disabled=get('invite-new').disabled=true;
+      invStatus.textContent=note;
+      release(old);
+    }
+    function active(value){
+      if(!value||value!==grant||!dialog.open||pane.hidden)return false;
+      if(Date.now()<deadline)return true;
+      lockInvites('Die Freigabe ist abgelaufen.');return false;
+    }
+    function inviteError(error){
+      if(error.status===403||error.status===401)lockInvites(message(error));
+      invStatus.textContent=message(error);
+      invStatus.setAttribute('data-error','');
+    }
+    unlock.onclick=()=>{
+      if(nemoMember||inviteBox.hidden)return;
+      clearInvite();unlock.hidden=true;gate.hidden=false;
+      unlock.setAttribute('aria-expanded','true');
+      passkey.disabled=get('invite-confirm').disabled=false;
+      pw.disabled=passwordForm.hidden;
+      if(!passkey.hidden)passkey.focus();
+      else if(!pw.disabled)pw.focus();
+      else invStatus.textContent='Verwende einen Browser mit Passkey-Unterstützung.';
+      // On phones the unlock button often starts just above the sheet footer.
+      gate.scrollIntoView({block:'nearest'});
+    };
+    get('invite-lock').onclick=get('invite-cancel').onclick=()=>{lockInvites();unlock.focus()};
+    async function verifyInvites(usePasskey){
+      if(nemoMember||inviteBox.hidden||gate.hidden||unlocking||(!usePasskey&&disabled))return;
+      const attempt=unlocking={},current=()=>unlocking===attempt&&dialog.open&&!pane.hidden;
+      const password=usePasskey?null:pw.value;
+      pw.value='';pw.disabled=passkey.disabled=get('invite-confirm').disabled=true;
+      invStatus.removeAttribute('data-error');invStatus.textContent='Bestätigung läuft …';
+      try{
+        let credential;
+        if(usePasskey){
+          const optionsJSON=await manage('invites/options');
+          if(!current())return;
+          credential=await SimpleWebAuthnBrowser.startAuthentication({optionsJSON});
+          if(!current())return;
+        }
+        const start=Date.now();
+        const result=usePasskey?await manage('invites/finish',{credential}):await manage('invites/password',{password});
+        if(!current()){release(result.grant);return}
+        if(!result.grant||!(result.ttl>0))throw Error('Freigabe konnte nicht bestätigt werden.');
+        grant=result.grant;deadline=start+result.ttl*1000;
+        if(!active(grant))return;
+        expiryTimer=setTimeout(()=>lockInvites('Die Freigabe ist abgelaufen.'),deadline-Date.now());
+        gate.hidden=true;controls.hidden=false;invStatus.textContent='';
+        get('invite-until').textContent='Offen bis '+new Date(deadline).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+        access.disabled=get('invite-new').disabled=false;
+        get('invite-own').focus();
+        void showInvites(grant);
+      }catch(e){
+        if(!current())return;
+        invStatus.setAttribute('data-error','');invStatus.textContent=message(e);
+        passkey.disabled=get('invite-confirm').disabled=false;pw.disabled=passwordForm.hidden;
+        if(!usePasskey)pw.focus();
+        invStatus.scrollIntoView({block:'nearest'});
+      }finally{if(unlocking===attempt)unlocking=null}
+    }
+    passwordForm.onsubmit=event=>{event.preventDefault();void verifyInvites(false)};
+    passkey.onclick=()=>verifyInvites(true);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)active(grant)});
+    function close(){
+      revision++;lockInvites();name.value='';list.replaceChildren();
       inviteBox.hidden=true;status.textContent='';
     }
-    async function showInvites(id,fresh){
-      if(nemoMember||!visible(id))return;
+    async function showInvites(id){
+      if(!active(id))return;
       const ticket=++inviteRead;
-      inviteBox.hidden=false;
-      access.disabled=!fresh||inviting;
-      get('invite-new').disabled=!fresh||inviting;
-      if(!fresh)invStatus.textContent='Melde dich zum Verwalten von Einladungen erneut an.';
       try{
-        const data=await manage('invites');
-        if(!visible(id)||ticket!==inviteRead||!Array.isArray(data.invites))return;
+        const data=await manage('invites',{grant:id});
+        if(!active(id)||ticket!==inviteRead||!Array.isArray(data.invites))return;
         const holder=get('invite-list');holder.replaceChildren();
         if(issued&&!data.invites.some(i=>i.id===issued))clearInvite();
         for(const invite of data.invites){
@@ -335,50 +413,47 @@ const nemoTheme=(()=>{
           desc.textContent=accessLabel(invite.modelAccess);
           meta.textContent=invite.id.slice(0,6)+' · bis '+date(invite.expires);
           desc.append(meta);
-          remove.type='button';remove.textContent='Widerrufen';remove.disabled=!fresh;
+          remove.type='button';remove.textContent='Widerrufen';
           remove.setAttribute('aria-label','Einladung '+invite.id.slice(0,6)+' widerrufen');
           remove.onclick=async()=>{
             const info=accessLabel(invite.modelAccess)+' · '+meta.textContent+'. Der Link wird ungültig. Bestehende Konten bleiben erhalten.';
-            if(!visible(id)||!await confirmRemoval('Einladung widerrufen?',info,'Widerrufen')||!remove.isConnected||!visible(id))return;
+            if(!active(id)||!await confirmRemoval('Einladung widerrufen?',info,'Widerrufen')||!remove.isConnected||!active(id))return;
             remove.disabled=true;
             try{
-              const result=await manage('invites/revoke',{id:invite.id});
-              if(!visible(id))return;
+              const result=await manage('invites/revoke',{id:invite.id,grant:id});
+              if(!active(id))return;
               if(issued===invite.id)clearInvite();
               // A simultaneous creation can replace the rows while revocation is pending.
               retired.add(invite.id);
               for(const item of holder.children)if(item.dataset.invite===invite.id){item.remove();break}
               invStatus.textContent=result.revoked===false?'Die Einladung ist nicht mehr offen. Bereits erstellte Konten bleiben bestehen.':'Einladung widerrufen.';
-            }catch(e){if(visible(id)){remove.disabled=false;invStatus.textContent=message(e)}}
+            }catch(e){if(active(id)){remove.disabled=false;inviteError(e)}}
           };
           row.append(desc,remove);holder.append(row);
         }
-      }catch(e){if(visible(id)&&ticket===inviteRead)invStatus.textContent=message(e)}
+      }catch(e){if(active(id)&&ticket===inviteRead)inviteError(e)}
     }
     get('invite-new').onclick=async()=>{
-      if(nemoMember||inviting)return;
-      const id=revision;
+      const id=grant;
+      if(!active(id)||access.disabled)return;
       const modelAccess=access.querySelector('input:checked').value;
-      inviting=true;access.disabled=get('invite-new').disabled=true;clearInvite();
+      access.disabled=get('invite-new').disabled=true;clearInvite();
       try{
-        const result=await manage('invites/create',{modelAccess});
-        if(!visible(id))return;
+        const result=await manage('invites/create',{modelAccess,grant:id});
+        if(!active(id))return;
         issued=result.id;
         get('invite-info').textContent=accessLabel(result.modelAccess)+' · '+issued.slice(0,6)+' · bis '+date(result.expires);
         inviteLink.value=location.origin+'/einladung#'+result.token;
         get('invite-result').hidden=false;inviteLink.focus();inviteLink.select();inviteLink.scrollLeft=0;
-        await showInvites(id,true);
-      }catch(e){if(visible(id))invStatus.textContent=message(e)}
+        await showInvites(id);
+      }catch(e){if(active(id))inviteError(e)}
       finally{
-        inviting=false;
-        if(visible(id)){
-          access.disabled=get('invite-new').disabled=false;
-        }else if(dialog.open&&!pane.hidden)void render();
+        if(active(id))access.disabled=get('invite-new').disabled=false;
       }
     };
     get('invite-copy').onclick=async()=>{
       const current=issued;
-      if(!current)return;
+      if(!current||!active(grant))return;
       try{
         await navigator.clipboard.writeText(inviteLink.value);
         if(issued===current)invStatus.textContent='Einladungslink kopiert.';
@@ -421,11 +496,16 @@ const nemoTheme=(()=>{
         name.disabled=add.disabled=!fresh||!supported();
         status.textContent=!fresh?'Bitte melde dich erneut an, um Passkeys hinzuzufügen oder zu entfernen.':
           !supported()?'Dieser Browser unterstützt keine Passkeys.':note;
-        if(data.account==='owner')void showInvites(id,fresh);
+        if(data.account==='owner'&&!nemoMember){
+          passkey.hidden=!keys.length||!supported();
+          passwordForm.hidden=disabled;
+          inviteBox.hidden=false;
+        }
       }catch(e){if(visible(id))status.textContent=message(e)}
     }
     async function perform(fn){
       if(working)return;
+      lockInvites();inviteBox.hidden=true;
       const id=revision;
       working=true;
       name.disabled=add.disabled=change.disabled=true;

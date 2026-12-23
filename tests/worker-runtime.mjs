@@ -63,10 +63,14 @@ export default {
     const cookies=login.headers.getSetCookie();
     check(cookies.length===3,'Expected separate access, refresh and challenge cookies');
     const [access,refresh]=cookies.map(c=>c.split(';')[0]);
+    await request('/api/auth/invites',403,{cookie:access,body:{}});
+    await request('/api/auth/invites/create',403,{cookie:access,body:{modelAccess:'own'}});
+    const {grant}=await (await request('/api/auth/invites/password',200,{cookie:access,body:{password:env.APP_PASSWORD}})).json();
+    check(grant&&grant!==env.APP_PASSWORD,'Missing private invitation grant');
     // Local workerd does not normally enforce the hosted PBKDF2 limit.
     // The browser supplies a 32-byte secret, never the stored verifier.
     {
-      const link=await (await request('/api/auth/invites/create',201,{cookie:access,body:{modelAccess:'own'}})).json();
+      const link=await (await request('/api/auth/invites/create',201,{cookie:access,body:{grant,modelAccess:'own'}})).json();
       const randomKey=()=>btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))
         .replaceAll('+','-').replaceAll('/','_').slice(0,43);
       const username='Kontotest',clientSalt=randomKey(),clientKey=randomKey();
@@ -98,7 +102,7 @@ export default {
         check(await denied.text()===await unknown.text(),'Different account error messages');
       }finally{crypto.subtle.deriveBits=derive}
     }
-    const invitation=await (await request('/api/auth/invites/create',201,{cookie:access,body:{modelAccess:'own'}})).json();
+    const invitation=await (await request('/api/auth/invites/create',201,{cookie:access,body:{grant,modelAccess:'own'}})).json();
     const signup={username:'testkonto',password:'Langes Testpasswort im lokalen Test',invite:invitation.token,modelAccess:'shared'};
     const joined=await request('/api/auth/join',200,{body:signup});
     const member=(await joined.json()).account;
@@ -106,9 +110,13 @@ export default {
     await request('/api/auth/join',410,{body:signup});
     await request('/api/auth/login',200,{body:{username:signup.username,password:signup.password}});
     const guest={cookie:joined.headers.getSetCookie()[0].split(';')[0],headers:{'x-nemo-account':member}};
+    const pending=await (await request('/api/auth/invites/create',201,{cookie:access,body:{grant,modelAccess:'own'}})).json();
+    await request('/api/auth/invites/revoke',403,{...guest,body:{grant,id:pending.id}});
+    await request('/api/auth/invites/revoke',200,{cookie:access,body:{grant,id:pending.id}});
+    await request('/api/auth/invites',200,{cookie:access,body:{grant}});
     {
       const create=async (username,modelAccess)=>{
-        const link=await (await request('/api/auth/invites/create',201,{cookie:access,body:{modelAccess}})).json();
+        const link=await (await request('/api/auth/invites/create',201,{cookie:access,body:{grant,modelAccess}})).json();
         const r=await request('/api/auth/join',200,{body:{...signup,username,invite:link.token,modelAccess:'own'}});
         return {cookie:r.headers.getSetCookie()[0].split(';')[0],headers:{'x-nemo-account':(await r.json()).account}};
       };

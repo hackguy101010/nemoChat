@@ -3213,7 +3213,12 @@ function authFixture(t){
   const post=(action,body,cookie,extra)=>postAuth(worker,env,action,body,cookie,extra);
   const login=()=>post('login',{password:env.APP_PASSWORD});
   const read=(path,cookie='',headers={})=>worker.fetch(new Request(base+path,{headers:{cookie,...headers}}),env);
-  return {env,post,login,read};
+  const unlock=async cookie=>{
+    const res=await post('invites/password',{password:env.APP_PASSWORD},cookie);
+    assert.equal(res.status,200);
+    return (await res.json()).grant;
+  };
+  return {env,post,login,read,unlock};
 }
 
 test('Session protects pages and API, rejects old credentials, cross-site calls and tampered JWTs',async t=>{
@@ -3288,9 +3293,10 @@ test('Session rotates hashed refresh cookies, rejects replay and revokes outstan
 });
 
 test('Session logout after a lost refresh response revokes the rotated cookie for that account only',async t=>{
-  const {login,post,read}=authFixture(t);
+  const {login,post,read,unlock}=authFixture(t);
   const [owner]=cookies(await login());
-  const invite=await (await post('invites/create',{modelAccess:'own'},owner)).json();
+  const grant=await unlock(owner);
+  const invite=await (await post('invites/create',{grant,modelAccess:'own'},owner)).json();
   const join=await post('join',{username:'Lena',password:'Nur zum lokalen Test',invite:invite.token});
   const account=(await join.clone().json()).account;
   assert.ok(account);
@@ -8117,8 +8123,57 @@ test('Session service errors keep HTML out of notices and leave an unconfirmed s
   assert.doesNotMatch(await page.textContent('#st'),/Fehlerseite|Unexpected token|SyntaxError/);
 });
 
+test('Session protects invitations independently of login age, session renewal and other tabs',async t=>{
+  const {env,login,post,unlock}=authFixture(t);
+  const [owner,refresh]=cookies(await login());
+  const different=cookies(await login())[0];
+  const db=env.DB;
+  for(const path of ['invites','invites/create','invites/revoke']){
+    assert.equal((await post(path,{modelAccess:'own',id:'test'},owner)).status,403);
+  }
+  db.prepare('UPDATE auth_sessions SET created=created-901').run();
+  const sessions=()=>db.prepare('SELECT * FROM auth_sessions ORDER BY id').all().results;
+  const before=sessions();
+  assert.equal((await post('invites/password',{password:'wrong'},owner)).status,403);
+  assert.equal((await post('invites/password',{password:env.APP_PASSWORD})).status,401);
+  const grant=await unlock(owner),second=await unlock(owner);
+  assert.notEqual(grant,second);
+  assert.deepEqual(sessions(),before);
+  assert.equal((await post('register/options',{},owner)).status,403);
+  assert.equal((await post('invites',{grant},different)).status,403);
+  const stored=db.prepare('SELECT digest FROM auth_invite_grants').all().results;
+  assert.ok(stored.every(row=>row.digest!==grant&&row.digest!==second));
+  const link=await post('invites/create',{grant,modelAccess:'own'},owner);
+  assert.equal(link.status,201);
+  const {id}=await link.json();
+  const [next]=cookies(await post('refresh',{},refresh));
+  assert.equal((await post('invites',{grant},next)).status,200);
+  assert.equal((await post('invites/lock',{grant},next)).status,200);
+  assert.equal((await post('invites/revoke',{grant,id},next)).status,403);
+  assert.equal((await post('invites/create',{grant,modelAccess:'shared'},next)).status,403);
+  assert.equal((await (await post('invites',{grant:second},next)).json()).invites[0].id,id);
+  db.prepare('UPDATE auth_invite_grants SET expires=0').run();
+  for(const path of ['invites','invites/create','invites/revoke']){
+    assert.equal((await post(path,{grant:second,id,modelAccess:'own'},next)).status,403);
+  }
+  assert.equal(db.prepare('SELECT count(*) n FROM auth_invites').first().n,1);
+  const fresh=await unlock(next);
+  db.prepare("INSERT INTO auth_password_locks VALUES('owner')").run();
+  assert.equal((await post('invites',{grant:fresh},next)).status,403);
+  assert.equal((await post('invites/password',{password:env.APP_PASSWORD},next)).status,403);
+  assert.equal((await post('keys',{},next)).status,200);
+});
+
+test('Session limits incorrect invitation passwords together with normal owner login attempts',async t=>{
+  const {login,post}=authFixture(t);
+  const [owner]=cookies(await login());
+  for(let i=0;i<10;i++)assert.equal((await post('invites/password',{password:'wrong'},owner)).status,403);
+  assert.equal((await login()).status,429);
+  assert.equal((await post('keys',{},owner)).status,200);
+});
+
 test('Session preserves v30.0 members and unredeemed invitations during the model access migration',async t=>{
-  const {env,login,post,read}=authFixture(t);
+  const {env,login,post,read,unlock}=authFixture(t);
   env.NVIDIA_API_KEY='owner-test-only';
   env.DB.prepare('CREATE TABLE auth_members (id TEXT PRIMARY KEY, username TEXT UNIQUE NOT NULL COLLATE NOCASE, handle TEXT UNIQUE NOT NULL, salt TEXT NOT NULL, verifier TEXT NOT NULL, created INTEGER NOT NULL)').run();
   env.DB.prepare('CREATE TABLE auth_invites (id TEXT PRIMARY KEY, digest TEXT UNIQUE NOT NULL, expires INTEGER NOT NULL)').run();
@@ -8126,7 +8181,8 @@ test('Session preserves v30.0 members and unredeemed invitations during the mode
   env.DB.prepare('INSERT INTO auth_invites VALUES(?,?,?)').bind(crypto.randomUUID(),createHash('sha256').update(token).digest('base64url'),Math.floor(Date.now()/1000)+3600).run();
   env.DB.prepare("INSERT INTO auth_members VALUES(?,'Alt','handle','salt','verifier',1)").bind(crypto.randomUUID()).run();
   const [owner]=cookies(await login());
-  const list=await (await post('invites',{},owner)).json();
+  const grant=await unlock(owner);
+  const list=await (await post('invites',{grant},owner)).json();
   assert.equal(list.invites[0].modelAccess,'shared');
   assert.equal(env.DB.prepare('SELECT model_access FROM auth_members').first().model_access,'shared');
   const joined=await post('join',{username:'Eingeladen',password:'Testkonto im lokalen Test',invite:token,modelAccess:'own'});
@@ -8137,25 +8193,26 @@ test('Session preserves v30.0 members and unredeemed invitations during the mode
 });
 
 test('Session migrates existing owner sessions and enforces single-use invitations across accounts',async t=>{
-  const {env,post,read,login}=authFixture(t);
+  const {env,post,read,login,unlock}=authFixture(t);
   env.DB.prepare('CREATE TABLE auth_sessions (id TEXT PRIMARY KEY, token TEXT UNIQUE, created INTEGER, expires INTEGER, credential TEXT)').run();
   env.DB.prepare("INSERT INTO auth_sessions(id) VALUES('legacy')").run();
   const [owner]=cookies(await login());
+  const grant=await unlock(owner);
   assert.equal(env.DB.prepare("SELECT principal FROM auth_sessions WHERE id='legacy'").first().principal,'owner');
   const invite=async()=>{
-    const res=await post('invites/create',{modelAccess:'own'},owner);
+    const res=await post('invites/create',{grant,modelAccess:'own'},owner);
     assert.equal(res.status,201);
     return res.json();
   };
   const password='Ein Passwort nur im Test',user={username:'Anton',password};
-  for(const modelAccess of [undefined,true,'admin'])assert.equal((await post('invites/create',{modelAccess},owner)).status,400);
+  for(const modelAccess of [undefined,true,'admin'])assert.equal((await post('invites/create',{grant,modelAccess},owner)).status,400);
   assert.equal((await post('join',user)).status,410);
   assert.equal((await post('invites/create',{})).status,401);
   assert.equal((await post('password/options',{disabled:true},owner)).status,400);
   const link=await invite();
   assert.ok(link.expires*1000>Date.now()+23*3600000);
   assert.notEqual(env.DB.prepare('SELECT digest FROM auth_invites').first().digest,link.token);
-  assert.ok(!(await (await post('invites',{},owner)).text()).includes(link.token));
+  assert.ok(!(await (await post('invites',{grant},owner)).text()).includes(link.token));
   const signup={...user,invite:link.token};
   assert.equal((await post('join',{...signup,username:'NeMo'})).status,400);
   assert.equal((await post('join',{...signup,password:'short'})).status,400);
@@ -8171,7 +8228,7 @@ test('Session migrates existing owner sessions and enforces single-use invitatio
   assert.equal((await post('keys',{},access)).status,409);
   assert.equal((await post('keys',{},owner,extra)).status,409);
   assert.equal((await (await post('keys',{},access,extra)).json()).username,row.username);
-  for(const path of ['invites','invites/create','invites/revoke']){
+  for(const path of ['invites','invites/create','invites/revoke','invites/password','invites/options','invites/finish','invites/lock']){
     assert.equal((await post(path,{},access,extra)).status,403);
   }
   for(const path of ['agent','task-plans','shares','ssh-resource','github','chat-reply','cloud-browser']){
@@ -8191,7 +8248,7 @@ test('Session migrates existing owner sessions and enforces single-use invitatio
   assert.equal((await post('join',duplicate)).status,409);
   assert.equal((await post('join',{...duplicate,username:'Clara'})).status,200);
   const revoked=await invite();
-  const revoke=async id=>(await post('invites/revoke',{id},owner)).json();
+  const revoke=async id=>(await post('invites/revoke',{grant,id},owner)).json();
   assert.equal((await revoke(link.id)).revoked,false);
   assert.equal((await revoke(revoked.id)).revoked,true);
   assert.equal((await revoke(revoked.id)).revoked,false);
@@ -8206,9 +8263,10 @@ test('Session migrates existing owner sessions and enforces single-use invitatio
 });
 
 test('Session supports existing members without ever accepting the old verifier as a password',async t=>{
-  const {env,login,post}=authFixture(t);
+  const {env,login,post,unlock}=authFixture(t);
   const [owner]=cookies(await login());
-  const invite=await (await post('invites/create',{modelAccess:'own'},owner)).json();
+  const grant=await unlock(owner);
+  const invite=await (await post('invites/create',{grant,modelAccess:'own'},owner)).json();
   const username='Bestand',password='Ein altes Testpasswort';
   const account=(await (await post('join',{username,password,invite:invite.token})).json()).account;
   const {verifier}=env.DB.prepare('SELECT verifier FROM auth_members').first();
@@ -8297,11 +8355,26 @@ test('Session switches to passkey only, protects the last key and creates an iso
   assert.equal((await post('password/finish',{disabled:false},cookie)).status,400);
   assert.equal((await login()).status,401);
   assert.equal((await read('/api/ping',other)).status,401);
+  await page.click('#invite-unlock');
+  assert.equal(await page.isVisible('#invite-password'),false);
+  await page.click('#invite-passkey');
+  await page.waitForSelector('#invite-new:enabled');
+  await page.click('#invite-lock');
+  assert.equal(await page.isVisible('#invite-controls'),false);
   await logout();
   await page.click('#passkey-login');
   await settings();
+  env.DB.prepare('UPDATE auth_sessions SET created=created-900').run();
   await toggle(false);
   assert.equal((await login()).status,200);
+  await page.click('#invite-unlock');
+  assert.ok(await page.isVisible('#invite-password'));
+  const proof=page.waitForRequest(base+'/api/auth/invites/finish');
+  await page.click('#invite-passkey');
+  await page.waitForSelector('#invite-new:enabled');
+  const request=await proof;
+  assert.equal((await post('invites/finish',request.postDataJSON(),(await request.allHeaders()).cookie)).status,400);
+  assert.ok(await page.isDisabled('#key-add'));
   assert.ok(await page.isChecked('#invite-own'));
   await page.check('#invite-shared');
   await page.click('#invite-new');
@@ -9237,6 +9310,99 @@ test('Agent short follow-up respects deletion, changed permissions and personal 
   assert.equal(f.calls.length,0);
 });
 
+test('Session unlocks the invitation pane with a password without replacing an old session and clears it on leave',async t=>{
+  const {env,login}=authFixture(t);
+  const context=await browser.newContext({serviceWorkers:'block',viewport:{width:360,height:720}});
+  t.after(()=>context.close());
+  const [owner]=cookies(await login());
+  env.DB.prepare('UPDATE auth_sessions SET created=created-900').run();
+  await context.addCookies([{url:base,name:owner.split('=')[0],value:owner.split('=')[1],secure:true,httpOnly:true}]);
+  const page=await context.newPage(),traffic=[];
+  page.setDefaultTimeout(5000);
+  await page.clock.install();
+  await context.route('**/*',async route=>{
+    const req=route.request(),url=new URL(req.url());
+    if(url.origin!==base)return route.abort();
+    if(url.pathname.startsWith('/api/auth/'))traffic.push(url.pathname.slice(10));
+    if(url.pathname.startsWith('/api/')&&!url.pathname.startsWith('/api/auth/')&&url.pathname!=='/api/ping')
+      return route.fulfill({json:{chats:[],projects:[],plans:[],now:Date.now()}});
+    const response=await worker.fetch(new Request(url,{method:req.method(),headers:await req.allHeaders(),body:req.postDataBuffer()||undefined}),env);
+    return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
+  });
+  await page.goto(base);
+  await page.click('#menu');
+  await page.click('#cfgb');
+  await page.click('#connection-tab');
+  await page.click('#invite-unlock');
+  assert.equal(await page.isDisabled('#key-add'),true);
+  assert.equal(await page.isVisible('#invite-passkey'),false);
+  assert.equal(traffic.includes('invites'),false);
+  await page.fill('#invite-password','wrong');
+  await page.click('#invite-confirm');
+  await page.waitForSelector('#invite-status[data-error]');
+  assert.equal(await page.inputValue('#invite-password'),'');
+  assert.equal(await page.isVisible('#invite-controls'),false);
+  const confirm=async()=>{
+    await page.fill('#invite-password',env.APP_PASSWORD);
+    await page.press('#invite-password','Enter');
+    await page.waitForSelector('#invite-new:enabled');
+    assert.equal(await page.inputValue('#invite-password'),'');
+  };
+  await confirm();
+  await page.click('#invite-new');
+  await page.waitForSelector('#invite-link');
+  assert.ok(await page.evaluate(()=>document.querySelector('#connection-pane').scrollWidth<=document.querySelector('#connection-pane').clientWidth));
+  assert.ok(!await page.evaluate(password=>JSON.stringify([localStorage,sessionStorage]).includes(password),env.APP_PASSWORD));
+  const locked=page.waitForResponse(base+'/api/auth/invites/lock');
+  await page.click('#model-tab');
+  await locked;
+  assert.equal(await page.inputValue('#invite-link'),'');
+  assert.equal(env.DB.prepare('SELECT count(*) n FROM auth_invite_grants').first().n,0);
+  await page.click('#connection-tab');
+  await page.click('#invite-unlock');
+  await confirm();
+  await page.waitForSelector('#invite-list button');
+  await page.clock.fastForward(301000);
+  assert.equal(await page.isVisible('#invite-controls'),false);
+  assert.equal(await page.locator('#invite-list button').count(),0);
+  assert.ok(await page.isVisible('#invite-unlock'));
+  assert.equal(await page.isDisabled('#key-add'),true);
+  assert.ok(!traffic.some(x=>['login','logout'].includes(x)));
+  assert.equal(env.DB.prepare('SELECT count(*) n FROM auth_sessions').first().n,1);
+});
+
+test('Session discards a late invitation unlock after cancel and locks on a server refusal',async t=>{
+  const {page}=await openChat(t,true);
+  const waiting=Promise.withResolvers(),released=Promise.withResolvers();
+  await page.route(base+'/api/auth/keys',r=>r.fulfill({json:{keys:[],fresh:false,account:'owner'}}));
+  await page.route(base+'/api/auth/invites/password',r=>waiting.resolve(r),{times:1});
+  await page.route(base+'/api/auth/invites/lock',r=>{
+    released.resolve(r.request().postDataJSON().grant);
+    return r.fulfill({json:{ok:true}});
+  });
+  await page.click('#menu');
+  await page.click('#cfgb');
+  await page.click('#connection-tab');
+  await page.click('#invite-unlock');
+  await page.fill('#invite-password','test');
+  await page.click('#invite-confirm');
+  const pending=await waiting.promise;
+  await page.click('#invite-cancel');
+  await pending.fulfill({json:{grant:'late',ttl:300}});
+  assert.equal(await released.promise,'late');
+  assert.equal(await page.isVisible('#invite-controls'),false);
+  assert.equal(await page.inputValue('#invite-password'),'');
+  await page.route(base+'/api/auth/invites/password',r=>r.fulfill({json:{grant:'next',ttl:300}}));
+  await page.route(base+'/api/auth/invites',r=>r.fulfill({status:403,json:{error:'Erneut entsperren'}}));
+  await page.click('#invite-unlock');
+  await page.fill('#invite-password','test');
+  await page.click('#invite-confirm');
+  await page.waitForSelector('#invite-status[data-error]');
+  assert.equal(await page.textContent('#invite-status'),'Erneut entsperren');
+  assert.ok(await page.isVisible('#invite-unlock'));
+  assert.equal(await page.isVisible('#invite-controls'),false);
+});
+
 test('Session keeps a new invitation when an older list arrives late and explains a consumed link',async t=>{
   const {page}=await openChat(t,true);
   await page.route(base+'/api/auth/keys',r=>r.fulfill({json:{keys:[],fresh:true,account:'owner'}}));
@@ -9250,9 +9416,13 @@ test('Session keeps a new invitation when an older list arrives late and explain
   });
   await page.route(base+'/api/auth/invites/create',r=>r.fulfill({json:{...invite,token}}));
   await page.route(base+'/api/auth/invites/revoke',r=>r.fulfill({json:{ok:true,revoked:false}}));
+  await page.route(base+'/api/auth/invites/password',r=>r.fulfill({json:{grant:'test',ttl:300}}));
   await page.click('#menu');
   await page.click('#cfgb');
   await page.click('#connection-tab');
+  await page.click('#invite-unlock');
+  await page.fill('#invite-password','test');
+  await page.click('#invite-confirm');
   await page.waitForSelector('#invite-new:enabled');
   const delayed=await first.promise;
   await page.click('#invite-new');

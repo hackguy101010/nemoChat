@@ -189,7 +189,9 @@ Dein bisheriger Zugang heißt **Nemo**. Lass bei der Passwortanmeldung den Benut
 3. Wähle **Passwort sperren** und bestätige mit einem Passkey. Andere Passwortsitzungen dieses Kontos enden. Der letzte Passkey lässt sich bei gesperrtem Passwort nicht entfernen.
 4. Über **Passwort wieder zulassen** kannst du das bisherige Passwort per Passkey wieder aktivieren. Wenn du beide Anmeldearten behalten willst, lasse die Passwortanmeldung aktiv.
 
-**Weitere Personen einladen** kannst du als Eigentümer unter **Einstellungen → Verbindung → Einladungen**. Melde dich dafür bei Bedarf neu an. Klicke auf **Einladungslink erstellen** und kopiere den Link direkt. Wer ihn zuerst erfolgreich einlöst, kann ein Konto erstellen. Er verfällt nach 24 Stunden. Über **Widerrufen** machst du einen unbenutzten Link ungültig. Ein bereits erstelltes Konto bleibt bestehen.
+**Weitere Personen einladen** kannst du als Eigentümer unter **Einstellungen → Verbindung → Einladungen**. Wähle **Einladungen entsperren** und bestätige mit einem eingerichteten Passkey oder deinem Passwort. Bei gesperrtem Passwort ist nur der Passkey verfügbar. Du bleibst angemeldet.
+
+Wähle den Modellzugang, klicke auf **Einladungslink erstellen** und kopiere den Link direkt. Über **Sperren** schließt du die Freigabe. Sie endet auch beim Verlassen von **Verbindung** oder nach fünf Minuten. Ein bereits erstellter Link bleibt bis zur einmaligen Einlösung, bis zum Widerruf oder für höchstens 24 Stunden gültig. Über **Widerrufen** machst du einen unbenutzten Link ungültig. Ein bereits erstelltes Konto bleibt bestehen.
 
 Für ein neues Konto brauchst du den vollständigen Link, einen eigenen Benutzernamen und ein Passwort mit 15 bis 256 Zeichen. Nach der Registrierung kannst du einen eigenen Passkey einrichten und das Passwort sperren. Es gibt keine öffentliche Registrierung.
 

@@ -613,6 +613,14 @@ button.p:hover{filter:brightness(1.09)}
 #key-add,#ts{color:var(--accent);background:var(--wash);min-height:44px}
 #account-label,#password-mode{color:var(--accent);overflow-wrap:anywhere}
 #password-options,#account-invites:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+#account-invites [hidden]{display:none}
+#invite-verify,#invite-password-form,#invite-controls{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:0}
+#account-invites button{min-height:44px}
+#invite-unlock,#invite-passkey{color:var(--accent);background:var(--wash)}
+#invite-protection{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#invite-protection small{color:var(--accent);font-variant-numeric:tabular-nums}
+#invite-cancel{border-color:transparent;color:var(--subtle)}
+#invite-status[data-error]{color:var(--err)}
 #password-options{margin-top:16px;border-top:1px solid var(--line);padding-top:14px}
 #password-options small,#account-invites :is(small,h4,label){margin:0}
 #password-mode,#invite-list>div{font-size:14px}
@@ -974,7 +982,7 @@ html[data-member] :is(#agent-open,#coding-open,.task-link,#project-tasks,#share-
   <div id="list"></div>
   <footer>
     <button id="cfgb" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-settings"/></svg>Einstellungen</button>
-    <span class="ver">v32.8</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
+    <span class="ver">v32.9</span><button type="button" class="ver" id="ss" title="Jetzt synchronisieren" aria-label="Jetzt synchronisieren"></button>
   </footer>
 </aside>
 <div id="left-divider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Chatliste" aria-controls="side" tabindex="0"></div>
@@ -1761,28 +1769,47 @@ html[data-member] :is(#agent-open,#coding-open,.task-link,#project-tasks,#share-
       </div>
       <section id="account-invites" class="wait-box" hidden>
         <h4>Einladungen</h4>
-        <small>Jeder Link erlaubt die Erstellung eines Kontos. Er gilt einmal für 24 Stunden. Teile ihn nur mit der vorgesehenen Person.</small>
-        <fieldset id="invite-access">
-          <legend>Modellzugang für das neue Konto</legend>
-          <label class="sheet-option">
-            <input id="invite-own" type="radio" name="model-access" value="own" checked>
-            <span>Eigene API-Schlüssel<small>Die Person hinterlegt einen eigenen NVIDIA-Schlüssel oder nutzt andere API-Modelle. Dein KI-Kontingent bleibt gesperrt.</small></span>
-          </label>
-          <label class="sheet-option">
-            <input id="invite-shared" type="radio" name="model-access" value="shared">
-            <span>Meinen NVIDIA-Zugang mitnutzen<small>Modelle und KI-Stimmen nutzen dein Kontingent. Dein Schlüssel bleibt verborgen. Cloudflare-Bilder sind ebenfalls freigegeben.</small></span>
-          </label>
-        </fieldset>
-        <small>Die Auswahl gilt für dieses Konto. Chats und persönliche Verbindungen bleiben getrennt. Recherchetools nutzen in beiden Fällen die Dienste der Installation.</small>
-        <button type="button" class="p" id="invite-new">Einladungslink erstellen</button>
-        <div id="invite-result" hidden>
-          <label for="invite-link" id="invite-info">Einladungslink</label>
-          <input type="text" id="invite-link" readonly autocomplete="off" spellcheck="false">
-          <button type="button" id="invite-copy">Link kopieren</button>
-          <small>Kopiere diesen Link jetzt. Beim Schließen wird er ausgeblendet.</small>
+        <small id="invite-help">Nur für dich als Eigentümer. Der Bereich sperrt sich nach fünf Minuten oder sobald du „Verbindung“ verlässt.</small>
+        <button type="button" id="invite-unlock" aria-controls="invite-verify" aria-expanded="false">
+          <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-lock"/></svg>Einladungen entsperren
+        </button>
+        <div id="invite-verify" hidden>
+          <button type="button" id="invite-passkey" hidden>Mit Passkey entsperren</button>
+          <form id="invite-password-form" method="post" hidden>
+            <label for="invite-password">Passwort für Nemo</label>
+            <input id="invite-password" type="password" maxlength="4096" autocomplete="current-password" aria-describedby="invite-status" required disabled>
+            <button type="submit" id="invite-confirm" class="p">Mit Passwort entsperren</button>
+          </form>
+          <button type="button" id="invite-cancel">Zurück</button>
+        </div>
+        <div id="invite-controls" hidden>
+          <div id="invite-protection">
+            <small id="invite-until"></small>
+            <button type="button" id="invite-lock"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ui-lock"/></svg>Sperren</button>
+          </div>
+          <small>Jeder Link erlaubt die Erstellung eines Kontos. Er gilt einmal für 24 Stunden. Teile ihn nur mit der vorgesehenen Person.</small>
+          <fieldset id="invite-access">
+            <legend>Modellzugang für das neue Konto</legend>
+            <label class="sheet-option">
+              <input id="invite-own" type="radio" name="model-access" value="own" checked>
+              <span>Eigene API-Schlüssel<small>Die Person hinterlegt einen eigenen NVIDIA-Schlüssel oder nutzt andere API-Modelle. Dein KI-Kontingent bleibt gesperrt.</small></span>
+            </label>
+            <label class="sheet-option">
+              <input id="invite-shared" type="radio" name="model-access" value="shared">
+              <span>Meinen NVIDIA-Zugang mitnutzen<small>Modelle und KI-Stimmen nutzen dein Kontingent. Dein Schlüssel bleibt verborgen. Cloudflare-Bilder sind ebenfalls freigegeben.</small></span>
+            </label>
+          </fieldset>
+          <small>Die Auswahl gilt für dieses Konto. Chats und persönliche Verbindungen bleiben getrennt. Recherchetools nutzen in beiden Fällen die Dienste der Installation.</small>
+          <button type="button" class="p" id="invite-new">Einladungslink erstellen</button>
+          <div id="invite-result" hidden>
+            <label for="invite-link" id="invite-info">Einladungslink</label>
+            <input type="text" id="invite-link" readonly autocomplete="off" spellcheck="false">
+            <button type="button" id="invite-copy">Link kopieren</button>
+            <small>Kopiere diesen Link jetzt. Beim Schließen wird er ausgeblendet.</small>
+          </div>
+          <div id="invite-list"></div>
         </div>
         <small id="invite-status" role="status"></small>
-        <div id="invite-list"></div>
       </section>
     </section>
     <section class="sheet-body" id="voices-pane" role="tabpanel" aria-labelledby="voices-tab" hidden>
