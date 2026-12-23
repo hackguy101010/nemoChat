@@ -1,5 +1,5 @@
 import {DatabaseSync} from "node:sqlite";
-import {createHash} from "node:crypto";
+import {createHash,pbkdf2Sync} from "node:crypto";
 import {generateKeyPairSync,timingSafeEqual,verify} from 'node:crypto';
 import {after, before, test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -8205,6 +8205,44 @@ test('Session migrates existing owner sessions and enforces single-use invitatio
   assert.equal((await post('invites/revoke',{id:expired.id},owner)).status,403);
 });
 
+test('Session supports existing members without ever accepting the old verifier as a password',async t=>{
+  const {env,login,post}=authFixture(t);
+  const [owner]=cookies(await login());
+  const invite=await (await post('invites/create',{modelAccess:'own'},owner)).json();
+  const username='Bestand',password='Ein altes Testpasswort';
+  const account=(await (await post('join',{username,password,invite:invite.token})).json()).account;
+  const {verifier}=env.DB.prepare('SELECT verifier FROM auth_members').first();
+  assert.equal((await post('login',{username,clientKey:verifier})).status,401);
+  for(const name of [username,'unbekannt']){
+    const info=await (await post('member/options',{username:name})).json();
+    assert.equal(info.legacy,true);
+    assert.equal(info.salt.length,43);
+  }
+  const context=await browser.newContext({serviceWorkers:'block'});
+  t.after(()=>context.close());
+  const page=await context.newPage(),attempts=[];
+  await context.route('**/*',async route=>{
+    const req=route.request(),url=new URL(req.url());
+    if(url.origin!==base)return route.abort();
+    if(url.pathname==='/api/auth/login')attempts.push(req.postDataJSON());
+    const response=await worker.fetch(new Request(url,{method:req.method(),headers:await req.allHeaders(),body:req.postDataBuffer()||undefined}),env);
+    const headers=Object.fromEntries(response.headers);
+    if(headers['set-cookie'])headers['set-cookie']=response.headers.getSetCookie().join('\n');
+    return route.fulfill({status:response.status,headers,body:Buffer.from(await response.arrayBuffer())});
+  });
+  await page.goto(base);
+  await page.fill('#username',username);
+  await page.fill('#password',password);
+  await page.click('#signin');
+  await page.waitForSelector('#legacy-login:visible',{timeout:5000});
+  assert.equal(attempts.length,1);
+  assert.equal(attempts[0].password,undefined);
+  await page.check('#legacy-login');
+  await page.fill('#password',password);
+  await page.click('#signin');
+  await page.waitForSelector('html[data-account="'+account+'"]',{state:'attached',timeout:5000});
+});
+
 test('Session switches to passkey only, protects the last key and creates an isolated account in Chromium',async t=>{
   const {env,login,read,post}=authFixture(t);
   const context=await browser.newContext({serviceWorkers:'block',viewport:{width:390,height:810}});
@@ -8289,14 +8327,22 @@ test('Session switches to passkey only, protects the last key and creates an iso
   assert.equal(page.url(),base+'/einladung');
   assert.equal(await page.isVisible('#passkey-login'),false);
   assert.equal(await page.evaluate(()=>document.body.scrollWidth<=innerWidth),true);
-  const password='Ein eigenes langes Testpasswort';
+  const password='Ein eigenes langes Testpasswort 🔑';
   await page.fill('#username','-test');
   await page.click('#signin');
   assert.match(await page.textContent('#notice'),/Benutzernamen/);
   assert.ok(await page.isVisible('#username:focus'));
   await page.fill('#username','Leonie');
-  await page.fill('#password',password);
+  await page.fill('#password',' '.repeat(16));
   await page.click('#signin');
+  await page.waitForSelector('#notice:not(:empty)');
+  assert.match(await page.textContent('#notice'),/15 bis 256/);
+  await page.fill('#password',password);
+  const joining=page.waitForRequest(base+'/api/auth/join');
+  await page.click('#signin');
+  const submitted=(await joining).postDataJSON();
+  assert.equal(submitted.password,undefined);
+  assert.equal(submitted.clientKey,pbkdf2Sync(password,Buffer.from(submitted.clientSalt,'base64url'),600000,32,'sha256').toString('base64url'));
   await page.waitForSelector('#nvidia-start-key');
   await page.click('#nvidia-start-key');
   await page.waitForSelector('#nvidia-key:enabled');
@@ -8326,7 +8372,7 @@ test('Session switches to passkey only, protects the last key and creates an iso
   await page.click('#key-add');
   await page.waitForSelector('#password-change:enabled');
   await toggle(true);
-  assert.equal((await post('login',{username:'Leonie',password})).status,401);
+  assert.equal((await post('login',{username:'Leonie',clientKey:submitted.clientKey})).status,401);
   assert.equal((await login()).status,200);
   await logout();
   await page.click('#passkey-login');
@@ -8338,9 +8384,16 @@ test('Session switches to passkey only, protects the last key and creates an iso
   await settings();
   assert.equal(await page.textContent('#account-label'),'Leonie');
   await logout();
-  await page.fill('#username','Leonie');
-  await page.fill('#password',password);
+  await page.fill('#username','LEONIE');
+  await page.fill('#password','Falsches Passwort');
   await page.click('#signin');
+  await page.waitForSelector('#notice:not(:empty)');
+  assert.match(await page.textContent('#notice'),/Anmeldung fehlgeschlagen/);
+  assert.equal(await page.isVisible('#legacy-option'),false);
+  await page.fill('#password',password);
+  const signingIn=page.waitForRequest(base+'/api/auth/login');
+  await page.click('#signin');
+  assert.deepEqual((await signingIn).postDataJSON(),{username:'LEONIE',clientKey:submitted.clientKey});
   await settings();
   assert.equal(await page.textContent('#account-label'),'Leonie');
   await page.click('#model-tab');

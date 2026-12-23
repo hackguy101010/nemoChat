@@ -251,10 +251,35 @@ const passwordDisabled=async ctx=>!!await ctx.db.prepare('SELECT 1 FROM auth_pas
 const userName=value=>typeof value==='string'?value.trim():'';
 const validName=name=>/^[a-zA-Z0-9][a-zA-Z0-9._-]{2,31}$/.test(name)&&!/^(nemo|admin|owner)$/i.test(name);
 
-async function passwordHash(password,salt){
-  const key=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveBits']);
-  const bits=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:base64url.decode(salt),iterations:600000},key,256);
+// v1 stored PBKDF2(password) directly. Never accept that verifier as a login
+// credential. New accounts do the expensive step in the browser, then use
+// another independent salt and a second derivation before storing anything.
+const validKey=value=>typeof value==='string'&&/^[-_A-Za-z0-9]{43}$/.test(value)&&base64url.encode(base64url.decode(value))===value;
+const v2Prefix='v2.';
+async function derivePassword(bytes,salt,iterations){
+  const key=await crypto.subtle.importKey('raw',bytes,'PBKDF2',false,['deriveBits']);
+  const bits=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:base64url.decode(salt),iterations},key,256);
   return new Uint8Array(bits);
+}
+const serverProof=(clientKey,salt)=>derivePassword(base64url.decode(clientKey),salt,5000);
+async function legacyProof(password,salt){
+  try{return await derivePassword(enc.encode(password),salt,600000)}
+  catch(error){
+    if(error?.name!=='NotSupportedError')throw error;
+    throw fail('Die frühere Passwortprüfung ist hier nicht verfügbar. Öffne zur Registrierung den ursprünglichen Einladungslink erneut. Bei einem bestehenden Konto kannst du einen eingerichteten Passkey nutzen.',409);
+  }
+}
+async function memberOptions(req,ctx,body){
+  await rateLimit(req,ctx,'member-options',90);
+  const name=userName(body.username).toLowerCase().slice(0,32);
+  // Unknown names get a stable, indistinguishable salt. The compatibility
+  // option is installation-wide and never signals a particular user's format.
+  const dummy=await digest(JSON.stringify(['member/salt',await installation(ctx.db),name]));
+  const [member,legacy]=await ctx.db.batch([
+    ctx.db.prepare("SELECT salt FROM auth_members WHERE username=? AND verifier GLOB 'v2.*'").bind(name),
+    ctx.db.prepare("SELECT 1 FROM auth_members WHERE verifier NOT GLOB 'v2.*' LIMIT 1")
+  ]);
+  return reply({salt:member.results[0]?.salt||dummy,legacy:!!legacy.results.length});
 }
 async function passwordLogin(req,ctx,body){
   const {db}=ctx,name=userName(body.username),password=body.password;
@@ -263,14 +288,23 @@ async function passwordLogin(req,ctx,body){
   await rateLimit(req,ctx,'password-total',60);
   const bucket=await rateLimit(req,ctx,'password/'+(name||'nemo').toLowerCase().slice(0,32),10);
   const denied=()=>fail('Anmeldung fehlgeschlagen. Prüfe deine Angaben oder nutze deinen Passkey.',401);
-  if(typeof password!=='string'||!password||password.length>4096)return denied();
+  const hasPassword=typeof password==='string'&&password.length>0&&password.length<=4096;
   if(name&&!/^nemo$/i.test(name)){
     if(!validName(name))return denied();
     const user=await db.prepare('SELECT * FROM auth_members WHERE username=?').bind(name).first();
-    const proof=await passwordHash(password,user?.salt||random());
-    if(!user||!crypto.subtle.timingSafeEqual(proof,base64url.decode(user.verifier)))return denied();
+    const modern=user?.verifier.startsWith(v2Prefix);
+    if(body.clientKey!==undefined){
+      if(password!==undefined||!validKey(body.clientKey))return denied();
+      const [,salt,expected]=modern?user.verifier.split('.'):[null,random(),random()];
+      const proof=await serverProof(body.clientKey,salt);
+      if(!crypto.subtle.timingSafeEqual(proof,base64url.decode(expected))||!modern)return denied();
+    }else{
+      if(!hasPassword)return denied();
+      const proof=await legacyProof(password,user?.salt||random());
+      if(!user||modern||!crypto.subtle.timingSafeEqual(proof,base64url.decode(user.verifier)))return denied();
+    }
     ctx=memberContext(ctx,user);
-  }else if(!crypto.subtle.timingSafeEqual(await hash(password),await hash(ctx.appPassword)))return denied();
+  }else if(!hasPassword||body.clientKey!==undefined||!crypto.subtle.timingSafeEqual(await hash(password),await hash(ctx.appPassword)))return denied();
   if(await passwordDisabled(ctx))return denied();
   await db.prepare('DELETE FROM auth_attempts WHERE bucket=?').bind(bucket).run();
   return start(ctx);
@@ -280,15 +314,20 @@ async function join(req,ctx,body){
   await rateLimit(req,ctx,'join',15);
   const username=userName(body.username);
   if(!validName(username))return fail('Wähle einen Namen mit 3 bis 32 Zeichen aus Buchstaben, Ziffern, Punkt, Bindestrich oder Unterstrich. Nemo, Admin und Owner sind reserviert.');
-  if(typeof body.password!=='string'||body.password.length<15||body.password.length>256||!body.password.trim())
+  const modern=body.clientKey!==undefined||body.clientSalt!==undefined;
+  if(modern&&(!validKey(body.clientKey)||!validKey(body.clientSalt)||body.password!==undefined))
+    return fail('Ungültige Kontodaten. Öffne den Einladungslink erneut.');
+  if(!modern&&(typeof body.password!=='string'||body.password.length<15||body.password.length>256||!body.password.trim()))
     return fail('Verwende ein Passwort mit 15 bis 256 Zeichen.');
   const invalid=()=>fail('Diese Einladung ist ungültig, abgelaufen oder bereits verwendet.',410);
   if(typeof body.invite!=='string'||!/^[-_a-zA-Z0-9]{43}$/.test(body.invite))return invalid();
   const code=await digest(body.invite);
   const valid=()=>db.prepare('SELECT 1 FROM auth_invites WHERE digest=? AND expires>?').bind(code,now()).first();
   if(!await valid())return invalid();
-  const id=crypto.randomUUID(),handle=random(),salt=random();
-  const verifier=base64url.encode(await passwordHash(body.password,salt));
+  const id=crypto.randomUUID(),handle=random(),salt=modern?body.clientSalt:random();
+  const serverSalt=random();
+  const verifier=modern?v2Prefix+serverSalt+'.'+base64url.encode(await serverProof(body.clientKey,serverSalt)):
+    base64url.encode(await legacyProof(body.password,salt));
   // Keep the link usable on a name collision. Validate it again inside the
   // transaction so two registrations cannot both consume the same invite.
   const [inserted]=await db.batch([
@@ -336,6 +375,7 @@ export async function authApi(req,env,action){
     let ctx=await context(env,url.origin);
     const {db}=ctx;
     if(action==='refresh')return await refresh(req,ctx);
+    if(action==='member/options')return await memberOptions(req,ctx,body);
     if(action==='login')return await passwordLogin(req,{...ctx,appPassword:env.APP_PASSWORD},body);
     if(action==='join')return await join(req,ctx,body);
     if(action==='passkey/options'){
@@ -397,7 +437,10 @@ export async function authApi(req,env,action){
     return fail('Unbekannte Aktion.',404);
   }catch(error){
     if(error instanceof Response)return error;
-    return fail('Anmeldung derzeit nicht möglich. Prüfe die Cloudflare-Konfiguration.',503);
+    // Never log a request body, an account name or a raw exception.
+    const reason=/^D1_/.test(error?.message)?'D1':error instanceof DOMException?'WebCrypto':'internal';
+    console.error('Nemo Auth',['login','join','member/options'].includes(action)?action:'session',reason);
+    return fail('Anmeldung derzeit nicht möglich. Bitte versuche es später erneut.',503);
   }
 }
 

@@ -63,6 +63,41 @@ export default {
     const cookies=login.headers.getSetCookie();
     check(cookies.length===3,'Expected separate access, refresh and challenge cookies');
     const [access,refresh]=cookies.map(c=>c.split(';')[0]);
+    // Local workerd does not normally enforce the hosted PBKDF2 limit.
+    // The browser supplies a 32-byte secret, never the stored verifier.
+    {
+      const link=await (await request('/api/auth/invites/create',201,{cookie:access,body:{modelAccess:'own'}})).json();
+      const randomKey=()=>btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))
+        .replaceAll('+','-').replaceAll('/','_').slice(0,43);
+      const username='Kontotest',clientSalt=randomKey(),clientKey=randomKey();
+      const signup={username,clientSalt,clientKey,invite:link.token};
+      const derive=crypto.subtle.deriveBits;
+      try{
+        crypto.subtle.deriveBits=async function(algorithm,...args){
+          if(algorithm.name==='PBKDF2'&&algorithm.iterations>100000)
+            throw new DOMException('Pbkdf2 failed: iteration counts above 100000 are not supported (requested 600000).','NotSupportedError');
+          return derive.call(this,algorithm,...args);
+        };
+        await request('/api/auth/join',409,{body:{username,password:'Nur ein alter Testclient',invite:link.token}});
+        await request('/api/auth/join',400,{body:{...signup,clientKey:'broken'}});
+        const joined=await request('/api/auth/join',200,{body:signup});
+        const member=(await joined.json()).account;
+        check(member&&member!=='owner','Missing member');
+        await request('/api/auth/join',410,{body:signup});
+        const options=async name=>(await request('/api/auth/member/options',200,{body:{username:name}})).json();
+        check((await options('kontotest')).salt===clientSalt,'Wrong member salt');
+        const dummy=await options('unregistered');
+        check(dummy.salt.length===43&&dummy.salt===(await options('UNREGISTERED')).salt,'Inconsistent dummy salt');
+        const verified=await request('/api/auth/login',200,{body:{username,clientKey}});
+        check((await verified.json()).account===member,'Member must keep the same account');
+        const {verifier}=await env.DB.prepare('SELECT verifier FROM auth_members WHERE id=?').bind(member).first();
+        check(verifier.startsWith('v2.')&&!verifier.includes(clientKey),'Stored browser credential');
+        const denied=await request('/api/auth/login',401,{body:{username,clientKey:verifier.split('.')[2]}});
+        const unknown=await request('/api/auth/login',401,{body:{username:'unregistered',clientKey}});
+        check(!denied.headers.has('set-cookie')&&!unknown.headers.has('set-cookie'),'Invalid credentials issued cookies');
+        check(await denied.text()===await unknown.text(),'Different account error messages');
+      }finally{crypto.subtle.deriveBits=derive}
+    }
     const invitation=await (await request('/api/auth/invites/create',201,{cookie:access,body:{modelAccess:'own'}})).json();
     const signup={username:'testkonto',password:'Langes Testpasswort im lokalen Test',invite:invitation.token,modelAccess:'shared'};
     const joined=await request('/api/auth/join',200,{body:signup});

@@ -157,6 +157,14 @@ const nemoTheme=(()=>{
   const message=e=>e.name==='NotAllowedError'||e.name==='AbortError'?'Passkey-Anfrage abgebrochen oder abgelaufen.':
     e.name==='InvalidStateError'?'Auf diesem Gerät ist bereits ein Passkey eingerichtet.':
     e.name==='Error'?e.message:'Anfrage fehlgeschlagen. Prüfe deine Verbindung und versuche es erneut.';
+  const encodeKey=bytes=>btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+  async function memberKey(password,salt){
+    if(!/^[-_A-Za-z0-9]{43}$/.test(salt))throw Error('Ungültige Antwort bei der Anmeldung.');
+    const bytes=Uint8Array.from(atob(salt.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
+    const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveBits']);
+    const bits=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:bytes,iterations:600000},key,256);
+    return encodeKey(new Uint8Array(bits));
+  }
   async function login(){
     const pw=get('password'),show=get('show'),status=get('notice'),username=get('username');
     const joining=location.pathname==='/einladung';
@@ -198,6 +206,7 @@ const nemoTheme=(()=>{
     };
     const busy=value=>{
       get('signin').disabled=get('passkey-login').disabled=show.disabled=pw.readOnly=username.readOnly=value;
+      get('legacy-login').disabled=value;
       get('login').setAttribute('aria-busy',String(value));
     };
     document.addEventListener('visibilitychange',()=>{if(document.hidden)reveal(false)});
@@ -234,11 +243,33 @@ const nemoTheme=(()=>{
       status.textContent=joining?'Verwende ein Passwort mit mindestens 15 Zeichen.':'Gib dein Passwort ein.';
       pw.focus();
     };
+    const legacy=get('legacy-login'),legacyOption=get('legacy-option');
+    const clearLegacy=()=>{legacy.checked=false;legacyOption.hidden=true};
+    clearLegacy();
+    username.addEventListener('input',clearLegacy);
+    async function signIn(name,password){
+      if(joining){
+        if(password.length<15||password.length>256||!password.trim())throw Error('Verwende ein Passwort mit 15 bis 256 Zeichen.');
+        const clientSalt=encodeKey(crypto.getRandomValues(new Uint8Array(32)));
+        const clientKey=await memberKey(password,clientSalt);
+        return auth('join',{username:name,invite:invitation,clientSalt,clientKey});
+      }
+      if(!name||/^nemo$/i.test(name)||(!legacyOption.hidden&&legacy.checked))
+        return auth('login',{username:name,password});
+      const options=await auth('member/options',{username:name});
+      const clientKey=await memberKey(password,options.salt);
+      // Only offer the old flow explicitly. Never resend a password on failure.
+      try{return await auth('login',{username:name,clientKey})}
+      catch(error){
+        if(options.legacy)legacyOption.hidden=false;
+        throw error;
+      }
+    }
     get('login').onsubmit=event=>{
       event.preventDefault();
       if(get('signin').disabled)return;
-      const password=pw.value;
-      run(()=>auth(joining?'join':'login',{password,username:username.value.trim(),...(joining?{invite:invitation}:{})}));
+      const password=pw.value,name=username.value.trim();
+      run(()=>signIn(name,password));
     };
     get('passkey-login').onclick=()=>run(async()=>{
       if(!supported())throw Error('Dieser Browser unterstützt keine Passkeys.');

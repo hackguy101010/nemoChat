@@ -168,6 +168,12 @@ Die Auswahl steht am erzeugten Link und in der Liste der offenen Einladungen. Is
 
 Die Dateien aus Chats bleiben mit ihrer Nachricht verknüpft. Verschiebst du einen Chat, wandern seine Einträge in die andere Projektübersicht. Löschst du ihn, verschwinden sie aus der Übersicht. Bei synchronisierten Anhängen und Python-Ausgaben kann auf einem anderen Gerät nur ein Textauszug oder Dateiname vorliegen. Lade wichtige Ergebnisse vor dem Löschen herunter. **Dateien hinzufügen** im Projekt speichert eine eigene Kopie für alle Projektchats. Das Öffnen der Übersicht ändert keine Freigaben für den KI-Agenten oder das Dateigedächtnis.
 
+## Einladung öffnen · v32.8
+
+Öffne den vollständigen Einladungslink im Browser. Auf der Seite muss **Konto erstellen** stehen. Siehst du **Anmelden**, öffne noch einmal den Original-Link einschließlich des Teils hinter dem Rautezeichen. Der Link gilt 24 Stunden und kann einmal eingelöst werden. Ein erneutes Laden der Seite stellt den Link nicht wieder her.
+
+Für neue Konten übernimmt der Browser einen Teil der Passwortprüfung. Melde dich später wie gewohnt mit deinem Benutzernamen und Passwort oder mit einem Passkey an. Bei älteren Einladungskonten kann nach einem erfolglosen Versuch **Anmeldung für Konten vor v32.8 verwenden** erscheinen. Wähle diese Option nur für ein solches Konto und gib das Passwort erneut ein. Für das Eigentümerkonto ändert sich nichts.
+
 ## Anmeldung · v30.13
 
 Nach dem Update alle alten Nemo-Tabs einmal neu laden. Schreibt eine ältere Version das frühere Passwortfeld erneut in den lokalen Speicher, entfernt ein geöffneter aktueller Tab es aus den Einstellungen des betreffenden Kontos. Beim Abmelden erkennt Nemo auch das vorige Refresh-Cookie, falls die Verbindung während der Erneuerung abgebrochen ist.

@@ -1,6 +1,12 @@
 # Offene Praxistests
 
-Stand v32.7 · 20. Dezember 2026
+Stand v32.8 · 23. Dezember 2026
+
+## v32.8 · Einladungen auf Workers Free
+
+- [x] Lokales workerd mit temporärer D1 und nachgestellter Grenze von 100 000 PBKDF2-Iterationen. Nach einer abgelehnten Registrierung blieb der Link gültig. Kontoerstellung, erneute Anmeldung, Ablehnung falscher Anmeldedaten und einmalige Einlösung geprüft.
+- [x] In Chromium mit Testkonten den vollständigen Link geöffnet, ein Konto erstellt, Passwortanmeldung gesperrt und wieder freigegeben, per Passkey und erneut mit Passwort angemeldet. Auch ein Konto im früheren Format geprüft.
+- [ ] Auf Workers Free einen frischen Link in einem separaten Browserprofil öffnen. Es muss **Konto erstellen** erscheinen. Konto anlegen, abmelden und auf einem zweiten Gerät mit demselben Namen und Passwort anmelden. Der eingelöste Link darf kein weiteres Konto anlegen.
 
 ## v32.7 · Selbsttest und Abschlussprüfung
 

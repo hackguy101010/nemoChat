@@ -31,6 +31,8 @@ svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.75;strok
 #login-back{display:block;text-align:center;margin-top:12px}
 #username-help{display:block;margin:4px 0 15px}
 #username{margin-top:6px;padding-right:12px}
+#legacy-option{display:flex;align-items:center;gap:8px;margin-bottom:16px}
+#legacy-option input{width:20px;min-height:20px;margin:0;padding:0;flex:none}
 main:has(#login-back:not([hidden])) #signin,#passkey-login{background:var(--accent);border:0;color:white}#passkey-login:hover{filter:brightness(1.09)}
 .divider{margin:18px 0;color:var(--sub);font-size:13px}.divider:before,.divider:after{content:"";flex:1;height:1px;background:var(--line)}
 #notice{color:var(--err);margin-top:15px;font-size:14px}#notice:empty{margin:0}
@@ -43,9 +45,9 @@ input{min-width:0}button svg{flex:none}
 </head>
 <body>
 <main>
-  <header><img src="/icon-192.png" width="36" height="36" alt="">Nemo Chat <small>v32.7</small></header>
+  <header><img src="/icon-192.png" width="36" height="36" alt="">Nemo Chat <small>v32.8</small></header>
   <h1 id="login-heading">Anmelden</h1>
-  <p id="login-intro">Wir empfehlen den Passkey. Neue Konten sind nur per Einladung möglich.</p>
+  <p id="login-intro">Wir empfehlen den Passkey. Für ein neues Konto öffne den vollständigen Einladungslink und wähle „Konto erstellen“.</p>
   <button type="button" id="passkey-login" disabled>
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="7" r="4"/><path d="M1 21v-2a7 6 0 0 1 11-5M18 13v8l2-2-2-2 2-2-2-2"/><circle cx="18" cy="10" r="3"/></svg>
     Mit Passkey anmelden
@@ -62,6 +64,7 @@ input{min-width:0}button svg{flex:none}
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3.5"/><path d="M3 3l18 18"/></svg>
       </button>
     </div>
+    <label id="legacy-option" hidden><input type="checkbox" id="legacy-login" autocomplete="off">Anmeldung für Konten vor v32.8 verwenden</label>
     <button id="signin" disabled>Anmelden</button>
   </form>
   <div id="notice" role="status"></div>
